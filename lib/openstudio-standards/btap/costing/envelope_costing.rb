@@ -13,7 +13,7 @@ module BTAP
 
       # Cost all the constructions found by BTAP Attributes.
       @attributes.constructions.each_value do |construction|
-        cost_construction(construction, @costing_report['province_state'], @costing_report['city'])
+        cost_envelope_construction(construction, @costing_report['province_state'], @costing_report['city'])
       end
 
       @costing_report["envelope"]["surface_type_costs"] = []
@@ -166,7 +166,7 @@ module BTAP
     # @param construction   [Hash]
     # @param province_state [String]
     # @param city           [String]
-    def cost_construction(construction, province_state, city)
+    def cost_envelope_construction(construction, province_state, city)
       material_id        = "materials_#{construction["type"]}_id"
       materials_database = @costing_database["materials_#{construction["type"]}"]
       total_with_op      = 0.0
