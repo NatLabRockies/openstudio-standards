@@ -39,14 +39,14 @@ module BTAP
     attr_reader :tbd_compliance         # [Boolean]
     attr_reader :surface_types_to_snake # [Hash]
     attr_reader :constructions          # [Hash]
-    attr_reader :surface_types_to_assembly_tallies # [Hash]
+    attr_reader :surface_types_to_construction_tallies # [Hash]
 
     class << self
-      attr_reader :surface_types_to_assembly_names   # [Hash]
+      attr_reader :surface_types_to_construction_names   # [Hash]
     end
 
     # TODO: Temporary default constructions for underatable surface types.
-    @surface_types_to_assembly_names = {
+    @surface_types_to_construction_names = {
       "ExteriorFixedWindow"             => "BTAP-ExteriorWindow-FixedWindow-1",
       "ExteriorOperableWindow"          => "BTAP-ExteriorWindow-OperableWindow-5b",
       "ExteriorSkylight"                => "BTAP-Skylight-2",
@@ -123,10 +123,10 @@ module BTAP
         "GroundContactFloor"              => "slab"
       }
 
-      # Store area, cost, and carbon emission tallies of assemblies by surface
-      # type, stored as hashes as some surface types may have different
-      # assemblies.
-      @surface_types_to_assembly_tallies = @surface_types.to_h { |surface_type| [surface_type, {}] }
+      # Store area, cost, and carbon emission tallies of constructions by
+      # surface type, stored as hashes as some surface types may have different
+      # constructions.
+      @surface_types_to_construction_tallies = @surface_types.to_h { |surface_type| [surface_type, {}] }
 
       @zones         = []
       @spaces        = []
@@ -138,7 +138,7 @@ module BTAP
 
     # Fetch the additional properties in each default construction set which
     # reflects the attributes of all the surfaces of a type. Populate the
-    # members of the `@constructions` and `@surface_types_to_assembly_tallies`
+    # members of the `@constructions` and `@surface_types_to_construction_tallies`
     # hashes.
     def compile_constructions
 
@@ -198,9 +198,9 @@ module BTAP
             # insulated wholly in climate zone 8. Otherwise, they need to be
             # insulated only for 1.2m about the perimeter. Insulation for the
             # low-conductnace ground contact floor U-factor variant have been
-            # manually seperated into its own assembly below. Also check for the
-            # presence of the perimeter additional property which denotes that
-            # there are slab on grade ground contact floors.
+            # manually seperated into its own construction below. Also check for
+            # the presence of the perimeter additional property which denotes
+            # that there are slab on grade ground contact floors.
             if @standard.get_necb_hdd18(model: @model) < 7000 and
                @model.getBuilding.additionalProperties.hasFeature("btap_slab_perimeter_m2")
 
@@ -210,8 +210,8 @@ module BTAP
                 name: isoboard_name,
                 entry: @costing_database["constructions"]["slab"][isoboard_name])
 
-              @surface_types_to_assembly_tallies["GroundContactFloor"][isoboard_name] = {}
-              @surface_types_to_assembly_tallies["GroundContactFloor"][isoboard_name]["area"] = \
+              @surface_types_to_construction_tallies["GroundContactFloor"][isoboard_name] = {}
+              @surface_types_to_construction_tallies["GroundContactFloor"][isoboard_name]["area"] = \
                 @model.getBuilding.additionalProperties.getFeatureAsDouble("btap_slab_perimeter_m2").get
 
           end
@@ -276,27 +276,27 @@ module BTAP
     # @param construction: [OpenStudio::Model::ConstructionBase]
     # @param surface_type: [String]
     def compile_construction_by_type(construction:, surface_type:)
-      assembly_name = construction.additionalProperties.getFeatureAsString("btap_id").get
+      construction_name = construction.additionalProperties.getFeatureAsString("btap_id").get
 
       # If the construction isn't already present in the  `@constructions` hash,
       # add it in.
-      unless @constructions.key?(assembly_name)
+      unless @constructions.key?(construction_name)
         compile_construction_attributes(
           construction: construction,
-          name: assembly_name,
-          entry: @costing_database["constructions"][@surface_types_to_envelope_type[surface_type]][assembly_name])
+          name: construction_name,
+          entry: @costing_database["constructions"][@surface_types_to_envelope_type[surface_type]][construction_name])
       end
 
-      # Only include the assembly in the tallies hash if its area is non-zero.
+      # Only include the construction in the tallies hash if its area is non-zero.
       area = construction.additionalProperties.getFeatureAsDouble("btap_area").get
       unless area == 0
-        @surface_types_to_assembly_tallies[surface_type][assembly_name] = {}
-        @surface_types_to_assembly_tallies[surface_type][assembly_name]["area"] = area
+        @surface_types_to_construction_tallies[surface_type][construction_name] = {}
+        @surface_types_to_construction_tallies[surface_type][construction_name]["area"] = area
       end
     end
 
     # @param construction: [OpenStudio::Model::ConstructionBase]
-    # @param name:         [Hash] Assembly name.
+    # @param name:         [Hash] Construction name.
     # @param entry:        [Hash] BTAP construction attributes.
     def compile_construction_attributes(construction:, name:, entry:)
         construction_btap            = {}
@@ -338,20 +338,21 @@ module BTAP
     # Currently only windows have emissions data for frames.
     def compile_window_perimeter
       windows = ["ExteriorFixedWindow", "ExteriorOperableWindow"].filter do |window|
-        !@surface_types_to_assembly_tallies[window][self.class.surface_types_to_assembly_names[window]].nil?
+        !@surface_types_to_construction_tallies[window][self.class.surface_types_to_construction_names[window]].nil?
       end
 
       windows.each do |window|
-        @surface_types_to_assembly_tallies[window][self.class.surface_types_to_assembly_names[window]]["perimeter"] = 0
+        @surface_types_to_construction_tallies[window] \
+          [self.class.surface_types_to_construction_names[window]]["perimeter"] = 0
       end
 
       @spaces.each do |space|
         windows.each do |window|
-          assembly_name = self.class.surface_types_to_assembly_names[window]
+          construction_name = self.class.surface_types_to_construction_names[window]
           BTAP::Geometry::Surfaces::filter_subsurfaces_by_types(BTAP::Geometry::Surfaces::filter_by_boundary_condition(
             space.surfaces, "Outdoors").flat_map(&:subSurfaces), ["FixedWindow", "OperableWindow"]).each do |surface|
 
-            @surface_types_to_assembly_tallies[window][assembly_name]["perimeter"] += \
+            @surface_types_to_construction_tallies[window][construction_name]["perimeter"] += \
               BTAP::Geometry::Surfaces.getSurfacePerimeterFromVertices(vertices: surface.vertices)
 
           end

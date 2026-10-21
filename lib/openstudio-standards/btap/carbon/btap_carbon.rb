@@ -47,10 +47,10 @@ module BTAP
       @attributes.compile_window_perimeter
 
       @attributes.surface_types.each do |surface_type|
-        unless @attributes.surface_types_to_assembly_tallies[surface_type].empty?
-          @attributes.surface_types_to_assembly_tallies[surface_type].each_pair do |assembly_name, tallies|
+        unless @attributes.surface_types_to_construction_tallies[surface_type].empty?
+          @attributes.surface_types_to_construction_tallies[surface_type].each_pair do |construction_name, tallies|
             total_area         = tallies["area"]
-            construction       = @attributes.constructions[assembly_name]
+            construction       = @attributes.constructions[construction_name]
             rsi                = construction["rsi"]
             surface_is_glazing = surface_type =~ /Window/
 
