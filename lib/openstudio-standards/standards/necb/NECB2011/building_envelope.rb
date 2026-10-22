@@ -637,7 +637,7 @@ class NECB2011
 
       # @todo: an alternative key is required to switch between insulated vs
       #        uninsulated ground-facing constructions.
-      id = BTAP::Attributes.surface_types_to_assembly_names["GroundContactFloor"]
+      id = BTAP::Attributes.surface_types_to_construction_names["GroundContactFloor"]
 
       gFloor.additionalProperties.setFeature("btap_uo", gFloorU)
       gFloor.additionalProperties.setFeature("btap_ut", gFloorU)
@@ -655,7 +655,7 @@ class NECB2011
       lyr = TBD.insulatingLayer(gWall)
       TBD.assignUniqueMaterial(gWall, lyr[:index]) if lyr[:index]
 
-      id = BTAP::Attributes.surface_types_to_assembly_names["GroundContactWall"]
+      id = BTAP::Attributes.surface_types_to_construction_names["GroundContactWall"]
 
       gWall.additionalProperties.setFeature("btap_uo", gWallU)
       gWall.additionalProperties.setFeature("btap_ut", gWallU)
@@ -675,7 +675,7 @@ class NECB2011
       lyr = TBD.insulatingLayer(gRoof)
       TBD.assignUniqueMaterial(gRoof, lyr[:index]) if lyr[:index]
 
-      id = BTAP::Attributes.surface_types_to_assembly_names["GroundContactRoof"]
+      id = BTAP::Attributes.surface_types_to_construction_names["GroundContactRoof"]
 
       gRoof.additionalProperties.setFeature("btap_uo", gRoofU)
       gRoof.additionalProperties.setFeature("btap_ut", gRoofU)
@@ -693,7 +693,7 @@ class NECB2011
       specs[:uo  ] = doorU
       eDoor        = TBD.genConstruction(model, specs)
 
-      id = BTAP::Attributes.surface_types_to_assembly_names["ExteriorDoor"]
+      id = BTAP::Attributes.surface_types_to_construction_names["ExteriorDoor"]
 
       eDoor.additionalProperties.setFeature("btap_uo", doorU)
       eDoor.additionalProperties.setFeature("btap_ut", doorU)
@@ -706,7 +706,7 @@ class NECB2011
       specs[:uo  ] = doorU
       oDoor        = TBD.genConstruction(model, specs)
 
-      id = BTAP::Attributes.surface_types_to_assembly_names["ExteriorOverheadDoor"]
+      id = BTAP::Attributes.surface_types_to_construction_names["ExteriorOverheadDoor"]
 
       oDoor.additionalProperties.setFeature("btap_uo", doorU)
       oDoor.additionalProperties.setFeature("btap_ut", doorU)
@@ -720,7 +720,7 @@ class NECB2011
       specs[:shgc] = fenSHGC
       fWindow      = TBD.genConstruction(model, specs)
 
-      id = BTAP::Attributes.surface_types_to_assembly_names["ExteriorFixedWindow"]
+      id = BTAP::Attributes.surface_types_to_construction_names["ExteriorFixedWindow"]
 
       fWindow.additionalProperties.setFeature("btap_uo", fenU)
       fWindow.additionalProperties.setFeature("btap_ut", fenU)
@@ -734,7 +734,7 @@ class NECB2011
       specs[:shgc] = fenSHGC
       oWindow      = TBD.genConstruction(model, specs)
 
-      id = BTAP::Attributes.surface_types_to_assembly_names["ExteriorOperableWindow"]
+      id = BTAP::Attributes.surface_types_to_construction_names["ExteriorOperableWindow"]
 
       oWindow.additionalProperties.setFeature("btap_uo", fenU)
       oWindow.additionalProperties.setFeature("btap_ut", fenU)
@@ -748,7 +748,7 @@ class NECB2011
       specs[:shgc] = fenSHGC
       gDoor        = TBD.genConstruction(model, specs)
 
-      id = BTAP::Attributes.surface_types_to_assembly_names["ExteriorGlassDoor"]
+      id = BTAP::Attributes.surface_types_to_construction_names["ExteriorGlassDoor"]
 
       gDoor.additionalProperties.setFeature("btap_uo", fenU)
       gDoor.additionalProperties.setFeature("btap_ut", fenU)
@@ -762,7 +762,7 @@ class NECB2011
       specs[:shgc] = skySHGC
       sky          = TBD.genConstruction(model, specs)
 
-      id = BTAP::Attributes.surface_types_to_assembly_names["ExteriorSkylight"]
+      id = BTAP::Attributes.surface_types_to_construction_names["ExteriorSkylight"]
 
       sky.additionalProperties.setFeature("btap_uo", skyU)
       sky.additionalProperties.setFeature("btap_ut", skyU)
@@ -776,7 +776,7 @@ class NECB2011
       specs[:shgc] = skySHGC
       dome         = TBD.genConstruction(model, specs)
 
-      id = BTAP::Attributes.surface_types_to_assembly_names["ExteriorTubularDaylightDome"]
+      id = BTAP::Attributes.surface_types_to_construction_names["ExteriorTubularDaylightDome"]
 
       dome.additionalProperties.setFeature("btap_uo", skyU)
       dome.additionalProperties.setFeature("btap_ut", skyU)
@@ -790,7 +790,7 @@ class NECB2011
       specs[:shgc] = skySHGC
       diffuser     = TBD.genConstruction(model, specs)
 
-      id = BTAP::Attributes.surface_types_to_assembly_names["ExteriorTubularDaylightDiffuser"]
+      id = BTAP::Attributes.surface_types_to_construction_names["ExteriorTubularDaylightDiffuser"]
 
       diffuser.additionalProperties.setFeature("btap_uo", skyU)
       diffuser.additionalProperties.setFeature("btap_ut", skyU)
