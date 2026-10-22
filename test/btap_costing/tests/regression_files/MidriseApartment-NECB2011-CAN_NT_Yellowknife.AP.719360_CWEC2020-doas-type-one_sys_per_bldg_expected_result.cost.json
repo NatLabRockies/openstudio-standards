@@ -55,7 +55,7 @@
     "ground_contact_floor_cost_per_m2": 254.14,
     "surface_type_costs": [
       {
-        "assembly_name": "BTAP-ExteriorWall-WoodFramed-5",
+        "construction_name": "BTAP-ExteriorWall-WoodFramed-5",
         "surface_type": "ExteriorWall",
         "conductance": 5.464,
         "area": 1233.63,
@@ -64,7 +64,7 @@
         "notes": "OK"
       },
       {
-        "assembly_name": "BTAP-ExteriorRoof-IEAD-4",
+        "construction_name": "BTAP-ExteriorRoof-IEAD-4",
         "surface_type": "ExteriorRoof",
         "conductance": 7.042,
         "area": 744.47,
@@ -73,7 +73,7 @@
         "notes": "OK"
       },
       {
-        "assembly_name": "BTAP-ExteriorWindow-FixedWindow-1",
+        "construction_name": "BTAP-ExteriorWindow-FixedWindow-1",
         "surface_type": "ExteriorFixedWindow",
         "conductance": 0.625,
         "area": 308.41,
@@ -82,7 +82,7 @@
         "notes": "OK"
       },
       {
-        "assembly_name": "BTAP-Skylight-2",
+        "construction_name": "BTAP-Skylight-2",
         "surface_type": "ExteriorSkylight",
         "conductance": 0.625,
         "area": 39.18,
@@ -91,7 +91,7 @@
         "notes": "OK"
       },
       {
-        "assembly_name": "BTAP-GroundContactFloor-Unheated-1",
+        "construction_name": "BTAP-GroundContactFloor-Unheated-1",
         "surface_type": "GroundContactFloor",
         "conductance": 2.639,
         "area": 783.65,

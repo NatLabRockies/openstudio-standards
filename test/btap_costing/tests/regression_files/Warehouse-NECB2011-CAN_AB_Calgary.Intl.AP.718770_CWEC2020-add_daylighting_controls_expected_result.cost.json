@@ -55,7 +55,7 @@
     "ground_contact_floor_cost_per_m2": 125.46,
     "surface_type_costs": [
       {
-        "assembly_name": "BTAP-ExteriorWall-SteelFramed-2",
+        "construction_name": "BTAP-ExteriorWall-SteelFramed-2",
         "surface_type": "ExteriorWall",
         "conductance": 4.762,
         "area": 1665.49,
@@ -64,7 +64,7 @@
         "notes": "OK"
       },
       {
-        "assembly_name": "BTAP-ExteriorRoof-IEAD-4",
+        "construction_name": "BTAP-ExteriorRoof-IEAD-4",
         "surface_type": "ExteriorRoof",
         "conductance": 6.173,
         "area": 4368.34,
@@ -73,7 +73,7 @@
         "notes": "OK"
       },
       {
-        "assembly_name": "BTAP-ExteriorWindow-FixedWindow-1",
+        "construction_name": "BTAP-ExteriorWindow-FixedWindow-1",
         "surface_type": "ExteriorFixedWindow",
         "conductance": 0.455,
         "area": 831.5,
@@ -82,7 +82,7 @@
         "notes": "OK"
       },
       {
-        "assembly_name": "BTAP-Skylight-2",
+        "construction_name": "BTAP-Skylight-2",
         "surface_type": "ExteriorSkylight",
         "conductance": 0.455,
         "area": 229.91,
@@ -91,7 +91,7 @@
         "notes": "OK"
       },
       {
-        "assembly_name": "BTAP-GroundContactFloor-Unheated-1",
+        "construction_name": "BTAP-GroundContactFloor-Unheated-1",
         "surface_type": "GroundContactFloor",
         "conductance": 1.321,
         "area": 4598.25,
@@ -100,7 +100,7 @@
         "notes": "OK"
       },
       {
-        "assembly_name": "BTAP-GroundContactFloor-Isoboard",
+        "construction_name": "BTAP-GroundContactFloor-Isoboard",
         "surface_type": "GroundContactFloor",
         "conductance": 1.321,
         "area": 345.35,
