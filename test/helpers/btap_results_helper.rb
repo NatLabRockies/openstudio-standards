@@ -15,7 +15,7 @@ module BTAP
       @test_filename         = File.basename(test_path, '.rb')
       @model_name            = model_name
       @run_dir               = File.expand_path(run_dir)
-      @cache_folder          = File.expand_path("#{__dir__}/../../../test/btap_costing/tests/cache/#{@test_filename}")
+      @cache_folder          = File.expand_path("#{__dir__}/../btap_costing/tests/cache/#{@test_filename}")
       @model_cached_path     = @cache_folder + "/output.osm"
       @sql_cached_path       = @cache_folder + "/eplusout.sql"
     end
@@ -27,19 +27,19 @@ module BTAP
     end
 
     def cache_osm_and_sql_if_env(model_path:, sql_path:)
-      if (not ENV["BTAP_RESULTS_CACHE_FILES"].nil?)
+      unless ENV["BTAP_RESULTS_CACHE_FILES"].nil?
+        FileUtils.mkdir_p(@cache_folder)
         FileUtils.cp(model_path, @model_cached_path)
         FileUtils.cp(sql_path, @sql_cached_path)
         puts "Wrote cache files to #{@cache_folder}"
       end
     end
 
-    def get_analysis(output_folder:, template:)
-      return BTAPNoSimAnalysis.new(
+    def get_analysis(output_folder:)
+      return BTAP::NoSimAnalysis.new(
         model_path:    @model_cached_path,
         sql_file_path: @sql_cached_path,
         output_folder: output_folder,
-        template:      template,
         datapoint_id:  'test_run')
     end
 
