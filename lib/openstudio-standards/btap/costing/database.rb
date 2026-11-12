@@ -10,7 +10,7 @@ module BTAP
       @db = Hash.new # Stores all database information
 
       # Load the costing data.
-      # Note CSV::Table doesn't work with mutative `map!()`,
+      # NOTE: CSV::Table doesn't work with mutative `map!()`,
       # resorting to regular `map()`.
       @db["costs"] = CSV.read(Paths.costs_path, headers: true)
       ["materialOpCost", "laborOpCost", "equipmentOpCost"].each do |header|

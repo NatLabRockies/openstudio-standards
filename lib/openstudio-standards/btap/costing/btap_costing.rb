@@ -107,6 +107,29 @@ module BTAP
       return @costing_report, @cost_items
     end
 
+    # Get the material and labour cost of a material given a hash from the
+    # costing database.
+    # @param materialType [String]
+    # @param materialHash [Hash]
+    # @param multiplier   [Float]
+    # @return [Array([Float], [Float])] Material cost, labour cost.
+    def get_material_cost_by_id(material_type, material_hash, multiplier)
+      costing_data = @costing_database['costs'].detect do |data|
+        data['id'] == material_hash['id']
+      end
+      unless costing_data.nil?
+
+        # Get cost information from lookup and adjust for material and labour
+        # costs.
+        mat_mult      = material_hash['material_mult'] || 1.0
+        lab_mult      = material_hash['labour_mult']   || 1.0
+        material_cost = costing_data['materialOpCost'] * multiplier * mat_mult
+        labour_cost   = costing_data['laborOpCost']    * multiplier * lab_mult
+        return material_cost, labour_cost
+      end
+      raise("Material #{material_type} with id #{material_hash['id']} could not be found in the costing database.")
+    end
+
     def get_regional_cost_factors(province_state, city, material)
       @costing_database['localization_factors'].select { |code|
         code['province_state'] == province_state && code['city'] == city }.each do |code|

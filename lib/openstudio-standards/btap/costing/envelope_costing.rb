@@ -46,7 +46,7 @@ module BTAP
                 row['material_type'] == 'Solarfilms' }.min_by {|row|
                   (construction["shgc"].to_f - row['solar_heat_gain_coefficient']).abs}
 
-              standard_film_cost = getCost(material_row['description'], material_row, 1.0)
+              standard_film_cost = get_material_cost_by_id(material_row['description'], material_row, 1.0)
               regional_factors   = get_regional_cost_factors(
                 @costing_report['province_state'],
                 @costing_report['city'],
