@@ -208,15 +208,14 @@ class NECB2020 < NECB2017
                        'Starting NECB 2020 Performance Path compliance generation')
 
     # Get climate information
-    hdd18 = get_necb_hdd18(model: proposed_model)
-    climate_zone = get_climate_zone_name(hdd18)
+    climate_zone = get_climate_zone_name
 
     logger.log_article(
       article: '8.4.1.1',
       action: 'Initialized NECB 2020 Performance Path compliance',
       details: {
         climate_zone: climate_zone,
-        hdd18: hdd18.round(0),
+        hdd18: @hdd18,
         epw_file: File.basename(epw_file)
       }
     )
@@ -257,7 +256,7 @@ class NECB2020 < NECB2017
       proposed_model_path: proposed_model_path,
       reference_model_path: reference_model_path,
       climate_zone: climate_zone,
-      hdd18: hdd18,
+      hdd18: @hdd18,
       epw_file: epw_file
     }
 
@@ -307,7 +306,7 @@ class NECB2020 < NECB2017
 
       report_data = {
         climate_zone: climate_zone,
-        hdd18: hdd18,
+        hdd18: @hdd18,
         epw_file: epw_file,
         compliance_result: results[:compliance_result]
       }

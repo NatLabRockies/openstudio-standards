@@ -485,7 +485,7 @@ module BTAP
     def climate_data
       # Store Geography Data
       geography_data = {}
-      geography_data['location_necb_hdd'] = @standard.get_necb_hdd18(model: @model, necb_hdd: true)
+      geography_data['location_necb_hdd'] = @standard.hdd18
       geography_data['location_weather_file'] = File.basename(@model.getWeatherFile.path.get.to_s)
       weather_file_path = @model.weatherFile.get.path.get.to_s
       stat_file_path = weather_file_path.gsub('.epw', '.stat')

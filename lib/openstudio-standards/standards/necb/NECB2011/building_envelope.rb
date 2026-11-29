@@ -1,9 +1,8 @@
 class NECB2011
   # Reduces the WWR to the values specified by the NECB
   # NECB 3.2.1.4
-  def apply_standard_window_to_wall_ratio(model:, fdwr_set: -1.0, necb_hdd: true)
+  def apply_standard_window_to_wall_ratio(model:, fdwr_set: -1.0)
     # NECB FDWR limit
-    hdd = get_necb_hdd18(model: model, necb_hdd: necb_hdd)
 
     # Get the maximum NECB fdwr
     # fdwr_set settings:
@@ -16,9 +15,9 @@ class NECB2011
 
     return if fdwr_set.to_f > 1.0
     return apply_max_fdwr_nrcan(model: model, fdwr_lim: fdwr_set.to_f) if fdwr_set.to_f >= 0.0 && fdwr_set.to_f <= 1.0
-    return apply_max_fdwr_nrcan(model: model, fdwr_lim: max_fwdr(hdd).round(3)) if fdwr_set.to_f >= -1.1 && fdwr_set.to_f <= -0.9
+    return apply_max_fdwr_nrcan(model: model, fdwr_lim: max_fwdr) if fdwr_set.to_f >= -1.1 && fdwr_set.to_f <= -0.9
     return if fdwr_set.to_f >= -2.1 && fdwr_set.to_f <= -1.9
-    return apply_limit_fdwr(model: model, fdwr_lim: (max_fwdr(hdd) * 100.0).round(1)) if fdwr_set.to_f >= -3.1 && fdwr_set.to_f <= -2.9
+    return apply_limit_fdwr(model: model, fdwr_lim: max_fwdr * 100.0) if fdwr_set.to_f >= -3.1 && fdwr_set.to_f <= -2.9
     return apply_max_fdwr_nrcan(model: model, fdwr_lim: fdwr_set.to_f) if fdwr_set.to_f < -3.1
   end
 
@@ -284,12 +283,13 @@ class NECB2011
     return true
   end
 
+  # Returns NECB MAX FDWR formula from json database, based on Standards @hdd18.
+  #
   # @author phylroy.lopez@nrcan.gc.ca
-  # @param hdd [Float]
+  #
   # @return [Double] a constant float
-  def max_fwdr(hdd)
-    #  get formula from json database.
-    return eval(get_standards_formula('fdwr_formula'))
+  def max_fwdr
+    eval(get_standards_formula('fdwr_formula'))
   end
 
   ##
@@ -300,14 +300,13 @@ class NECB2011
   #
   # @param stype [#to_s] surface type, e.g. "roofceiling"
   # @param bc [#to_s] outside boundary condition, e.g. "outdoors"
-  # @param hdd [#to_f] heating-degree-days 18C
   #
   # @return [Float] required U-factor, defaults to 0.110 W/m2.K.
-  def max_u_necb(stype = "roofceiling", condition = "outdoors", hdd = 8000)
+  def max_u_necb(stype = "roofceiling", condition = "outdoors")
 
     # Return required U-factor if provided HDD < stored HDD.
     @standards_data["surface_thermal_transmittance"][condition][stype].transform_keys(&:to_i).each { |hdd18, u|
-      return u if hdd < hdd18 }
+      return u if @hdd18 < hdd18 }
     return 0.110
   end
 
@@ -410,7 +409,6 @@ class NECB2011
   #
   # @param [Array<OpenStudio::Model::Space>] spaces
   # @param [Boolean] bldg true if assigned to building (not individual spaces)
-  # @param [Boolean] hdd whether to rely on BTAP in setting HDD (vs stat file)
   # @param [Hash] a optional parameters, e.g. U-factors
   # @option a [String] :category ("public")
   # @option a [Symbol] :structure (:concrete)
@@ -430,9 +428,8 @@ class NECB2011
   # @option a [Numeric] :skySHGC skylight solar heat gain coefficient
   #
   # @return [Boolean] whether default constructions were successfully added.
-  def add_construction_sets(spaces = [], bldg = true, hdd = true, a = {})
+  def add_construction_sets(spaces = [], bldg = true, a = {})
     bldg = true unless bldg == false
-    hdd  = true unless hdd  == false
     out  = "outdoors"
     gnd  = "ground"
     return false unless a.is_a?(Hash)
@@ -462,9 +459,8 @@ class NECB2011
       end
     end
 
-    # Fetch OpenStudio model & site/climate HDD.
+    # Fetch OpenStudio model.
     model = spaces.first.model
-    hdd   = get_necb_hdd18(model: model, necb_hdd: hdd)
 
     # Filling in the blanks: STRUCTURE-based parameters.
     ctg = a[:category ] ? a[:category ] : "commercial"
@@ -474,15 +470,15 @@ class NECB2011
     fsh = a[:finish   ] ? a[:finish   ] : :light
 
     # Filling in the blanks: U-factors.
-    eWallU  = a[:eWallU ] ? a[:eWallU ] : max_u_necb("wall",        out, hdd)
-    eRoofU  = a[:eRoofU ] ? a[:eRoofU ] : max_u_necb("roofceiling", out, hdd)
-    eFloorU = a[:eFloorU] ? a[:eFloorU] : max_u_necb("floor",       out, hdd)
-    gWallU  = a[:gWallU ] ? a[:gWallU ] : max_u_necb("wall",        gnd, hdd)
-    gFloorU = a[:gFloorU] ? a[:gFloorU] : max_u_necb("floor",       gnd, hdd)
-    gRoofU  = a[:gRoofU ] ? a[:gRoofU ] : max_u_necb("roofceiling", gnd, hdd)
-    doorU   = a[:doorU  ] ? a[:doorU  ] : max_u_necb("door",        out, hdd)
-    fenU    = a[:fenU   ] ? a[:fenU   ] : max_u_necb("window",      out, hdd)
-    skyU    = a[:skyU   ] ? a[:skyU   ] : max_u_necb("skylight",    out, hdd)
+    eWallU  = a[:eWallU ] ? a[:eWallU ] : max_u_necb("wall",        out)
+    eRoofU  = a[:eRoofU ] ? a[:eRoofU ] : max_u_necb("roofceiling", out)
+    eFloorU = a[:eFloorU] ? a[:eFloorU] : max_u_necb("floor",       out)
+    gWallU  = a[:gWallU ] ? a[:gWallU ] : max_u_necb("wall",        gnd)
+    gFloorU = a[:gFloorU] ? a[:gFloorU] : max_u_necb("floor",       gnd)
+    gRoofU  = a[:gRoofU ] ? a[:gRoofU ] : max_u_necb("roofceiling", gnd)
+    doorU   = a[:doorU  ] ? a[:doorU  ] : max_u_necb("door",        out)
+    fenU    = a[:fenU   ] ? a[:fenU   ] : max_u_necb("window",      out)
+    skyU    = a[:skyU   ] ? a[:skyU   ] : max_u_necb("skylight",    out)
 
     # Filling in the blanks: solar heat gain coefficients.
     fenSHGC  = a[:fenSHGC] ? a[:fenSHGC] : 0.60
@@ -623,14 +619,14 @@ class NECB2011
       specs          = {}
       specs[:type  ] = :slab
       specs[:uo    ] = nil
-      specs[:uo    ] = gFloorU   if hdd > 6999
-      specs[:frame ] = :none unless hdd > 6999
+      specs[:uo    ] = gFloorU   if @hdd18 > 6999
+      specs[:frame ] = :none unless @hdd18 > 6999
       specs[:finish] = :none     if ctg == "robust"
       specs[:finish] = :none     if ctg == "industry"
       gFloor         = TBD.genConstruction(model, specs)
 
       # Ensure insulating layer uniqueness for each insulated construction.
-      if hdd > 6999
+      if @hdd18 > 6999
         lyr = TBD.insulatingLayer(gFloor)
         TBD.assignUniqueMaterial(gFloor, lyr[:index]) if lyr[:index]
       end
@@ -1115,8 +1111,7 @@ class NECB2011
                                              # Tubular daylight diffusers
                                              tubular_daylight_diffuser_cond: nil,
                                              tubular_daylight_diffuser_solar_trans: nil,
-                                             tubular_daylight_diffuser_vis_trans: nil,
-                                             necb_hdd: true)
+                                             tubular_daylight_diffuser_vis_trans: nil)
 
     model.getDefaultConstructionSets.sort.each do |default_surface_construction_set|
       BTAP.runner_register('Info', 'apply_standard_construction_properties', runner)
@@ -1125,12 +1120,12 @@ class NECB2011
         BTAP.runner_register('Error', 'Weather file is not defined. Please ensure the weather file is defined and exists.', runner)
         return false
       end
-      hdd = get_necb_hdd18(model: model, necb_hdd: necb_hdd)
+
       correct_cond = lambda do |conductivity, surface_type, boundary_condition|
         return conductivity.nil? ||
                conductivity.to_f <= 0.0 ||
                conductivity == 'NECB_Default' ?
-               max_u_necb(surface_type, boundary_condition, hdd) : conductivity.to_f
+               max_u_necb(surface_type, boundary_condition) : conductivity.to_f
       end
 
       # Converts trans and vis to nil if requesting default.. or casts the string to a float.
@@ -1140,7 +1135,7 @@ class NECB2011
 
       BTAP::Resources::Envelope::ConstructionSets.customize_default_surface_construction_set!(
         model: model,
-        name: "#{default_surface_construction_set.name.get} at hdd = #{hdd}",
+        name: "#{default_surface_construction_set.name.get} at hdd = #{@hdd18.round}",
         default_surface_construction_set: default_surface_construction_set,
 
         # Exterior surfaces
@@ -1196,21 +1191,20 @@ class NECB2011
   # Set all external surface conductances to NECB values.
   # @author phylroy.lopez@nrcan.gc.ca
   # @param surface [String]
-  # @param hdd [Float]
   # @param is_radiant [Boolian]
   # @param scaling_factor [Float]
   # @return [String] surface as RSI
-  def set_necb_external_surface_conductance(surface, hdd, is_radiant = false, scaling_factor = 1.0)
+  def set_necb_external_surface_conductance(surface, is_radiant = false, scaling_factor = 1.0)
     conductance_value = 0
     if surface.outsideBoundaryCondition.casecmp('outdoors').zero?
 
       case surface.surfaceType.downcase
       when 'wall'
-        conductance_value = @standards_data['conductances']['Wall'].find { |i| i['hdd'] > hdd }['thermal_transmittance'] * scaling_factor
+        conductance_value = @standards_data['conductances']['Wall'].find { |i| i['hdd'] > @hdd18 }['thermal_transmittance'] * scaling_factor
       when 'floor'
-        conductance_value = @standards_data['conductances']['Floor'].find { |i| i['hdd'] > hdd }['thermal_transmittance'] * scaling_factor
+        conductance_value = @standards_data['conductances']['Floor'].find { |i| i['hdd'] > @hdd18 }['thermal_transmittance'] * scaling_factor
       when 'roofceiling'
-        conductance_value = @standards_data['conductances']['Roof'].find { |i| i['hdd'] > hdd }['thermal_transmittance'] * scaling_factor
+        conductance_value = @standards_data['conductances']['Roof'].find { |i| i['hdd'] > @hdd18 }['thermal_transmittance'] * scaling_factor
       end
       if is_radiant
         conductance_value *= 0.80
@@ -1222,11 +1216,11 @@ class NECB2011
 
     case surface.surfaceType.downcase
     when 'wall'
-      conductance_value = @standards_data['conductances']['GroundWall'].find { |i| i['hdd'] > hdd }['thermal_transmittance'] * scaling_factor
+      conductance_value = @standards_data['conductances']['GroundWall'].find { |i| i['hdd'] > @hdd18 }['thermal_transmittance'] * scaling_factor
     when 'floor'
-      conductance_value = @standards_data['conductances']['GroundFloor'].find { |i| i['hdd'] > hdd }['thermal_transmittance'] * scaling_factor
+      conductance_value = @standards_data['conductances']['GroundFloor'].find { |i| i['hdd'] > @hdd18 }['thermal_transmittance'] * scaling_factor
     when 'roofceiling'
-      conductance_value = @standards_data['conductances']['GroundRoof'].find { |i| i['hdd'] > hdd }['thermal_transmittance'] * scaling_factor
+      conductance_value = @standards_data['conductances']['GroundRoof'].find { |i| i['hdd'] > @hdd18 }['thermal_transmittance'] * scaling_factor
     end
     if is_radiant
       conductance_value *= 0.80
@@ -1237,16 +1231,15 @@ class NECB2011
   # Set all external subsurfaces (doors, windows, skylights) to NECB values.
   # @author phylroy.lopez@nrcan.gc.ca
   # @param subsurface [String]
-  # @param hdd [Float]
-  def set_necb_external_subsurface_conductance(subsurface, hdd)
+  def set_necb_external_subsurface_conductance(subsurface)
     conductance_value = 0
     return unless subsurface.outsideBoundaryCondition.downcase.match('outdoors')
 
     case subsurface.subSurfaceType.downcase
     when /window/
-      conductance_value = @standards_data['conductances']['Window'].find { |i| i['hdd'] > hdd }['thermal_transmittance'] * scaling_factor
+      conductance_value = @standards_data['conductances']['Window'].find { |i| i['hdd'] > @hdd18 }['thermal_transmittance'] * scaling_factor
     when /door/
-      conductance_value = @standards_data['conductances']['Door'].find { |i| i['hdd'] > hdd }['thermal_transmittance'] * scaling_factor
+      conductance_value = @standards_data['conductances']['Door'].find { |i| i['hdd'] > @hdd18 }['thermal_transmittance'] * scaling_factor
     end
     subsurface.setRSI(1 / conductance_value)
   end

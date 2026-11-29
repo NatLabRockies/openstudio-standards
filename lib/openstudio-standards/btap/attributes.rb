@@ -201,7 +201,7 @@ module BTAP
             # manually seperated into its own assembly below. Also check for the
             # presence of the perimeter additional property which denotes that
             # there are slab on grade ground contact floors.
-            if @standard.get_necb_hdd18(model: @model) < 7000 and
+            if @standard.hdd18 < 7000 and
                @model.getBuilding.additionalProperties.hasFeature("btap_slab_perimeter_m2")
 
               isoboard_name = "BTAP-GroundContactFloor-Isoboard"
@@ -357,4 +357,3 @@ module BTAP
     end
   end
 end
-

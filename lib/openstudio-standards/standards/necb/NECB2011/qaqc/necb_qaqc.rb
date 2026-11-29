@@ -253,8 +253,8 @@ class NECB2011
 
     # Store Geography Data
     qaqc[:geography] = {}
-    qaqc[:geography][:hdd_necb] = get_necb_hdd18(model: model, necb_hdd: true)
-    qaqc[:geography][:hdd] = get_necb_hdd18(model: model, necb_hdd: false)
+    qaqc[:geography][:hdd_necb] = @hdd18
+    qaqc[:geography][:hdd] = necb_hdd18(model: model, necb_hdd: false)
     weather_file_path = model.weatherFile.get.path.get.to_s
     stat_file_path = weather_file_path.gsub('.epw', '.stat')
     stat_file = OpenstudioStandards::Weather::StatFile.new(stat_file_path)

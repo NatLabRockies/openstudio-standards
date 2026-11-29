@@ -97,7 +97,7 @@ module BTAP
   #  BTAP::runner_register("Debug",            "Your Information Message Here", runner)
   #  BTAP::runner_register("FinalCondition",   "Your Information Message Here", runner)
   #  @params type [String]
-  #  @params runner [OpenStudio::Ruleset::OSRunner] # or a nil.
+  #  @params runner [OpenStudio::Ruleset::OSRunner] # or a nil. @todo ... deprecated class
   def self.runner_register(type, text, runner = nil)
 
     # Dump to console.

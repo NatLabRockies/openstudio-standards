@@ -1,9 +1,8 @@
 class BTAPPRE1980
   # Reduces the WWR to the values specified by the NECB
   # NECB 3.2.1.4
-  def apply_standard_window_to_wall_ratio(model:, fdwr_set: -1.0, necb_hdd: true)
+  def apply_standard_window_to_wall_ratio(model:, fdwr_set: -1.0)
     # NECB FDWR limit
-    hdd = get_necb_hdd18(model: model, necb_hdd: necb_hdd)
 
     # Get the maximum NECB fdwr
     # fdwr_set settings:
@@ -18,7 +17,7 @@ class BTAPPRE1980
     return apply_max_fdwr_nrcan(model: model, fdwr_lim: fdwr_set.to_f) if fdwr_set.to_f >= 0.0 && fdwr_set <= 1.0
     return if fdwr_set.to_f >= -1.1 && fdwr_set <= -0.9
     return if fdwr_set.to_f >= -2.1 && fdwr_set <= -1.9
-    return apply_limit_fdwr(model: model, fdwr_lim: (max_fwdr(hdd) * 100.0).to_f.round(1)) if fdwr_set.to_f >= -3.1 && fdwr_set <= -2.9
+    return apply_limit_fdwr(model: model, fdwr_lim: (max_fwdr * 100.0).to_f.round(1)) if fdwr_set.to_f >= -3.1 && fdwr_set <= -2.9
     return apply_max_fdwr_nrcan(model: model, fdwr_lim: fdwr_set.to_f) if fdwr_set < -3.1
   end
 
@@ -175,13 +174,12 @@ class BTAPPRE1980
     skylight_cond: nil,
     glass_door_solar_trans: nil,
     fixed_wind_solar_trans: nil,
-    skylight_solar_trans: nil,
-    necb_hdd: true
+    skylight_solar_trans: nil
   )
     # this call should be removed for a more general application.
     model.getDefaultConstructionSets.sort.each do |set|
       # Set the SHGC of the default glazing material before making new constructions based on it and changing U-values.
-      assign_SHGC_to_windows(model: model, default_construction_set: set, necb_hdd: necb_hdd)
+      assign_SHGC_to_windows(model: model, default_construction_set: set)
     end
     super(model: model,
           runner: runner,
@@ -198,13 +196,10 @@ class BTAPPRE1980
           skylight_cond: skylight_cond,
           glass_door_solar_trans: glass_door_solar_trans,
           fixed_wind_solar_trans: fixed_wind_solar_trans,
-          skylight_solar_trans: skylight_solar_trans,
-          necb_hdd: necb_hdd)
+          skylight_solar_trans: skylight_solar_trans)
   end
 
-  def assign_SHGC_to_windows(model:, default_construction_set:, necb_hdd: true)
-    # Get HDD to determine which SHGC to use
-    hdd = get_necb_hdd18(model: model, necb_hdd: necb_hdd)
+  def assign_SHGC_to_windows(model:, default_construction_set:)
     # Determine the solar heat gain coefficient from the standards data
     shgc_table = @standards_data['SHGC']
     shgc = eval(shgc_table[0]['formula'])

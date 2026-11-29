@@ -8,13 +8,13 @@ class NECB2011
   #
   # @return [Boolean] returns true if successful
   def model_create_thermal_zones(model)
-    tag = 'openstudio.model.Model'
-    OpenStudio.logFree(OpenStudio::Info, tag, 'Started creating thermal zones')
+    chnl = 'openstudio.model.Model'
+    OpenStudio.logFree(OpenStudio::Info, chnl, 'Started creating thermal zones')
 
     # All archived prototype models hold thermal zones, which are eventually
     # pruned away (a few lines below). Standard's @space_multiplier_map Hash
     # tracks any thermal zones multipliers before removal. It is populated when
-    # necb_2011.rb's 'apply_loads' calls Standards.Model.rb's
+    # necb_2011.rb's 'model_apply_standard' calls Standards.Model.rb's
     # 'validate_initial_model'.
     @space_multiplier_map = {}     if @space_multiplier_map.nil?
     @space_multiplier_map = {} unless @space_multiplier_map.is_a?(Hash)
@@ -47,7 +47,7 @@ class NECB2011
 
       if thermostat.empty?
         emsg = "Thermostat #{thID} not found for #{id}"
-        OpenStudio.logFree(OpenStudio::Error, tag, emsg)
+        OpenStudio.logFree(OpenStudio::Error, chnl, emsg)
       else
         tstat = thermostat.get.clone(model)
         tstat = tstat.to_ThermostatSetpointDualSetpoint.get
@@ -60,7 +60,9 @@ class NECB2011
       end
     end
 
-    OpenStudio.logFree(OpenStudio::Info, tag, 'Finished creating thermal zones')
+    OpenStudio.logFree(OpenStudio::Info, chnl, 'Finished creating thermal zones')
+
+    true
   end
 
   ##

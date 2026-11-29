@@ -11,6 +11,7 @@ class NECB2011 < Standard
   attr_reader :osut
   attr_reader :activity
   attr_reader :structure
+  attr_accessor :hdd18
   attr_accessor :standards_data
   attr_accessor :space_type_map
   attr_accessor :space_multiplier_map
@@ -163,6 +164,7 @@ class NECB2011 < Standard
     @standards_data = load_standards_database_new
     corrupt_standards_database
     @tbd = nil
+    @hdd18 = nil
     @activity = nil
     @structure = nil
     @osut = {gra0: 0, graX: 0, status: 0, logs: []} # "gra": "gross roof area"
@@ -190,56 +192,120 @@ class NECB2011 < Standard
 
     a = Math.sin(dlat_rad / 2)**2 + Math.cos(lat1_rad) * Math.cos(lat2_rad) * Math.sin(dlon_rad / 2)**2
     c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+
     rm * c # Delta in meters
   end
 
-  def get_necb_hdd18(model:, necb_hdd: true)
-    max_distance_tolerance = 500000
-    min_distance = 100000000000000.0
-    necb_closest = nil
-    weather_file_path = model.weatherFile.get.path.get.to_s
+  ##
+  # Fetches NECB HDD18 value.
+  #
+  # @param model [OpenStudio::Model::Model] a model
+  # @param necb_hdd [Boolean] whether to rely on BTAP to HDD (vs stat file)
+  #
+  # @return [Float] requested HDD 18 value, e.g. 5000.0 (nil if fail)
+  def necb_hdd18(model: nil, necb_hdd: true)
+    mth      = "NECB::#{__callee__}"
+    chnl     = "openstudio.standards.Model"
+    necb_hdd = true unless [true, false].include?(necb_hdd)
+    return @hdd18 if @hdd18 && necb_hdd
 
-    # Check if weather file exists at the specified path
-    unless File.exist?(weather_file_path)
-      # Try to find the file in the data/weather folder
-      weather_file_name = File.basename(weather_file_path)
-      data_weather_path = File.absolute_path(File.join(__FILE__, '..', '..', '..', '..', '..', '..', 'data', 'weather', weather_file_name))
+    wFILE = model.weatherFile
 
-      if File.exist?(data_weather_path)
-        weather_file_path = data_weather_path
-        # Update the model's weather file path to point to the found file
-        OpenstudioStandards::Weather.model_set_building_location(model, weather_file_path: weather_file_path)
+    if wFILE.empty?
+      OpenStudio.logFree(OpenStudio::Error, chnl, "Invalid weather (#{mth})")
+      @hdd18 = nil
+      return @hdd18
+    end
+
+    wFILE = wFILE.get
+    wPATH = wFILE.path
+
+    if wPATH.empty?
+      OpenStudio.logFree(OpenStudio::Error, chnl, "Weather path (#{mth})")
+      @hdd18 = nil
+      return @hdd18
+    end
+
+    wPATH = wPATH.get.to_s
+
+    # Check if weather file exists at the specified path.
+    unless File.exist?(wPATH)
+      wID   = File.basename(wPATH)
+      path  = "../../../../../../data/weather"
+      dPATH = File.absolute_path(File.join(__FILE__, path, wID))
+
+      if File.exist?(dPATH)
+        wPATH = dPATH
+        w.model_set_building_location(model, weather_file_path: wPATH)
       else
-        raise "Weather file not found at #{weather_file_path} or #{data_weather_path}"
+        emsg = "Weather file not found at #{wPATH} or #{dPATH} (#{mth})"
+        OpenStudio.logFree(OpenStudio::Error, chnl, emsg)
+        @hdd18 = nil
+        return @hdd18
       end
     end
 
-    epw_file = model.weatherFile.get.file.get
-    stat_file_path = weather_file_path.gsub('.epw', '.stat')
-    stat_file = OpenstudioStandards::Weather::StatFile.new(stat_file_path)
-    # If necb_hdd is false use the information in the .stat file associated with the.epw file.
-    unless necb_hdd
-      return stat_file.hdd18
-    end
-    # this extracts the table from the json database.
-    necb_2015_table_c1 = @standards_data['tables']['necb_2015_table_c1']['table']
-    necb_2015_table_c1.each do |necb|
-      next if necb['lat_long'].nil? # Need this until Tyson cleans up table.
+    sPATH = wPATH.gsub('.epw', '.stat')
+    sFILE = OpenstudioStandards::Weather::StatFile.new(sPATH)
 
-      dist = distance([epw_file.latitude, epw_file.longitude], necb['lat_long'])
-      if min_distance > dist
-        min_distance = dist
-        necb_closest = necb
+    # Return HDD from .stat file (linked to .epw file) if necb_hdd is false.
+    return sFILE.hdd18 unless necb_hdd
+
+    max  = 500000.0
+    min  = 100000000000000.0
+    km   = min
+    near = nil
+    w    = OpenstudioStandards::Weather
+
+    eFILE = wFILE.file
+
+    if eFILE.empty?
+      OpenStudio.logFree(OpenStudio::Error, chnl, "EPW file (#{mth})")
+      @hdd18 = nil
+      return @hdd18
+    end
+
+    # Extract table from json database.
+    eFILE = eFILE.get
+    table = @standards_data['tables']['necb_2015_table_c1']['table']
+
+    table.each do |tbl|
+      next unless tbl.is_a?(Hash)
+      next unless tbl.key?('degree_days_below_18_c')
+      next unless tbl.key?('city')
+      next unless tbl.key?('province')
+      next unless tbl.key?('lat_long')
+
+      # ... until Tyson cleans up table - @todo?
+      next if tbl['lat_long'].nil?
+
+      d = distance([eFILE.latitude, eFILE.longitude], tbl['lat_long'])
+
+      if min > d
+        min  = d
+        near = tbl
+        km   = min / 1000.0
       end
     end
-    if ((min_distance / 1000.0) > max_distance_tolerance) && !stat_file.hdd18.nil?
-      puts "Could not find close NECB HDD from Table C1 < #{max_distance_tolerance}km. Closest city is #{min_distance / 1000.0}km away. Using epw hdd18 instead."
-      return stat_file.hdd18
+
+    if km > max && sFILE.hdd18
+      @hdd18  = sFILE.hdd18
+      emsg  = "Could not find close NECB HDD from Table C1 < #{max.round}km. "
+      emsg += "Closest city is #{km.round}km away. Using epw hdd18 instead."
+      chnl  = "openstudio.standards.Model"
+      OpenStudio.logFree(OpenStudio::Info, chnl, emsg)
     else
-      dist_clause = "%.2f % #{(min_distance / 1000.0)}"
-      puts "INFO:NECB HDD18 of #{necb_closest['degree_days_below_18_c'].to_f}  at nearest city #{necb_closest['city']},#{necb_closest['province']}, at a distance of " + dist_clause + 'km from epw location. Ref: nbc_2015_table_c1'
-      return necb_closest['degree_days_below_18_c'].to_f
+      @hdd18  = near['degree_days_below_18_c']
+      city  = near['city']
+      pt    = near['province']
+      emsg  = "INFO:NECB HDD18 of #{@hdd18.round} at nearest city #{city} "
+      emsg += "(#{pt}), at a distance of #{km.round} km from epw location. "
+      emsg += "Ref: nbc_2015_table_c1"
+      chnl  = "openstudio.standards.Model"
+      OpenStudio.logFree(OpenStudio::Info, chnl, emsg)
     end
+
+    @hdd18
   end
 
   # This method is a wrapper to create the 16 archetypes easily. # 55 args
@@ -418,7 +484,7 @@ class NECB2011 < Standard
 
   # Created this method so that additional methods can be addded for bulding the prototype model in later
   # code versions without modifying the build_protoype_model method or copying it wholesale for a few changes.
-  def model_apply_standard(model:,
+  def model_apply_standard(model: nil,
                            construction_opt: 'structure',
                            tbd_option: 'none',
                            tbd_interpolate: true,
@@ -495,24 +561,17 @@ class NECB2011 < Standard
                            airloop_fancoils_heating: nil,
                            oerd_utility_pricing: nil)
 
+    mth = "NECB::#{__callee__}"
+
     # ... why maintain this variable? @todo
     oerd_utility_pricing = false
-
-    apply_weather_data(model: model,
-                       epw_file: epw_file,
-                       custom_weather_folder: custom_weather_folder,
-                       btap_weather: btap_weather)
-
-    primary_heating_fuel = validate_primary_heating_fuel(primary_heating_fuel: primary_heating_fuel, model: model)
-    self.fuel_type_set = SystemFuels.new()
-    self.fuel_type_set.set_defaults(standards_data: @standards_data, primary_heating_fuel: primary_heating_fuel)
-
-    clean_and_scale_model(model: model,
-                          rotation_degrees: rotation_degrees,
-                          scale_x: scale_x,
-                          scale_y: scale_y,
-                          scale_z: scale_z,
-                          footprint_aspect_ratio: footprint_aspect_ratio)
+    # oerd_utility_pricing = convert_arg_to_bool(
+    #   variable: oerd_utility_pricing,
+    #   default: false)
+    #
+    # if oerd_utility_pricing
+    #   output_meters = check_output_meters(output_meters: output_meters)
+    # end
 
     ext_floor_cond           = convert_arg_to_f(variable: ext_floor_cond, default: nil)
     ext_roof_cond            = convert_arg_to_f(variable: ext_roof_cond, default: nil)
@@ -536,21 +595,58 @@ class NECB2011 < Standard
     boiler_cap_ratio         = convert_arg_to_string(variable: boiler_cap_ratio, default: nil)
     swh_fuel                 = convert_arg_to_string(variable: swh_fuel, default: nil)
     airloop_fancoils_heating = convert_arg_to_bool(variable: airloop_fancoils_heating, default: false)
-    # oerd_utility_pricing   = convert_arg_to_bool(variable: oerd_utility_pricing, default: false)
-    #
-    # if oerd_utility_pricing
-    #   output_meters = check_output_meters(output_meters: output_meters)
-    # end
+
+    # Validate model, weather parameters. Populates e.g. space_multiplier_map.
+    if model.is_a?(OpenStudio::Model::Model)
+      if validate_initial_model(model)
+        if validate_and_upate_space_types(model)
+          if apply_weather_data(model: model,
+                                epw_file: epw_file,
+                                custom_weather_folder: custom_weather_folder,
+                                btap_weather: btap_weather,
+                                necb_hdd: necb_hdd)
+            raise("Invalid HDD 18 (#{mth})") if @hdd18.nil?
+          else
+            raise("Invalid weather (#{mth})")
+          end
+        else
+          raise("Invalid spacetypes (#{mth})")
+        end
+      else
+        raise("Invalid model (#{mth})")
+      end
+    else
+      raise("Invalid model instance (#{mth})")
+    end
+
+    primary_heating_fuel = validate_primary_heating_fuel(
+      primary_heating_fuel: primary_heating_fuel, model: model)
+
+    self.fuel_type_set = SystemFuels.new()
+    self.fuel_type_set.set_defaults(standards_data: @standards_data, primary_heating_fuel: primary_heating_fuel)
+
+    clean_and_scale_model(model: model,
+                          rotation_degrees: rotation_degrees,
+                          scale_x: scale_x,
+                          scale_y: scale_y,
+                          scale_z: scale_z,
+                          footprint_aspect_ratio: footprint_aspect_ratio)
 
     massive = construction_opt == 'structure'
 
     # Check if custom systems are assigned to dwelling units, washrooms, corridors, and storage rooms.  If they are, set
     # them to be the same as the primary system type.  If no primary system type is defined then set them to be nil.
-    hvac_system_dwelling_units, hvac_system_corridor, hvac_system_storage, hvac_system_washrooms = reset_hvac_system_if_required(hvac_system_primary: hvac_system_primary,
-                                                                                                                                 hvac_system_dwelling_units: hvac_system_dwelling_units,
-                                                                                                                                 hvac_system_corridor: hvac_system_corridor,
-                                                                                                                                 hvac_system_storage: hvac_system_storage,
-                                                                                                                                 hvac_system_washrooms: hvac_system_washrooms)
+    hvac = reset_hvac_system_if_required(
+             hvac_system_primary: hvac_system_primary,
+             hvac_system_dwelling_units: hvac_system_dwelling_units,
+             hvac_system_corridor: hvac_system_corridor,
+             hvac_system_storage: hvac_system_storage,
+             hvac_system_washrooms: hvac_system_washrooms)
+
+    hvac_system_dwelling_units = hvac[0]
+    hvac_system_corridor       = hvac[1]
+    hvac_system_storage        = hvac[2]
+    hvac_system_washrooms      = hvac[3]
 
     boiler_cap_ratios = set_boiler_cap_ratios(boiler_cap_ratio: boiler_cap_ratio, boiler_fuel: boiler_fuel) unless boiler_cap_ratio.nil? && boiler_fuel.nil?
     self.fuel_type_set.set_boiler_fuel(standards_data: @standards_data, boiler_fuel: boiler_fuel, boiler_cap_ratios: boiler_cap_ratios) unless boiler_fuel.nil?
@@ -586,17 +682,14 @@ class NECB2011 < Standard
                    glass_door_solar_trans: glass_door_solar_trans,
                    fixed_wind_solar_trans: fixed_wind_solar_trans,
                    skylight_solar_trans: skylight_solar_trans,
-                   infiltration_scale: infiltration_scale,
-                   necb_hdd: necb_hdd)
+                   infiltration_scale: infiltration_scale)
     # model_create_thermal_zones(model)
     apply_fdwr_srr_daylighting(model: model,
                                fdwr_set: fdwr_set,
                                srr_set: srr_set,
-                               srr_opt: srr_opt,
-                               necb_hdd: necb_hdd)
+                               srr_opt: srr_opt)
     set_construction_air_film_resistances(model: model)
     apply_thermal_bridging(model: model,
-                           necb_hdd: necb_hdd,
                            structure: @structure,
                            option: tbd_option,
                            interpolate: tbd_interpolate,
@@ -638,6 +731,7 @@ class NECB2011 < Standard
                                    shw_scale: shw_scale,
                                    airloop_economizer_type: airloop_economizer_type,
                                    baseline_system_zones_map_option: baseline_system_zones_map_option)
+
     self.set_output_variables(model: model, output_variables: output_variables)
     self.set_output_meters(model: model, output_meters: output_meters)
 
@@ -842,7 +936,6 @@ class NECB2011 < Standard
   def apply_loads(model:,
                   lights_type: 'NECB_Default',
                   lights_scale: 1.0,
-                  validate: true,
                   occupancy_loads_scale: nil,
                   electrical_loads_scale: nil,
                   murb_oa: "",
@@ -853,12 +946,6 @@ class NECB2011 < Standard
     ecm = ECMS.new
     lights_scale = convert_arg_to_f(variable: lights_scale, default: 1.0)
 
-    # Validate model; populate Standard attributes e.g. space_multiplier_map.
-    if validate
-      raise('validation of model failed.') unless validate_initial_model(model)
-      raise('validation of spacetypes failed.') unless validate_and_upate_space_types(model)
-    end
-
     # this sets/stores the template version loads that the model uses.
     model.getBuilding.setStandardsTemplate(self.class.name)
     set_occ_sensor_spacetypes(model, @space_type_map)
@@ -868,25 +955,52 @@ class NECB2011 < Standard
     ecm.scale_oa_loads(model: model, scale: oa_scale)
   end
 
-  def apply_weather_data(model:, epw_file:, custom_weather_folder: nil, btap_weather: true)
-    # Create full path to weather file
-    weather_files = File.absolute_path(File.join(__FILE__, '..', '..', '..', '..', '..' , '..', "data/weather"))
-    weather_file = File.join(weather_files, epw_file)
-    # Check if the weather file exists.  If it does continue as normal, otherwise try to dowload it from the
-    # canmet-energy/btap_weather repository
-    unless File.exist?(weather_file)
-      # Check if btap_batch transferred the weather file
-      weather_transfer = check_datapoint_weather_folder(epw_file: epw_file, weather_folder: weather_files, custom_weather_folder: custom_weather_folder)
-      # If btap_batch didn't transfer the weather file, download it.
-      get_weather_file_from_repo(epw_file: epw_file, btap_weather: btap_weather) unless weather_transfer
+  ##
+  # Applies weather data, and sets HDD value.
+  #
+  # @param model [OpenStudio::Model::Model] a model
+  # @param epw_file [String] selected EPW weather file
+  # @param custom_weather_folder [String] custom weather folder
+  # @param btap_weather [Boolean] BTAP weather
+  # @param necb_hdd [Boolean] whether to fetch NECB HDD values
+  #
+  # @return [Boolean] true if successful
+  def apply_weather_data(model: nil,
+                         epw_file: "",
+                         custom_weather_folder: nil,
+                         btap_weather: true,
+                         necb_hdd: true)
+
+    # Create full path to weather file.
+    w      = OpenstudioStandards::Weather
+    cFLDR  = custom_weather_folder
+    btapW  = btap_weather
+    eFILE  = epw_file
+    pth    = "../../../../../../data/weather"
+    wFILES = File.absolute_path(File.join(__FILE__, pth))
+    wFILE  = File.join(wFILES, eFILE)
+
+    # Weather file exists? Download from canmet-energy/btap_weather if missing.
+    unless File.exist?(wFILE)
+      trf = check_datapoint_weather_folder(epw_file: eFILE,
+                                           weather_folder: wFILES,
+                                           custom_weather_folder: cFLDR)
+
+      # Download if 'btap_batch' didn't transfer the weather file.
+      unless trf
+        get_weather_file_from_repo(epw_file: eFILE, btap_weather: btapW)
+      end
     end
 
-    # Fix EMS references. Temporary workaround for OS issue #2598
+    # Fix EMS references. Temporary workaround for OS issue #2598.
     model_temp_fix_ems_references(model)
-    model.getThermostatSetpointDualSetpoints(&:remove)
-    model.getYearDescription.setDayofWeekforStartDay('Sunday')
-    weather_file_path = OpenstudioStandards::Weather.get_standards_weather_file_path(epw_file)
-    OpenstudioStandards::Weather.model_set_building_location(model, weather_file_path: weather_file_path)
+    model.getYearDescription.setDayofWeekforStartDay("Sunday")
+
+    wPATH = w.get_standards_weather_file_path(eFILE)
+    w.model_set_building_location(model, weather_file_path: wPATH)
+    @hdd18 = necb_hdd18(model: model, necb_hdd: necb_hdd)
+
+    true
   end
 
   ##
@@ -909,7 +1023,6 @@ class NECB2011 < Standard
   # @param fixed_wind_solar_trans [Float] exterior fixed window SHGC
   # @param skylight_solar_trans [Float] exterior skylight SHGC
   # @param infiltration_scale [Float] infiltration scale
-  # @param necb_hdd [Bool] whether to rely on NECB HDD parameters
   #
   # @return [Boolean] true if successful
   def apply_envelope(model: nil,
@@ -928,8 +1041,7 @@ class NECB2011 < Standard
                      glass_door_solar_trans: nil,
                      fixed_wind_solar_trans: nil,
                      skylight_solar_trans: nil,
-                     infiltration_scale: nil,
-                     necb_hdd: true)
+                     infiltration_scale: nil)
 
     return false unless model.is_a?(OpenStudio::Model::Model)
 
@@ -965,7 +1077,7 @@ class NECB2011 < Standard
       set_basement_floor_construction(model)
 
       # Add default BUILDING construction sets.
-      unless add_construction_sets(model.getSpaces, true, necb_hdd, argh)
+      unless add_construction_sets(model.getSpaces, true, argh)
         raise('NECB: Failed to assign default BUILDING construction sets')
       end
 
@@ -1027,7 +1139,7 @@ class NECB2011 < Standard
             argh[:cladding ] = csp[:cladding]
             argh[:finish   ] = csp[:finish]
 
-            unless add_construction_sets(csp[:spaces], false, necb_hdd, argh)
+            unless add_construction_sets(csp[:spaces], false, argh)
               raise('NECB: Failed to assign (custom) SPACE construction sets')
             end
           end
@@ -1036,21 +1148,20 @@ class NECB2011 < Standard
     else
       model_add_constructions(model)
       apply_standard_construction_properties(model: model,
-                                             ext_wall_cond: ext_wall_cond,
-                                             ext_floor_cond: ext_floor_cond,
-                                             ext_roof_cond: ext_roof_cond,
-                                             ground_wall_cond: ground_wall_cond,
-                                             ground_floor_cond: ground_floor_cond,
-                                             ground_roof_cond: ground_roof_cond,
-                                             door_construction_cond: door_construction_cond,
-                                             fixed_window_cond: fixed_window_cond,
-                                             glass_door_cond: glass_door_cond,
-                                             overhead_door_cond: overhead_door_cond,
-                                             skylight_cond: skylight_cond,
-                                             glass_door_solar_trans: glass_door_solar_trans,
-                                             fixed_wind_solar_trans: fixed_wind_solar_trans,
-                                             skylight_solar_trans: skylight_solar_trans,
-                                             necb_hdd: necb_hdd)
+        ext_wall_cond: ext_wall_cond,
+        ext_floor_cond: ext_floor_cond,
+        ext_roof_cond: ext_roof_cond,
+        ground_wall_cond: ground_wall_cond,
+        ground_floor_cond: ground_floor_cond,
+        ground_roof_cond: ground_roof_cond,
+        door_construction_cond: door_construction_cond,
+        fixed_window_cond: fixed_window_cond,
+        glass_door_cond: glass_door_cond,
+        overhead_door_cond: overhead_door_cond,
+        skylight_cond: skylight_cond,
+        glass_door_solar_trans: glass_door_solar_trans,
+        fixed_wind_solar_trans: fixed_wind_solar_trans,
+        skylight_solar_trans: skylight_solar_trans)
     end
 
     true
@@ -1077,7 +1188,6 @@ class NECB2011 < Standard
     return false unless model.is_a?(OpenStudio::Model::Model)
 
     ok  = false
-    hdd = get_necb_hdd18(model: model, necb_hdd: true)
 
     model.getLayeredConstructions.each do |lc|
       next unless lc.additionalProperties.hasFeature("btap_uo")
@@ -1106,7 +1216,7 @@ class NECB2011 < Standard
       m2 = lc.getNetArea
       next unless m2 > 0
 
-      uo = max_u_necb(tp, bc, hdd)
+      uo = max_u_necb(tp, bc)
       ty = case tp
            when "wall"  then :walls
            when "floor" then :floors
@@ -1210,7 +1320,6 @@ class NECB2011 < Standard
   #
   # @return [Float] slab-on-grade perimeter area (0 if not applicable)
   def apply_kiva_foundation(model)
-    hdd = get_necb_hdd18(model: model, necb_hdd: true)
     slb = false
 
     bldg_kiva_model = OpenStudio::Model::FoundationKiva.new(model)
@@ -1235,7 +1344,7 @@ class NECB2011 < Standard
         # insulation to building KIVA foundation.
         unless space_ground_floors.empty?
           if space_ground_walls.empty?
-            if hdd < 7000
+            if @hdd18 < 7000
               xps38 = model.getStandardOpaqueMaterialByName("XPS 38mm")
 
               if xps38.empty?
@@ -1274,7 +1383,7 @@ class NECB2011 < Standard
             # Slab-on-grade (not basement) if no ground-facing walls. Add
             # perimeter insulation to building KIVA foundation.
             if space_ground_walls.empty?
-              if hdd < 7000
+              if @hdd18 < 7000
                 xps38 = model.getStandardOpaqueMaterialByName("XPS 38mm")
 
                 if xps38.empty?
@@ -1494,7 +1603,9 @@ class NECB2011 < Standard
     return same_line_same_dir
   end
 
-  # Thermal zones need to be set to determine conditioned spaces when applying fdwr and srr limits.
+  # Thermal zones need to be set to determine conditioned spaces when applying
+  # fdwr and srr limits (@todo this is no longer the case: BTAP::Activity sets
+  # which spaces are un/conditioned without initializing thermal zones).
   #
   # fdwr_set/srr_set settings:
   #   0-1:  Remove all windows/skylights and add windows/skylights to match this fdwr/srr
@@ -1506,12 +1617,12 @@ class NECB2011 < Standard
   #
   # By default, :srr_opt is an empty string (" "). If set to "osut", SRR is
   # instead met using OSut's 'addSkylights' (:srr_set numeric values may apply).
-  def apply_fdwr_srr_daylighting(model:, fdwr_set: -1.0, srr_set: -1.0, necb_hdd: true, srr_opt: 'osut')
+  def apply_fdwr_srr_daylighting(model:, fdwr_set: -1.0, srr_set: -1.0, srr_opt: 'osut')
     fdwr_set = -1.0 if (fdwr_set == 'NECB_default') || fdwr_set.nil?
     srr_set = -1.0 if (srr_set == 'NECB_default') || srr_set.nil?
     fdwr_set = fdwr_set.to_f
     srr_set = srr_set.to_f
-    apply_standard_window_to_wall_ratio(model: model, fdwr_set: fdwr_set, necb_hdd: necb_hdd)
+    apply_standard_window_to_wall_ratio(model: model, fdwr_set: fdwr_set)
     apply_standard_skylight_to_roof_ratio(model: model, srr_set: srr_set, srr_opt: srr_opt)
     # model_add_daylighting_controls(model) # to be removed after refactor.
   end
@@ -1544,7 +1655,6 @@ class NECB2011 < Standard
   # the Thermal Bridging & Derating (TBD) gem.
   #
   # @param model [OpenStudio::Model::Model] an OpenStudio model
-  # @param necb_hdd [Boolean] whether to rely on BTAP to set HDD (vs stat file)
   # @param structure [BTAP::Structure] BTAP Structure object
   # @param option [#to_sym] BTAP/TBD option e.g. "uprate"
   # @param interpolate [Boolean] true if TBD interpolates among Uo (uprating)
@@ -1554,21 +1664,18 @@ class NECB2011 < Standard
   #
   # @return [Boolean] true if successful, e.g. no errors, compliant if uprated
   def apply_thermal_bridging(model: nil,
-                             necb_hdd: true,
                              structure: nil,
                              option: "none",
                              interpolate: false,
                              wallU: nil,
                              floorU: nil,
                              roofU: nil)
-    necb_hdd = true unless [true, false].include?(necb_hdd)
     return true unless option.respond_to?(:to_sym)
     return true if option.to_s.downcase == "none"
 
-    hdd    = get_necb_hdd18(model: model, necb_hdd: necb_hdd)
-    wallU  = wallU  ? wallU  : max_u_necb("wall", "outdoors", hdd)
-    floorU = floorU ? floorU : max_u_necb("floor", "outdoors", hdd)
-    roofU  = roofU  ? roofU  : max_u_necb("roofceiling", "outdoors", hdd)
+    wallU  = wallU  ? wallU  : max_u_necb("wall", "outdoors")
+    floorU = floorU ? floorU : max_u_necb("floor", "outdoors")
+    roofU  = roofU  ? roofU  : max_u_necb("roofceiling", "outdoors")
 
     argh             = {}
     argh[:structure] = structure
@@ -1886,11 +1993,10 @@ class NECB2011 < Standard
 
   # This model gets the climate zone column index from tables 3.2.2.x
   # @author phylroy.lopez@nrcan.gc.ca
-  # @param hdd [Float]
   # @return [Fixnum] climate zone 4-8
-  def get_climate_zone_index(hdd)
+  def get_climate_zone_index
     # check for climate zone index from NECB 3.2.2.X
-    case hdd
+    case @hdd18
     when 0..2999 then
       return 0 # climate zone 4
     when 3000..3999 then
@@ -1908,10 +2014,9 @@ class NECB2011 < Standard
 
   # This model gets the climate zone name and returns the climate zone string.
   # @author phylroy.lopez@nrcan.gc.ca
-  # @param hdd [Float]
   # @return [Fixnum] climate zone 4-8
-  def get_climate_zone_name(hdd)
-    case get_climate_zone_index(hdd)
+  def get_climate_zone_name
+    case get_climate_zone_index
     when 0 then
       return '4'
     when 1 then
@@ -2506,38 +2611,43 @@ class NECB2011 < Standard
     OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set LPD to #{lighting_per_area_led_lighting} W/ft^2.")
   end
 
-  # Adds the loads and associated schedules for each space type
-  # as defined in the OpenStudio_Standards_space_types.json file.
-  # This includes lights, plug loads, occupants, ventilation rate requirements,
-  # infiltration, gas equipment (for kitchens, etc.) and typical schedules for each.
-  # Some loads are governed by the standard, others are typical values
-  # pulled from sources such as the DOE Reference and DOE Prototype Buildings.
+  ##
+  # Adds loads and associated schedules for each space type as defined in the
+  # OpenStudio_Standards_space_types.json file. This includes lights, plug
+  # loads, occupants, ventilation rate requirements, infiltration, gas equipment
+  # (for kitchens, etc.) and typical schedules for each. Some loads are governed
+  # by the standard, others are typical values pulled from sources such as the
+  # DOE Reference and DOE Prototype Buildings.
+  #
+  # @param model [OpenStudio::Model::Model] a model
+  # @param lights_type [String] lighting type
+  # @param lights_scale [Float] lighting scaling factor
+  # @param murb_oa [String] dwelling ventilation standard
+  # @param ventless [Boolean] whether (dwelling) clothes dryers are ventless
   #
   # @return [Boolean] returns true if successful, false if not
   def model_add_loads(model, lights_type, lights_scale, murb_oa, ventless)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started applying space types (loads)')
+    tag  = 'openstudio.model.Model'
+    emsg = 'Started applying space types (loads)'
+    OpenStudio.logFree(OpenStudio::Info, tag, emsg)
 
-    # Loop through all the space types currently in the model,
-    # which are placeholders, and give them appropriate loads and schedules
+    # Assign appropriate loads and schedules to all spacetypes in the model.
     model.getSpaceTypes.sort.each do |space_type|
-      # Rendering color
       space_type_apply_rendering_color(space_type)
-
-      # Loads
       space_type_apply_internal_loads(space_type: space_type,
                                       lights_type: lights_type,
                                       lights_scale: lights_scale,
                                       murb_oa: murb_oa,
                                       ventless: ventless)
 
-      # Schedules
       space_type_apply_internal_load_schedules(space_type)
       space_type_apply_thermostat_schedules(space_type)
     end
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished applying space types (loads)')
+    emsg = 'Finished applying space types (loads)'
+    OpenStudio.logFree(OpenStudio::Info, tag, emsg)
 
-    return true
+    true
   end
 
   ##### This method is needed to the space_type_apply_internal_loads space needed for the calculation of atriums' LPD when LED lighting is used in atriums. ***END***
@@ -3218,8 +3328,6 @@ class NECB2011 < Standard
   # model (OpenStudio::Model::Model): The model to run the sizing run on.
   # sizing_run_dir (String): The directory where the sizing run files will be saved.
   def try_sizing_run(model:, sizing_run_dir:, sizing_run_subdir:, retry: 0)
-    # raise('validation of model failed.') unless validate_initial_model(model)
-
     # Do a sizing run to determine the system capacities.  If a sizing run fails, hard size any failing DX heating coils
     # to 1.0 kW and rerun the sizing run until it succeeds.  If no DX heating coils are found, or none had a small
     # capacity then raise an error.

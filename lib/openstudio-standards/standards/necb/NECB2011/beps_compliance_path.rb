@@ -69,9 +69,9 @@ class NECB2011
   # requirements, based on user-selected ventilation standard: (i) "a622"
   # (ANSI/ASHRAE 62.2 2016, recommended), (ii) "a621" (ANSI/ASHRAE 62.1 2016),
   # (iii) "nbc932" (National Building Code of Canada 2025). An empty string
-  # defaults to BTAP's current solution: ANSI/ASHRAE 62.1 yet with NECB
-  # occupancy count. The method doesn't double check whether a space's spacetype
-  # is actually a dwelling - users must do this beforehand.
+  # defaults to BTAP's current solution: ANSI/ASHRAE 62.1 yet with NECB occupant
+  # count. The method doesn't double check whether a space's spacetype is
+  # actually a dwelling - users must do this beforehand.
   #
   # @param spaces [Set<OpenStudio::Model::Space>] target space(s)
   # @param std [String] user-selected dwelling ventilation standard
@@ -292,6 +292,14 @@ class NECB2011
 
     # Skip unoccupied spaces, like plenums or undefined spaces.
     space_type.spaces.each do |space|
+      id = space.nameString
+      key = @activity.keyword(space)
+      next if key.empty?
+
+      an = @activity.ancillary?(key)
+      au = @activity.auxiliary?(key)
+
+      puts "#{id}: #{key} (#{an} vs #{au})"
       return false unless space.partofTotalFloorArea
     end
 
@@ -550,7 +558,8 @@ class NECB2011
         OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set ventilation to #{ventilation_ach} ACH.")
       end
 
-      # Add information about the source to an additional properties object. Used in unit testing but could be useful elsewhere.
+      # Add information about the source to an additional properties object.
+      # Used in unit testing, but also key to set exhaust air rates (@todo).
       notes = ventilation.additionalProperties
       notes.setFeature("Ref OA cfm", 0.0)
       notes.setFeature("Ref OA per area", space_type_properties['ventilation_per_area'].to_f)
@@ -562,9 +571,8 @@ class NECB2011
       notes.setFeature("Ref standard", space_type_properties['ventilation_occupancy_standard'].to_s)
       notes.setFeature("Ref space type", space_type_properties['ventilation_standard_space_type'].to_s)
     elsif set_ventilation && !ventilation_have_info
-      # All space types must have a design spec OA
-      # object for ventilation controls to work correctly,
-      # even if the values are all zero.
+      # All space types must have a design spec OA object for ventilation
+      # controls to work correctly, even if the values are all zero.
       ventilation.setOutdoorAirFlowperFloorArea(0)
       ventilation.setOutdoorAirFlowperPerson(0)
       ventilation.setOutdoorAirFlowAirChangesperHour(0)
@@ -576,6 +584,9 @@ class NECB2011
     # contradictory) spacetype 'DesignSpecificationOutdoorAir' definition just
     # in case - may be preferable to delete altogether (@todo).
     if space_type.nameString.downcase.include?("dwelling") && !murb_oa.empty?
+      puts
+      puts @activity.category.downcase == "housing"
+      puts
       set_dwelling_ventilation(space_type.spaces, murb_oa, ventless)
     end
 

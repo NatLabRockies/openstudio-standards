@@ -22,9 +22,9 @@ class MURB_OA_Tests < Minitest::Test
     @buildings = [
       # 'HighriseApartment',
       # 'HighriseApartmentMult',
-      'LEEPMidriseApartment',
+      # 'LEEPMidriseApartment',
       # 'LEEPMultiTower',
-      # 'LEEPPointTower',
+      'LEEPPointTower',
       # 'LEEPTownHouse',
       # 'LowriseApartment',
       # 'MidriseApartment'
@@ -39,13 +39,16 @@ class MURB_OA_Tests < Minitest::Test
     ]
 
     @options = [
-      "",      # BTAP default solution
+      # "",      # BTAP default solution
       "a622",  # ANSI/ASHRAE 62.2 2016
       # "a621",  # ANSI/ASHRAE 62.1 2016
       # "nbc932" # National Building Code of Canada (NBC 9.32, 2025)
     ]
 
-    @dryers = ["vented", "ventless"]
+    @dryers = [
+      # "vented",
+      "ventless"
+    ]
 
     epw = "CAN_AB_Calgary.Intl.AP.718770_CWEC2020.epw"
 

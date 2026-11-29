@@ -18,10 +18,10 @@ class TestBuildingEnvelope < Minitest::Test
         model    = OpenStudio::Model::Model.new
         epw_path = OpenstudioStandards::Weather.get_standards_weather_file_path(epw_file)
         OpenstudioStandards::Weather.model_set_building_location(model, weather_file_path: epw_path)
-        hdd = standard.get_necb_hdd18(model: model, necb_hdd: true)
+        
         results[template][city] = {
-          fdwr:   standard.max_fwdr(hdd),
-          u_wall: standard.max_u_necb("wall", "outdoors", hdd)
+          fdwr:   standard.max_fwdr,
+          u_wall: standard.max_u_necb("wall", "outdoors")
         }
       end
     end
