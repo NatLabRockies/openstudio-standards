@@ -27,9 +27,9 @@
     "runArgs": [
         "--env", "LANG=en_US.UTF-8"
     ],
+	"initializeCommand": "mkdir -p ${localEnv:HOME}/.aws ${localEnv:HOME}/btap-cli-output",
     "postCreateCommand": "bash .devcontainer/setup.sh",
 	"mounts": [
-		"source=${localEnv:HOME}/.aws,target=/home/vscode/.aws,type=bind,readonly",
-		"source=${localEnv:USERPROFILE}/.aws,target=/home/vscode/.aws,type=bind,readonly"
-	]
-}
+		"source=${localEnv:HOME}/.aws,target=/home/vscode/.aws,type=bind",
+		"source=${localEnv:HOME}/btap-cli-output,target=/mnt/btap-cli-output,type=bind"
+	]}
