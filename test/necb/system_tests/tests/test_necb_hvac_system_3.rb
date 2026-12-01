@@ -26,11 +26,9 @@ class NECB_HVAC_System_3_Matrix_Test < Minitest::Test
       standard = Standard.build(vintage)
       name = "sys3_Boiler-#{case_args[:boiler_fueltype]}_HeatingCoilType-#{case_args[:heating_coil_type]}_BaseboardType-#{case_args[:baseboard_type]}"
       model = standard.load_building_type_from_library(building_type: 'SmallOffice')
-      standard.assign_building_activity(model: model)
-      standard.assign_building_structure(model: model, activity: @activity)
       standard.apply_weather_data(model: model, epw_file: weather_file)
       standard.assign_building_activity(model: model)
-      standard.assign_building_structure(model: model, activity: @activity)
+      standard.assign_building_structure(model: model, massive: true)
       standard.apply_loads(model: model)
       standard.apply_envelope(model: model)
       standard.apply_fdwr_srr_daylighting(model: model)

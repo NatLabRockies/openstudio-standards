@@ -56,7 +56,7 @@ class NECB_Default_SpaceTypes_Tests < Minitest::Test
     # Read expected results.
     file_name = File.join(@expected_results_folder, "#{file_root}-expected_results.json")
     expected_results = JSON.parse(File.read(file_name), { symbolize_names: true })
-    
+
     # Check if test results match expected.
     msg = "Schedule type defaults test results do not match what is expected in test"
     compare_results(expected_results: expected_results, test_results: test_results, msg: msg, type: 'json_data')
@@ -80,7 +80,7 @@ class NECB_Default_SpaceTypes_Tests < Minitest::Test
     fuel_type = test_pars[:fuel_type]
     vintage = test_pars[:vintage]
     space_type = test_pars[:space_type]
-    
+
     # Define the test name.
     name = "#{vintage}"
     name_short = "#{vintage}"
@@ -119,7 +119,7 @@ class NECB_Default_SpaceTypes_Tests < Minitest::Test
         st.setStandardsSpaceType(space_type_properties['space_type'])
         st.setName("#{vintage}-#{space_type_properties['building_type']}-#{space_type_properties['space_type']}")
         standard.space_type_apply_rendering_color(st)
-        standard.model_add_loads(model, 'NECB_Default', 1.0)
+        standard.model_add_loads(model, "NECB_Default", 1.0, "", nil, false)
 
         # Set all spaces to spacetype.
         model.getSpaces.each do |space|
@@ -307,4 +307,3 @@ class NECB_Default_SpaceTypes_Tests < Minitest::Test
     end
   end
 end
-

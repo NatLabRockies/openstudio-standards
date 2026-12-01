@@ -2,7 +2,7 @@ class NECB2011
   def add_all_spacetypes_to_model(model)
     # Get the space Type data from @standards data
     spacetype_data = nil
-    if @standards_data['space_types'].is_a?(Hash) == true
+    if @standards_data['space_types'].is_a?(Hash)
       spacetype_data = @standards_data['space_types']['table']
     else
       spacetype_data = @standards_data['space_types']
@@ -32,12 +32,14 @@ class NECB2011
   #
   # @param space [OpenStudio::Model::Space] a dwelling space
   # @param std [String] user-selected dwelling ventilation standard
+  # @param opt [String] dwelling OA distribution option
   #
   # @return [Float] estimated OA rates in L/s
-  def dwelling_oa(space = nil, std = "a622")
+  def dwelling_oa(space = nil, std = "a622", opt = "mau")
     return 0 unless space.is_a?(OpenStudio::Model::Space)
 
-    std = "a622" unless ["a622", "a621", "nbc932"].include?(std)
+    std = "a622" unless ["a621", "nbc932"].include?(std)
+    opt = "mau"  unless ["doas", "insuite"].include?(opt) # @todo
     nD  = BTAP::Geometry::Spaces.nDwellings(space)
     nB  = BTAP::Geometry::Spaces.nBedrooms(space)
     pZ  = nB/nD.to_i + 1 # zone population
@@ -74,16 +76,19 @@ class NECB2011
   # actually a dwelling - users must do this beforehand.
   #
   # @param spaces [Set<OpenStudio::Model::Space>] target space(s)
-  # @param std [String] user-selected dwelling ventilation standard
+  # @param std [String] dwelling OA ventilation standard
+  # @param opt [String] dwelling OA distribution option
   # @param ventless [Boolean] whether clothes dryers are ventless
   #
   # @return [Boolean] true if successful
-  def set_dwelling_ventilation(spaces = nil, std = "a622", ventless = false)
+  def set_dwelling_ventilation(spaces = nil, std = "a622", opt = "mau", ventless = false)
     ventless = false unless [true, false].include?(ventless)
     spaces   = spaces.is_a?(OpenStudio::Model::Space) ? [spaces] : spaces
     spaces   = spaces.respond_to?(:to_a) ? spaces.to_a : []
     return false if spaces.empty?
-    return false unless ["a622", "a621", "nbc932"].include?(std)
+
+    std = "a622" unless ["a621", "nbc932"].include?(std)
+    opt = "mau"  unless ["doas", "insuite"].include?(opt)
 
     ref = case std
           when "nbc932" then "NBC Canada 9.32 2025"
@@ -205,7 +210,7 @@ class NECB2011
       # m2). OA supply would need to be temporarily boosted as (additional)
       # makeup air. It is for this reason that dwelling OA rates in BTAP are
       # increased, despite spreading EXH needs over a 24-hour period.
-      qOA = dwelling_oa(space, std) + qWC
+      qOA = dwelling_oa(space, std, opt) + qWC
 
       # Ensure EXH are <= 10% of supply rates. Raise OA rates if needed.
       qEXH  = qHOOD
@@ -271,6 +276,7 @@ class NECB2011
   # @param lights_type [String] lighting type
   # @param lights_scale [Float] lighting scaling factor
   # @param murb_oa [String] dwelling ventilation standard
+  # @param hvac_system_dwelling_units [] ...
   # @param ventless [Boolean] whether (dwelling) clothes dryers are ventless
   #
   # @return [Boolean] true if successful, false if not
@@ -283,16 +289,22 @@ class NECB2011
                                       set_infiltration: true,
                                       lights_type: 'NECB_Default',
                                       lights_scale: 1.0,
-                                      murb_oa: "a622",
+                                      dwelling_oa: "a622",
+                                      dwelling_hvac: "mua",
                                       ventless: false)
 
-    murb_oa  = "a622" unless ["a621", "nbc932", ""].include?(murb_oa)
-    ventless = false unless [true, false].include?(ventless)
+    dwelling_oa   = "a622" unless ["a621", "nbc932", ""].include?(dwelling_oa)
+    dwelling_hvac = "mua"  unless ["doas", "insuite"].include?(dwelling_hvac)
+    ventless      = false  unless [true, false].include?(ventless)
     return false unless space_type.is_a?(OpenStudio::Model::SpaceType)
+
+    name = space_type.nameString.downcase
 
     # Skip unoccupied spaces, like plenums or undefined spaces.
     space_type.spaces.each do |space|
-      id = space.nameString
+      return false unless space.partofTotalFloorArea
+
+      id  = space.nameString
       key = @activity.keyword(space)
       next if key.empty?
 
@@ -300,7 +312,6 @@ class NECB2011
       au = @activity.auxiliary?(key)
 
       puts "#{id}: #{key} (#{an} vs #{au})"
-      return false unless space.partofTotalFloorArea
     end
 
     # Get the space Type data from @standards data
@@ -583,11 +594,11 @@ class NECB2011
     # 'set_dwelling_ventilation' (above) for rationale. Keeping (now possibly
     # contradictory) spacetype 'DesignSpecificationOutdoorAir' definition just
     # in case - may be preferable to delete altogether (@todo).
-    if space_type.nameString.downcase.include?("dwelling") && !murb_oa.empty?
-      puts
-      puts @activity.category.downcase == "housing"
-      puts
-      set_dwelling_ventilation(space_type.spaces, murb_oa, ventless)
+    if name.include?("dwelling")
+      # puts
+      # puts @activity.category.downcase == "housing"
+      # puts
+      set_dwelling_ventilation(space_type.spaces, dwelling_oa, dwelling_hvac, ventless)
     end
 
     # Infiltration.

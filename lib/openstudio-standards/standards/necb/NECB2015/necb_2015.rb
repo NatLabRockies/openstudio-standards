@@ -45,7 +45,7 @@ class NECB2015 < NECB2011
   end
 
   # occupancy sensor control applied using lighting schedule, see apply_lighting_schedule method
-  def set_occ_sensor_spacetypes(model, space_type_map)
+  def set_occ_sensor_spacetypes(model)
     return true
   end
 

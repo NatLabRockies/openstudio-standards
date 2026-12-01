@@ -65,13 +65,16 @@ class MURB_OA_Tests < Minitest::Test
             cas  += " - #{option}" unless option.empty?
             st    = Standard.build(template)
             vtl   = dryer == "vented" ? false : true
-            model = st.model_create_prototype_model(template: template,
-                                                    epw_file: epw,
-                                                    building_type: building,
-                                                    construction_opt: 'structure',
-                                                    murb_oa: option,
-                                                    ventless: vtl,
-                                                    sizing_run_dir: @szg_dir)
+            model = st.model_create_prototype_model(
+                      template: template,
+                      epw_file: epw,
+                      building_type: building,
+                      construction_opt: 'structure',
+                      dwelling_oa: option,
+                      dwelling_hvac: "mau", # @todo
+                      ventless: vtl,
+                      sizing_run_dir: @szg_dir)
+
             model.getSpaceTypes.each do |type|
               next if type.spaces.empty?
 

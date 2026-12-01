@@ -208,7 +208,7 @@ class NECB_HDD_Tests < Minitest::Test
     st.setStandardsSpaceType(space_type_properties['space_type'])
     st.setName("#{vintage}-#{space_type_properties['building_type']}-#{space_type_properties['space_type']}")
     standard.space_type_apply_rendering_color(st)
-    standard.model_add_loads(model, 'NECB_Default', 1.0)
+    standard.model_add_loads(model, "NECB_Default", 1.0, "", nil, false)
 
     # Now loop through each space and assign the spacetype.
     model.getSpaces.each do |space|
@@ -221,7 +221,7 @@ class NECB_HDD_Tests < Minitest::Test
     # Worflow should mirror BTAP workflow up to fdwr. Note envelope includes infiltration.
     # Not validating spacetypes as not needed for this simplified test.
     standard.assign_building_activity(model: model)
-    standard.assign_building_structure(model: model, activity: @activity)
+    standard.assign_building_structure(model: model, massive: true)
     standard.apply_loads(model: model)
     standard.apply_envelope(model: model)
     standard.apply_fdwr_srr_daylighting(model: model)
@@ -230,6 +230,8 @@ class NECB_HDD_Tests < Minitest::Test
     model.getSpaces.sort.each do |space|
       standard.space_apply_infiltration_rate(space)
     end
+
+
 
     # Save model if requested.
     BTAP::FileIO.save_osm(model, "#{output_folder}/hdd-#{hdd}.osm") if save_intermediate_models

@@ -79,7 +79,7 @@ class ECM_NatVent_Tests < Minitest::Test
 
     # (1) Create archetype with NV active
     # (2) loop through space types in the model and change them to the desired space type
-    # (3) call standard.model_add_loads(model, 'NECB_Default', 1.0)
+    # (3) call standard.model_add_loads(model, "NECB_Default", 1.0, "", nil, false)
     # (4) check ventilation
 
     # Wrap test in begin/rescue/ensure.

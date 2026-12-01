@@ -64,9 +64,9 @@ class BTAPPRE1980 < NECB2011
   #
   # By default, :srr_opt is an empty string (" "). If set to "osut", SRR is
   # instead met using OSut's 'addSkylights' (:srr_set numeric values may apply).
-  def apply_fdwr_srr_daylighting(model:, fdwr_set: -1.0, srr_set: -1.0, srr_opt: '')
-    fdwr_set = -2.0 if (fdwr_set == 'NECB_default') || fdwr_set.nil? || (fdwr_set.to_f.round(0) == -1.0)
-    srr_set = -2.0 if (srr_set == 'NECB_default') || srr_set.nil? || (srr_set.to_f.round(0) == -1.0)
+  def apply_fdwr_srr_daylighting(model:, fdwr_set: -1.0, srr_set: -1.0, srr_opt: 'osut')
+    fdwr_set = -2.0 if (fdwr_set == 'NECB_Default') || fdwr_set.nil? || (fdwr_set.to_f.round(0) == -1.0)
+    srr_set = -2.0 if (srr_set == 'NECB_Default') || srr_set.nil? || (srr_set.to_f.round(0) == -1.0)
     fdwr_set = fdwr_set.to_f
     srr_set = srr_set.to_f
     apply_standard_window_to_wall_ratio(model: model, fdwr_set: fdwr_set)
@@ -94,7 +94,7 @@ class BTAPPRE1980 < NECB2011
   end
 
   # occupancy sensor control applied using lighting schedule, see apply_lighting_schedule method
-  def set_occ_sensor_spacetypes(model, space_type_map)
+  def set_occ_sensor_spacetypes(model)
     return true
   end
 

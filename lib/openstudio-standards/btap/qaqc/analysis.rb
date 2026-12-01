@@ -122,7 +122,7 @@ module BTAP
       @model    = BTAP::FileIO.load_osm(model_path)
       @standard = Standard.build(@model.getBuilding.standardsTemplate.get)
       @standard.assign_building_activity(model: @model)
-      @standard.assign_building_structure(model: @model, activity: @standard.activity)
+      @standard.assign_building_structure(model: @model, massive: true)
       @datapoint_id = datapoint_id
       @analysis_id  = analysis_id
 

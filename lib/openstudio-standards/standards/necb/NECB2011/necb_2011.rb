@@ -162,6 +162,8 @@ class NECB2011 < Standard
     super()
     @template = self.class.name
     @standards_data = load_standards_database_new
+    @space_type_map = {}
+    @space_multiplier_map = {}
     corrupt_standards_database
     @tbd = nil
     @hdd18 = nil
@@ -321,7 +323,8 @@ class NECB2011 < Standard
                                    hvac_system_washrooms: nil,
                                    hvac_system_corridor: nil,
                                    hvac_system_storage: nil,
-                                   murb_oa: "",
+                                   dwelling_oa: "a622",
+                                   dwelling_hvac: "mua",
                                    ventless: false,
                                    primary_heating_fuel: 'Electricity',
                                    swh_fuel: nil,
@@ -399,7 +402,8 @@ class NECB2011 < Standard
                                 hvac_system_washrooms: nil,
                                 hvac_system_corridor: nil,
                                 hvac_system_storage: nil,
-                                murb_oa: murb_oa,
+                                dwelling_oa: dwelling_oa,
+                                dwelling_hvac: dwelling_hvac,
                                 ventless: false,
                                 primary_heating_fuel: primary_heating_fuel,
                                 swh_fuel: swh_fuel,
@@ -499,7 +503,8 @@ class NECB2011 < Standard
                            hvac_system_washrooms: 'NECB_Default',
                            hvac_system_corridor: 'NECB_Default',
                            hvac_system_storage: 'NECB_Default',
-                           murb_oa: "",
+                           dwelling_oa: "a622",
+                           dwelling_hvac: "mua",
                            ventless: false,
                            primary_heating_fuel: 'Electricity',
                            swh_fuel: nil,
@@ -619,12 +624,6 @@ class NECB2011 < Standard
       raise("Invalid model instance (#{mth})")
     end
 
-    primary_heating_fuel = validate_primary_heating_fuel(
-      primary_heating_fuel: primary_heating_fuel, model: model)
-
-    self.fuel_type_set = SystemFuels.new()
-    self.fuel_type_set.set_defaults(standards_data: @standards_data, primary_heating_fuel: primary_heating_fuel)
-
     clean_and_scale_model(model: model,
                           rotation_degrees: rotation_degrees,
                           scale_x: scale_x,
@@ -633,6 +632,12 @@ class NECB2011 < Standard
                           footprint_aspect_ratio: footprint_aspect_ratio)
 
     massive = construction_opt == 'structure'
+
+    primary_heating_fuel = validate_primary_heating_fuel(
+      primary_heating_fuel: primary_heating_fuel, model: model)
+
+    self.fuel_type_set = SystemFuels.new()
+    self.fuel_type_set.set_defaults(standards_data: @standards_data, primary_heating_fuel: primary_heating_fuel)
 
     # Check if custom systems are assigned to dwelling units, washrooms, corridors, and storage rooms.  If they are, set
     # them to be the same as the primary system type.  If no primary system type is defined then set them to be nil.
@@ -657,13 +662,14 @@ class NECB2011 < Standard
     model.getSpaces.sort.each { |space| space.autocalculateVolume }
 
     assign_building_activity(model: model, option: construction_opt)
-    assign_building_structure(model: model, activity: @activity, massive: massive)
+    assign_building_structure(model: model, massive: massive)
     apply_loads(model: model,
                 lights_type: lights_type,
                 lights_scale: lights_scale,
                 occupancy_loads_scale: occupancy_loads_scale,
                 electrical_loads_scale: electrical_loads_scale,
-                murb_oa: murb_oa,
+                dwelling_oa: dwelling_oa,
+                dwelling_hvac: dwelling_hvac,
                 ventless: ventless,
                 oa_scale: oa_scale)
     apply_envelope(model: model,
@@ -938,18 +944,21 @@ class NECB2011 < Standard
                   lights_scale: 1.0,
                   occupancy_loads_scale: nil,
                   electrical_loads_scale: nil,
-                  murb_oa: "",
+                  dwelling_oa: "a622",
+                  dwelling_hvac: "mua",
                   ventless: false,
                   oa_scale: nil)
 
     # Create ECM object.
-    ecm = ECMS.new
+    ecm  = ECMS.new
+    oa   = dwelling_oa
+    hvac = dwelling_hvac
     lights_scale = convert_arg_to_f(variable: lights_scale, default: 1.0)
 
-    # this sets/stores the template version loads that the model uses.
+    # Sets/stores the template version loads that the model uses.
     model.getBuilding.setStandardsTemplate(self.class.name)
-    set_occ_sensor_spacetypes(model, @space_type_map)
-    model_add_loads(model, lights_type, lights_scale, murb_oa, ventless)
+    set_occ_sensor_spacetypes(model)
+    model_add_loads(model, lights_type, lights_scale, oa, hvac, ventless)
     ecm.scale_occupancy_loads(model: model, scale: occupancy_loads_scale)
     ecm.scale_electrical_loads(model: model, scale: electrical_loads_scale)
     ecm.scale_oa_loads(model: model, scale: oa_scale)
@@ -1618,10 +1627,11 @@ class NECB2011 < Standard
   # By default, :srr_opt is an empty string (" "). If set to "osut", SRR is
   # instead met using OSut's 'addSkylights' (:srr_set numeric values may apply).
   def apply_fdwr_srr_daylighting(model:, fdwr_set: -1.0, srr_set: -1.0, srr_opt: 'osut')
-    fdwr_set = -1.0 if (fdwr_set == 'NECB_default') || fdwr_set.nil?
-    srr_set = -1.0 if (srr_set == 'NECB_default') || srr_set.nil?
+    fdwr_set = -1.0 if (fdwr_set == 'NECB_Default') || fdwr_set.nil?
+    srr_set = -1.0 if (srr_set == 'NECB_Default') || srr_set.nil?
     fdwr_set = fdwr_set.to_f
     srr_set = srr_set.to_f
+
     apply_standard_window_to_wall_ratio(model: model, fdwr_set: fdwr_set)
     apply_standard_skylight_to_roof_ratio(model: model, srr_set: srr_set, srr_opt: srr_opt)
     # model_add_daylighting_controls(model) # to be removed after refactor.
@@ -1640,12 +1650,11 @@ class NECB2011 < Standard
   # Initiates a BTAP building STRUCTURE.
   #
   # @param model [OpenStudio::Model::Model] a model
-  # @param activity [BTAP::Activity] a BTAP building ACTIVITY object
   # @param massive [Boolean] whether requesting internal mass generation
   #
   # @return [BTAP::Structure] a BTAP building STRUCTURE (see logs if failed)
-  def assign_building_structure(model: nil, activity: nil, massive: true)
-    @structure = BTAP::Structure.new(model, activity, massive)
+  def assign_building_structure(model: nil, massive: true)
+    @structure = BTAP::Structure.new(model, @activity, massive)
   end
 
   ##
@@ -1934,9 +1943,10 @@ class NECB2011 < Standard
   end
 
   # @return [Boolean] returns true if successful, false if not
-  def set_occ_sensor_spacetypes(model, space_type_map)
+  def set_occ_sensor_spacetypes(model)
     building_type = 'Space Function'
-    space_type_map.each do |space_type_name, space_names|
+
+    @space_type_map.each do |space_type_name, space_names|
       space_names.sort.each do |space_name|
         space = model.getSpaceByName(space_name)
         next if space.empty?
@@ -2612,21 +2622,22 @@ class NECB2011 < Standard
   end
 
   ##
-  # Adds loads and associated schedules for each space type as defined in the
-  # OpenStudio_Standards_space_types.json file. This includes lights, plug
-  # loads, occupants, ventilation rate requirements, infiltration, gas equipment
-  # (for kitchens, etc.) and typical schedules for each. Some loads are governed
-  # by the standard, others are typical values pulled from sources such as the
-  # DOE Reference and DOE Prototype Buildings.
+  # Adds loads and associated schedules for each spacetype, as defined in the
+  # data/space_types.json file. This includes lights, plug loads, occupants,
+  # ventilation rate requirements, infiltration, gas equipment (for kitchens,
+  # etc.) and typical schedules for each. Some loads are governed by the
+  # standard, others are typical values pulled from sources such as the DOE
+  # Reference and DOE Prototype Buildings.
   #
   # @param model [OpenStudio::Model::Model] a model
   # @param lights_type [String] lighting type
   # @param lights_scale [Float] lighting scaling factor
-  # @param murb_oa [String] dwelling ventilation standard
+  # @param oa [String] dwelling ventilation standard
+  # @param hvac [String] dwelling ventilation option
   # @param ventless [Boolean] whether (dwelling) clothes dryers are ventless
   #
   # @return [Boolean] returns true if successful, false if not
-  def model_add_loads(model, lights_type, lights_scale, murb_oa, ventless)
+  def model_add_loads(model, lights_type, lights_scale, oa, hvac, ventless)
     tag  = 'openstudio.model.Model'
     emsg = 'Started applying space types (loads)'
     OpenStudio.logFree(OpenStudio::Info, tag, emsg)
@@ -2637,7 +2648,8 @@ class NECB2011 < Standard
       space_type_apply_internal_loads(space_type: space_type,
                                       lights_type: lights_type,
                                       lights_scale: lights_scale,
-                                      murb_oa: murb_oa,
+                                      dwelling_oa: oa,
+                                      dwelling_hvac: hvac,
                                       ventless: ventless)
 
       space_type_apply_internal_load_schedules(space_type)

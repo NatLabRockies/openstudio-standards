@@ -463,7 +463,14 @@ class NECB2011
     return [] unless model.is_a?(OpenStudio::Model::Model)
 
     zones = []
-    units = model.getSpaces.select { |s| @activity.act(s).downcase == "units" }
+    units = []
+
+    model.getSpaces.each do |space|
+      next unless space.partofTotalFloorArea
+      next unless @activity.act(space).downcase == "units"
+
+      units << space
+    end
 
     units.each do |u|
       id    = u.nameString
@@ -966,7 +973,7 @@ class NECB2011
   #       new_spacetype.setStandardsBuildingType(space.spaceType.get.standardsBuildingType.get)
   #       new_spacetype.setStandardsSpaceType(new_spacetype_name)
   #       new_spacetype.setName("#{space.spaceType.get.standardsBuildingType.get} #{new_spacetype_name}")
-  #       space_type_apply_internal_loads(space_type: new_spacetype, lights_type: lights_type, lights_scale: lights_scale)
+  #       space_type_apply_internal_loads(space_type: new_spacetype, lights_type: lights_type, lights_scale: lights_scale) # ...
   #       space_type_apply_internal_load_schedules(new_spacetype)
   #       space_type_apply_thermostat_schedules(new_spacetype)
   #     end
