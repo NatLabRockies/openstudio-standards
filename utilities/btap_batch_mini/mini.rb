@@ -9,8 +9,8 @@ require 'yaml'
 
 input_folder              = File.join(__dir__, "input/")
 copied_input_folder       = File.join(__dir__, "copied-input/")
-output_folder             = File.join(__dir__, "output/")
 options                   = {}
+options[:output_folder]   = File.join(__dir__, "output/")
 options[:num_cores]       = (Parallel.processor_count * 4 / 5).floor
 options[:input_file_path] = File.join(input_folder, "sample_run_options.yml")
 OptionParser.new { |opts|
@@ -21,6 +21,8 @@ OptionParser.new { |opts|
     options[:num_samples] = num_samples.to_i }
   opts.on('-o OSM_FOLDER', "Folder containing custom OSM files (searched before the defaults)") { |folder|
     options[:osm_folder] = folder }
+  opts.on('-m', "Output to the VSCode Dev Container mount point (/mnt/btap-cli-output)") {
+    options[:output_folder] = "/mnt/btap-cli-output" }
 }.parse!
 
 osm_folders = [options[:osm_folder],
@@ -35,7 +37,7 @@ if options[:batch_path].nil?
   keys       = input_hash[:options].keys
   values     = input_hash[:options].values
   headers    = input_hash.reject { |k ,v| k == :options }
-  analysis_output_folder       = File.join(output_folder, input_hash[:analysis_name])
+  analysis_output_folder       = File.join(options[:output_folder], input_hash[:analysis_name])
   analysis_copied_input_folder = File.join(copied_input_folder, input_hash[:analysis_name])
 
   # Use Latin Hypercube Sampling to sample a subset of the permutations.
