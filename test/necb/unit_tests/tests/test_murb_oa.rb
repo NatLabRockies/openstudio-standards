@@ -39,7 +39,6 @@ class MURB_OA_Tests < Minitest::Test
     ]
 
     @options = [
-      # "",      # BTAP default solution
       "a622",  # ANSI/ASHRAE 62.2 2016
       # "a621",  # ANSI/ASHRAE 62.1 2016
       # "nbc932" # National Building Code of Canada (NBC 9.32, 2025)
@@ -111,8 +110,8 @@ class MURB_OA_Tests < Minitest::Test
                 refute_empty(   rM2, "#{cas}Ref OA rM2?")
                 refute_empty(    rP, "#{cas}Ref OA rP?")
                 refute_empty(  rACH, "#{cas}Ref OA rACH?")
-                refute_empty( rHOOD, "#{cas}Ref OA rP?")
-                refute_empty(rDRYER, "#{cas}Ref OA rACH?")
+                refute_empty( rHOOD, "#{cas}Ref OA rHOOD?")
+                refute_empty(rDRYER, "#{cas}Ref OA rDRYER?")
                 r      =      r.get
                 rM2    =    rM2.get * 10.76 # from ft^2 to m^2
                 rP     =     rP.get
@@ -128,45 +127,28 @@ class MURB_OA_Tests < Minitest::Test
                 assert_in_delta(qACH, 0.00, 0.01, "#{cas} qACH != 0?")
                 assert_in_delta(rACH, 0.00, 0.01, "#{cas} rACH != 0?")
 
-                if option.empty?
-                  emsg = "#{cas} #{id} OA not defaulted?"
-                  assert(space.isDesignSpecificationOutdoorAirDefaulted, emsg)
-                  assert_equal( stOA,  spOA, "Defaulted #{id} OA")
-                  assert_equal(stOAp, spOAp, "Defaulted #{id} OA props")
-                  assert_in_delta(     q, 0.00, 0.01, "#{cas} q != 0?")
-                  refute_in_delta(   qM2, 0.00, 0.01, "#{cas} qM2 == 0?")
-                  refute_in_delta(    qP, 0.00, 0.01, "#{cas} qP == 0?")
-                  assert_in_delta(     r, 0.00, 0.01, "#{cas} r != 0?")
-                  refute_in_delta(   rM2, 0.00, 0.01, "#{cas} rM2 == 0?")
-                  refute_in_delta(    rP, 0.00, 0.01, "#{cas} q == 0?")
-                  assert_in_delta( rHOOD, 0.00, 0.01, "#{cas} qHOOD != 0?")
-                  assert_in_delta(rDRYER, 0.00, 0.01, "#{cas} qDRYER != 0?")
-                  assert_in_delta(   qM2,  rM2, 0.01, "#{cas} qM2 != rM2?")
-                  assert_in_delta(    qP,   rP, 0.01, "#{cas} qP != rP?")
-                else
-                  emsg = "#{cas} #{id} OA defaulted?"
-                  refute(space.isDesignSpecificationOutdoorAirDefaulted, emsg)
-                  refute_equal( stOA,  spOA, "Non-defaulted #{id} OA")
-                  refute_equal(stOAp, spOAp, "Non-Defaulted #{id} OA props")
-                  refute_in_delta(     q, 0.00, 0.01, "#{cas} q == 0?")
-                  assert_in_delta(   qM2, 0.00, 0.01, "#{cas} qM2 != 0?")
-                  assert_in_delta(    qP, 0.00, 0.01, "#{cas} qP != 0?")
-                  refute_in_delta(     r, 0.00, 0.01, "#{cas} q == 0?")
-                  assert_in_delta(   rM2, 0.00, 0.01, "#{cas} qrM2 != 0?")
-                  assert_in_delta(    rP, 0.00, 0.01, "#{cas} rP != 0?")
-                  refute_in_delta( rHOOD, 0.00, 0.01, "#{cas} rHOOD == 0?")
-                  refute_in_delta(rDRYER, 0.00, 0.01, "#{cas} rDRYER == 0?")
-                  assert_in_delta(     q,    r, 0.01, "#{cas} q != r?")
+                emsg = "#{cas} #{id} OA defaulted?"
+                refute(space.isDesignSpecificationOutdoorAirDefaulted, emsg)
+                refute_equal( stOA,  spOA, "Non-defaulted #{id} OA")
+                refute_equal(stOAp, spOAp, "Non-Defaulted #{id} OA props")
+                refute_in_delta(     q, 0.00, 0.01, "#{cas} q == 0?")
+                assert_in_delta(   qM2, 0.00, 0.01, "#{cas} qM2 != 0?")
+                assert_in_delta(    qP, 0.00, 0.01, "#{cas} qP != 0?")
+                refute_in_delta(     r, 0.00, 0.01, "#{cas} q == 0?")
+                assert_in_delta(   rM2, 0.00, 0.01, "#{cas} qrM2 != 0?")
+                assert_in_delta(    rP, 0.00, 0.01, "#{cas} rP != 0?")
+                refute_in_delta( rHOOD, 0.00, 0.01, "#{cas} rHOOD == 0?")
+                refute_in_delta(rDRYER, 0.00, 0.01, "#{cas} rDRYER == 0?")
+                assert_in_delta(     q,    r, 0.01, "#{cas} q != r?")
 
-                  exh  = rHOOD
-                  exh += rDRYER if dryer
-                  assert(rHOOD + rDRYER <= r / 10.0, "#{cas} EXH > 10% OA?")
+                exh  = rHOOD
+                exh += rDRYER if dryer
+                assert(rHOOD + rDRYER <= r / 10.0, "#{cas} EXH > 10% OA?")
 
-                  emsg = "#{cas}: #{id} defaulted OA method?"
-                  assert(spOA.isOutdoorAirMethodDefaulted, emsg)
-                  emsg = "#{cas}: #{id} OA method?"
-                  assert_equal(spOA.outdoorAirMethod.downcase, "sum", emsg)
-                end
+                emsg = "#{cas}: #{id} defaulted OA method?"
+                assert(spOA.isOutdoorAirMethodDefaulted, emsg)
+                emsg = "#{cas}: #{id} OA method?"
+                assert_equal(spOA.outdoorAirMethod.downcase, "sum", emsg)
               end
             end
           end               # |dryer   |

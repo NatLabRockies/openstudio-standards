@@ -1185,11 +1185,11 @@
           "target_illuminance_setpoint_ref": "NECB2017 Table A-8.4.3.2.(2)-A",
           "psa_nongeometry_fraction": null,
           "ssa_nongeometry_fraction": null,
-          "ventilation_standard": "ASHRAE 62-2001 Table 2",
+          "ventilation_standard": "ANSI/ASHRAE 62.2 2016",
           "ventilation_primary_space_type": "Long-term care - dwelling units",
           "ventilation_secondary_space_type": "WholeBuilding",
-          "ventilation_per_area": 0.06,
-          "ventilation_per_person": 5,
+          "ventilation_per_area": 0,
+          "ventilation_per_person": 0,
           "ventilation_air_changes": 0,
           "minimum_total_air_changes": null,
           "occupancy_per_area": 3.717472118959108,
@@ -1232,9 +1232,9 @@
           "necb_hvac_system_selection_type": "Residential/Accomodation Area",
           "necb_schedule_type": "J",
           "notes": null,
-          "ventilation_occupancy_rate_people_per_1000ft2": 10,
-          "ventilation_occupancy_standard": "ASHRAE 62-2001 Table 2",
-          "ventilation_standard_space_type": "Bedroom/living room"
+          "ventilation_occupancy_rate_people_per_1000ft2": 0,
+          "ventilation_occupancy_standard": "ANSI/ASHRAE 62.2 2016",
+          "ventilation_standard_space_type": "Dwelling unit(s)"
         },
         {
           "building_type": "Long-term care - other",
@@ -22915,10 +22915,10 @@
           "target_illuminance_setpoint_ref": "NECB2017 Table A-8.4.3.2.(2)-A",
           "psa_nongeometry_fraction": null,
           "ssa_nongeometry_fraction": null,
-          "ventilation_standard": "ASHRAE 62-2001 Table 2",
+          "ventilation_standard": "ANSI/ASHRAE 62.2 2016",
           "ventilation_primary_space_type": "Space Function",
           "ventilation_secondary_space_type": "Dwelling units general",
-          "ventilation_per_area": 0.06,
+          "ventilation_per_area": 0,
           "ventilation_per_person": 0,
           "ventilation_air_changes": 0,
           "minimum_total_air_changes": null,
@@ -22963,8 +22963,8 @@
           "necb_schedule_type": "G",
           "notes": null,
           "ventilation_occupancy_rate_people_per_1000ft2": 0,
-          "ventilation_occupancy_standard": "ASHRAE 62-2001 Table 2",
-          "ventilation_standard_space_type": "Living areas (Table 2, assume 10 ft ceiling)"
+          "ventilation_occupancy_standard": "ANSI/ASHRAE 62.2 2016",
+          "ventilation_standard_space_type": "Dwelling unit(s)"
         },
         {
           "building_type": "Space Function",
@@ -22997,10 +22997,10 @@
           "target_illuminance_setpoint_ref": "NECB2017 Table A-8.4.3.2.(2)-A",
           "psa_nongeometry_fraction": null,
           "ssa_nongeometry_fraction": null,
-          "ventilation_standard": "ASHRAE 62-2001 Table 2",
+          "ventilation_standard": "ANSI/ASHRAE 62.2 2016",
           "ventilation_primary_space_type": "Space Function",
           "ventilation_secondary_space_type": "Dwelling units long-term",
-          "ventilation_per_area": 0.06,
+          "ventilation_per_area": 0,
           "ventilation_per_person": 0,
           "ventilation_air_changes": 0,
           "minimum_total_air_changes": null,
@@ -23045,8 +23045,8 @@
           "necb_schedule_type": "J",
           "notes": null,
           "ventilation_occupancy_rate_people_per_1000ft2": 0,
-          "ventilation_occupancy_standard": "ASHRAE 62-2001 Table 2",
-          "ventilation_standard_space_type": "Living areas (Table 2, assume 10 ft ceiling)"
+          "ventilation_occupancy_standard": "ANSI/ASHRAE 62.2 2016",
+          "ventilation_standard_space_type": "Dwelling unit(s)"
         },
         {
           "building_type": "Space Function",

@@ -12,10 +12,9 @@ class NECB2011
       space_type.setStandardsSpaceType(spacedata['space_type'])
       space_type.setStandardsBuildingType(spacedata['building_type'])
       space_type.setName("#{spacedata['building_type']} #{spacedata['space_type']}")
-      # Loads
-      space_type_apply_internal_loads(space_type: space_type)
 
-      # Schedules
+      # Loads & schedules.
+      space_type_apply_internal_loads(space_type: space_type)
       space_type_apply_internal_load_schedules(space_type)
       space_type_apply_thermostat_schedules(space_type)
     end
@@ -32,14 +31,12 @@ class NECB2011
   #
   # @param space [OpenStudio::Model::Space] a dwelling space
   # @param std [String] user-selected dwelling ventilation standard
-  # @param opt [String] dwelling OA distribution option
   #
   # @return [Float] estimated OA rates in L/s
-  def dwelling_oa(space = nil, std = "a622", opt = "mau")
+  def dwelling_oa(space = nil, std = "a622")
     return 0 unless space.is_a?(OpenStudio::Model::Space)
 
     std = "a622" unless ["a621", "nbc932"].include?(std)
-    opt = "mau"  unless ["doas", "insuite"].include?(opt) # @todo
     nD  = BTAP::Geometry::Spaces.nDwellings(space)
     nB  = BTAP::Geometry::Spaces.nBedrooms(space)
     pZ  = nB/nD.to_i + 1 # zone population
@@ -67,28 +64,33 @@ class NECB2011
   end
 
   ##
-  # Sets dwelling unit outdoor air (OA) supply and exhaust air (EXH) ventilation
-  # requirements, based on user-selected ventilation standard: (i) "a622"
-  # (ANSI/ASHRAE 62.2 2016, recommended), (ii) "a621" (ANSI/ASHRAE 62.1 2016),
-  # (iii) "nbc932" (National Building Code of Canada 2025). An empty string
-  # defaults to BTAP's current solution: ANSI/ASHRAE 62.1 yet with NECB occupant
-  # count. The method doesn't double check whether a space's spacetype is
-  # actually a dwelling - users must do this beforehand.
+  # Sets multi-unit residential building (MURB) outdoor air (OA) supply and
+  # exhaust air (EXH) ventilation requirements. OA supply rates are based on
+  # user-selected dwelling ventilation standard: (i) "a622" (ANSI/ASHRAE 62.2
+  # 2016, recommended), (ii) "a621" (ANSI/ASHRAE 62.1 2016), (iii) "nbc932"
+  # (National Building Code of Canada 2025 9.32). Dwelling OA supply rates also
+  # depend on dwelling ventilation option: (i) "mau" (make-up air through
+  # corridor pressurization), (ii) "doas" (ducted delivery), (iii) "insuite"
+  # (e.g. unique HRV per dwelling). All non-dwelling spaces are assumed to be
+  # ancillary or auxiliary MURB spaces - no mixed-use buildings.
   #
-  # @param spaces [Set<OpenStudio::Model::Space>] target space(s)
+  # @param model [OpenStudio::Model::Model] a model
   # @param std [String] dwelling OA ventilation standard
   # @param opt [String] dwelling OA distribution option
   # @param ventless [Boolean] whether clothes dryers are ventless
   #
   # @return [Boolean] true if successful
-  def set_dwelling_ventilation(spaces = nil, std = "a622", opt = "mau", ventless = false)
+  def set_murb_ventilation(model = nil, std = "a622", opt = "mau", ventless = false)
     ventless = false unless [true, false].include?(ventless)
-    spaces   = spaces.is_a?(OpenStudio::Model::Space) ? [spaces] : spaces
-    spaces   = spaces.respond_to?(:to_a) ? spaces.to_a : []
-    return false if spaces.empty?
+    return false unless model.is_a?(OpenStudio::Model::Model)
 
-    std = "a622" unless ["a621", "nbc932"].include?(std)
+    std = std.respond_to?(:to_sym) ? std.to_s.downcase : "a622"
+    opt = opt.respond_to?(:to_sym) ? opt.to_s.downcase : "mau"
+    std = "a622" unless ["a621", "nbc932" ].include?(std)
     opt = "mau"  unless ["doas", "insuite"].include?(opt)
+
+    # Reset OA standard to NBC 9.32 if in-suite dwelling ventilation.
+    std = "nbc932" if opt == "insuite"
 
     ref = case std
           when "nbc932" then "NBC Canada 9.32 2025"
@@ -96,8 +98,26 @@ class NECB2011
           else               "ANSI/ASHRAE 62.2 2016"
           end
 
-    spaces.each do |space|
-      next unless space.respond_to?(:setSpaceType)
+    # Track number of dwellings vs amenities, as well as number of storeys.
+    nDU = 0 # number of dwelling units
+    nAM = 0 # number of non-dwelling (occupied) spaces
+    nST = model.getBuilding.standardsNumberOfStories
+    nST = nST.empty? ? 1 : nST.get
+
+    # Add DesignSpecificationOutdoorAir objects for each dwelling space - not
+    # spacetypes. Track total OA supply vs EXH rates.
+    model.getSpaces.each do |space|
+      next unless space.partofTotalFloorArea
+      next unless @activity.activities.key?(space)
+
+      if @activity.act(space) == "units"
+        nD   = BTAP::Geometry::Spaces.nDwellings(space)
+        nB   = BTAP::Geometry::Spaces.nBedrooms(space)
+        nDU += nD * space.multiplier
+      else
+        nAM += 1
+        next
+      end
 
       # Dwelling ventilation depends largely on bedroom count: either directly
       # (NBC 2020 9.32 requirements), or indirectly by setting the number of
@@ -105,6 +125,7 @@ class NECB2011
       # dwelling space in BTAP MURB prototype models holds a single unit. The
       # LEEPMultiTower is an outlier: it holds spaces that clearly encompass
       # multiple dwelling units:
+      #
       #   - Space 1087 : 281 m2 (3025 ft2) ... 4 or 5 units?
       #   - Space 1083 : 281 m2 (3025 ft2) ... 4 or 5 units?
       #   - Space 1029 : 253 m2 (2723 ft2) ... 3 or 4 units?
@@ -123,8 +144,6 @@ class NECB2011
       # OpenStudio space, or whether a space aggregates more than one dwelling
       # unit, it can't reliably establish the number of people for OA & EXH rate
       # calculations using any of the candidate procedures.
-      nD = BTAP::Geometry::Spaces.nDwellings(space)
-      nB = BTAP::Geometry::Spaces.nBedrooms(space) # considers dwelling count
 
       # Dwellings require separate exhaust paths for intermittent use of kitchen
       # hoods and clothes dryers - their exhausted air should not be directed
@@ -210,7 +229,7 @@ class NECB2011
       # m2). OA supply would need to be temporarily boosted as (additional)
       # makeup air. It is for this reason that dwelling OA rates in BTAP are
       # increased, despite spreading EXH needs over a 24-hour period.
-      qOA = dwelling_oa(space, std, opt) + qWC
+      qOA = dwelling_oa(space, std) + qWC
 
       # Ensure EXH are <= 10% of supply rates. Raise OA rates if needed.
       qEXH  = qHOOD
@@ -226,7 +245,7 @@ class NECB2011
       oa.setOutdoorAirFlowRate(qOA/1000) # m3/s
       space.setDesignSpecificationOutdoorAir(oa)
 
-      # Add supplyfan exhaust flows as OA AdditionalProperties. Ensure IP units.
+      # Add OA and EXH flows as OA AdditionalProperties. Ensure IP units.
       ft2    = OpenStudio.convert(space.floorArea, 'm^2', 'ft^2').get
       qOA    = OpenStudio.convert(qOA, "L/s", "cfm").get
       qHOOD  = OpenStudio.convert(qHOOD, "L/s", "cfm").get
@@ -242,7 +261,63 @@ class NECB2011
       notes.setFeature("Ref space type", "Dwelling unit")
       notes.setFeature("HOOD EXH cfm", qHOOD)
       notes.setFeature("DRYER EXH cfm", qDRYER)
+
+      # The approach could be refined in the future, e.g. having both baseline
+      # and maximum OA/EXH rates (adjusted through scheduling), or reflecting
+      # time-varying use of bathroom, kitchen or dryer exhaust rates. Stochastic
+      # variations in scheduling could even be introduced to ensure diversity in
+      # peaks (L/s, kW).
     end
+
+    # Of the eight BTAP MURB prototype models, only the 'LEEPTownHouse' is an
+    # actual "walk-up", i.e. no common spaces (e.g. shared corridors). The other
+    # seven models hold multiple ancillary or auxiliary spaces (or amenities):
+    #   - stairwells
+    #   - lobbies
+    #   - storage rooms
+    #   - meeting spaces
+    #
+    # Some larger/taller models hold superposed 'undefined' spaces - proxies for
+    # full-height vertical shafts, e.g. elevators, ventilation shafts, garbage
+    # chutes. 'Undefined' spaces do not inherit loads, yet are considered as
+    # 'indirectly-conditioned' spaces (except for vented attics).
+    #
+    # If a MURB model integrates amenities, it inherits one or more janitor
+    # closets. If the number of storeys is greater than 4, then each storey gets
+    # its own janitor closet. These aren't explicitely modelled, yet ANSI/ASHRAE
+    # 62.1 requires exhaust rates.
+    if nAM.zero?
+      jM2 = 0
+    else
+      jM2  = 1.80 * 2.10
+      jM2 *= nST if nST > 4
+    end
+
+    # Similarly, indoor garbage chutes and ground-floor waste collection areas
+    # are expected in larger/taller MURBs. Estimated floor area of waste
+    # collection areas is based on dwelling unit count and storey count, from
+    # the Toronto Green Standard:
+    #   -  25 m2 for the first 50 units
+    #   - +13 m2 for every additional 50 units
+    #   - +10 m2 for bulky items (optional)
+    if nAM.zero? || nST < 5
+      wM2 = 0
+    else
+      wM2  = 25
+      wM2 += (nDU - 50) * 13/50 if nDU > 50
+    end
+
+    jEXH = 5.0 * jM2 # L/s
+    wEXH = 5.0 * wM2 # L/s
+
+    # Add exhaust flows as AdditionalProperties. Ensure IP units.
+    jEXH = OpenStudio.convert(jEXH, "L/s", "cfm").get
+    wEXH = OpenStudio.convert(wEXH, "L/s", "cfm").get
+
+    # Store as building AdditionalProperties, e.g. defining HVAC components.
+    notes = model.getBuilding.additionalProperties
+    notes.setFeature("Janitor closet EXH cfm", jEXH)
+    notes.setFeature("Waste collection EXH cfm", wEXH)
 
     true
   end
@@ -257,11 +332,7 @@ class NECB2011
   # metrics to be calculated. If 'set_lights' is true, set lighting density,
   # lighting fraction to return air, fraction radiant, and fraction visible.
   # This method does not alter any loads directly assigned to spaces, except for
-  # dwellings. Accepted dwelling ventilation options: (i) "a622" (ANSI/ASHRAE
-  # 62.2 2016, recommended), (ii) "a621" (ANSI/ASHRAE 62.1 2016), (iii) "nbc932"
-  # (National Building Code of Canada 2025). An empty string defaults to BTAP's
-  # current solution: ANSI/ASHRAE 62.1 yet with NECB occupancy count. This
-  # method skips unoccupied spaces like plenums.
+  # dwellings.This method skips unoccupied spaces like plenums.
   #
   # @author btap (original author?)
   # @author denis@rd2.ca (2026 dwelling ventilation edits)
@@ -275,9 +346,6 @@ class NECB2011
   # @param set_infiltration [Boolean] whether to set infiltration rates
   # @param lights_type [String] lighting type
   # @param lights_scale [Float] lighting scaling factor
-  # @param murb_oa [String] dwelling ventilation standard
-  # @param hvac_system_dwelling_units [] ...
-  # @param ventless [Boolean] whether (dwelling) clothes dryers are ventless
   #
   # @return [Boolean] true if successful, false if not
   def space_type_apply_internal_loads(space_type: nil,
@@ -288,31 +356,14 @@ class NECB2011
                                       set_ventilation: true,
                                       set_infiltration: true,
                                       lights_type: 'NECB_Default',
-                                      lights_scale: 1.0,
-                                      dwelling_oa: "a622",
-                                      dwelling_hvac: "mua",
-                                      ventless: false)
+                                      lights_scale: 1.0)
 
-    dwelling_oa   = "a622" unless ["a621", "nbc932", ""].include?(dwelling_oa)
-    dwelling_hvac = "mua"  unless ["doas", "insuite"].include?(dwelling_hvac)
-    ventless      = false  unless [true, false].include?(ventless)
     return false unless space_type.is_a?(OpenStudio::Model::SpaceType)
 
     name = space_type.nameString.downcase
 
     # Skip unoccupied spaces, like plenums or undefined spaces.
-    space_type.spaces.each do |space|
-      return false unless space.partofTotalFloorArea
-
-      id  = space.nameString
-      key = @activity.keyword(space)
-      next if key.empty?
-
-      an = @activity.ancillary?(key)
-      au = @activity.auxiliary?(key)
-
-      puts "#{id}: #{key} (#{an} vs #{au})"
-    end
+    space_type.spaces.each { |s| return false unless s.partofTotalFloorArea }
 
     # Get the space Type data from @standards data
     spacetype_data = @standards_data['tables']['space_types']['table']
@@ -569,15 +620,11 @@ class NECB2011
         OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set ventilation to #{ventilation_ach} ACH.")
       end
 
-      # Add information about the source to an additional properties object.
-      # Used in unit testing, but also key to set exhaust air rates (@todo).
+      # Aadditional properties, used in unit testing.
       notes = ventilation.additionalProperties
-      notes.setFeature("Ref OA cfm", 0.0)
       notes.setFeature("Ref OA per area", space_type_properties['ventilation_per_area'].to_f)
       notes.setFeature("Ref OA per person", space_type_properties['ventilation_per_person'].to_f)
       notes.setFeature("Ref OA ach", space_type_properties['ventilation_air_changes'].to_f)
-      notes.setFeature("HOOD EXH cfm", 0.0)
-      notes.setFeature("DRYER EXH cfm", 0.0)
       notes.setFeature("Ref occupancy per 1000ft2", space_type_properties['ventilation_occupancy_rate_people_per_1000ft2'].to_f)
       notes.setFeature("Ref standard", space_type_properties['ventilation_occupancy_standard'].to_s)
       notes.setFeature("Ref space type", space_type_properties['ventilation_standard_space_type'].to_s)
@@ -587,18 +634,6 @@ class NECB2011
       ventilation.setOutdoorAirFlowperFloorArea(0)
       ventilation.setOutdoorAirFlowperPerson(0)
       ventilation.setOutdoorAirFlowAirChangesperHour(0)
-    end
-
-    # If user selects a valid ventilation standard for a dwelling spacetype, set
-    # 'DesignSpecificationOutdoorAir' definitions at the space level - see
-    # 'set_dwelling_ventilation' (above) for rationale. Keeping (now possibly
-    # contradictory) spacetype 'DesignSpecificationOutdoorAir' definition just
-    # in case - may be preferable to delete altogether (@todo).
-    if name.include?("dwelling")
-      # puts
-      # puts @activity.category.downcase == "housing"
-      # puts
-      set_dwelling_ventilation(space_type.spaces, dwelling_oa, dwelling_hvac, ventless)
     end
 
     # Infiltration.

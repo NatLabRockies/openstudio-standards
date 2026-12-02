@@ -2642,15 +2642,23 @@ class NECB2011 < Standard
     emsg = 'Started applying space types (loads)'
     OpenStudio.logFree(OpenStudio::Info, tag, emsg)
 
+    # Multi-residential buildings (MURBs):
+    #   - all 8 BTAP MURB prototypes are single-use buildings - not mixed-use
+    #   - all non-dwelling spaces are ancillary/auxiliary to MURBs
+    #   - assign ventilation OA rates, EXH rates, etc., to individual spaces
+    #   - ignore spacetype OA/EXH parameters
+    #   - by default, 1 air handler per building (per NECB Table 8.4.4.8. B)
+    #   - in-suite dwelling ventilation? 1 air handler for ancillary/auxiliary
+    if @activity.category == "housing"
+      set_murb_ventilation(model, oa, hvac, ventless)
+    end
+
     # Assign appropriate loads and schedules to all spacetypes in the model.
     model.getSpaceTypes.sort.each do |space_type|
       space_type_apply_rendering_color(space_type)
       space_type_apply_internal_loads(space_type: space_type,
                                       lights_type: lights_type,
-                                      lights_scale: lights_scale,
-                                      dwelling_oa: oa,
-                                      dwelling_hvac: hvac,
-                                      ventless: ventless)
+                                      lights_scale: lights_scale)
 
       space_type_apply_internal_load_schedules(space_type)
       space_type_apply_thermostat_schedules(space_type)

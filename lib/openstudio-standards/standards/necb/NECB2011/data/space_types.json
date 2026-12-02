@@ -5248,10 +5248,10 @@
           "target_illuminance_setpoint_ref": "IES 2011 Lighting Handbook",
           "psa_nongeometry_fraction": null,
           "ssa_nongeometry_fraction": null,
-          "ventilation_standard": "ASHRAE 62-2001 Table 2",
+          "ventilation_standard": "ANSI/ASHRAE 62.2 2016",
           "ventilation_primary_space_type": "Space Function",
           "ventilation_secondary_space_type": "Dwelling Unit(s)",
-          "ventilation_per_area": 0.06,
+          "ventilation_per_area": 0,
           "ventilation_per_person": 0,
           "ventilation_air_changes": 0,
           "minimum_total_air_changes": null,
@@ -5296,8 +5296,8 @@
           "necb_schedule_type": "G",
           "notes": null,
           "ventilation_occupancy_rate_people_per_1000ft2": 0,
-          "ventilation_occupancy_standard": "ASHRAE 62-2001 Table 2",
-          "ventilation_standard_space_type": "Living areas (Table 2, assume 10 ft ceiling)"
+          "ventilation_occupancy_standard": "ANSI/ASHRAE 62.2 2016",
+          "ventilation_standard_space_type": "Dwelling Unit(s)"
         },
         {
           "building_type": "Space Function",
