@@ -621,6 +621,9 @@ class AppendixGPRMTests < Minitest::Test
       elsif building_type == 'LargeOffice' || building_type == 'MediumOffice'
         # Check that the datacenter basement is assigned to system 11, PSZ-VAV
         check_cmp_dtctr_system_type(model)
+        # Check that the chilled water plant is a primary/secondary system, whether it serves systems 7 and 8 or 11
+        chiller_plants_checked = check_chw_primary_secondary(model)
+        assert(chiller_plants_checked > 0, "No chiller plant found in the #{run_id} baseline model.") if mod_str.to_s.include?('increase_computer_rooms_epd')
         # Check the fan power allowance of system 11 (if any)
         check_sz_vav_allowable_fan_bhp(model)
       end
