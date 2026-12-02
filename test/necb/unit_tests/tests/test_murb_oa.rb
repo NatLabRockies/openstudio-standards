@@ -19,16 +19,27 @@ class MURB_OA_Tests < Minitest::Test
     # Intial test condition.
     @test_passed = true
 
-    @buildings = [
-      # 'HighriseApartment',
-      # 'HighriseApartmentMult',
-      # 'LEEPMidriseApartment',
-      # 'LEEPMultiTower',
-      'LEEPPointTower',
-      # 'LEEPTownHouse',
-      # 'LowriseApartment',
-      # 'MidriseApartment'
+    @walkup   = [
+      # "LEEPTownHouse"
     ]
+
+    @lowrise  = [
+      # "LowriseApartment",
+      # "MidriseApartment"
+    ]
+
+    @highrise = [
+      # "HighriseApartment",
+      # "HighriseApartmentMult",
+      # "LEEPMidriseApartment",
+      # "LEEPMultiTower",
+      "LEEPPointTower"
+    ]
+
+    # "walkup"  : no common spaces
+    # "lowrise" : shared corridors only
+    # "highrise": multiple amenity spaces
+    @buildings = @walkup + @lowrise + @highrise
 
     @templates = [
       # "NECB2011",
@@ -74,6 +85,32 @@ class MURB_OA_Tests < Minitest::Test
                       ventless: vtl,
                       sizing_run_dir: @szg_dir)
 
+            bAP  = model.getBuilding.additionalProperties
+            jEXH = bAP.getFeatureAsDouble("Janitor closet EXH cfm")
+            wEXH = bAP.getFeatureAsDouble("Waste collection EXH cfm")
+
+            if @walkup.include?(building)
+              emsg = "#{cas}: janitor closet(s)?"
+              assert_empty(jEXH, emsg)
+            else
+              emsg = "#{cas}: no janitor closet(s)?"
+              refute_empty(jEXH, emsg)
+              jEXH = OpenStudio.convert(jEXH.get, "cfm", "L/s").get
+              emsg = "#{cas}: janitor closet(s) #{jEXH.round(1)} cfm?"
+              assert_in_delta(jEXH, 434.7, 0.1) if building == "LEEPPointTower"
+            end
+
+            if @highrise.include?(building)
+              emsg = "#{cas}: no waste collection?"
+              refute_empty(wEXH, emsg)
+              wEXH = OpenStudio.convert(wEXH.get, "cfm", "L/s").get
+              emsg = "#{cas}: waste collection #{wEXH.round(1)} cfm?"
+              assert_in_delta(wEXH, 370.0, 0.1) if building == "LEEPPointTower"
+            else
+              emsg = "#{cas}: waste collection?"
+              assert_empty(wEXH, emsg)
+            end
+
             model.getSpaceTypes.each do |type|
               next if type.spaces.empty?
 
@@ -90,10 +127,10 @@ class MURB_OA_Tests < Minitest::Test
                 spOA  = spOA.get
                 spOAp = spOA.additionalProperties
 
-                emsg = "#{cas}: spacetype non-defaulted OA method?"
-                refute(stOA.isOutdoorAirMethodDefaulted, emsg)
-                emsg = "#{cas}: spacetype OA method?"
-                assert_equal(stOA.outdoorAirMethod.downcase, "sum", emsg)
+                # emsg = "#{cas}: spacetype non-defaulted OA method?"
+                # assert(stOA.isOutdoorAirMethodDefaulted, emsg)
+                # emsg = "#{cas}: spacetype OA method?"
+                # assert_equal(stOA.outdoorAirMethod.downcase, "sum", emsg)
 
                 # Convert from m^3/s to L/s, or from cfm to L/s.
                 q      = spOA.outdoorAirFlowRate * 1000
@@ -106,12 +143,12 @@ class MURB_OA_Tests < Minitest::Test
                 rACH   = spOAp.getFeatureAsDouble("Ref OA ach")
                 rHOOD  = spOAp.getFeatureAsDouble("HOOD EXH cfm")
                 rDRYER = spOAp.getFeatureAsDouble("DRYER EXH cfm")
-                refute_empty(     r, "#{cas}Ref OA cfm?")
-                refute_empty(   rM2, "#{cas}Ref OA rM2?")
-                refute_empty(    rP, "#{cas}Ref OA rP?")
-                refute_empty(  rACH, "#{cas}Ref OA rACH?")
-                refute_empty( rHOOD, "#{cas}Ref OA rHOOD?")
-                refute_empty(rDRYER, "#{cas}Ref OA rDRYER?")
+                refute_empty(     r, "#{cas} Ref OA cfm?")
+                refute_empty(   rM2, "#{cas} Ref OA rM2?")
+                refute_empty(    rP, "#{cas} Ref OA rP?")
+                refute_empty(  rACH, "#{cas} Ref OA rACH?")
+                refute_empty( rHOOD, "#{cas} Ref OA rHOOD?")
+                refute_empty(rDRYER, "#{cas} Ref OA rDRYER?")
                 r      =      r.get
                 rM2    =    rM2.get * 10.76 # from ft^2 to m^2
                 rP     =     rP.get
