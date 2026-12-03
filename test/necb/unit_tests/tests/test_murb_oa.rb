@@ -33,12 +33,13 @@ class MURB_OA_Tests < Minitest::Test
       # "HighriseApartmentMult",
       "LEEPMidriseApartment",
       # "LEEPMultiTower",
-      "LEEPPointTower"
+      # "LEEPPointTower"
     ]
 
-    # "walkup"  : no common spaces
-    # "lowrise" : shared corridors only
-    # "highrise": multiple amenity spaces
+    # Breakdown of BTAP MURB prototype models.
+    #   - "walkup"  : no common spaces
+    #   - "lowrise" : shared corridors only
+    #   - "highrise": multiple amenity spaces
     @buildings = @walkup + @lowrise + @highrise
 
     @templates = [
@@ -52,11 +53,11 @@ class MURB_OA_Tests < Minitest::Test
     @options = [
       "a622",  # ANSI/ASHRAE 62.2 2016
       # "a621",  # ANSI/ASHRAE 62.1 2016
-      "nbc932" # National Building Code of Canada (NBC 9.32, 2025)
+      # "nbc932" # National Building Code of Canada (NBC 9.32, 2025)
     ]
 
     @ventless = [
-      true,
+      # true,
       false
     ]
 

@@ -263,6 +263,8 @@ module NecbHelper
       space_type.setStandardsSpaceType('Office - open plan')
     end
 
+    standard.assign_building_activity(model: model)
+
     building = model.getBuilding
     building.setStandardsNumberOfStories(num_stories)
     building.setStandardsNumberOfAboveGroundStories(num_stories)

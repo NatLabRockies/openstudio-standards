@@ -122,9 +122,9 @@ class NECB2011
 
     # Address exceptions - revise (@todo)!
     auto_zone_dwelling_units(model)
-    auto_zone_wet_spaces(model: model, lights_type: typ, lights_scale: scl)
+    # auto_zone_wet_spaces(model: model, lights_type: typ, lights_scale: scl)
     auto_zone_all_other_spaces(model)
-    auto_zone_wild_spaces(model: model, lights_type: typ, lights_scale: scl)
+    # auto_zone_wild_spaces(model: model, lights_type: typ, lights_scale: scl)
 
     # Color spaces and zones.
     [model.getThermalZones.sort, model.getSpaceTypes.sort].each do |items|
@@ -331,7 +331,6 @@ class NECB2011
   #
   # @return [Boolean] true if successful
   def store_space_sizing_loads(model)
-    tag = 'openstudio.autozone'
     return false unless model.is_a?(OpenStudio::Model::Model)
 
     @stored_space_heating_sizing_loads = {}
@@ -347,11 +346,12 @@ class NECB2011
         emsg += ".autosizedCoolingDesignLoad are not available in "
         emsg += "pre-OpenStudio 3.6.0 versions. Use a more recent version of "
         emsg += "OpenStudio."
-        OpenStudio.logFree(OpenStudio::Error, tag, emsg)
+        cnhl  = 'openstudio.autozone'
+        OpenStudio.logFree(OpenStudio::Error, chnl, emsg)
       end
 
       # Get heating design load with optional handling.
-      if type == '- undefined -'
+      unless space.partofTotalFloorArea
         @stored_space_heating_sizing_loads[space] = 0.0
       else
         heating_load = space.thermalZone.get.autosizedHeatingDesignLoad
@@ -359,12 +359,12 @@ class NECB2011
         if heating_load.is_initialized
           @stored_space_heating_sizing_loads[space] = heating_load.get / m2
         else
-          0.0
+          @stored_space_heating_sizing_loads[space] = 0.0
         end
       end
 
       # Get cooling design load with optional handling.
-      if type == '- undefined -'
+      unless space.partofTotalFloorArea
         @stored_space_cooling_sizing_loads[space] = 0.0
       else
         cooling_load = space.thermalZone.get.autosizedCoolingDesignLoad
@@ -372,7 +372,7 @@ class NECB2011
         if cooling_load.is_initialized
           @stored_space_cooling_sizing_loads[space] = cooling_load.get / m2
         else
-          0.0
+          @stored_space_cooling_sizing_loads[space] = 0.0
         end
       end
     end
@@ -397,6 +397,8 @@ class NECB2011
       try_sizing_run(model: model, sizing_run_dir: dir, sizing_run_subdir: opt)
       store_space_sizing_loads(model)
     end
+
+    # puts; puts @stored_space_heating_sizing_loads.empty?; puts
 
     @stored_space_heating_sizing_loads[space]
   end
@@ -453,29 +455,23 @@ class NECB2011
   end
 
   ##
-  # Returns collection of dwelling unit thermal zones, once initialized.
+  # Autozone dwelling units.
   #
   # @param model [OpenStudio::Model::Model] a model
   #
   # @return [Array] collection of (initialized) dwelling unit thermal zones
   def auto_zone_dwelling_units(model)
-    tag = 'openstudio.model.Model'
-    return [] unless model.is_a?(OpenStudio::Model::Model)
-
     zones = []
-    units = []
+    return zones unless model.is_a?(OpenStudio::Model::Model)
 
     model.getSpaces.each do |space|
       next unless space.partofTotalFloorArea
-      next unless @activity.act(space).downcase == "units"
+      next unless @activity.activities.key?(space)
+      next unless @activity.act(space) == "units"
 
-      units << space
-    end
-
-    units.each do |u|
-      id    = u.nameString
-      story = u.buildingStory
-      type  = u.spaceType
+      id    = space.nameString
+      story = space.buildingStory
+      type  = space.spaceType
       next if type.empty?
 
       type = type.get
@@ -485,7 +481,7 @@ class NECB2011
       bTy  = bTy.empty? ? "" : bTy.get
       sTy  = sTy.empty? ? "" : sTy.get
       bID  = story.empty? ? "" : story.get.nameString
-      sch  = @activity.schedule(u).upcase
+      sch  = @activity.schedule(space).upcase
       zone = OpenStudio::Model::ThermalZone.new(model)
       zone.setName("DU_BT=#{bTy}_ST=#{sTy}_FL=#{bID}_SCH#{sch}")
 
@@ -493,7 +489,7 @@ class NECB2011
         zone.setMultiplier(@space_multiplier_map[id])
       end
 
-      u.setThermalZone(zone)
+      space.setThermalZone(zone)
 
       # Add a thermostat based on spacetype.
       tID = tyID + ' Thermostat'
@@ -501,8 +497,9 @@ class NECB2011
 
       # Thermostat ID for the spacetype should exist.
       if thermostat.empty?
+        chnl = 'openstudio.model.Model'
         emsg = "Space '#{id}' thermostat #{tID} not found."
-        OpenStudio.logFree(OpenStudio::Error, tag, emsg)
+        OpenStudio.logFree(OpenStudio::Error, chnl, emsg)
       else
         tstat = thermostat.get.clone(model)
         tstat = tstat.to_ThermostatSetpointDualSetpoint.get
@@ -514,8 +511,6 @@ class NECB2011
         ideal.addToThermalZone(zone)
       end
 
-      # Add zone exhaust rates (@todo).
-
       zones << zone
     end
 
@@ -526,218 +521,245 @@ class NECB2011
   #  building.. These are the 'wet' spaces and have been defined as locker and washroom areas.. These will be put under
   # their own single system 4 system. These will be set to the dominant floor schedule.
 
-  def auto_zone_wet_spaces(model:, lights_type: 'NECB_Default', lights_scale: 1.0)
-    wet_zone_array = []
-    model.getSpaces.select { |space| is_an_necb_wet_space?(space) }.each do |space|
-      # if this space was already assigned to something skip it.
-      next unless space.thermalZone.empty?
-
-      # get space to dominant schedule
-      dominant_schedule = determine_dominant_schedule(space.model.getSpaces)
-      # create new TZ and set space to the zone.
-      zone = OpenStudio::Model::ThermalZone.new(model)
-      space.setThermalZone(zone)
-      tz_name = "WET_ST=#{space.spaceType.get.standardsSpaceType.get}_FL=#{space.buildingStory.get.name}_SCH#{dominant_schedule}"
-      zone.setName(tz_name)
-
-      # Set multiplier from the original tz multiplier.
-      unless @space_multiplier_map[space.name.to_s].nil? || (@space_multiplier_map[space.name.to_s] == 1)
-        zone.setMultiplier(@space_multiplier_map[space.name.to_s])
-      end
-
-      # this method will determine if the right schedule was used for this wet & wild space if not.. it will reset the space
-      # to use the correct schedule version of the wet and wild space type.
-      # adjust_wildcard_spacetype_schedule(space: space, schedule: dominant_schedule, lights_type: lights_type, lights_scale: lights_scale)
-
-      # Find spacetype thermostat and assign it to the zone.
-      thermostat_name = space.spaceType.get.name.get + ' Thermostat'
-      thermostat = model.getThermostatSetpointDualSetpointByName(thermostat_name)
-      if thermostat.empty?
-        # The thermostat name for the spacetype should exist.
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Thermostat #{thermostat_name} not found for space name: #{space.name}-")
-      else
-        thermostat_clone = thermostat.get.clone(model).to_ThermostatSetpointDualSetpoint.get
-        zone.setThermostatSetpointDualSetpoint(thermostat_clone)
-        # Set Ideal loads to thermal zone for sizing for NECB needs. We need this for sizing.
-        ideal_loads = OpenStudio::Model::ZoneHVACIdealLoadsAirSystem.new(model)
-        ideal_loads.addToThermalZone(zone)
-      end
-      wet_zone_array << zone
-    end
-    return wet_zone_array
-  end
+  # def auto_zone_wet_spaces(model:, lights_type: 'NECB_Default', lights_scale: 1.0)
+  #   wet_zone_array = []
+  #   model.getSpaces.select { |space| is_an_necb_wet_space?(space) }.each do |space|
+  #     # if this space was already assigned to something skip it.
+  #     next unless space.thermalZone.empty?
+  #
+  #     # get space to dominant schedule
+  #     dominant_schedule = determine_dominant_schedule(space.model.getSpaces)
+  #     # create new TZ and set space to the zone.
+  #     zone = OpenStudio::Model::ThermalZone.new(model)
+  #     space.setThermalZone(zone)
+  #     zID = "WET_ST=#{space.spaceType.get.standardsSpaceType.get}_FL=#{space.buildingStory.get.name}_SCH#{dominant_schedule}"
+  #     zone.setName(zID)
+  #
+  #     # Set multiplier from the original tz multiplier.
+  #     unless @space_multiplier_map[space.name.to_s].nil? || (@space_multiplier_map[space.name.to_s] == 1)
+  #       zone.setMultiplier(@space_multiplier_map[space.name.to_s])
+  #     end
+  #
+  #     # this method will determine if the right schedule was used for this wet & wild space if not.. it will reset the space
+  #     # to use the correct schedule version of the wet and wild space type.
+  #     # adjust_wildcard_spacetype_schedule(space: space, schedule: dominant_schedule, lights_type: lights_type, lights_scale: lights_scale)
+  #
+  #     # Find spacetype thermostat and assign it to the zone.
+  #     thermostat_name = space.spaceType.get.name.get + ' Thermostat'
+  #     thermostat = model.getThermostatSetpointDualSetpointByName(thermostat_name)
+  #     if thermostat.empty?
+  #       # The thermostat name for the spacetype should exist.
+  #       OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Thermostat #{thermostat_name} not found for space name: #{space.name}-")
+  #     else
+  #       thermostat_clone = thermostat.get.clone(model).to_ThermostatSetpointDualSetpoint.get
+  #       zone.setThermostatSetpointDualSetpoint(thermostat_clone)
+  #       # Set Ideal loads to thermal zone for sizing for NECB needs. We need this for sizing.
+  #       ideal_loads = OpenStudio::Model::ZoneHVACIdealLoadsAirSystem.new(model)
+  #       ideal_loads.addToThermalZone(zone)
+  #     end
+  #     wet_zone_array << zone
+  #   end
+  #   return wet_zone_array
+  # end
 
   ##
-  # Returns collection of spaces that aren't 'wet', 'wild' or considered
-  # dwelling units. The method 'zones' such spaces if needed.
+  # Autozones spaces, except dwelling units.
   #
   # @param model [OpenStudio::Model::Model] a model
   #
   # @return [Array] a collection of 'other' zones
   def auto_zone_all_other_spaces(model)
-    others = []
-    return others unless model.is_a?(OpenStudio::Model::Model)
+    zones = []
+    return zones unless model.is_a?(OpenStudio::Model::Model)
 
-    # Iterate through all non wildcard spaces.
-    spaces = model.getSpaces
-
-    model.getSpaces.select { |space| !is_a_necb_dwelling_unit?(space) && !is_an_necb_wildcard_space?(space) }.each do |space|
-      # skip if already assigned to a thermal zone.
+    model.getSpaces.each do |space|
       next unless space.thermalZone.empty?
 
-      # create new zone for this space based on the space name.
-      zone = OpenStudio::Model::ThermalZone.new(model)
-      tz_name = "ALL_ST=#{space.spaceType.get.standardsSpaceType.get}_FL=#{space.buildingStory.get.name}_SCH=#{determine_dominant_schedule([space])}"
-      zone.setName(tz_name)
+      if @activity.activities.key?(space)
+        next if @activity.act(space) == "units"
 
-      # sets space mulitplier unless it is nil or 1.
-      unless @space_multiplier_map[space.name.to_s].nil? || (@space_multiplier_map[space.name.to_s] == 1)
-        zone.setMultiplier(@space_multiplier_map[space.name.to_s])
+        sch = @activity.schedule(space).upcase
+      else
+        sch = "" # unoccupied spaces, e.g. 'undefined', 'attic, 'plenum'
       end
+
+      id    = space.nameString
+      story = space.buildingStory
+      type  = space.spaceType
+      next if story.empty?
+      next if type.empty?
+
+      story = story.get
+      type  = type.get
+      flID  = story.nameString
+      tyID  = type.nameString
+      std   = type.standardsSpaceType
+      next if std.empty?
+
+      std = std.get
+
+      # Create new zone.
+      zone = OpenStudio::Model::ThermalZone.new(model)
+      zID = "ALL_ST=#{std}_FL=#{flID}_SCH=#{sch}"
+      zone.setName(zID)
+
+      # Set space multiplier, if applicable.
+      if @space_multiplier_map.key?(id)
+        zone.setMultiplier(@space_multiplier_map[id])
+      end
+
       # Assign space to the new zone.
       space.setThermalZone(zone)
 
-      # Add a thermostat
-      space_type_name = space.spaceType.get.name.get
-      thermostat_name = space_type_name + ' Thermostat'
-      thermostat = model.getThermostatSetpointDualSetpointByName(thermostat_name)
-      if thermostat.empty?
-        # The thermostat name for the spacetype should exist.
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Thermostat #{thermostat_name} not found for space name: #{space.name}")
-      else
-        thermostat_clone = thermostat.get.clone(model).to_ThermostatSetpointDualSetpoint.get
-        zone.setThermostatSetpointDualSetpoint(thermostat_clone)
-        # Set Ideal loads to thermal zone for sizing for NECB needs. We need this for sizing.
-        ideal_loads = OpenStudio::Model::ZoneHVACIdealLoadsAirSystem.new(model)
-        ideal_loads.addToThermalZone(zone)
+      # Add a thermostat, unless unoccupied.
+      if space.partofTotalFloorArea
+        tID = tyID + ' Thermostat'
+        thermostat = model.getThermostatSetpointDualSetpointByName(tID)
+
+        # Thermostat ID for the spacetype should exist.
+        if thermostat.empty?
+          chnl = 'openstudio.model.Model'
+          emsg = "Thermostat #{tID} not found for space #{id}"
+          OpenStudio.logFree(OpenStudio::Error, chnl, emsg)
+        else
+          tstat = thermostat.get.clone(model)
+          tstat = tstat.to_ThermostatSetpointDualSetpoint.get
+          tstat.setName(id + " Thermostat")
+          zone.setThermostatSetpointDualSetpoint(tstat)
+
+          # Ideal Loads Air System for sizing, per NECB requirements.
+          ideal_loads = OpenStudio::Model::ZoneHVACIdealLoadsAirSystem.new(model)
+          ideal_loads.addToThermalZone(zone)
+        end
       end
-      others << zone
+
+      zones << zone
     end
 
-    return others
+    zones
   end
 
   # This will take all the wildcard spaces and merge them to be supported by a system 4. The control zone will be the
   # zone that has the largest heating load per area.
-  def auto_zone_wild_spaces(model:, lights_type: 'NECB_Default', lights_scale: 1.0)
-    other_tz_array = []
-    # iterate through wildcard spaces.
-    model.getSpaces.select { |space| is_an_necb_wildcard_space?(space) && !is_an_necb_wet_space?(space) }.each do |space|
-      # skip if already assigned to a thermal zone.
-      next unless space.thermalZone.empty?
-
-      # create new zone for this space based on the space name.
-      zone = OpenStudio::Model::ThermalZone.new(model)
-      tz_name = "WILD_ST=#{space.spaceType.get.standardsSpaceType.get}_FL=#{space.buildingStory.get.name}_SCH=#{determine_dominant_schedule(space.model.getSpaces)}"
-      zone.setName(tz_name)
-
-      # sets space mulitplier unless it is nil or 1.
-      unless @space_multiplier_map[space.name.to_s].nil? || (@space_multiplier_map[space.name.to_s] == 1)
-        zone.setMultiplier(@space_multiplier_map[space.name.to_s])
-      end
-      # Assign space to the new zone.
-      space.setThermalZone(zone)
-
-      # lets keep the wild schedules to be the same as what dominate the floor.
-      # dominant_floor_schedule = determine_dominant_schedule(space.model.getSpaces)
-
-      # adjust_wildcard_spacetype_schedule(space: space,
-      #                                    schedule: dominant_floor_schedule,
-      #                                    lights_type: lights_type,
-      #                                    lights_scale: lights_scale)
-
-      # Add a thermostat
-      space_type_name = space.spaceType.get.name.get
-      thermostat_name = space_type_name + ' Thermostat'
-      thermostat = model.getThermostatSetpointDualSetpointByName(thermostat_name)
-      if thermostat.empty?
-        # The thermostat name for the spacetype should exist.
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Thermostat #{thermostat_name} not found for space name: #{space.name}")
-      else
-        thermostat_clone = thermostat.get.clone(model).to_ThermostatSetpointDualSetpoint.get
-        zone.setThermostatSetpointDualSetpoint(thermostat_clone)
-        # Set Ideal loads to thermal zone for sizing for NECB needs. We need this for sizing.
-        ideal_loads = OpenStudio::Model::ZoneHVACIdealLoadsAirSystem.new(model)
-        ideal_loads.addToThermalZone(zone)
-      end
-      other_tz_array << zone
-    end
-    return other_tz_array
-
-    wild_zone_array = []
-    # Get a list of all the wild spaces.
-    model.getSpaces.select { |space| is_an_necb_wildcard_space?(space) && !is_an_necb_wet_space?(space) }.each do |space|
-      # if this space was already assigned to something skip it.
-      next unless space.thermalZone.empty?
-
-      # find adjacent spaces to the current space.
-      adj_spaces = OpenstudioStandards::Geometry.space_get_adjacent_spaces_with_shared_wall_areas(space, true)
-      adj_spaces = adj_spaces.map { |key, value| key }
-
-      # find unassigned adjacent wild spaces that have not been assigned that have the same multiplier these will be
-      # lumped together in the same zone.
-      wild_adjacent_spaces = adj_spaces.select do |adj_space|
-        is_an_necb_wildcard_space?(adj_space) &&
-          !is_an_necb_wet_space?(adj_space) &&
-          adj_space.thermalZone.empty? &&
-          (@space_multiplier_map[space.name.to_s] == @space_multiplier_map[adj_space.name.to_s])
-      end
-      # put them all together.
-      wild_adjacent_spaces << space
-
-      # Get adjacent candidate foster zones. Must not be a wildcard space and must not be linked to another space incase
-      # it is part of a mirrored space.
-      other_adjacent_spaces = adj_spaces.select do |adj_space|
-        (is_an_necb_wildcard_space?(adj_space) == false) &&
-          (adj_space.thermalZone.get.spaces.size == 1) &&
-          (@space_multiplier_map[space.name.to_s] == @space_multiplier_map[adj_space.name.to_s])
-      end
-
-      # If there are adjacent spaces that fit the above criteria.
-      # We will need to set each space to the dominant floor schedule by setting the spaces spacetypes to that
-      # schedule version and eventually set it to a system 4
-      unless other_adjacent_spaces.empty?
-        # assign the space(s) to the adjacent thermal zone.
-        schedule_type = determine_dominant_schedule(space.buildingStory.get.spaces)
-        zone = other_adjacent_spaces.first.thermalZone.get
-        wild_adjacent_spaces.each do |curr_space|
-          # adjust_wildcard_spacetype_schedule(curr_space, schedule_type, @lights_type, @lights_scale, @space_height)
-          curr_space.setThermalZone(zone)
-        end
-      end
-
-      # create new TZ and set space to the zone.
-      zone = OpenStudio::Model::ThermalZone.new(model)
-      space.setThermalZone(zone)
-      zone.setName("Wild-ZN:BT=#{space.spaceType.get.standardsBuildingType.get}:ST=#{space.spaceType.get.standardsSpaceType.get}:FL=#{space.buildingStory.get.name}:")
-      # Set multiplier from the original tz multiplier.
-      unless @space_multiplier_map[space.name.to_s].nil? || (@space_multiplier_map[space.name.to_s] == 1)
-        zone.setMultiplier(@space_multiplier_map[space.name.to_s])
-      end
-
-      # Set space to dominant
-
-      # dominant_floor_schedule = determine_dominant_schedule(space.buildingStory.get.spaces)
-      # this method will determine if the right schedule was used for this wet & wild space if not.. it will reset the space
-      # to use the correct schedule version of the wet and wild space type.
-      # adjust_wildcard_spacetype_schedule(space: space, schedule: dominant_floor_schedule, lights_type: @lights_type, lights_scale: @lights_scale)
-      # Find spacetype thermostat and assign it to the zone.
-      thermostat_name = space.spaceType.get.name.get + ' Thermostat'
-      thermostat = model.getThermostatSetpointDualSetpointByName(thermostat_name)
-      if thermostat.empty?
-        # The thermostat name for the spacetype should exist.
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Thermostat #{thermostat_name} not found for space name: #{space.name}")
-      else
-        thermostat_clone = thermostat.get.clone(model).to_ThermostatSetpointDualSetpoint.get
-        zone.setThermostatSetpointDualSetpoint(thermostat_clone)
-        # Set Ideal loads to thermal zone for sizing for NECB needs. We need this for sizing.
-        ideal_loads = OpenStudio::Model::ZoneHVACIdealLoadsAirSystem.new(model)
-        ideal_loads.addToThermalZone(zone)
-      end
-      wild_zone_array << zone
-    end
-    return wild_zone_array
-  end
+  # def auto_zone_wild_spaces(model:, lights_type: 'NECB_Default', lights_scale: 1.0)
+  #   other_tz_array = []
+  #   # iterate through wildcard spaces.
+  #   model.getSpaces.select { |space| is_an_necb_wildcard_space?(space) && !is_an_necb_wet_space?(space) }.each do |space|
+  #     # skip if already assigned to a thermal zone.
+  #     next unless space.thermalZone.empty?
+  #
+  #     # create new zone for this space based on the space name.
+  #     zone = OpenStudio::Model::ThermalZone.new(model)
+  #     zID  = "WILD_ST=#{space.spaceType.get.standardsSpaceType.get}_FL=#{space.buildingStory.get.name}_SCH=#{determine_dominant_schedule(space.model.getSpaces)}"
+  #     zone.setName(zID)
+  #
+  #     # sets space mulitplier unless it is nil or 1.
+  #     unless @space_multiplier_map[space.name.to_s].nil? || (@space_multiplier_map[space.name.to_s] == 1)
+  #       zone.setMultiplier(@space_multiplier_map[space.name.to_s])
+  #     end
+  #     # Assign space to the new zone.
+  #     space.setThermalZone(zone)
+  #
+  #     # lets keep the wild schedules to be the same as what dominate the floor.
+  #     # dominant_floor_schedule = determine_dominant_schedule(space.model.getSpaces)
+  #
+  #     # adjust_wildcard_spacetype_schedule(space: space,
+  #     #                                    schedule: dominant_floor_schedule,
+  #     #                                    lights_type: lights_type,
+  #     #                                    lights_scale: lights_scale)
+  #
+  #     # Add a thermostat
+  #     space_type_name = space.spaceType.get.name.get
+  #     thermostat_name = space_type_name + ' Thermostat'
+  #     thermostat = model.getThermostatSetpointDualSetpointByName(thermostat_name)
+  #     if thermostat.empty?
+  #       # The thermostat name for the spacetype should exist.
+  #       OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Thermostat #{thermostat_name} not found for space name: #{space.name}")
+  #     else
+  #       thermostat_clone = thermostat.get.clone(model).to_ThermostatSetpointDualSetpoint.get
+  #       zone.setThermostatSetpointDualSetpoint(thermostat_clone)
+  #       # Set Ideal loads to thermal zone for sizing for NECB needs. We need this for sizing.
+  #       ideal_loads = OpenStudio::Model::ZoneHVACIdealLoadsAirSystem.new(model)
+  #       ideal_loads.addToThermalZone(zone)
+  #     end
+  #     other_tz_array << zone
+  #   end
+  #   return other_tz_array
+  #
+  #   wild_zone_array = []
+  #   # Get a list of all the wild spaces.
+  #   model.getSpaces.select { |space| is_an_necb_wildcard_space?(space) && !is_an_necb_wet_space?(space) }.each do |space|
+  #     # if this space was already assigned to something skip it.
+  #     next unless space.thermalZone.empty?
+  #
+  #     # find adjacent spaces to the current space.
+  #     adj_spaces = OpenstudioStandards::Geometry.space_get_adjacent_spaces_with_shared_wall_areas(space, true)
+  #     adj_spaces = adj_spaces.map { |key, value| key }
+  #
+  #     # find unassigned adjacent wild spaces that have not been assigned that have the same multiplier these will be
+  #     # lumped together in the same zone.
+  #     wild_adjacent_spaces = adj_spaces.select do |adj_space|
+  #       is_an_necb_wildcard_space?(adj_space) &&
+  #         !is_an_necb_wet_space?(adj_space) &&
+  #         adj_space.thermalZone.empty? &&
+  #         (@space_multiplier_map[space.name.to_s] == @space_multiplier_map[adj_space.name.to_s])
+  #     end
+  #     # put them all together.
+  #     wild_adjacent_spaces << space
+  #
+  #     # Get adjacent candidate foster zones. Must not be a wildcard space and must not be linked to another space incase
+  #     # it is part of a mirrored space.
+  #     other_adjacent_spaces = adj_spaces.select do |adj_space|
+  #       (is_an_necb_wildcard_space?(adj_space) == false) &&
+  #         (adj_space.thermalZone.get.spaces.size == 1) &&
+  #         (@space_multiplier_map[space.name.to_s] == @space_multiplier_map[adj_space.name.to_s])
+  #     end
+  #
+  #     # If there are adjacent spaces that fit the above criteria.
+  #     # We will need to set each space to the dominant floor schedule by setting the spaces spacetypes to that
+  #     # schedule version and eventually set it to a system 4
+  #     unless other_adjacent_spaces.empty?
+  #       # assign the space(s) to the adjacent thermal zone.
+  #       schedule_type = determine_dominant_schedule(space.buildingStory.get.spaces)
+  #       zone = other_adjacent_spaces.first.thermalZone.get
+  #       wild_adjacent_spaces.each do |curr_space|
+  #         # adjust_wildcard_spacetype_schedule(curr_space, schedule_type, @lights_type, @lights_scale, @space_height)
+  #         curr_space.setThermalZone(zone)
+  #       end
+  #     end
+  #
+  #     # create new TZ and set space to the zone.
+  #     zone = OpenStudio::Model::ThermalZone.new(model)
+  #     space.setThermalZone(zone)
+  #     zone.setName("Wild-ZN:BT=#{space.spaceType.get.standardsBuildingType.get}:ST=#{space.spaceType.get.standardsSpaceType.get}:FL=#{space.buildingStory.get.name}:")
+  #     # Set multiplier from the original tz multiplier.
+  #     unless @space_multiplier_map[space.name.to_s].nil? || (@space_multiplier_map[space.name.to_s] == 1)
+  #       zone.setMultiplier(@space_multiplier_map[space.name.to_s])
+  #     end
+  #
+  #     # Set space to dominant
+  #
+  #     # dominant_floor_schedule = determine_dominant_schedule(space.buildingStory.get.spaces)
+  #     # this method will determine if the right schedule was used for this wet & wild space if not.. it will reset the space
+  #     # to use the correct schedule version of the wet and wild space type.
+  #     # adjust_wildcard_spacetype_schedule(space: space, schedule: dominant_floor_schedule, lights_type: @lights_type, lights_scale: @lights_scale)
+  #     # Find spacetype thermostat and assign it to the zone.
+  #     thermostat_name = space.spaceType.get.name.get + ' Thermostat'
+  #     thermostat = model.getThermostatSetpointDualSetpointByName(thermostat_name)
+  #     if thermostat.empty?
+  #       # The thermostat name for the spacetype should exist.
+  #       OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Thermostat #{thermostat_name} not found for space name: #{space.name}")
+  #     else
+  #       thermostat_clone = thermostat.get.clone(model).to_ThermostatSetpointDualSetpoint.get
+  #       zone.setThermostatSetpointDualSetpoint(thermostat_clone)
+  #       # Set Ideal loads to thermal zone for sizing for NECB needs. We need this for sizing.
+  #       ideal_loads = OpenStudio::Model::ZoneHVACIdealLoadsAirSystem.new(model)
+  #       ideal_loads.addToThermalZone(zone)
+  #     end
+  #     wild_zone_array << zone
+  #   end
+  #   return wild_zone_array
+  # end
 
   # This method will determine if the loads on a zone are similar. (Exposure, space type, space loads, and schedules, etc)
   def are_zone_loads_similar?(zone_1:, zone_2:)
@@ -854,49 +876,63 @@ class NECB2011
     return surface_report
   end
 
-  # Check to see if this is a wildcard space that the NECB does not have a specified schedule or system for.
-  def is_an_necb_wildcard_space?(space)
-    # Avoid including washrooms and locker rooms as both wildcard and wet spaces
-    return nil if space.spaceType.get.standardsSpaceType.get.include?('Locker room') || space.spaceType.get.standardsSpaceType.get.include?('Washroom')
-    space_type_table = @standards_data['space_types']
-    space_type_data = model_find_object(space_type_table,
-                                        'template' => self.class.name,
-                                        'space_type' => space.spaceType.get.standardsSpaceType.get,
-                                        'building_type' => space.spaceType.get.standardsBuildingType.get)
-    raise(space.to_s) if space_type_data.nil?
+  ##
+  # Validates whether a space is considered a 'wildcard' (ancillary/auxiliary).
+  #
+  # @param space [OpenStudio::Model::Space] a space
+  #
+  # @return [Boolean] whether a space is a wildcard (ancillary)
+  def wildcard?(space)
+    return false unless space.is_a?(OpenStudio::Model::Space)
+    return false unless space.partofTotalFloorArea
+    return false unless @activity.activities.key?(space)
+    return false if wetspace?(space)
 
-    return space_type_data['necb_hvac_system_selection_type'] == 'Wildcard'
+    act = @activity.act(space)
+
+    @activity.ancillary?(act) || @activity.auxiliary?(act)
   end
 
-  # Check to see if this is a wet space that the NECB does not have a specified schedule or system for. Currently hardcoded to
-  # Locker room and washroom.
-  def is_an_necb_wet_space?(space)
-    # Hack! Should replace this with a proper table lookup.
-    return space.spaceType.get.standardsSpaceType.get.include?('Locker room') || space.spaceType.get.standardsSpaceType.get.include?('Washroom')
+  ##
+  # Validates whether a space is considered a wet space (locker room, washroom).
+  #
+  # @param space [OpenStudio::Model::Space] a space
+  #
+  # @return [Boolean] whether a space is a wet area
+  def wetspace?(space)
+    return false unless space.is_a?(OpenStudio::Model::Space)
+    return false unless space.partofTotalFloorArea
+    return false unless @activity.activities.key?(space)
+
+    @activity.wet?(@activity.act(space))
   end
 
-  # Check to see if this is a wet space that the NECB does not have a specified schedule or system for. Currently hardcoded to
-  # Locker room and washroom.
-  def is_an_necb_storage_space?(space)
-    # Hack! Should replace this with a proper table lookup.
-    return space.spaceType.get.standardsSpaceType.get.include?('Storage')
+  ##
+  # Validates whether a space is considered a storage area.
+  #
+  # @param space [OpenStudio::Model::Space] a space
+  #
+  # @return [Boolean] whether a space is a wet area
+  def storage?(space)
+    return false unless space.is_a?(OpenStudio::Model::Space)
+    return false unless space.partofTotalFloorArea
+    return false unless @activity.activities.key?(space)
+
+    @activity.act(space) == "storage"
   end
 
-  # Check if the space spactype is a dwelling unit as per NECB.
-  def is_a_necb_dwelling_unit?(space)
-    space_type_table = @standards_data['space_types']
-    space_type_data = model_find_object(space_type_table,
-                                        'template' => self.class.name,
-                                        'space_type' => space.spaceType.get.standardsSpaceType.get,
-                                        'building_type' => space.spaceType.get.standardsBuildingType.get)
+  ##
+  # Validates whether a space is a dwelling.
+  #
+  # @param space [OpenStudio::Model::Space] a space
+  #
+  # @return [Boolean] whether a space is a dwelling
+  def dwelling?(space)
+    return false unless space.is_a?(OpenStudio::Model::Space)
+    return false unless space.partofTotalFloorArea
+    return false unless @activity.activities.key?(space)
 
-    necb_hvac_system_selection_table = @standards_data['necb_hvac_system_selection_type']
-    necb_hvac_system_select = necb_hvac_system_selection_table.detect do |curr_necb_hvac_system_select|
-      curr_necb_hvac_system_select['necb_hvac_system_selection_type'] == space_type_data['necb_hvac_system_selection_type'] &&
-        curr_necb_hvac_system_select['min_stories'] <= space.model.getBuilding.standardsNumberOfAboveGroundStories.get &&
-        curr_necb_hvac_system_select['max_stories'] >= space.model.getBuilding.standardsNumberOfAboveGroundStories.get
-    end
-    return necb_hvac_system_select['dwelling'] == true
+    @activity.act(space) == "units"
   end
 
   # Determines what system index number is required for the space's spacetype by NECB rules.
@@ -990,43 +1026,43 @@ class NECB2011
 
   ##
   # denis@rd2.ca: ... not sure this is actually needed (@todo)
-  def determine_dominant_schedule(spaces)
-    # lookup necb space type properties
-    space_type_properties = @standards_data['space_types']
-    # Here is a hash to keep track of the m2 running total of spacetypes for each
-    # sched type.
-    # 2018-04-11:  Not sure if this is still used but the list was expanded to incorporate additional existing or potential
-    # future schedules.
-    schedule_hash = Hash[
-        'A', 0,
-        'B', 0,
-        'C', 0,
-        'D', 0,
-        'E', 0,
-        'F', 0,
-        'G', 0,
-        'H', 0,
-        'I', 0,
-        'J', 0,
-        'K', 0,
-        'L', 0,
-        'M', 0,
-        'N', 0,
-        'O', 0,
-        'P', 0,
-        'Q', 0
-    ]
-    # iterate through spaces in building.
-    spaces.select { |space| !is_an_necb_wildcard_space?(space) && (space.spaceType.get.standardsSpaceType.get != '- undefined -') }.each do |space|
-      # Ensure space floors are multiplied.
-      mult = @space_multiplier_map[space.name.to_s].nil? ? 1.0 : @space_multiplier_map[space.name.to_s]
-      # puts "this #{determine_necb_schedule_type(space)}"
-      schedule_hash[determine_necb_schedule_type(space)] += space.floorArea * mult
-    end
-    # finds max value and returns NECB schedule letter.
-    # determine dominant letter schedule.
-    return schedule_hash.max_by(&:last).first
-  end
+  # def determine_dominant_schedule(spaces)
+  #   # lookup necb space type properties
+  #   space_type_properties = @standards_data['space_types']
+  #   # Here is a hash to keep track of the m2 running total of spacetypes for each
+  #   # sched type.
+  #   # 2018-04-11:  Not sure if this is still used but the list was expanded to incorporate additional existing or potential
+  #   # future schedules.
+  #   schedule_hash = Hash[
+  #       'A', 0,
+  #       'B', 0,
+  #       'C', 0,
+  #       'D', 0,
+  #       'E', 0,
+  #       'F', 0,
+  #       'G', 0,
+  #       'H', 0,
+  #       'I', 0,
+  #       'J', 0,
+  #       'K', 0,
+  #       'L', 0,
+  #       'M', 0,
+  #       'N', 0,
+  #       'O', 0,
+  #       'P', 0,
+  #       'Q', 0
+  #   ]
+  #   # iterate through spaces in building.
+  #   spaces.select { |space| !is_an_necb_wildcard_space?(space) && (space.spaceType.get.standardsSpaceType.get != '- undefined -') }.each do |space|
+  #     # Ensure space floors are multiplied.
+  #     mult = @space_multiplier_map[space.name.to_s].nil? ? 1.0 : @space_multiplier_map[space.name.to_s]
+  #     # puts "this #{determine_necb_schedule_type(space)}"
+  #     schedule_hash[determine_necb_schedule_type(space)] += space.floorArea * mult
+  #   end
+  #   # finds max value and returns NECB schedule letter.
+  #   # determine dominant letter schedule.
+  #   return schedule_hash.max_by(&:last).first
+  # end
 
   ##
   # Returns the dominant NECB schedule type.
@@ -1034,32 +1070,32 @@ class NECB2011
   # @param model [OpenStudio::Model::Model] a model
   #
   # @return [String] dominant schedule identifier, empty string if error
-  def determine_dominant_necb_schedule_type(model)
-    return "" unless model.is_a?(OpenStudio::Model::Model)
-
-    determine_dominant_schedule(model.getSpaces)
-  end
+  # def determine_dominant_necb_schedule_type(model)
+  #   return "" unless model.is_a?(OpenStudio::Model::Model)
+  #
+  #   determine_dominant_schedule(model.getSpaces)
+  # end
 
   # This method determines the spacetype schedule type. This will re
   # @author phylroy.lopez@nrcan.gc.ca
   # @param space [String]
   # @return [String]:["A","B","C","D","E","F","G","H","I"] spacetype
-  def determine_necb_schedule_type(space)
-    spacetype_data = @standards_data['space_types']
-
-    if space.spaceType.empty?
-      raise "Spacetype not defined for space #{space.get.name}) if space.spaceType.empty?"
-    end
-
-    if space.spaceType.get.standardsSpaceType.empty? ||
-       space.spaceType.get.standardsBuildingType.empty?
-      raise "Undefined standardsSpaceType or StandardsBuildingType for space #{space.spaceType.get.name}) if space.spaceType.empty?"
-    end
-
-    space_type_properties = spacetype_data.detect { |st| st['space_type'] == space.spaceType.get.standardsSpaceType.get && st['building_type'] == space.spaceType.get.standardsBuildingType.get }
-
-    space_type_properties['necb_schedule_type'].strip
-  end
+  # def determine_necb_schedule_type(space)
+  #   spacetype_data = @standards_data['space_types']
+  #
+  #   if space.spaceType.empty?
+  #     raise "Spacetype not defined for space #{space.get.name}) if space.spaceType.empty?"
+  #   end
+  #
+  #   if space.spaceType.get.standardsSpaceType.empty? ||
+  #      space.spaceType.get.standardsBuildingType.empty?
+  #     raise "Undefined standardsSpaceType or StandardsBuildingType for space #{space.spaceType.get.name}) if space.spaceType.empty?"
+  #   end
+  #
+  #   space_type_properties = spacetype_data.detect { |st| st['space_type'] == space.spaceType.get.standardsSpaceType.get && st['building_type'] == space.spaceType.get.standardsBuildingType.get }
+  #
+  #   space_type_properties['necb_schedule_type'].strip
+  # end
 
   ################################################# NECB Systems
 
@@ -1076,7 +1112,8 @@ class NECB2011
     hw_loop_needed = true if self.fuel_type_set.force_boiler
 
     # Find Dwelling Units and determine if a HW loop is needed
-    dwelling_units = model.getSpaces.select { |space| is_a_necb_dwelling_unit?(space) }
+    dwelling_units = model.getSpaces.select { |space| dwelling?(space) }
+
     unless dwelling_units.empty?
       # If no dwelling unit hvac system is defined then check if a HW loop is needed based on the system type.
       if hvac_system_dwelling_units.nil? || hvac_system_dwelling_units.to_s.downcase == 'necb_default'
@@ -1133,11 +1170,12 @@ class NECB2011
 
     # Find if a HW loop is needed for the remaining spaces
     other_spaces = model.getSpaces.select do |space|
-      !is_an_necb_wet_space?(space) &&
-      !is_a_necb_dwelling_unit?(space) &&
-      !is_an_necb_wildcard_space?(space) &&
-      !is_an_necb_storage_space?(space)
+      !wetspace?(space) &&
+      !dwelling?(space) &&
+      !wildcard?(space) &&
+      !storage?(space)
     end
+
     unless other_spaces.empty?
       # If a hvac system is defined for the remaining spaces then check if a HW loop is needed based on the system type
       if hvac_system_primary.nil? || hvac_system_primary.to_s.downcase == 'necb_default'
@@ -1402,10 +1440,10 @@ class NECB2011
     zones = []
 
     other_spaces = model.getSpaces.select do |space|
-      !is_an_necb_wet_space?(space)      &&
-      !is_a_necb_dwelling_unit?(space)   &&
-      !is_an_necb_wildcard_space?(space) &&
-      !is_an_necb_storage_space?(space)
+      !wetspace?(space) &&
+      !dwelling?(space) &&
+      !wildcard?(space) &&
+      !storage?(space)
     end
 
     # Add any dwelling units, washrooms, cooridors, or storage spaces to the list of other spaces if a non-default system type was assigned to them
@@ -1440,9 +1478,9 @@ class NECB2011
     fuel_type_set.reset_default_fuel_info(init_fuel_type: init_fuel_type)
   end
 
-  # This method will ensure that all dwelling units are assigned to a system 1 or 3.
-  # There is an option to have a shared AHU or not.
-
+  ##
+  # Ensure all dwelling units are assigned to a system 1 or 3. There is an
+  # option to have a shared AHU or not.
   def auto_system_dwelling_units(hvac_system_dwelling_units:,
                                  baseboard_type:,
                                  necb_reference_hp:false,
@@ -1460,11 +1498,13 @@ class NECB2011
                                  model:,
                                  baseline_system_zones_map_option:,
                                  init_fuel_type:)
-    # Reset fuel type set to those defined by the user
+
+    # Reset fuel type set to those defined by the user.
     fuel_type_set.reset_default_fuel_info(init_fuel_type: init_fuel_type)
     system_zones_hash = {}
 
-    # Determine if dwelling units have a shared AHU.  If user entered building stories > 4 then set to true.
+    # Determine if dwelling units have a shared AHU. If user entered building
+    # storeys > 4 then set to true.
     if baseline_system_zones_map_option == 'one_sys_per_dwelling_unit'
       dwelling_shared_ahu = false
     elsif baseline_system_zones_map_option == 'one_sys_per_bldg' ||
@@ -1475,10 +1515,10 @@ class NECB2011
       dwelling_shared_ahu = true
     end
 
-    # store dwelling zones into array
+    # Store dwelling zones into array.
     zones = []
 
-    model.getSpaces.select { |s| is_a_necb_dwelling_unit?(s) }.each do |space|
+    model.getSpaces.select { |s| dwelling?(s) }.each do |space|
       zones << space.thermalZone.get
     end
 
@@ -1849,17 +1889,18 @@ class NECB2011
     end
   end
 
-  # Method to determine if dwelling_units, washrooms, corridors, or storage spaces should be added to the common HVAC system.
+  # Determines if dwelling units, washrooms, corridors, or storage spaces
+  # should be added to the common HVAC system.
   def spaces_to_add_to_common_system(model: nil,
                                      hvac_system_dwelling_units: nil,
                                      hvac_system_washrooms: nil,
                                      hvac_system_corridor: nil,
                                      hvac_system_storage: nil)
     commons   = []
-    dwellings = model.getSpaces.select { |s| is_a_necb_dwelling_unit?(s) }
-    washrooms = model.getSpaces.select { |s| is_an_necb_wet_space?(s) }
-    corridors = model.getSpaces.select { |s| is_an_necb_wildcard_space?(s) }
-    storage   = model.getSpaces.select { |s| is_an_necb_storage_space?(s) }
+    dwellings = model.getSpaces.select { |s| dwelling?(s) }
+    washrooms = model.getSpaces.select { |s| wetspace?(s) }
+    corridors = model.getSpaces.select { |s| wildcard?(s) }
+    storage   = model.getSpaces.select { |s| storage?(s) }
 
     unless dwellings.empty?                ||
            hvac_system_dwelling_units.nil? ||

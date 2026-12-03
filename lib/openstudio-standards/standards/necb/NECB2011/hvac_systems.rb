@@ -1596,61 +1596,77 @@ class NECB2011
   def set_zones_thermostat_schedule_based_on_space_type_schedules(model, runner = nil)
     puts 'in set_zones_thermostat_schedule_based_on_space_type_schedules'
     BTAP.runner_register('DEBUG', 'Start-set_zones_thermostat_schedule_based_on_space_type_schedules', runner)
+
     model.getThermalZones.sort.each do |zone|
-      BTAP.runner_register('DEBUG', "Zone = #{zone.name} Spaces =#{zone.spaces.size} ", runner)
-      array = []
+      zID    = zone.nameString
+      spaces = zone.spaces
+      array  = []
+      BTAP.runner_register('DEBUG', "Zone #{zID} #{spaces.size} spaces", runner)
 
       zone.spaces.sort.each do |space|
-        schedule_type = determine_necb_schedule_type(space).to_s
-        BTAP.runner_register('DEBUG', "space name/type:#{space.name}/#{schedule_type}", runner)
+        next unless space.partofTotalFloorArea
+        next unless @activity.activities.key?(space)
+
+        id  = space.nameString
+        sch = @activity.schedule(space).upcase
+        BTAP.runner_register('DEBUG', "space name/type:#{id}/#{sch}", runner)
 
         # if wildcard space type, need to get dominant schedule type
-        if '*'.to_s == schedule_type
-          dominant_sched_type = determine_dominant_necb_schedule_type(model)
-          schedule_type = dominant_sched_type
-        end
+        # if '*'.to_s == schedule_type
+        #   schedule = determine_dominant_necb_schedule_type(model)
+        # end
 
-        array << schedule_type
+        array << sch
       end
+
       array.uniq!
+
       if array.size > 1
-        BTAP.runner_register('Error', "#{zone.name} has spaces with different schedule types. Please ensure that all the spaces are of the same schedule type A to I.", runner)
+        emsg  = "#{iD} has spaces with different schedule types. Please ensure "
+        emsg += "that all the spaces are of the same schedule type A to I."
+        BTAP.runner_register('Error', emsg, runner)
         return false
       end
 
-      htg_search_string = "NECB-#{array[0]}-Thermostat Setpoint-Heating"
-      clg_search_string = "NECB-#{array[0]}-Thermostat Setpoint-Cooling"
+      sch = array.first
+      htg_search_string = "NECB-#{sch}-Thermostat Setpoint-Heating"
+      clg_search_string = "NECB-#{sch}-Thermostat Setpoint-Cooling"
 
       if model.getScheduleRulesetByName(htg_search_string).empty? == false
         htg_sched = model.getScheduleRulesetByName(htg_search_string).get
       else
-        BTAP.runner_register('ERROR', "heating_thermostat_setpoint_schedule NECB-#{array[0]} does not exist", runner)
+        emsg = "heating_thermostat_setpoint_schedule NECB-#{sch} does not exist"
+        BTAP.runner_register('ERROR', emsg, runner)
         return false
       end
 
       if model.getScheduleRulesetByName(clg_search_string).empty? == false
         clg_sched = model.getScheduleRulesetByName(clg_search_string).get
       else
-        BTAP.runner_register('ERROR', "cooling_thermostat_setpoint_schedule NECB-#{array[0]} does not exist", runner)
+        emsg = "cooling_thermostat_setpoint_schedule NECB-#{sch} does not exist"
+        BTAP.runner_register('ERROR', esmg, runner)
         return false
       end
 
-      name = "NECB-#{array[0]}-Thermostat Dual Setpoint Schedule"
+      name = "NECB-#{sch}-Thermostat Dual Setpoint Schedule"
 
-      # If dual setpoint already exists, use that one, else create one
-      ds = if model.getThermostatSetpointDualSetpointByName(name).empty? == false
-             model.getThermostatSetpointDualSetpointByName(name).get
-           else
-             BTAP::Resources::Schedules.create_annual_thermostat_setpoint_dual_setpoint(model, name, htg_sched, clg_sched)
-           end
+      # Add new dual setpoint if missing.
+      if model.getThermostatSetpointDualSetpointByName(name).empty?
+        ds = BTAP::Resources::Schedules.create_annual_thermostat_setpoint_dual_setpoint(model, name, htg_sched, clg_sched)
+      else
+        ds = model.getThermostatSetpointDualSetpointByName(name).get
+      end
 
       thermostat_clone = ds.clone.to_ThermostatSetpointDualSetpoint.get
       zone.setThermostatSetpointDualSetpoint(thermostat_clone)
-      BTAP.runner_register('Info', "ThermalZone #{zone.name} set to DualSetpoint Schedule NECB-#{array[0]}", runner)
+      emsg = "ThermalZone #{zID} set to DualSetpoint Schedule NECB-#{sch}"
+      BTAP.runner_register('Info', emsg, runner)
     end
 
-    BTAP.runner_register('DEBUG', 'END-set_zones_thermostat_schedule_based_on_space_type_schedules', runner)
-    return true
+    emsg = 'END-set_zones_thermostat_schedule_based_on_space_type_schedules'
+    BTAP.runner_register('DEBUG', emsg, runner)
+
+    true
   end
 
   # Helper method to find out which climate zone set contains a specific climate zone.

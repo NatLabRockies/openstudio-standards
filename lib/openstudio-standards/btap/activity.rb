@@ -858,8 +858,8 @@ module BTAP
           schedules[sched] += m2
         end
 
+        # Assign common building schedule if no non-ancillary adjacent spaces.
         if schedules.empty?
-          # Assign common building schedule if no non-ancillary adjacent spaces.
           lgs << "Assigning BUILDING schedule #{bkup} for #{id} (#{mth})"
           v[:schedule] = bkup
         else
