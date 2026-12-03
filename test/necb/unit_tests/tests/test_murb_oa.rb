@@ -31,7 +31,7 @@ class MURB_OA_Tests < Minitest::Test
     @highrise = [
       # "HighriseApartment",
       # "HighriseApartmentMult",
-      # "LEEPMidriseApartment",
+      "LEEPMidriseApartment",
       # "LEEPMultiTower",
       "LEEPPointTower"
     ]
@@ -52,12 +52,12 @@ class MURB_OA_Tests < Minitest::Test
     @options = [
       "a622",  # ANSI/ASHRAE 62.2 2016
       # "a621",  # ANSI/ASHRAE 62.1 2016
-      # "nbc932" # National Building Code of Canada (NBC 9.32, 2025)
+      "nbc932" # National Building Code of Canada (NBC 9.32, 2025)
     ]
 
-    @dryers = [
-      # "vented",
-      "ventless"
+    @ventless = [
+      true,
+      false
     ]
 
     epw = "CAN_AB_Calgary.Intl.AP.718770_CWEC2020.epw"
@@ -67,14 +67,13 @@ class MURB_OA_Tests < Minitest::Test
     fdback << "BTAP: MURB OA Unit Tests"
     fdback << "~~~~  ~~~~~~~~~~~~~~~~~~"
 
-    @buildings.sort.each    do |building|
-      @templates.sort.each  do |template|
-        @options.sort.each  do |option  |
-          @dryers.sort.each do |dryer   |
+    @buildings.each      do |building|
+      @templates.each    do |template|
+        @options.each    do |option  |
+          @ventless.each do |ventlss |
             cas   = "CASE #{building} (#{template})"
             cas  += " - #{option}" unless option.empty?
             st    = Standard.build(template)
-            vtl   = dryer == "vented" ? false : true
             model = st.model_create_prototype_model(
                       template: template,
                       epw_file: epw,
@@ -82,7 +81,7 @@ class MURB_OA_Tests < Minitest::Test
                       construction_opt: 'structure',
                       dwelling_oa: option,
                       dwelling_hvac: "mau", # @todo
-                      ventless: vtl,
+                      ventless: ventlss,
                       sizing_run_dir: @szg_dir)
 
             bAP  = model.getBuilding.additionalProperties
@@ -118,6 +117,9 @@ class MURB_OA_Tests < Minitest::Test
               refute_empty(stOA, "#{cas}: spacetype OA empty?")
               stOA  = stOA.get
               stOAp = stOA.additionalProperties
+              emsg  = "#{cas}: spacetype OA method?"
+              assert_equal(stOA.outdoorAirMethod.downcase, "sum", emsg)
+
               units = type.spaces.select { |sp| st.activity.act(sp) == "units" }
 
               units.each do |space|
@@ -127,10 +129,10 @@ class MURB_OA_Tests < Minitest::Test
                 spOA  = spOA.get
                 spOAp = spOA.additionalProperties
 
-                # emsg = "#{cas}: spacetype non-defaulted OA method?"
-                # assert(stOA.isOutdoorAirMethodDefaulted, emsg)
-                # emsg = "#{cas}: spacetype OA method?"
-                # assert_equal(stOA.outdoorAirMethod.downcase, "sum", emsg)
+                emsg = "#{cas}: #{id} defaulted OA method?"
+                assert(spOA.isOutdoorAirMethodDefaulted, emsg)
+                emsg = "#{cas}: #{id} OA method?"
+                assert_equal(spOA.outdoorAirMethod.downcase, "sum", emsg)
 
                 # Convert from m^3/s to L/s, or from cfm to L/s.
                 q      = spOA.outdoorAirFlowRate * 1000
@@ -168,24 +170,22 @@ class MURB_OA_Tests < Minitest::Test
                 refute(space.isDesignSpecificationOutdoorAirDefaulted, emsg)
                 refute_equal( stOA,  spOA, "Non-defaulted #{id} OA")
                 refute_equal(stOAp, spOAp, "Non-Defaulted #{id} OA props")
-                refute_in_delta(     q, 0.00, 0.01, "#{cas} q == 0?")
-                assert_in_delta(   qM2, 0.00, 0.01, "#{cas} qM2 != 0?")
-                assert_in_delta(    qP, 0.00, 0.01, "#{cas} qP != 0?")
-                refute_in_delta(     r, 0.00, 0.01, "#{cas} q == 0?")
-                assert_in_delta(   rM2, 0.00, 0.01, "#{cas} qrM2 != 0?")
-                assert_in_delta(    rP, 0.00, 0.01, "#{cas} rP != 0?")
-                refute_in_delta( rHOOD, 0.00, 0.01, "#{cas} rHOOD == 0?")
-                refute_in_delta(rDRYER, 0.00, 0.01, "#{cas} rDRYER == 0?")
-                assert_in_delta(     q,    r, 0.01, "#{cas} q != r?")
+                refute_in_delta(    q, 0.00, 0.01, "#{cas} q == 0?")
+                assert_in_delta(  qM2, 0.00, 0.01, "#{cas} qM2 != 0?")
+                assert_in_delta(   qP, 0.00, 0.01, "#{cas} qP != 0?")
+                refute_in_delta(    r, 0.00, 0.01, "#{cas} q == 0?")
+                assert_in_delta(  rM2, 0.00, 0.01, "#{cas} qrM2 != 0?")
+                assert_in_delta(   rP, 0.00, 0.01, "#{cas} rP != 0?")
+                refute_in_delta(rHOOD, 0.00, 0.01, "#{cas} rHOOD == 0?")
+                assert_in_delta(    q,    r, 0.01, "#{cas} q != r?")
 
-                exh  = rHOOD
-                exh += rDRYER if dryer
+                if ventlss
+                  assert_in_delta(rDRYER, 0.00, 0.01, "#{cas} rDRYER != 0?")
+                else
+                  refute_in_delta(rDRYER, 0.00, 0.01, "#{cas} rDRYER == 0?")
+                end
+
                 assert(rHOOD + rDRYER <= r / 10.0, "#{cas} EXH > 10% OA?")
-
-                emsg = "#{cas}: #{id} defaulted OA method?"
-                assert(spOA.isOutdoorAirMethodDefaulted, emsg)
-                emsg = "#{cas}: #{id} OA method?"
-                assert_equal(spOA.outdoorAirMethod.downcase, "sum", emsg)
               end
             end
           end               # |dryer   |

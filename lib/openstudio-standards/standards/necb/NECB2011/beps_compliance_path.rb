@@ -184,6 +184,7 @@ class NECB2011
       #   1-bed: 70 L/s x 1200s/168h x 1h/3600s x (1+1) = ~0.30 L/s
       #   2-bed: 70 L/s x 1200s/168h x 1h/3600s x (2+1) = ~0.40 L/s
       qDRYER = 70.0 * 1200/168/3600 * ((nB.to_f/nD).to_i + 1) * nD
+      qDRYER = 0 if ventless
 
       # By default, both kitchen hood exhaust and clothes dryer exhaust are
       # added as distinct OpenStudio 'FanZoneExhaust' objects. While vented
@@ -232,9 +233,8 @@ class NECB2011
       qOA = dwelling_oa(space, std) + qWC
 
       # Ensure EXH are <= 10% of supply rates. Raise OA rates if needed.
-      qEXH  = qHOOD
-      qEXH += qDRYER unless ventless
-      qOA   = [qOA, 10 * qEXH].max
+      qEXH = qHOOD + qDRYER
+      qOA  = [qOA, 10 * qEXH].max
 
       # Each dwelling space inherits:
       #   - 1x 'DesignSpecificationOutdoorAir' object

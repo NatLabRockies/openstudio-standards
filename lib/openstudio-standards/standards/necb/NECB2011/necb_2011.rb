@@ -404,7 +404,7 @@ class NECB2011 < Standard
                                 hvac_system_storage: nil,
                                 dwelling_oa: dwelling_oa,
                                 dwelling_hvac: dwelling_hvac,
-                                ventless: false,
+                                ventless: ventless,
                                 primary_heating_fuel: primary_heating_fuel,
                                 swh_fuel: swh_fuel,
                                 dcv_type: dcv_type, # Four options: (1) 'NECB_Default', (2) 'No_DCV', (3) 'Occupancy_based_DCV' , (4) 'CO2_based_DCV'
