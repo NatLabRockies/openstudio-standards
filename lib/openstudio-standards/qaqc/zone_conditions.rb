@@ -5,6 +5,8 @@ module OpenstudioStandards
 
     # Check that there are no people or lights in plenums.
     #
+    # @note This is a general modeling best-practice check and is not tied to a specific
+    #   standard section; target_standard is accepted for interface consistency but is unused.
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param name_only [Boolean] If true, only return the name of this check
@@ -26,6 +28,7 @@ module OpenstudioStandards
       end
 
       std = Standard.build(target_standard)
+      check_method = 'check_plenum_loads'
 
       begin
         @model.getThermalZones.sort.each do |zone|
@@ -34,20 +37,40 @@ module OpenstudioStandards
           # people
           num_people = zone.numberOfPeople
           if num_people > 0
-            check_elems << OpenStudio::Attribute.new('flag', "#{zone.name} is a plenum, but has #{num_people.round(1)} people.  Plenums should not contain people.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "#{zone.name} is a plenum, but has #{num_people.round(1)} people. Plenums should not contain people.",
+              object_type: 'ThermalZone',
+              object_name: zone.name.to_s,
+              check_method: check_method,
+              suggested_fix: 'Remove the people definition from this zone, or confirm it is not actually a plenum.'
+            ).to_attribute
           end
           # lights
           lights_w = zone.lightingPower
           if lights_w > 0
-            check_elems << OpenStudio::Attribute.new('flag', "#{zone.name} is a plenum, but has #{lights_w.round(1)} W of lights.  Plenums should not contain lights.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "#{zone.name} is a plenum, but has #{lights_w.round(1)} W of lights. Plenums should not contain lights.",
+              object_type: 'ThermalZone',
+              object_name: zone.name.to_s,
+              check_method: check_method,
+              suggested_fix: 'Remove the lighting definition from this zone, or confirm it is not actually a plenum.'
+            ).to_attribute
           end
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenStudio::Attribute.new('flag', "Error prevented QAQC check from running (#{e}).")
+        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
 
         # backtrace of ruby error for diagnostic use
-        if @error_backtrace then check_elems << OpenStudio::Attribute.new('flag', e.backtrace.join("\n").to_s) end
+        if @error_backtrace
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :info,
+            message: e.backtrace.join("\n").to_s,
+            check_method: check_method
+          ).to_attribute
+        end
       end
 
       # add check_elms to new attribute
@@ -58,6 +81,8 @@ module OpenstudioStandards
 
     # Check for excess simulataneous heating and cooling
     #
+    # @note This check raises :warning severity flags, since a supply air / thermostat
+    #   temperature mismatch is a design consistency signal to review.
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param max_delta [Double] threshold for throwing an error for temperature difference
@@ -87,6 +112,7 @@ module OpenstudioStandards
       end
 
       std = Standard.build(target_standard)
+      check_method = 'check_supply_air_and_thermostat_temperature_difference'
 
       begin
         # loop through thermal zones
@@ -116,7 +142,13 @@ module OpenstudioStandards
 
           # flag if there is setpoint schedule can't be inspected (isn't ruleset)
           if model_clg_min.nil?
-            check_elems << OpenStudio::Attribute.new('flag', "Can't inspect thermostat schedules for #{thermal_zone.name}")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Can't inspect thermostat schedules for #{thermal_zone.name}",
+              object_type: 'ThermalZone',
+              object_name: thermal_zone.name.to_s,
+              check_method: check_method
+            ).to_attribute
           else
 
             # get supply air temps from thermal zone sizing
@@ -129,19 +161,39 @@ module OpenstudioStandards
 
             # check supply air against zone temperature (only check against min setpoint, assume max is night setback)
             if model_clg_min_ip - clg_supply_air_temp_ip > target_clg_delta + max_delta
-              check_elems << OpenStudio::Attribute.new('flag', "For #{thermal_zone.name} the delta temp between the cooling supply air temp of #{clg_supply_air_temp_ip.round(2)} (F) and the minimum thermostat cooling temp of #{model_clg_min_ip.round(2)} (F) is more than #{max_delta} (F) larger than the expected delta of #{target_clg_delta} (F)")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :warning,
+                message: "For #{thermal_zone.name} the delta temp between the cooling supply air temp of #{clg_supply_air_temp_ip.round(2)} (F) and the minimum thermostat cooling temp of #{model_clg_min_ip.round(2)} (F) is more than #{max_delta} (F) larger than the expected delta of #{target_clg_delta} (F)",
+                object_type: 'ThermalZone',
+                object_name: thermal_zone.name.to_s,
+                check_method: check_method,
+                standard: target_standard
+              ).to_attribute
             elsif model_clg_min_ip - clg_supply_air_temp_ip < target_clg_delta - max_delta
-              check_elems << OpenStudio::Attribute.new('flag', "For #{thermal_zone.name} the delta temp between the cooling supply air temp of #{clg_supply_air_temp_ip.round(2)} (F) and the minimum thermostat cooling temp of #{model_clg_min_ip.round(2)} (F) is more than #{max_delta} (F) smaller than the expected delta of #{target_clg_delta} (F)")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :warning,
+                message: "For #{thermal_zone.name} the delta temp between the cooling supply air temp of #{clg_supply_air_temp_ip.round(2)} (F) and the minimum thermostat cooling temp of #{model_clg_min_ip.round(2)} (F) is more than #{max_delta} (F) smaller than the expected delta of #{target_clg_delta} (F)",
+                object_type: 'ThermalZone',
+                object_name: thermal_zone.name.to_s,
+                check_method: check_method,
+                standard: target_standard
+              ).to_attribute
             end
 
           end
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenStudio::Attribute.new('flag', "Error prevented QAQC check from running (#{e}).")
+        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
 
         # backtrace of ruby error for diagnostic use
-        if @error_backtrace then check_elems << OpenStudio::Attribute.new('flag', e.backtrace.join("\n").to_s) end
+        if @error_backtrace
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :info,
+            message: e.backtrace.join("\n").to_s,
+            check_method: check_method
+          ).to_attribute
+        end
       end
 
       # add check_elms to new attribute
@@ -152,6 +204,8 @@ module OpenstudioStandards
 
     # Check that all zones with people are conditioned (have a thermostat with setpoints)
     #
+    # @note This check raises :error severity flags, since an occupied but unconditioned zone
+    #   is a modeling error rather than a reasonableness concern.
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param name_only [Boolean] If true, only return the name of this check
@@ -173,6 +227,7 @@ module OpenstudioStandards
       end
 
       std = Standard.build(target_standard)
+      check_method = 'check_occupied_zones_conditioned'
 
       begin
         @model.getThermalZones.sort.each do |zone|
@@ -183,15 +238,27 @@ module OpenstudioStandards
           # Check that the zone is heated (at a minimum) by checking that the heating setpoint is at least 41F.
           # Sometimes people include thermostats but use setpoints such that the system never comes on.
           unless OpenstudioStandards::ThermalZone.thermal_zone_heated?(zone)
-            check_elems << OpenStudio::Attribute.new('flag', "#{zone.name} has #{num_ppl} people but is not heated.  Zones containing people are expected to be conditioned, heated-only at a minimum.  Heating setpoint must be at least 41F to be considered heated.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "#{zone.name} has #{num_ppl} people but is not heated.  Zones containing people are expected to be conditioned, heated-only at a minimum.  Heating setpoint must be at least 41F to be considered heated.",
+              object_type: 'ThermalZone',
+              object_name: zone.name.to_s,
+              check_method: check_method
+            ).to_attribute
           end
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenStudio::Attribute.new('flag', "Error prevented QAQC check from running (#{e}).")
+        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
 
         # backtrace of ruby error for diagnostic use
-        if @error_backtrace then check_elems << OpenStudio::Attribute.new('flag', e.backtrace.join("\n").to_s) end
+        if @error_backtrace
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :info,
+            message: e.backtrace.join("\n").to_s,
+            check_method: check_method
+          ).to_attribute
+        end
       end
 
       # add check_elms to new attribute
@@ -202,6 +269,9 @@ module OpenstudioStandards
 
     # Check unmet hours
     #
+    # @note Severity is derived per-flag from this check's existing Warning/Major Error
+    #   classification of unmet hours scenarios (expected vs. unexpected combinations of
+    #   heating and cooling unmet hours), rather than a single default severity.
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param max_unmet_hrs [Double] threshold for unmet hours reporting
@@ -230,6 +300,7 @@ module OpenstudioStandards
       end
 
       std = Standard.build(target_standard)
+      check_method = 'check_unmet_hours'
 
       begin
         unmet_heating_hrs = OpenstudioStandards::SqlFile.model_get_annual_occupied_unmet_heating_hours(@model)
@@ -238,28 +309,74 @@ module OpenstudioStandards
         if unmet_hrs
           if unmet_hrs > max_unmet_hrs
             if expect_clg_unmet_hrs && expect_htg_unmet_hrs
-              check_elems << OpenStudio::Attribute.new('flag', "Warning: Unmet heating and cooling hours expected.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :warning,
+                message: "Unmet heating and cooling hours expected.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
+                check_method: check_method,
+                standard: target_standard
+              ).to_attribute
             elsif expect_clg_unmet_hrs && !expect_htg_unmet_hrs && unmet_heating_hrs >= max_unmet_hrs
-              check_elems << OpenStudio::Attribute.new('flag', "Major Error: Unmet cooling hours expected, but unmet heating hours exceeds limit of #{max_unmet_hrs}.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :error,
+                message: "Unmet cooling hours expected, but unmet heating hours exceeds limit of #{max_unmet_hrs}.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
+                check_method: check_method,
+                standard: target_standard,
+                actual_value: unmet_heating_hrs,
+                expected_value: max_unmet_hrs
+              ).to_attribute
             elsif expect_clg_unmet_hrs && !expect_htg_unmet_hrs && unmet_heating_hrs < max_unmet_hrs
-              check_elems << OpenStudio::Attribute.new('flag', "Warning: Unmet cooling hours expected.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :warning,
+                message: "Unmet cooling hours expected.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
+                check_method: check_method,
+                standard: target_standard
+              ).to_attribute
             elsif expect_htg_unmet_hrs && !expect_clg_unmet_hrs && unmet_cooling_hrs >= max_unmet_hrs
-              check_elems << OpenStudio::Attribute.new('flag', "Major Error: Unmet heating hours expected, but unmet cooling hours exceeds limit of #{max_unmet_hrs}.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :error,
+                message: "Unmet heating hours expected, but unmet cooling hours exceeds limit of #{max_unmet_hrs}.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
+                check_method: check_method,
+                standard: target_standard,
+                actual_value: unmet_cooling_hrs,
+                expected_value: max_unmet_hrs
+              ).to_attribute
             elsif expect_htg_unmet_hrs && !expect_clg_unmet_hrs && unmet_cooling_hrs < max_unmet_hrs
-              check_elems << OpenStudio::Attribute.new('flag', "Warning: Unmet heating hours expected.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :warning,
+                message: "Unmet heating hours expected.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
+                check_method: check_method,
+                standard: target_standard
+              ).to_attribute
             else
-              check_elems << OpenStudio::Attribute.new('flag', "Major Error: There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}), more than the limit of #{max_unmet_hrs}.")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :error,
+                message: "There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}), more than the limit of #{max_unmet_hrs}.",
+                check_method: check_method,
+                standard: target_standard,
+                actual_value: unmet_hrs,
+                expected_value: max_unmet_hrs
+              ).to_attribute
             end
           end
         else
-          check_elems << OpenStudio::Attribute.new('flag', 'Warning: Could not determine unmet hours; simulation may have failed.')
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :warning,
+            message: 'Could not determine unmet hours; simulation may have failed.',
+            check_method: check_method
+          ).to_attribute
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenStudio::Attribute.new('flag', "Error prevented QAQC check from running (#{e}).")
+        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
 
         # backtrace of ruby error for diagnostic use
-        if @error_backtrace then check_elems << OpenStudio::Attribute.new('flag', e.backtrace.join("\n").to_s) end
+        if @error_backtrace
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :info,
+            message: e.backtrace.join("\n").to_s,
+            check_method: check_method
+          ).to_attribute
+        end
       end
 
       # add check_elms to new attribute

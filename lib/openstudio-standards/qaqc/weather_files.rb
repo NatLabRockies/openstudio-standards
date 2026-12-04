@@ -5,6 +5,9 @@ module OpenstudioStandards
 
     # Check the weather file design days and climate zone
     #
+    # @note This is a general modeling best-practice check comparing the model's weather file,
+    #   design days, and climate zone against an allowed list (@utility_name); flags default to
+    #   :warning severity since a mismatch may be intentional for some project workflows.
     # @param category [String] category to bin this check into
     # @param options [Hash] Hash with epw file as a string,
     # with child objects, 'summer' and 'winter' for each design day (strings),
@@ -26,6 +29,8 @@ module OpenstudioStandards
         end
         return results
       end
+
+      check_method = 'check_weather_files'
 
       begin
         # get weather file
@@ -60,15 +65,39 @@ module OpenstudioStandards
           summer_intersection = (required_summer_dd & model_summer_dd_names)
           winter_intersection = (required_winter_dd & model_winter_dd_names)
           if summer_intersection.empty? && !required_summer_dd.empty?
-            check_elems << OpenStudio::Attribute.new('flag', "Didn't find any of the expected summer design days for #{model_epw}")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Didn't find any of the expected summer design days for #{model_epw}",
+              object_type: 'WeatherFile',
+              object_name: model_epw,
+              check_method: check_method
+            ).to_attribute
           end
           if winter_intersection.empty? && !required_winter_dd.empty?
-            check_elems << OpenStudio::Attribute.new('flag', "Didn't find any of the expected winter design days for #{model_epw}")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Didn't find any of the expected winter design days for #{model_epw}",
+              object_type: 'WeatherFile',
+              object_name: model_epw,
+              check_method: check_method
+            ).to_attribute
           end
 
         else
-          check_elems << OpenStudio::Attribute.new('flag', "#{model_epw} is not a an expected weather file.")
-          check_elems << OpenStudio::Attribute.new('flag', "Model doesn't have expected epw file, as a result can't validate design days.")
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :warning,
+            message: "#{model_epw} is not a an expected weather file.",
+            object_type: 'WeatherFile',
+            object_name: model_epw,
+            check_method: check_method
+          ).to_attribute
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :warning,
+            message: "Model doesn't have expected epw file, as a result can't validate design days.",
+            object_type: 'WeatherFile',
+            object_name: model_epw,
+            check_method: check_method
+          ).to_attribute
           valid_climate_zones = []
           options.each do |lookup_epw, value|
             valid_climate_zones << value['climate_zone']
@@ -84,16 +113,35 @@ module OpenstudioStandards
           end
         end
         if model_climate_zone == ''
-          check_elems << OpenStudio::Attribute.new('flag', "The model's ASHRAE climate zone has not been defined. Expected climate zone was #{valid_climate_zones.uniq.join(',')}.")
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :warning,
+            message: "The model's ASHRAE climate zone has not been defined. Expected climate zone was #{valid_climate_zones.uniq.join(',')}.",
+            object_type: 'ClimateZone',
+            check_method: check_method,
+            expected_value: valid_climate_zones.uniq.join(',')
+          ).to_attribute
         elsif !valid_climate_zones.include?(model_climate_zone)
-          check_elems << OpenStudio::Attribute.new('flag', "The model's ASHRAE climate zone was #{model_climate_zone}. Expected climate zone was #{valid_climate_zones.uniq.join(',')}.")
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :warning,
+            message: "The model's ASHRAE climate zone was #{model_climate_zone}. Expected climate zone was #{valid_climate_zones.uniq.join(',')}.",
+            object_type: 'ClimateZone',
+            check_method: check_method,
+            actual_value: model_climate_zone,
+            expected_value: valid_climate_zones.uniq.join(',')
+          ).to_attribute
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenStudio::Attribute.new('flag', "Error prevented QAQC check from running (#{e}).")
+        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
 
         # backtrace of ruby error for diagnostic use
-        if @error_backtrace then check_elems << OpenStudio::Attribute.new('flag', e.backtrace.join("\n").to_s) end
+        if @error_backtrace
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :info,
+            message: e.backtrace.join("\n").to_s,
+            check_method: check_method
+          ).to_attribute
+        end
       end
 
       # add check_elms to new attribute
@@ -104,6 +152,8 @@ module OpenstudioStandards
 
     # checks the weather files matches the appropriate weather file for the Los Angeles zip code
     #
+    # @note This check raises :warning severity flags, since an incorrect weather file for the
+    #   zip code is a reasonableness issue to review rather than a direct standards violation.
     # @param category [String] category to bin this check into
     # @param zip_code [String] Los Angeles zip code
     # @param name_only [Boolean] If true, only return the name of this check
@@ -123,6 +173,8 @@ module OpenstudioStandards
         end
         return results
       end
+
+      check_method = 'check_la_weather_files'
 
       begin
         # get weather file
@@ -473,18 +525,37 @@ module OpenstudioStandards
 
         correct_epw = zip_to_epw[zip_code]
         if correct_epw.nil?
-          check_elems << OpenStudio::Attribute.new('flag', "There is no correct weather file specified for the zip code #{zip_code}")
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :warning,
+            message: "There is no correct weather file specified for the zip code #{zip_code}",
+            object_type: 'WeatherFile',
+            check_method: check_method
+          ).to_attribute
         end
 
         unless model_epw == correct_epw
-          check_elems << OpenStudio::Attribute.new('flag', "The selected weather file #{model_epw} is incorrect for zip code #{zip_code}.  The correct weather file is #{correct_epw}.")
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :warning,
+            message: "The selected weather file #{model_epw} is incorrect for zip code #{zip_code}.  The correct weather file is #{correct_epw}.",
+            object_type: 'WeatherFile',
+            object_name: model_epw,
+            check_method: check_method,
+            actual_value: model_epw,
+            expected_value: correct_epw
+          ).to_attribute
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenStudio::Attribute.new('flag', "Error prevented QAQC check from running (#{e}).")
+        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
 
         # backtrace of ruby error for diagnostic use
-        if @error_backtrace then check_elems << OpenStudio::Attribute.new('flag', e.backtrace.join("\n").to_s) end
+        if @error_backtrace
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :info,
+            message: e.backtrace.join("\n").to_s,
+            check_method: check_method
+          ).to_attribute
+        end
       end
 
       # add check_elms to new attribute

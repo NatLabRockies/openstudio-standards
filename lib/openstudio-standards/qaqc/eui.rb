@@ -5,8 +5,13 @@ module OpenstudioStandards
 
     # Checks EUI for reasonableness
     #
+    # @note This is a post-simulation (QC) check; it requires an annual simulation to have
+    #   been run and @sql and @model to be set to the completed run's sql file and model.
+    #   Flags raised by this check default to :warning severity, since EUI outside the
+    #   tolerance is a reasonableness signal rather than a direct standards violation.
     # @param category [String] category to bin this check into
-    # @param target_standard [String] standard template, e.g. '90.1-2013'
+    # @param target_standard [String] standard template, e.g. '90.1-2013'; used to look up
+    #   the comparable DOE prototype/reference building target EUI
     # @param min_pass_pct [Double] threshold for throwing an error for percent difference
     # @param max_pass_pct [Double] threshold for throwing an error for percent difference
     # @param name_only [Boolean] If true, only return the name of this check
@@ -28,6 +33,7 @@ module OpenstudioStandards
       end
 
       std = Standard.build(target_standard)
+      check_method = 'check_eui'
 
       begin
         # total building area
@@ -40,7 +46,12 @@ module OpenstudioStandards
         query << "Units='m2';"
         query_results = @sql.execAndReturnFirstDouble(query)
         if query_results.empty?
-          check_elems << OpenStudio::Attribute.new('flag', "Can't calculate EUI, SQL query for building area failed.")
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :warning,
+            message: "Can't calculate EUI, SQL query for building area failed.",
+            check_method: check_method,
+            standard: target_standard
+          ).to_attribute
           return OpenStudio::Attribute.new('check', check_elems)
         else
           energy_plus_area = query_results.get
@@ -49,7 +60,12 @@ module OpenstudioStandards
         # temp code to check OS vs. E+ area
         open_studio_area = @model.getBuilding.floorArea
         if (energy_plus_area - open_studio_area).abs >= 0.1
-          check_elems << OpenStudio::Attribute.new('flag', "EnergyPlus reported area is #{energy_plus_area} (m^2). OpenStudio reported area is #{@model.getBuilding.floorArea} (m^2).")
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :warning,
+            message: "EnergyPlus reported area is #{energy_plus_area} (m^2). OpenStudio reported area is #{@model.getBuilding.floorArea} (m^2).",
+            check_method: check_method,
+            standard: target_standard
+          ).to_attribute
         end
 
         # EUI
@@ -59,7 +75,12 @@ module OpenstudioStandards
           # todo -  netSiteEnergy deducts for renewable. May want to update this to show gross consumption vs. net consumption
           eui = @sql.netSiteEnergy.get / energy_plus_area
         else
-          check_elems << OpenStudio::Attribute.new('flag', "Can't calculate model EUI, building doesn't have any floor area.")
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :warning,
+            message: "Can't calculate model EUI, building doesn't have any floor area.",
+            check_method: check_method,
+            standard: target_standard
+          ).to_attribute
           return OpenStudio::Attribute.new('check', check_elems)
         end
 
@@ -69,22 +90,49 @@ module OpenstudioStandards
 
         # check model vs. target for user specified tolerance.
         if target_eui.nil?
-          check_elems << OpenStudio::Attribute.new('flag', "Can't calculate target EUI. Make sure model has expected climate zone and building type.")
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :warning,
+            message: "Can't calculate target EUI. Make sure model has expected climate zone and building type.",
+            check_method: check_method,
+            standard: target_standard
+          ).to_attribute
         else
           eui_ip_neat = OpenStudio.toNeatString(OpenStudio.convert(eui, source_units, target_units).get, 1, true)
           target_eui_ip_neat = OpenStudio.toNeatString(OpenStudio.convert(target_eui, source_units, target_units).get, 1, true)
           if eui < target_eui * (1.0 - min_pass_pct)
-            check_elems << OpenStudio::Attribute.new('flag', "Model EUI of #{eui_ip_neat} (#{target_units}) is less than #{min_pass_pct * 100} % below the expected EUI of #{target_eui_ip_neat} (#{target_units}) for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Model EUI of #{eui_ip_neat} (#{target_units}) is less than #{min_pass_pct * 100} % below the expected EUI of #{target_eui_ip_neat} (#{target_units}) for #{target_standard}.",
+              object_type: 'Building',
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: eui,
+              expected_value: target_eui
+            ).to_attribute
           elsif eui > target_eui * (1.0 + max_pass_pct)
-            check_elems << OpenStudio::Attribute.new('flag', "Model EUI of #{eui_ip_neat} (#{target_units}) is more than #{max_pass_pct * 100} % above the expected EUI of #{target_eui_ip_neat} (#{target_units}) for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Model EUI of #{eui_ip_neat} (#{target_units}) is more than #{max_pass_pct * 100} % above the expected EUI of #{target_eui_ip_neat} (#{target_units}) for #{target_standard}.",
+              object_type: 'Building',
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: eui,
+              expected_value: target_eui
+            ).to_attribute
           end
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenStudio::Attribute.new('flag', "Error prevented QAQC check from running (#{e}).")
+        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
 
         # backtrace of ruby error for diagnostic use
-        if @error_backtrace then check_elems << OpenStudio::Attribute.new('flag', e.backtrace.join("\n").to_s) end
+        if @error_backtrace
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :info,
+            message: e.backtrace.join("\n").to_s,
+            check_method: check_method
+          ).to_attribute
+        end
       end
 
       # add check_elms to new attribute
@@ -95,8 +143,13 @@ module OpenstudioStandards
 
     # Checks end use EUIs for reasonableness
     #
+    # @note This is a post-simulation (QC) check; it requires an annual simulation to have
+    #   been run and @sql and @model to be set to the completed run's sql file and model.
+    #   Flags raised by this check default to :warning severity, since EUI outside the
+    #   tolerance is a reasonableness signal rather than a direct standards violation.
     # @param category [String] category to bin this check into
-    # @param target_standard [String] standard template, e.g. '90.1-2013'
+    # @param target_standard [String] standard template, e.g. '90.1-2013'; used to look up
+    #   the comparable DOE prototype/reference building target EUI by end use
     # @param min_pass_pct [Double] threshold for throwing an error for percent difference
     # @param max_pass_pct [Double] threshold for throwing an error for percent difference
     # @param name_only [Boolean] If true, only return the name of this check
@@ -118,6 +171,7 @@ module OpenstudioStandards
       end
 
       std = Standard.build(target_standard)
+      check_method = 'check_eui_by_end_use'
 
       begin
         # total building area
@@ -130,7 +184,12 @@ module OpenstudioStandards
         query << "Units='m2';"
         query_results = @sql.execAndReturnFirstDouble(query)
         if query_results.empty?
-          check_elems << OpenStudio::Attribute.new('flag', "Can't calculate EUI, SQL query for building area failed.")
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :warning,
+            message: "Can't calculate EUI, SQL query for building area failed.",
+            check_method: check_method,
+            standard: target_standard
+          ).to_attribute
           return OpenStudio::Attribute.new('check', check_elems)
         else
           energy_plus_area = query_results.get
@@ -139,7 +198,12 @@ module OpenstudioStandards
         # temp code to check OS vs. E+ area
         open_studio_area = @model.getBuilding.floorArea
         if (energy_plus_area - open_studio_area).abs >= 0.1
-          check_elems << OpenStudio::Attribute.new('flag', "EnergyPlus reported area is #{energy_plus_area} (m^2). OpenStudio reported area is #{@model.getBuilding.floorArea} (m^2).")
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :warning,
+            message: "EnergyPlus reported area is #{energy_plus_area} (m^2). OpenStudio reported area is #{@model.getBuilding.floorArea} (m^2).",
+            check_method: check_method,
+            standard: target_standard
+          ).to_attribute
         end
 
         # loop through end uses and gather consumption, normalized by floor area
@@ -173,7 +237,12 @@ module OpenstudioStandards
 
         # check acutal vs. target against tolerance
         if target_eui_by_end_use.nil?
-          check_elems << OpenStudio::Attribute.new('flag', "Can't calculate target end use EUIs. Make sure model has expected climate zone and building type.")
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :warning,
+            message: "Can't calculate target end use EUIs. Make sure model has expected climate zone and building type.",
+            check_method: check_method,
+            standard: target_standard
+          ).to_attribute
         else
           actual_eui_by_end_use.each do |end_use, value|
             # this should have value of 0 in model. This page change in the future. It doesn't exist in target lookup
@@ -190,18 +259,42 @@ module OpenstudioStandards
             if (end_use == 'Pumps') && (value < 0.05) && (target_value < 0.05) then skip = true end
 
             if (value < target_value * (1.0 - min_pass_pct)) && !skip
-              check_elems << OpenStudio::Attribute.new('flag', "#{end_use} EUI of #{eui_ip_neat} (#{target_units}) is less than #{min_pass_pct * 100} % below the expected #{end_use} EUI of #{target_eui_ip_neat} (#{target_units}) for #{target_standard}.")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :warning,
+                message: "#{end_use} EUI of #{eui_ip_neat} (#{target_units}) is less than #{min_pass_pct * 100} % below the expected #{end_use} EUI of #{target_eui_ip_neat} (#{target_units}) for #{target_standard}.",
+                object_type: 'EndUse',
+                object_name: end_use,
+                check_method: check_method,
+                standard: target_standard,
+                actual_value: value,
+                expected_value: target_value
+              ).to_attribute
             elsif (value > target_value * (1.0 + max_pass_pct)) && !skip
-              check_elems << OpenStudio::Attribute.new('flag', "#{end_use} EUI of #{eui_ip_neat} (#{target_units}) is more than #{max_pass_pct * 100} % above the expected #{end_use} EUI of #{target_eui_ip_neat} (#{target_units}) for #{target_standard}.")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :warning,
+                message: "#{end_use} EUI of #{eui_ip_neat} (#{target_units}) is more than #{max_pass_pct * 100} % above the expected #{end_use} EUI of #{target_eui_ip_neat} (#{target_units}) for #{target_standard}.",
+                object_type: 'EndUse',
+                object_name: end_use,
+                check_method: check_method,
+                standard: target_standard,
+                actual_value: value,
+                expected_value: target_value
+              ).to_attribute
             end
           end
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenStudio::Attribute.new('flag', "Error prevented QAQC check from running (#{e}).")
+        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
 
         # backtrace of ruby error for diagnostic use
-        if @error_backtrace then check_elems << OpenStudio::Attribute.new('flag', e.backtrace.join("\n").to_s) end
+        if @error_backtrace
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :info,
+            message: e.backtrace.join("\n").to_s,
+            check_method: check_method
+          ).to_attribute
+        end
       end
 
       # add check_elms to new attribute

@@ -117,6 +117,7 @@ module OpenstudioStandards
   require_relative 'openstudio-standards/create_typical/space_type_information'
 
   # QAQC Module
+  require_relative 'openstudio-standards/qaqc/qaqc_flag'
   require_relative 'openstudio-standards/qaqc/calibration'
   require_relative 'openstudio-standards/qaqc/envelope'
   require_relative 'openstudio-standards/qaqc/eui'

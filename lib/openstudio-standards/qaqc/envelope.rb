@@ -43,6 +43,7 @@ module OpenstudioStandards
       end
 
       std = Standard.build(target_standard)
+      check_method = 'check_envelope_conductance'
 
       # list of surface types to identify for each space type for surfaces and sub-surfaces
       construction_type_array = []
@@ -68,7 +69,14 @@ module OpenstudioStandards
             data = std.space_type_get_construction_properties(space_type, intended_surface_type, standards_construction_type)
             if data.nil?
               puts "lookup for #{target_standard},#{intended_surface_type},#{standards_construction_type}"
-              check_elems << OpenStudio::Attribute.new('flag', "Didn't find construction for #{standards_construction_type} #{intended_surface_type} for #{space_type.name}.")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :error,
+                message: "Didn't find construction for #{standards_construction_type} #{intended_surface_type} for #{space_type.name}.",
+                object_type: 'SpaceType',
+                object_name: space_type.name.to_s,
+                check_method: check_method,
+                standard: target_standard
+              ).to_attribute
             elsif ['ExteriorWall', 'ExteriorFloor', 'ExteriorDoor'].include? intended_surface_type
               space_type_const_properties[intended_surface_type]['u_value'] = data['assembly_maximum_u_value']
               space_type_const_properties[intended_surface_type]['reflectance'] = 0.30 # hard coded value
@@ -110,11 +118,25 @@ module OpenstudioStandards
           end
 
           if !missing_surface_constructions.empty?
-            check_elems << OpenStudio::Attribute.new('flag', "#{missing_surface_constructions.size} surfaces are missing constructions in #{space_type.name}. Spaces and can't be checked.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "#{missing_surface_constructions.size} surfaces are missing constructions in #{space_type.name}. Spaces and can't be checked.",
+              object_type: 'SpaceType',
+              object_name: space_type.name.to_s,
+              check_method: check_method,
+              standard: target_standard
+            ).to_attribute
           end
 
           if !missing_sub_surface_constructions.empty?
-            check_elems << OpenStudio::Attribute.new('flag', "#{missing_sub_surface_constructions.size} sub surfaces are missing constructions in #{space_type.name}. Spaces and can't be checked.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "#{missing_sub_surface_constructions.size} sub surfaces are missing constructions in #{space_type.name}. Spaces and can't be checked.",
+              object_type: 'SpaceType',
+              object_name: space_type.name.to_s,
+              check_method: check_method,
+              standard: target_standard
+            ).to_attribute
           end
 
           # gather target values for this space type
@@ -171,20 +193,59 @@ module OpenstudioStandards
 
               # check r avlues
               if r_value_ip < target_r_value_ip[surface_detail[:surface_type]] * (1.0 - min_pass_pct)
-                check_elems << OpenStudio::Attribute.new('flag', "R value of #{r_value_ip.round(2)} (#{target_units}) for #{surface_detail[:construction].name} in #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{target_r_value_ip[surface_detail[:surface_type]].round(2)} (#{target_units}) for #{display_standard}.")
+                check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                  severity: :error,
+                  message: "R value of #{r_value_ip.round(2)} (#{target_units}) for #{surface_detail[:construction].name} in #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{target_r_value_ip[surface_detail[:surface_type]].round(2)} (#{target_units}) for #{display_standard}.",
+                  object_type: 'Construction',
+                  object_name: surface_detail[:construction].name.to_s,
+                  check_method: check_method,
+                  standard: target_standard,
+                  actual_value: r_value_ip,
+                  expected_value: target_r_value_ip[surface_detail[:surface_type]]
+                ).to_attribute
               elsif r_value_ip > target_r_value_ip[surface_detail[:surface_type]] * (1.0 + max_pass_pct)
-                check_elems << OpenStudio::Attribute.new('flag', "R value of #{r_value_ip.round(2)} (#{target_units}) for #{surface_detail[:construction].name} in #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{target_r_value_ip[surface_detail[:surface_type]].round(2)} (#{target_units}) for #{display_standard}.")
+                check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                  severity: :error,
+                  message: "R value of #{r_value_ip.round(2)} (#{target_units}) for #{surface_detail[:construction].name} in #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{target_r_value_ip[surface_detail[:surface_type]].round(2)} (#{target_units}) for #{display_standard}.",
+                  object_type: 'Construction',
+                  object_name: surface_detail[:construction].name.to_s,
+                  check_method: check_method,
+                  standard: target_standard,
+                  actual_value: r_value_ip,
+                  expected_value: target_r_value_ip[surface_detail[:surface_type]]
+                ).to_attribute
               end
 
               # check solar reflectance
               if (solar_reflectance < target_reflectance[surface_detail[:surface_type]] * (1.0 - min_pass_pct)) && (target_standard != 'ICC IECC 2015')
-                check_elems << OpenStudio::Attribute.new('flag', "Solar Reflectance of #{(solar_reflectance * 100).round} % for #{surface_detail[:construction].name} in #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{(target_reflectance[surface_detail[:surface_type]] * 100).round} %.")
+                check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                  severity: :error,
+                  message: "Solar Reflectance of #{(solar_reflectance * 100).round} % for #{surface_detail[:construction].name} in #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{(target_reflectance[surface_detail[:surface_type]] * 100).round} %.",
+                  object_type: 'Construction',
+                  object_name: surface_detail[:construction].name.to_s,
+                  check_method: check_method,
+                  standard: target_standard
+                ).to_attribute
               elsif (solar_reflectance > target_reflectance[surface_detail[:surface_type]] * (1.0 + max_pass_pct)) && (target_standard != 'ICC IECC 2015')
-                check_elems << OpenStudio::Attribute.new('flag', "Solar Reflectance of #{(solar_reflectance * 100).round} % for #{surface_detail[:construction].name} in #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{(target_reflectance[surface_detail[:surface_type]] * 100).round} %.")
+                check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                  severity: :error,
+                  message: "Solar Reflectance of #{(solar_reflectance * 100).round} % for #{surface_detail[:construction].name} in #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{(target_reflectance[surface_detail[:surface_type]] * 100).round} %.",
+                  object_type: 'Construction',
+                  object_name: surface_detail[:construction].name.to_s,
+                  check_method: check_method,
+                  standard: target_standard
+                ).to_attribute
               end
 
             else
-              check_elems << OpenStudio::Attribute.new('flag', "Can't calculate R value for #{surface_detail[:construction].name}.")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :error,
+                message: "Can't calculate R value for #{surface_detail[:construction].name}.",
+                object_type: 'Construction',
+                object_name: surface_detail[:construction].name.to_s,
+                check_method: check_method,
+                standard: target_standard
+              ).to_attribute
             end
           end
 
@@ -205,16 +266,52 @@ module OpenstudioStandards
 
               # check u avlues
               if u_factor_ip < target_u_value_ip[sub_surface_detail[:surface_type]] * (1.0 - min_pass_pct)
-                check_elems << OpenStudio::Attribute.new('flag', "U value of #{u_factor_ip.round(2)} (#{target_units}) for #{sub_surface_detail[:construction].name} in #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{target_u_value_ip[sub_surface_detail[:surface_type]].round(2)} (#{target_units}) for #{display_standard}.")
+                check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                  severity: :error,
+                  message: "U value of #{u_factor_ip.round(2)} (#{target_units}) for #{sub_surface_detail[:construction].name} in #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{target_u_value_ip[sub_surface_detail[:surface_type]].round(2)} (#{target_units}) for #{display_standard}.",
+                  object_type: 'Construction',
+                  object_name: sub_surface_detail[:construction].name.to_s,
+                  check_method: check_method,
+                  standard: target_standard,
+                  actual_value: u_factor_ip,
+                  expected_value: target_u_value_ip[sub_surface_detail[:surface_type]]
+                ).to_attribute
               elsif u_factor_ip > target_u_value_ip[sub_surface_detail[:surface_type]] * (1.0 + max_pass_pct)
-                check_elems << OpenStudio::Attribute.new('flag', "U value of #{u_factor_ip.round(2)} (#{target_units}) for #{sub_surface_detail[:construction].name} in #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{target_u_value_ip[sub_surface_detail[:surface_type]].round(2)} (#{target_units}) for #{display_standard}.")
+                check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                  severity: :error,
+                  message: "U value of #{u_factor_ip.round(2)} (#{target_units}) for #{sub_surface_detail[:construction].name} in #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{target_u_value_ip[sub_surface_detail[:surface_type]].round(2)} (#{target_units}) for #{display_standard}.",
+                  object_type: 'Construction',
+                  object_name: sub_surface_detail[:construction].name.to_s,
+                  check_method: check_method,
+                  standard: target_standard,
+                  actual_value: u_factor_ip,
+                  expected_value: target_u_value_ip[sub_surface_detail[:surface_type]]
+                ).to_attribute
               end
 
               # check shgc
               if shgc < target_shgc[sub_surface_detail[:surface_type]] * (1.0 - min_pass_pct)
-                check_elems << OpenStudio::Attribute.new('flag', "SHGC of #{shgc.round(2)} % for #{sub_surface_detail[:construction].name} in #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{target_shgc[sub_surface_detail[:surface_type]].round(2)} %.")
+                check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                  severity: :error,
+                  message: "SHGC of #{shgc.round(2)} % for #{sub_surface_detail[:construction].name} in #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{target_shgc[sub_surface_detail[:surface_type]].round(2)} %.",
+                  object_type: 'Construction',
+                  object_name: sub_surface_detail[:construction].name.to_s,
+                  check_method: check_method,
+                  standard: target_standard,
+                  actual_value: shgc,
+                  expected_value: target_shgc[sub_surface_detail[:surface_type]]
+                ).to_attribute
               elsif shgc > target_shgc[sub_surface_detail[:surface_type]] * (1.0 + max_pass_pct)
-                check_elems << OpenStudio::Attribute.new('flag', "SHGC of #{shgc.round(2)} % for #{sub_surface_detail[:construction].name} in #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{target_shgc[sub_surface_detail[:surface_type]].round(2)} %.")
+                check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                  severity: :error,
+                  message: "SHGC of #{shgc.round(2)} % for #{sub_surface_detail[:construction].name} in #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{target_shgc[sub_surface_detail[:surface_type]].round(2)} %.",
+                  object_type: 'Construction',
+                  object_name: sub_surface_detail[:construction].name.to_s,
+                  check_method: check_method,
+                  standard: target_standard,
+                  actual_value: shgc,
+                  expected_value: target_shgc[sub_surface_detail[:surface_type]]
+                ).to_attribute
               end
 
             else
@@ -245,20 +342,59 @@ module OpenstudioStandards
 
                 # check r avlues
                 if r_value_ip < target_r_value_ip[sub_surface_detail[:surface_type]] * (1.0 - min_pass_pct)
-                  check_elems << OpenStudio::Attribute.new('flag', "R value of #{r_value_ip.round(2)} (#{target_units}) for #{sub_surface_detail[:construction].name} in #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{target_r_value_ip[sub_surface_detail[:surface_type]].round(2)} (#{target_units}) for #{display_standard}.")
+                  check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                    severity: :error,
+                    message: "R value of #{r_value_ip.round(2)} (#{target_units}) for #{sub_surface_detail[:construction].name} in #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{target_r_value_ip[sub_surface_detail[:surface_type]].round(2)} (#{target_units}) for #{display_standard}.",
+                    object_type: 'Construction',
+                    object_name: sub_surface_detail[:construction].name.to_s,
+                    check_method: check_method,
+                    standard: target_standard,
+                    actual_value: r_value_ip,
+                    expected_value: target_r_value_ip[sub_surface_detail[:surface_type]]
+                  ).to_attribute
                 elsif r_value_ip > target_r_value_ip[sub_surface_detail[:surface_type]] * (1.0 + max_pass_pct)
-                  check_elems << OpenStudio::Attribute.new('flag', "R value of #{r_value_ip.round(2)} (#{target_units}) for #{sub_surface_detail[:construction].name} in #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{target_r_value_ip[sub_surface_detail[:surface_type]].round(2)} (#{target_units}) for #{display_standard}.")
+                  check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                    severity: :error,
+                    message: "R value of #{r_value_ip.round(2)} (#{target_units}) for #{sub_surface_detail[:construction].name} in #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{target_r_value_ip[sub_surface_detail[:surface_type]].round(2)} (#{target_units}) for #{display_standard}.",
+                    object_type: 'Construction',
+                    object_name: sub_surface_detail[:construction].name.to_s,
+                    check_method: check_method,
+                    standard: target_standard,
+                    actual_value: r_value_ip,
+                    expected_value: target_r_value_ip[sub_surface_detail[:surface_type]]
+                  ).to_attribute
                 end
 
                 # check solar reflectance
                 if (solar_reflectance < target_reflectance[sub_surface_detail[:surface_type]] * (1.0 - min_pass_pct)) && (target_standard != 'ICC IECC 2015')
-                  check_elems << OpenStudio::Attribute.new('flag', "Solar Reflectance of #{(solar_reflectance * 100).round} % for #{sub_surface_detail[:construction].name} in #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{(target_reflectance[sub_surface_detail[:surface_type]] * 100).round} %.")
+                  check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                    severity: :error,
+                    message: "Solar Reflectance of #{(solar_reflectance * 100).round} % for #{sub_surface_detail[:construction].name} in #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{(target_reflectance[sub_surface_detail[:surface_type]] * 100).round} %.",
+                    object_type: 'Construction',
+                    object_name: sub_surface_detail[:construction].name.to_s,
+                    check_method: check_method,
+                    standard: target_standard
+                  ).to_attribute
                 elsif (solar_reflectance > target_reflectance[sub_surface_detail[:surface_type]] * (1.0 + max_pass_pct)) && (target_standard != 'ICC IECC 2015')
-                  check_elems << OpenStudio::Attribute.new('flag', "Solar Reflectance of #{(solar_reflectance * 100).round} % for #{sub_surface_detail[:construction].name} in #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{(target_reflectance[sub_surface_detail[:surface_type]] * 100).round} %.")
+                  check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                    severity: :error,
+                    message: "Solar Reflectance of #{(solar_reflectance * 100).round} % for #{sub_surface_detail[:construction].name} in #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{(target_reflectance[sub_surface_detail[:surface_type]] * 100).round} %.",
+                    object_type: 'Construction',
+                    object_name: sub_surface_detail[:construction].name.to_s,
+                    check_method: check_method,
+                    standard: target_standard
+                  ).to_attribute
                 end
 
               else
-                check_elems << OpenStudio::Attribute.new('flag', "Can't calculate R value for #{sub_surface_detail[:construction].name}.")
+                check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                  severity: :error,
+                  message: "Can't calculate R value for #{sub_surface_detail[:construction].name}.",
+                  object_type: 'Construction',
+                  object_name: sub_surface_detail[:construction].name.to_s,
+                  check_method: check_method,
+                  standard: target_standard
+                ).to_attribute
               end
 
             end
@@ -295,11 +431,25 @@ module OpenstudioStandards
             end
 
             unless missing_surface_constructions.empty?
-              check_elems << OpenStudio::Attribute.new('flag', "#{missing_surface_constructions.size} surfaces are missing constructions in #{space_type.name}. Spaces and can't be checked.")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :error,
+                message: "#{missing_surface_constructions.size} surfaces are missing constructions in #{space_type.name}. Spaces and can't be checked.",
+                object_type: 'Space',
+                object_name: space.name.to_s,
+                check_method: check_method,
+                standard: target_standard
+              ).to_attribute
             end
 
             unless missing_sub_surface_constructions.empty?
-              check_elems << OpenStudio::Attribute.new('flag', "#{missing_sub_surface_constructions.size} sub surfaces are missing constructions in #{space_type.name}. Spaces and can't be checked.")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :error,
+                message: "#{missing_sub_surface_constructions.size} sub surfaces are missing constructions in #{space_type.name}. Spaces and can't be checked.",
+                object_type: 'Space',
+                object_name: space.name.to_s,
+                check_method: check_method,
+                standard: target_standard
+              ).to_attribute
             end
 
             surface_details.uniq.each do |surface_detail|
@@ -335,7 +485,14 @@ module OpenstudioStandards
                 data = std.model_get_construction_properties(@model, intended_surface_type, standards_construction_type)
 
                 if data.nil?
-                  check_elems << OpenStudio::Attribute.new('flag', "Didn't find construction for #{standards_construction_type} #{intended_surface_type} for #{space.name}.")
+                  check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                    severity: :error,
+                    message: "Didn't find construction for #{standards_construction_type} #{intended_surface_type} for #{space.name}.",
+                    object_type: 'Space',
+                    object_name: space.name.to_s,
+                    check_method: check_method,
+                    standard: target_standard
+                  ).to_attribute
                   next
                 elsif ['ExteriorWall', 'ExteriorFloor', 'ExteriorDoor'].include? intended_surface_type
                   assembly_maximum_u_value = data['assembly_maximum_u_value']
@@ -355,35 +512,87 @@ module OpenstudioStandards
 
                 # check r avlues
                 if r_value_ip < assembly_maximum_r_value_ip * (1.0 - min_pass_pct)
-                  check_elems << OpenStudio::Attribute.new('flag', "R value of #{r_value_ip.round(2)} (#{target_units}) for #{surface_detail[:construction].name} in #{space.name} is more than #{min_pass_pct * 100} % below the expected value of #{assembly_maximum_r_value_ip.round(2)} (#{target_units}) for #{display_standard}.")
+                  check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                    severity: :error,
+                    message: "R value of #{r_value_ip.round(2)} (#{target_units}) for #{surface_detail[:construction].name} in #{space.name} is more than #{min_pass_pct * 100} % below the expected value of #{assembly_maximum_r_value_ip.round(2)} (#{target_units}) for #{display_standard}.",
+                    object_type: 'Construction',
+                    object_name: surface_detail[:construction].name.to_s,
+                    check_method: check_method,
+                    standard: target_standard,
+                    actual_value: r_value_ip,
+                    expected_value: assembly_maximum_r_value_ip
+                  ).to_attribute
                 elsif r_value_ip > assembly_maximum_r_value_ip * (1.0 + max_pass_pct)
-                  check_elems << OpenStudio::Attribute.new('flag', "R value of #{r_value_ip.round(2)} (#{target_units}) for #{surface_detail[:construction].name} in #{space.name} is more than #{max_pass_pct * 100} % above the expected value of #{assembly_maximum_r_value_ip.round(2)} (#{target_units}) for #{display_standard}.")
+                  check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                    severity: :error,
+                    message: "R value of #{r_value_ip.round(2)} (#{target_units}) for #{surface_detail[:construction].name} in #{space.name} is more than #{max_pass_pct * 100} % above the expected value of #{assembly_maximum_r_value_ip.round(2)} (#{target_units}) for #{display_standard}.",
+                    object_type: 'Construction',
+                    object_name: surface_detail[:construction].name.to_s,
+                    check_method: check_method,
+                    standard: target_standard,
+                    actual_value: r_value_ip,
+                    expected_value: assembly_maximum_r_value_ip
+                  ).to_attribute
                 end
 
                 # check solar reflectance
                 if (solar_reflectance < target_reflectance * (1.0 - min_pass_pct)) && (target_standard != 'ICC IECC 2015')
-                  check_elems << OpenStudio::Attribute.new('flag', "Solar Reflectance of #{(solar_reflectance * 100).round} % for #{surface_detail[:construction].name} in #{space.name} is more than #{min_pass_pct * 100} % below the expected value of #{(target_reflectance * 100).round} %.")
+                  check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                    severity: :error,
+                    message: "Solar Reflectance of #{(solar_reflectance * 100).round} % for #{surface_detail[:construction].name} in #{space.name} is more than #{min_pass_pct * 100} % below the expected value of #{(target_reflectance * 100).round} %.",
+                    object_type: 'Construction',
+                    object_name: surface_detail[:construction].name.to_s,
+                    check_method: check_method,
+                    standard: target_standard
+                  ).to_attribute
                 elsif (solar_reflectance > target_reflectance * (1.0 + max_pass_pct)) && (target_standard != 'ICC IECC 2015')
-                  check_elems << OpenStudio::Attribute.new('flag', "Solar Reflectance of #{(solar_reflectance * 100).round} % for #{surface_detail[:construction].name} in #{space.name} is more than #{max_pass_pct * 100} % above the expected value of #{(target_reflectance * 100).round} %.")
+                  check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                    severity: :error,
+                    message: "Solar Reflectance of #{(solar_reflectance * 100).round} % for #{surface_detail[:construction].name} in #{space.name} is more than #{max_pass_pct * 100} % above the expected value of #{(target_reflectance * 100).round} %.",
+                    object_type: 'Construction',
+                    object_name: surface_detail[:construction].name.to_s,
+                    check_method: check_method,
+                    standard: target_standard
+                  ).to_attribute
                 end
               else
-                check_elems << OpenStudio::Attribute.new('flag', "Can't calculate R value for #{surface_detail[:construction].name}.")
+                check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                  severity: :error,
+                  message: "Can't calculate R value for #{surface_detail[:construction].name}.",
+                  object_type: 'Construction',
+                  object_name: surface_detail[:construction].name.to_s,
+                  check_method: check_method,
+                  standard: target_standard
+                ).to_attribute
               end
             end
 
             sub_surface_details.uniq.each do |sub_surface_detail|
               # @todo update this so it works for doors and windows
-              check_elems << OpenStudio::Attribute.new('flag', "Not setup to check sub-surfaces of spaces without space types. Can't check properties for #{sub_surface_detail[:construction].name}.")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :error,
+                message: "Not setup to check sub-surfaces of spaces without space types. Can't check properties for #{sub_surface_detail[:construction].name}.",
+                object_type: 'Construction',
+                object_name: sub_surface_detail[:construction].name.to_s,
+                check_method: check_method,
+                standard: target_standard
+              ).to_attribute
             end
 
           end
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenStudio::Attribute.new('flag', "Error prevented QAQC check from running (#{e}).")
+        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
 
         # backtrace of ruby error for diagnostic use
-        if @error_backtrace then check_elems << OpenStudio::Attribute.new('flag', e.backtrace.join("\n").to_s) end
+        if @error_backtrace
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :info,
+            message: e.backtrace.join("\n").to_s,
+            check_method: check_method
+          ).to_attribute
+        end
       end
 
       # add check_elms to new attribute

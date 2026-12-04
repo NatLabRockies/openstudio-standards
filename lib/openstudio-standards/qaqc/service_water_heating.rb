@@ -5,8 +5,12 @@ module OpenstudioStandards
 
     # Checks the hot water use in a model for typical values
     #
+    # @note This check raises :warning severity flags, since hot water consumption outside the
+    #   expected range is a reasonableness signal rather than a direct standards violation.
     # @param category [String] category to bin this check into
-    # @param target_standard [String] standard template, e.g. '90.1-2013'
+    # @param target_standard [String] standard template, e.g. '90.1-2013'; see the 2011 ASHRAE
+    #   Handbook - HVAC Applications, Table 7 Section 50.14 (or ICC IECC 2015 Table R405.5.2(1)
+    #   for residential) for the typical consumption values this check uses
     # @param min_pass_pct [Double] threshold for throwing an error for percent difference
     # @param max_pass_pct [Double] threshold for throwing an error for percent difference
     # @param name_only [Boolean] If true, only return the name of this check
@@ -34,6 +38,7 @@ module OpenstudioStandards
       end
 
       std = Standard.build(target_standard)
+      check_method = 'check_service_hot_water'
 
       begin
         # loop through water_use_equipment
@@ -51,12 +56,24 @@ module OpenstudioStandards
             schedule_inst = water_use_equipment.flowRateFractionSchedule.get
             annual_equiv_flow_rate = OpenstudioStandards::Schedules.schedule_get_equivalent_full_load_hours(schedule_inst)
             if annual_equiv_flow_rate.nil?
-              check_elems << OpenStudio::Attribute.new('flag', "#{schedule_inst.name} isn't a Ruleset or Constant schedule. Can't calculate annual equivalent full load hours.")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :warning,
+                message: "#{schedule_inst.name} isn't a Ruleset or Constant schedule. Can't calculate annual equivalent full load hours.",
+                object_type: 'Schedule',
+                object_name: schedule_inst.name.to_s,
+                check_method: check_method
+              ).to_attribute
               next
             end
           else
             # issue flag
-            check_elems << OpenStudio::Attribute.new('flag', "#{water_use_equipment.name} doesn't have a schedule. Can't identify hot water consumption.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "#{water_use_equipment.name} doesn't have a schedule. Can't identify hot water consumption.",
+              object_type: 'WaterUseEquipment',
+              object_name: water_use_equipment.name.to_s,
+              check_method: check_method
+            ).to_attribute
             next
           end
 
@@ -111,7 +128,13 @@ module OpenstudioStandards
                   inst_schedule = inst.numberofPeopleSchedule.get # sim will fail prior to this if doesn't have it
                   annual_equivalent_people = OpenstudioStandards::Schedules.schedule_get_equivalent_full_load_hours(inst_schedule)
                   if annual_equivalent_people.nil?
-                    check_elems << OpenStudio::Attribute.new('flag', "#{inst_schedule.name} isn't a Ruleset or Constant schedule. Can't calculate annual equivalent full load hours.")
+                    check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                      severity: :warning,
+                      message: "#{inst_schedule.name} isn't a Ruleset or Constant schedule. Can't calculate annual equivalent full load hours.",
+                      object_type: 'Schedule',
+                      object_name: inst_schedule.name.to_s,
+                      check_method: check_method
+                    ).to_attribute
                     annual_equivalent_people = 0.0
                   end
                   inst_num_people_hours = annual_equivalent_people * inst_num_people
@@ -204,7 +227,13 @@ module OpenstudioStandards
                   inst_schedule = inst.numberofPeopleSchedule.get # sim will fail prior to this if doesn't have it
                   annual_equivalent_people = OpenstudioStandards::Schedules.schedule_get_equivalent_full_load_hours(inst_schedule)
                   if annual_equivalent_people.nil?
-                    check_elems << OpenStudio::Attribute.new('flag', "#{inst_schedule.name} isn't a Ruleset or Constant schedule. Can't calculate annual equivalent full load hours.")
+                    check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                      severity: :warning,
+                      message: "#{inst_schedule.name} isn't a Ruleset or Constant schedule. Can't calculate annual equivalent full load hours.",
+                      object_type: 'Schedule',
+                      object_name: inst_schedule.name.to_s,
+                      check_method: check_method
+                    ).to_attribute
                     annual_equivalent_people = 0.0
                   end
                   inst_num_people_hours = annual_equivalent_people * inst_num_people
@@ -229,26 +258,58 @@ module OpenstudioStandards
               end
               target_consumption = num_people * ashrae_hot_water_demand.first[:avg_day_unit]
             else
-              check_elems << OpenStudio::Attribute.new('flag', "No rule of thumb values exist for  #{building_type}. Hot water consumption was not checked.")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :warning,
+                message: "No rule of thumb values exist for  #{building_type}. Hot water consumption was not checked.",
+                object_type: 'Building',
+                object_name: building_type,
+                check_method: check_method
+              ).to_attribute
             end
 
           else
-            check_elems << OpenStudio::Attribute.new('flag', "No rule of thumb values exist for  #{building_type}. Hot water consumption was not checked.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "No rule of thumb values exist for  #{building_type}. Hot water consumption was not checked.",
+              object_type: 'Building',
+              object_name: building_type,
+              check_method: check_method
+            ).to_attribute
           end
         end
 
         # check actual against target
         if service_water_consumption_daily_avg_gal < target_consumption * (1.0 - min_pass_pct)
-          check_elems <<  OpenStudio::Attribute.new('flag', "Annual average of #{service_water_consumption_daily_avg_gal.round} gallons per day of hot water is more than #{min_pass_pct * 100} % below the expected value of #{target_consumption.round} gallons per day.")
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :warning,
+            message: "Annual average of #{service_water_consumption_daily_avg_gal.round} gallons per day of hot water is more than #{min_pass_pct * 100} % below the expected value of #{target_consumption.round} gallons per day.",
+            check_method: check_method,
+            standard: target_standard,
+            actual_value: service_water_consumption_daily_avg_gal,
+            expected_value: target_consumption
+          ).to_attribute
         elsif service_water_consumption_daily_avg_gal > target_consumption * (1.0 + max_pass_pct)
-          check_elems <<  OpenStudio::Attribute.new('flag', "Annual average of #{service_water_consumption_daily_avg_gal.round} gallons per day of hot water is more than #{max_pass_pct * 100} % above the expected value of #{target_consumption.round} gallons per day.")
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :warning,
+            message: "Annual average of #{service_water_consumption_daily_avg_gal.round} gallons per day of hot water is more than #{max_pass_pct * 100} % above the expected value of #{target_consumption.round} gallons per day.",
+            check_method: check_method,
+            standard: target_standard,
+            actual_value: service_water_consumption_daily_avg_gal,
+            expected_value: target_consumption
+          ).to_attribute
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenStudio::Attribute.new('flag', "Error prevented QAQC check from running (#{e}).")
+        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
 
         # backtrace of ruby error for diagnostic use
-        if @error_backtrace then check_elems << OpenStudio::Attribute.new('flag', e.backtrace.join("\n").to_s) end
+        if @error_backtrace
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :info,
+            message: e.backtrace.join("\n").to_s,
+            check_method: check_method
+          ).to_attribute
+        end
       end
 
       # add check_elms to new attribute

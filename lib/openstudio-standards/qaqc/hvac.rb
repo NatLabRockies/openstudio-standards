@@ -6,6 +6,9 @@ module OpenstudioStandards
     # Check the air loop and zone operational vs. sizing temperatures and make sure everything is coordinated.
     # This identifies problems caused by sizing to one set of conditions and operating at a different set.
     #
+    # @note Severity is derived per-flag from this check's existing Minor Error/Warning/Major Error
+    #   classification (minor sizing mismatches vs. major out-of-bounds operating temperatures),
+    #   rather than a single default severity.
     # @param category [String] category to bin this check into
     # @param max_sizing_temp_delta [Double] threshold for throwing an error for design sizing temperatures
     # @param max_operating_temp_delta [Double] threshold for throwing an error on operating temperatures
@@ -27,6 +30,8 @@ module OpenstudioStandards
         return results
       end
 
+      check_method = 'check_air_loop_temperatures'
+
       begin
         # get the weather file run period (as opposed to design day run period)
         ann_env_pd = nil
@@ -41,7 +46,11 @@ module OpenstudioStandards
 
         # only try to get the annual timeseries if an annual simulation was run
         if ann_env_pd.nil?
-          check_elems << OpenStudio::Attribute.new('flag', 'Cannot find the annual simulation run period, cannot check equipment part load ratios.')
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :warning,
+            message: 'Cannot find the annual simulation run period, cannot check equipment part load ratios.',
+            check_method: check_method
+          ).to_attribute
           return check_elems
         end
 
@@ -97,10 +106,26 @@ module OpenstudioStandards
 
             # check setpoint manager temperatures against design temperatures
             if spm_min_temp_f && ((spm_min_temp_f - design_cooling_sat).abs > max_sizing_temp_delta)
-              check_elems << OpenStudio::Attribute.new('flag', "Minor Error: Air loop '#{air_loop.name}' sizing uses a #{design_cooling_sat.round(1)}F design cooling supply air temperature, but the setpoint manager operates down to #{spm_min_temp_f.round(1)}F.")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :warning,
+                message: "Air loop '#{air_loop.name}' sizing uses a #{design_cooling_sat.round(1)}F design cooling supply air temperature, but the setpoint manager operates down to #{spm_min_temp_f.round(1)}F.",
+                object_type: 'AirLoopHVAC',
+                object_name: air_loop.name.to_s,
+                check_method: check_method,
+                actual_value: spm_min_temp_f,
+                expected_value: design_cooling_sat
+              ).to_attribute
             end
             if spm_max_temp_f && ((spm_max_temp_f - design_heating_sat).abs > max_sizing_temp_delta)
-              check_elems << OpenStudio::Attribute.new('flag', "Minor Error: Air loop '#{air_loop.name}' sizing uses a #{design_heating_sat.round(1)}F design heating supply air temperature, but the setpoint manager operates up to #{spm_max_temp_f.round(1)}F.")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :warning,
+                message: "Air loop '#{air_loop.name}' sizing uses a #{design_heating_sat.round(1)}F design heating supply air temperature, but the setpoint manager operates up to #{spm_max_temp_f.round(1)}F.",
+                object_type: 'AirLoopHVAC',
+                object_name: air_loop.name.to_s,
+                check_method: check_method,
+                actual_value: spm_max_temp_f,
+                expected_value: design_heating_sat
+              ).to_attribute
             end
 
             # set expected minimums for operating temperatures
@@ -140,18 +165,42 @@ module OpenstudioStandards
 
               # check cooling temperatures
               if (design_cooling_sat - zone_siz_clg_f).abs > max_sizing_temp_delta
-                check_elems << OpenStudio::Attribute.new('flag', "Minor Error: Air loop '#{air_loop.name}' sizing uses a #{design_cooling_sat.round(1)}F design cooling supply air temperature but the sizing for zone #{zone.name} uses a cooling supply air temperature of #{zone_siz_clg_f.round(1)}F.")
+                check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                  severity: :warning,
+                  message: "Air loop '#{air_loop.name}' sizing uses a #{design_cooling_sat.round(1)}F design cooling supply air temperature but the sizing for zone #{zone.name} uses a cooling supply air temperature of #{zone_siz_clg_f.round(1)}F.",
+                  object_type: 'ThermalZone',
+                  object_name: zone.name.to_s,
+                  check_method: check_method,
+                  actual_value: zone_siz_clg_f,
+                  expected_value: design_cooling_sat
+                ).to_attribute
               end
 
               # check heating temperatures
               if reheat_zone && reheat_op_f
                 if (reheat_op_f - zone_siz_htg_f).abs > max_sizing_temp_delta
-                  check_elems << OpenStudio::Attribute.new('flag', "Minor Error: For zone '#{zone.name}', the reheat air temperature is set to #{reheat_op_f.round(1)}F, but the sizing for the zone is done with a heating supply air temperature of #{zone_siz_htg_f.round(1)}F.")
+                  check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                    severity: :warning,
+                    message: "For zone '#{zone.name}', the reheat air temperature is set to #{reheat_op_f.round(1)}F, but the sizing for the zone is done with a heating supply air temperature of #{zone_siz_htg_f.round(1)}F.",
+                    object_type: 'ThermalZone',
+                    object_name: zone.name.to_s,
+                    check_method: check_method,
+                    actual_value: reheat_op_f,
+                    expected_value: zone_siz_htg_f
+                  ).to_attribute
                 end
               elsif reheat_zone && !reheat_op_f
                 # reheat zone but no reheat temperature available from terminal object
               elsif (design_heating_sat - zone_siz_htg_f).abs > max_sizing_temp_delta
-                check_elems << OpenStudio::Attribute.new('flag', "Minor Error: Air loop '#{air_loop.name}' sizing uses a #{design_heating_sat.round(1)}F design heating supply air temperature but the sizing for zone #{zone.name} uses a heating supply air temperature of #{zone_siz_htg_f.round(1)}F.")
+                check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                  severity: :warning,
+                  message: "Air loop '#{air_loop.name}' sizing uses a #{design_heating_sat.round(1)}F design heating supply air temperature but the sizing for zone #{zone.name} uses a heating supply air temperature of #{zone_siz_htg_f.round(1)}F.",
+                  object_type: 'ThermalZone',
+                  object_name: zone.name.to_s,
+                  check_method: check_method,
+                  actual_value: zone_siz_htg_f,
+                  expected_value: design_heating_sat
+                ).to_attribute
               end
             end
           end
@@ -159,7 +208,13 @@ module OpenstudioStandards
           # get supply air temperatures for supply outlet node
           supply_temp_timeseries = @sql.timeSeries(ann_env_pd, 'Timestep', 'System Node Temperature', supply_outlet_node_name)
           if supply_temp_timeseries.empty?
-            check_elems << OpenStudio::Attribute.new('flag', "Warning: No supply node temperature timeseries found for '#{air_loop.name}'")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "No supply node temperature timeseries found for '#{air_loop.name}'",
+              object_type: 'AirLoopHVAC',
+              object_name: air_loop.name.to_s,
+              check_method: check_method
+            ).to_attribute
             next
           else
             # convert to ruby array
@@ -173,7 +228,13 @@ module OpenstudioStandards
           # get supply air flow rates for supply outlet node
           supply_flow_timeseries = @sql.timeSeries(ann_env_pd, 'Timestep', 'System Node Standard Density Volume Flow Rate', supply_outlet_node_name)
           if supply_flow_timeseries.empty?
-            check_elems << OpenStudio::Attribute.new('flag', "Warning: No supply node temperature timeseries found for '#{air_loop.name}'")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "No supply node temperature timeseries found for '#{air_loop.name}'",
+              object_type: 'AirLoopHVAC',
+              object_name: air_loop.name.to_s,
+              check_method: check_method
+            ).to_attribute
             next
           else
             # convert to ruby array
@@ -199,7 +260,6 @@ module OpenstudioStandards
           max_op_temp_f = temps_out_of_bounds.max
           # avg_F = temps_out_of_bounds.inject(:+).to_f / temps_out_of_bounds.size
           err = []
-          err << 'Major Error:'
           err << "Expected supply air temperatures out of bounds for air loop '#{air_loop.name}'"
           err << "with #{design_cooling_sat.round(1)}F design cooling SAT"
           err << "and #{design_heating_sat.round(1)}F design heating SAT."
@@ -218,14 +278,26 @@ module OpenstudioStandards
           err << "Out of #{operating_temperatures.size}/#{temperatures.size} (#{(runtime_fraction * 100.0).round(1)}%) operating supply air temperatures"
           err << "#{temps_out_of_bounds.size}/#{operating_temperatures.size} (#{((temps_out_of_bounds.size.to_f / operating_temperatures.size) * 100.0).round(1)}%)"
           err << "are out of bounds with #{min_op_temp_f.round(1)}F min and #{max_op_temp_f.round(1)}F max."
-          check_elems << OpenStudio::Attribute.new('flag', err.join(' ').gsub(/\n/, ''))
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :error,
+            message: err.join(' ').gsub("\n", ''),
+            object_type: 'AirLoopHVAC',
+            object_name: air_loop.name.to_s,
+            check_method: check_method
+          ).to_attribute
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenStudio::Attribute.new('flag', "Major Error: Error prevented QAQC check from running (#{e}).")
+        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
 
         # backtrace of ruby error for diagnostic use
-        if @error_backtrace then check_elems << OpenStudio::Attribute.new('flag', e.backtrace.join("\n").to_s) end
+        if @error_backtrace
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :info,
+            message: e.backtrace.join("\n").to_s,
+            check_method: check_method
+          ).to_attribute
+        end
       end
 
       # add check_elms to new attribute
@@ -236,6 +308,8 @@ module OpenstudioStandards
 
     # Check the fan power (W/cfm) for each air loop fan in the model to identify unrealistically sized fans.
     #
+    # @note This check raises :warning severity flags, since fan power outside the expected
+    #   range is a reasonableness signal to review rather than a direct standards violation.
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param max_pct_delta [Double] threshold for throwing an error for percent difference
@@ -258,6 +332,7 @@ module OpenstudioStandards
       end
 
       std = Standard.build(target_standard)
+      check_method = 'check_air_loop_fan_power'
 
       begin
         # Check each air loop
@@ -287,16 +362,31 @@ module OpenstudioStandards
 
             # Compare W/cfm to expected/typical values
             if ((expected_w_per_cfm - actual_w_per_cfm) / actual_w_per_cfm).abs > max_pct_delta
-              check_elems << OpenStudio::Attribute.new('flag', "For #{component.name} on #{air_loop.name}, the actual fan power of #{actual_w_per_cfm.round(1)} W/cfm is more than #{(max_pct_delta * 100.0).round(2)}% different from the expected #{expected_w_per_cfm} W/cfm.")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :warning,
+                message: "For #{component.name} on #{air_loop.name}, the actual fan power of #{actual_w_per_cfm.round(1)} W/cfm is more than #{(max_pct_delta * 100.0).round(2)}% different from the expected #{expected_w_per_cfm} W/cfm.",
+                object_type: obj_type,
+                object_name: component.name.to_s,
+                check_method: check_method,
+                standard: target_standard,
+                actual_value: actual_w_per_cfm,
+                expected_value: expected_w_per_cfm
+              ).to_attribute
             end
           end
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenStudio::Attribute.new('flag', "Error prevented QAQC check from running (#{e}).")
+        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
 
         # backtrace of ruby error for diagnostic use
-        if @error_backtrace then check_elems << OpenStudio::Attribute.new('flag', e.backtrace.join("\n").to_s) end
+        if @error_backtrace
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :info,
+            message: e.backtrace.join("\n").to_s,
+            check_method: check_method
+          ).to_attribute
+        end
       end
 
       # add check_elms to new attribute
@@ -307,8 +397,11 @@ module OpenstudioStandards
 
     # checks the HVAC system type against 90.1 baseline system type
     #
+    # @note This check raises :error severity flags, since the inferred HVAC system type
+    #   must match ASHRAE 90.1 Tables G3.1.1 A-B baseline requirements.
     # @param category [String] category to bin this check into
-    # @param target_standard [String] standard template, e.g. '90.1-2013'
+    # @param target_standard [String] standard template, e.g. '90.1-2013'; compared against
+    #   ASHRAE 90.1 Tables G3.1.1 A-B baseline system type requirements
     # @param name_only [Boolean] If true, only return the name of this check
     # @return [OpenStudio::Attribute] OpenStudio Attribute object containing check results
     def self.check_hvac_system_type(category, target_standard, name_only: false)
@@ -334,6 +427,7 @@ module OpenstudioStandards
       end
 
       std = Standard.build(target_standard)
+      check_method = 'check_hvac_system_type'
 
       begin
         # Get the actual system type for all zones in the model
@@ -361,15 +455,30 @@ module OpenstudioStandards
 
           unless act_sys_type == req_sys_type
             if req_sys_type == '' then req_sys_type = 'Unknown' end
-            check_elems << OpenStudio::Attribute.new('flag', "#{zone.name} baseline system type is incorrect. Supposed to be #{req_sys_type}, but was #{act_sys_type} instead.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "#{zone.name} baseline system type is incorrect. Supposed to be #{req_sys_type}, but was #{act_sys_type} instead.",
+              object_type: 'ThermalZone',
+              object_name: zone.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: act_sys_type,
+              expected_value: req_sys_type
+            ).to_attribute
           end
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenStudio::Attribute.new('flag', "Error prevented QAQC check from running (#{e}).")
+        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
 
         # backtrace of ruby error for diagnostic use
-        if @error_backtrace then check_elems << OpenStudio::Attribute.new('flag', e.backtrace.join("\n").to_s) end
+        if @error_backtrace
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :info,
+            message: e.backtrace.join("\n").to_s,
+            check_method: check_method
+          ).to_attribute
+        end
       end
 
       # add check_elms to new attribute
@@ -380,6 +489,8 @@ module OpenstudioStandards
 
     # Check mechanical equipment capacity against typical sizing
     #
+    # @note Severity is derived per-flag from this check's sizing_benchmarks thresholds
+    #   (min_error/min_warning/max_warning/max_error tiers) rather than a single default severity.
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param name_only [Boolean] If true, only return the name of this check
@@ -401,6 +512,7 @@ module OpenstudioStandards
       end
 
       std = Standard.build(target_standard)
+      check_method = 'check_hvac_capacity'
 
       # Sizing benchmarks.  Each option has a target value, min and max fractional tolerance, and units.
       # In the future climate zone specific targets may be in standards
@@ -438,7 +550,14 @@ module OpenstudioStandards
           maximum_loop_flow_rate_ip = OpenStudio.convert(maximum_loop_flow_rate, 'm^3/s', 'gal/min').get
 
           if total_cooling_capacity_ton < 0.01
-            check_elems <<  OpenStudio::Attribute.new('flag', "Cooling capacity for #{plant_loop.name.get} is too small for flow rate #{maximum_loop_flow_rate_ip.round(2)} gal/min.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Cooling capacity for #{plant_loop.name.get} is too small for flow rate #{maximum_loop_flow_rate_ip.round(2)} gal/min.",
+              object_type: 'PlantLoop',
+              object_name: plant_loop.name.get,
+              check_method: check_method,
+              standard: target_standard
+            ).to_attribute
           end
 
           # calculate the flow per tons of cooling
@@ -446,13 +565,49 @@ module OpenstudioStandards
 
           # check flow rate per capacity
           if model_flow_rate_per_ton_cooling_ip < chiller_max_flow_rate_min_error
-            check_elems <<  OpenStudio::Attribute.new('flag', "Error: Flow Rate of #{model_flow_rate_per_ton_cooling_ip.round(2)} #{chiller_max_flow_rate_units_ip} for #{plant_loop.name.get} is below #{chiller_max_flow_rate_min_error.round(2)} #{chiller_max_flow_rate_units_ip}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Flow Rate of #{model_flow_rate_per_ton_cooling_ip.round(2)} #{chiller_max_flow_rate_units_ip} for #{plant_loop.name.get} is below #{chiller_max_flow_rate_min_error.round(2)} #{chiller_max_flow_rate_units_ip}.",
+              object_type: 'PlantLoop',
+              object_name: plant_loop.name.get,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: model_flow_rate_per_ton_cooling_ip,
+              expected_value: chiller_max_flow_rate_min_error
+            ).to_attribute
           elsif model_flow_rate_per_ton_cooling_ip < chiller_max_flow_rate_min_warning
-            check_elems <<  OpenStudio::Attribute.new('flag', "Warning: Flow Rate of #{model_flow_rate_per_ton_cooling_ip.round(2)} #{chiller_max_flow_rate_units_ip} for #{plant_loop.name.get} is below #{chiller_max_flow_rate_min_warning.round(2)} #{chiller_max_flow_rate_units_ip}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Flow Rate of #{model_flow_rate_per_ton_cooling_ip.round(2)} #{chiller_max_flow_rate_units_ip} for #{plant_loop.name.get} is below #{chiller_max_flow_rate_min_warning.round(2)} #{chiller_max_flow_rate_units_ip}.",
+              object_type: 'PlantLoop',
+              object_name: plant_loop.name.get,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: model_flow_rate_per_ton_cooling_ip,
+              expected_value: chiller_max_flow_rate_min_warning
+            ).to_attribute
           elsif model_flow_rate_per_ton_cooling_ip > chiller_max_flow_rate_max_warning
-            check_elems <<  OpenStudio::Attribute.new('flag', "Warning: Flow Rate of #{model_flow_rate_per_ton_cooling_ip.round(2)} #{chiller_max_flow_rate_units_ip} for #{plant_loop.name.get} is above #{chiller_max_flow_rate_max_warning.round(2)} #{chiller_max_flow_rate_units_ip}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Flow Rate of #{model_flow_rate_per_ton_cooling_ip.round(2)} #{chiller_max_flow_rate_units_ip} for #{plant_loop.name.get} is above #{chiller_max_flow_rate_max_warning.round(2)} #{chiller_max_flow_rate_units_ip}.",
+              object_type: 'PlantLoop',
+              object_name: plant_loop.name.get,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: model_flow_rate_per_ton_cooling_ip,
+              expected_value: chiller_max_flow_rate_max_warning
+            ).to_attribute
           elsif model_flow_rate_per_ton_cooling_ip > chiller_max_flow_rate_max_error
-            check_elems <<  OpenStudio::Attribute.new('flag', "Error: Flow Rate of #{model_flow_rate_per_ton_cooling_ip.round(2)} #{chiller_max_flow_rate_units_ip} for #{plant_loop.name.get} is above #{chiller_max_flow_rate_max_error.round(2)} #{chiller_max_flow_rate_units_ip}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Flow Rate of #{model_flow_rate_per_ton_cooling_ip.round(2)} #{chiller_max_flow_rate_units_ip} for #{plant_loop.name.get} is above #{chiller_max_flow_rate_max_error.round(2)} #{chiller_max_flow_rate_units_ip}.",
+              object_type: 'PlantLoop',
+              object_name: plant_loop.name.get,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: model_flow_rate_per_ton_cooling_ip,
+              expected_value: chiller_max_flow_rate_max_error
+            ).to_attribute
           end
         end
 
@@ -477,13 +632,49 @@ module OpenstudioStandards
           model_normalized_flow_rate_si = design_supply_air_flow_rate / floor_area_served
           model_normalized_flow_rate_ip = OpenStudio.convert(model_normalized_flow_rate_si, 'm^3/m^2*s', air_loop_max_flow_rate_units_ip).get
           if model_normalized_flow_rate_ip < air_loop_max_flow_rate_min_error
-            check_elems <<  OpenStudio::Attribute.new('flag', "Error: Flow Rate of #{model_normalized_flow_rate_ip.round(2)} #{air_loop_max_flow_rate_units_ip} for #{air_loop.name.get} is below #{air_loop_max_flow_rate_min_error.round(2)} #{air_loop_max_flow_rate_units_ip}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Flow Rate of #{model_normalized_flow_rate_ip.round(2)} #{air_loop_max_flow_rate_units_ip} for #{air_loop.name.get} is below #{air_loop_max_flow_rate_min_error.round(2)} #{air_loop_max_flow_rate_units_ip}.",
+              object_type: 'AirLoopHVAC',
+              object_name: air_loop.name.get,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: model_normalized_flow_rate_ip,
+              expected_value: air_loop_max_flow_rate_min_error
+            ).to_attribute
           elsif model_normalized_flow_rate_ip < air_loop_max_flow_rate_min_warning
-            check_elems <<  OpenStudio::Attribute.new('flag', "Warning: Flow Rate of #{model_normalized_flow_rate_ip.round(2)} #{air_loop_max_flow_rate_units_ip} for #{air_loop.name.get} is below #{air_loop_max_flow_rate_min_warning.round(2)} #{air_loop_max_flow_rate_units_ip}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Flow Rate of #{model_normalized_flow_rate_ip.round(2)} #{air_loop_max_flow_rate_units_ip} for #{air_loop.name.get} is below #{air_loop_max_flow_rate_min_warning.round(2)} #{air_loop_max_flow_rate_units_ip}.",
+              object_type: 'AirLoopHVAC',
+              object_name: air_loop.name.get,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: model_normalized_flow_rate_ip,
+              expected_value: air_loop_max_flow_rate_min_warning
+            ).to_attribute
           elsif model_normalized_flow_rate_ip > air_loop_max_flow_rate_max_warning
-            check_elems <<  OpenStudio::Attribute.new('flag', "Warning: Flow Rate of #{model_normalized_flow_rate_ip.round(2)} #{air_loop_max_flow_rate_units_ip} for #{air_loop.name.get} is above #{air_loop_max_flow_rate_max_warning.round(2)} #{air_loop_max_flow_rate_units_ip}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Flow Rate of #{model_normalized_flow_rate_ip.round(2)} #{air_loop_max_flow_rate_units_ip} for #{air_loop.name.get} is above #{air_loop_max_flow_rate_max_warning.round(2)} #{air_loop_max_flow_rate_units_ip}.",
+              object_type: 'AirLoopHVAC',
+              object_name: air_loop.name.get,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: model_normalized_flow_rate_ip,
+              expected_value: air_loop_max_flow_rate_max_warning
+            ).to_attribute
           elsif model_normalized_flow_rate_ip > air_loop_max_flow_rate_max_error
-            check_elems <<  OpenStudio::Attribute.new('flag', "Error: Flow Rate of #{model_normalized_flow_rate_ip.round(2)} #{air_loop_max_flow_rate_units_ip} for #{air_loop.name.get} is above #{air_loop_max_flow_rate_max_error.round(2)} #{air_loop_max_flow_rate_units_ip}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Flow Rate of #{model_normalized_flow_rate_ip.round(2)} #{air_loop_max_flow_rate_units_ip} for #{air_loop.name.get} is above #{air_loop_max_flow_rate_max_error.round(2)} #{air_loop_max_flow_rate_units_ip}.",
+              object_type: 'AirLoopHVAC',
+              object_name: air_loop.name.get,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: model_normalized_flow_rate_ip,
+              expected_value: air_loop_max_flow_rate_max_error
+            ).to_attribute
           end
 
           # loop through air loops to get max flow rate and cooling capacity.
@@ -508,13 +699,49 @@ module OpenstudioStandards
           # want to display in tons/ft^2 so invert number and display for checks
           model_tons_per_area_ip = 1.0 / model_normalized_capacity_ip
           if model_tons_per_area_ip < air_loop_cooling_capacity_min_error
-            check_elems <<  OpenStudio::Attribute.new('flag', "Cooling Capacity of #{model_tons_per_area_ip.round} #{air_loop_cooling_capacity_units_ip} for #{air_loop.name.get} is below #{air_loop_cooling_capacity_min_error.round} #{air_loop_cooling_capacity_units_ip}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Cooling Capacity of #{model_tons_per_area_ip.round} #{air_loop_cooling_capacity_units_ip} for #{air_loop.name.get} is below #{air_loop_cooling_capacity_min_error.round} #{air_loop_cooling_capacity_units_ip}.",
+              object_type: 'AirLoopHVAC',
+              object_name: air_loop.name.get,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: model_tons_per_area_ip,
+              expected_value: air_loop_cooling_capacity_min_error
+            ).to_attribute
           elsif model_tons_per_area_ip < air_loop_cooling_capacity_min_warning
-            check_elems <<  OpenStudio::Attribute.new('flag', "Cooling Capacity of #{model_tons_per_area_ip.round} #{air_loop_cooling_capacity_units_ip} for #{air_loop.name.get} is below #{air_loop_cooling_capacity_min_warning.round} #{air_loop_cooling_capacity_units_ip}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Cooling Capacity of #{model_tons_per_area_ip.round} #{air_loop_cooling_capacity_units_ip} for #{air_loop.name.get} is below #{air_loop_cooling_capacity_min_warning.round} #{air_loop_cooling_capacity_units_ip}.",
+              object_type: 'AirLoopHVAC',
+              object_name: air_loop.name.get,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: model_tons_per_area_ip,
+              expected_value: air_loop_cooling_capacity_min_warning
+            ).to_attribute
           elsif model_tons_per_area_ip > air_loop_cooling_capacity_max_warning
-            check_elems <<  OpenStudio::Attribute.new('flag', "Cooling Capacity of #{model_tons_per_area_ip.round} #{air_loop_cooling_capacity_units_ip} for #{air_loop.name.get} is above #{air_loop_cooling_capacity_max_warning.round} #{air_loop_cooling_capacity_units_ip}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Cooling Capacity of #{model_tons_per_area_ip.round} #{air_loop_cooling_capacity_units_ip} for #{air_loop.name.get} is above #{air_loop_cooling_capacity_max_warning.round} #{air_loop_cooling_capacity_units_ip}.",
+              object_type: 'AirLoopHVAC',
+              object_name: air_loop.name.get,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: model_tons_per_area_ip,
+              expected_value: air_loop_cooling_capacity_max_warning
+            ).to_attribute
           elsif model_tons_per_area_ip > air_loop_cooling_capacity_max_error
-            check_elems <<  OpenStudio::Attribute.new('flag', "Cooling Capacity of #{model_tons_per_area_ip.round} #{air_loop_cooling_capacity_units_ip} for #{air_loop.name.get} is above #{air_loop_cooling_capacity_max_error.round} #{air_loop_cooling_capacity_units_ip}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Cooling Capacity of #{model_tons_per_area_ip.round} #{air_loop_cooling_capacity_units_ip} for #{air_loop.name.get} is above #{air_loop_cooling_capacity_max_error.round} #{air_loop_cooling_capacity_units_ip}.",
+              object_type: 'AirLoopHVAC',
+              object_name: air_loop.name.get,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: model_tons_per_area_ip,
+              expected_value: air_loop_cooling_capacity_max_error
+            ).to_attribute
           end
         end
 
@@ -537,21 +764,63 @@ module OpenstudioStandards
           results = @sql.execAndReturnFirstDouble(query)
           model_zone_heating_capacity_ip = OpenStudio.convert(results.to_f, 'W/m^2', units_ip).get
           if model_zone_heating_capacity_ip < min_error
-            check_elems <<  OpenStudio::Attribute.new('flag', "Heating Capacity of #{model_zone_heating_capacity_ip.round(2)} Btu/ft^2*h for #{thermal_zone.name.get} is below #{min_error.round(1)} Btu/ft^2*h.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Heating Capacity of #{model_zone_heating_capacity_ip.round(2)} Btu/ft^2*h for #{thermal_zone.name.get} is below #{min_error.round(1)} Btu/ft^2*h.",
+              object_type: 'ThermalZone',
+              object_name: thermal_zone.name.get,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: model_zone_heating_capacity_ip,
+              expected_value: min_error
+            ).to_attribute
           elsif model_zone_heating_capacity_ip < min_warning
-            check_elems <<  OpenStudio::Attribute.new('flag', "Heating Capacity of #{model_zone_heating_capacity_ip.round(2)} Btu/ft^2*h for #{thermal_zone.name.get} is below #{min_warning.round(1)} Btu/ft^2*h.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Heating Capacity of #{model_zone_heating_capacity_ip.round(2)} Btu/ft^2*h for #{thermal_zone.name.get} is below #{min_warning.round(1)} Btu/ft^2*h.",
+              object_type: 'ThermalZone',
+              object_name: thermal_zone.name.get,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: model_zone_heating_capacity_ip,
+              expected_value: min_warning
+            ).to_attribute
           elsif model_zone_heating_capacity_ip > max_warning
-            check_elems <<  OpenStudio::Attribute.new('flag', "Heating Capacity of #{model_zone_heating_capacity_ip.round(2)} Btu/ft^2*h for #{thermal_zone.name.get} is above #{max_warning.round(1)} Btu/ft^2*h.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Heating Capacity of #{model_zone_heating_capacity_ip.round(2)} Btu/ft^2*h for #{thermal_zone.name.get} is above #{max_warning.round(1)} Btu/ft^2*h.",
+              object_type: 'ThermalZone',
+              object_name: thermal_zone.name.get,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: model_zone_heating_capacity_ip,
+              expected_value: max_warning
+            ).to_attribute
           elsif model_zone_heating_capacity_ip > max_error
-            check_elems <<  OpenStudio::Attribute.new('flag', "Heating Capacity of #{model_zone_heating_capacity_ip.round(2)} Btu/ft^2*h for #{thermal_zone.name.get} is above #{max_error.round(1)} Btu/ft^2*h.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Heating Capacity of #{model_zone_heating_capacity_ip.round(2)} Btu/ft^2*h for #{thermal_zone.name.get} is above #{max_error.round(1)} Btu/ft^2*h.",
+              object_type: 'ThermalZone',
+              object_name: thermal_zone.name.get,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: model_zone_heating_capacity_ip,
+              expected_value: max_error
+            ).to_attribute
           end
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenStudio::Attribute.new('flag', "Error prevented QAQC check from running (#{e}).")
+        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
 
         # backtrace of ruby error for diagnostic use
-        if @error_backtrace then check_elems << OpenStudio::Attribute.new('flag', e.backtrace.join("\n").to_s) end
+        if @error_backtrace
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :info,
+            message: e.backtrace.join("\n").to_s,
+            check_method: check_method
+          ).to_attribute
+        end
       end
 
       # add check_elms to new attribute
@@ -562,8 +831,11 @@ module OpenstudioStandards
 
     # Check the mechanical system efficiencies against a standard
     #
+    # @note This check raises :error severity flags, since equipment efficiency below the
+    #   standard minimum is a direct standards compliance issue.
     # @param category [String] category to bin this check into
-    # @param target_standard [String] standard template, e.g. '90.1-2013'
+    # @param target_standard [String] standard template, e.g. '90.1-2013'; see ASHRAE 90.1
+    #   Tables 6.8.1 A-K for the component minimum efficiency requirements this check uses
     # @param min_pass_pct [Double] threshold for throwing an error for percent difference
     # @param max_pass_pct [Double] threshold for throwing an error for percent difference
     # @param name_only [Boolean] If true, only return the name of this check
@@ -592,6 +864,7 @@ module OpenstudioStandards
       end
 
       std = Standard.build(target_standard)
+      check_method = 'check_hvac_efficiency'
 
       begin
         # check ChillerElectricEIR objects (will also have curve check in different script)
@@ -604,11 +877,36 @@ module OpenstudioStandards
 
           # check actual against target
           if standard_minimum_full_load_efficiency.nil?
-            check_elems <<  OpenStudio::Attribute.new('flag', "Can't find target full load efficiency for #{component.name}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Can't find target full load efficiency for #{component.name}.",
+              object_type: 'ChillerElectricEIR',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard
+            ).to_attribute
           elsif reference_cop < standard_minimum_full_load_efficiency * (1.0 - min_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "COP of #{reference_cop.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_full_load_efficiency.round(2)}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "COP of #{reference_cop.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_full_load_efficiency.round(2)}.",
+              object_type: 'ChillerElectricEIR',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: reference_cop,
+              expected_value: standard_minimum_full_load_efficiency
+            ).to_attribute
           elsif reference_cop > standard_minimum_full_load_efficiency * (1.0 + max_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "COP  of #{reference_cop.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_full_load_efficiency.round(2)}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "COP  of #{reference_cop.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_full_load_efficiency.round(2)}.",
+              object_type: 'ChillerElectricEIR',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: reference_cop,
+              expected_value: standard_minimum_full_load_efficiency
+            ).to_attribute
           end
         end
 
@@ -622,11 +920,36 @@ module OpenstudioStandards
 
           # check actual against target
           if standard_minimum_cop.nil?
-            check_elems <<  OpenStudio::Attribute.new('flag', "Can't find target COP for #{component.name}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Can't find target COP for #{component.name}.",
+              object_type: 'CoilCoolingDXSingleSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard
+            ).to_attribute
           elsif rated_cop < standard_minimum_cop * (1.0 - min_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The COP of #{rated_cop.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_cop.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "The COP of #{rated_cop.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_cop.round(2)} for #{target_standard}.",
+              object_type: 'CoilCoolingDXSingleSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: rated_cop,
+              expected_value: standard_minimum_cop
+            ).to_attribute
           elsif rated_cop > standard_minimum_cop * (1.0 + max_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The COP of  #{rated_cop.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_cop.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "The COP of  #{rated_cop.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_cop.round(2)} for #{target_standard}.",
+              object_type: 'CoilCoolingDXSingleSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: rated_cop,
+              expected_value: standard_minimum_cop
+            ).to_attribute
           end
         end
 
@@ -641,18 +964,68 @@ module OpenstudioStandards
 
           # check actual against target
           if standard_minimum_cop.nil?
-            check_elems <<  OpenStudio::Attribute.new('flag', "Can't find target COP for #{component.name}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Can't find target COP for #{component.name}.",
+              object_type: 'CoilCoolingDXTwoSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard
+            ).to_attribute
           elsif rated_high_speed_cop < standard_minimum_cop * (1.0 - min_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The high speed COP of #{rated_high_speed_cop.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_cop.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "The high speed COP of #{rated_high_speed_cop.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_cop.round(2)} for #{target_standard}.",
+              object_type: 'CoilCoolingDXTwoSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: rated_high_speed_cop,
+              expected_value: standard_minimum_cop
+            ).to_attribute
           elsif rated_high_speed_cop > standard_minimum_cop * (1.0 + max_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The high speed COP of  #{rated_high_speed_cop.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_cop.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "The high speed COP of  #{rated_high_speed_cop.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_cop.round(2)} for #{target_standard}.",
+              object_type: 'CoilCoolingDXTwoSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: rated_high_speed_cop,
+              expected_value: standard_minimum_cop
+            ).to_attribute
           end
           if standard_minimum_cop.nil?
-            check_elems <<  OpenStudio::Attribute.new('flag', "Can't find target COP for #{component.name}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Can't find target COP for #{component.name}.",
+              object_type: 'CoilCoolingDXTwoSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard
+            ).to_attribute
           elsif rated_low_speed_cop < standard_minimum_cop * (1.0 - min_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The low speed COP of #{rated_low_speed_cop.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_cop.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "The low speed COP of #{rated_low_speed_cop.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_cop.round(2)} for #{target_standard}.",
+              object_type: 'CoilCoolingDXTwoSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: rated_low_speed_cop,
+              expected_value: standard_minimum_cop
+            ).to_attribute
           elsif rated_low_speed_cop > standard_minimum_cop * (1.0 + max_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The low speed COP of  #{rated_low_speed_cop.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_cop.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "The low speed COP of  #{rated_low_speed_cop.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_cop.round(2)} for #{target_standard}.",
+              object_type: 'CoilCoolingDXTwoSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: rated_low_speed_cop,
+              expected_value: standard_minimum_cop
+            ).to_attribute
           end
         end
 
@@ -667,11 +1040,36 @@ module OpenstudioStandards
 
           # check actual against target
           if standard_minimum_cop.nil?
-            check_elems <<  OpenStudio::Attribute.new('flag', "Can't find target COP for #{component.name}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Can't find target COP for #{component.name}.",
+              object_type: 'CoilHeatingDXSingleSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard
+            ).to_attribute
           elsif rated_cop < standard_minimum_cop * (1.0 - min_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The COP of #{rated_cop.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_cop.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "The COP of #{rated_cop.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_cop.round(2)} for #{target_standard}.",
+              object_type: 'CoilHeatingDXSingleSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: rated_cop,
+              expected_value: standard_minimum_cop
+            ).to_attribute
           elsif rated_cop > standard_minimum_cop * (1.0 + max_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The COP of  #{rated_cop.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_cop.round(2)}. for #{target_standard}")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "The COP of  #{rated_cop.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_cop.round(2)}. for #{target_standard}",
+              object_type: 'CoilHeatingDXSingleSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: rated_cop,
+              expected_value: standard_minimum_cop
+            ).to_attribute
           end
         end
 
@@ -685,11 +1083,36 @@ module OpenstudioStandards
 
           # check actual against target
           if standard_minimum_thermal_efficiency.nil?
-            check_elems <<  OpenStudio::Attribute.new('flag', "Can't find target thermal efficiency for #{component.name}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Can't find target thermal efficiency for #{component.name}.",
+              object_type: 'BoilerHotWater',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard
+            ).to_attribute
           elsif nominal_thermal_efficiency < standard_minimum_thermal_efficiency * (1.0 - min_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "Nominal thermal efficiency of #{nominal_thermal_efficiency.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_thermal_efficiency.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Nominal thermal efficiency of #{nominal_thermal_efficiency.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_thermal_efficiency.round(2)} for #{target_standard}.",
+              object_type: 'BoilerHotWater',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: nominal_thermal_efficiency,
+              expected_value: standard_minimum_thermal_efficiency
+            ).to_attribute
           elsif nominal_thermal_efficiency > standard_minimum_thermal_efficiency * (1.0 + max_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "Nominal thermal efficiency of  #{nominal_thermal_efficiency.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_thermal_efficiency.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Nominal thermal efficiency of  #{nominal_thermal_efficiency.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_thermal_efficiency.round(2)} for #{target_standard}.",
+              object_type: 'BoilerHotWater',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: nominal_thermal_efficiency,
+              expected_value: standard_minimum_thermal_efficiency
+            ).to_attribute
           end
         end
 
@@ -704,11 +1127,36 @@ module OpenstudioStandards
 
           # check actual against target
           if standard_minimum_motor_efficiency_and_size.nil?
-            check_elems <<  OpenStudio::Attribute.new('flag', "Can't find target motor efficiency for #{component.name}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Can't find target motor efficiency for #{component.name}.",
+              object_type: 'FanConstantVolume',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard
+            ).to_attribute
           elsif motor_eff < standard_minimum_motor_efficiency_and_size * (1.0 - min_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "Motor efficiency of #{motor_eff.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_motor_efficiency_and_size.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Motor efficiency of #{motor_eff.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_motor_efficiency_and_size.round(2)} for #{target_standard}.",
+              object_type: 'FanConstantVolume',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: motor_eff,
+              expected_value: standard_minimum_motor_efficiency_and_size
+            ).to_attribute
           elsif motor_eff > standard_minimum_motor_efficiency_and_size * (1.0 + max_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "Motor efficiency of #{motor_eff.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_motor_efficiency_and_size.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Motor efficiency of #{motor_eff.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_motor_efficiency_and_size.round(2)} for #{target_standard}.",
+              object_type: 'FanConstantVolume',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: motor_eff,
+              expected_value: standard_minimum_motor_efficiency_and_size
+            ).to_attribute
           end
         end
 
@@ -723,11 +1171,36 @@ module OpenstudioStandards
 
           # check actual against target
           if standard_minimum_motor_efficiency_and_size.nil?
-            check_elems <<  OpenStudio::Attribute.new('flag', "Can't find target motor efficiency for #{component.name}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Can't find target motor efficiency for #{component.name}.",
+              object_type: 'FanVariableVolume',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard
+            ).to_attribute
           elsif motor_eff < standard_minimum_motor_efficiency_and_size * (1.0 - min_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "Motor efficiency of #{motor_eff.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_motor_efficiency_and_size.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Motor efficiency of #{motor_eff.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_motor_efficiency_and_size.round(2)} for #{target_standard}.",
+              object_type: 'FanVariableVolume',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: motor_eff,
+              expected_value: standard_minimum_motor_efficiency_and_size
+            ).to_attribute
           elsif motor_eff > standard_minimum_motor_efficiency_and_size * (1.0 + max_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "Motor efficiency of #{motor_eff.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_motor_efficiency_and_size.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Motor efficiency of #{motor_eff.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_motor_efficiency_and_size.round(2)} for #{target_standard}.",
+              object_type: 'FanVariableVolume',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: motor_eff,
+              expected_value: standard_minimum_motor_efficiency_and_size
+            ).to_attribute
           end
         end
 
@@ -744,11 +1217,36 @@ module OpenstudioStandards
 
           # check actual against target
           if standard_minimum_motor_efficiency_and_size.nil?
-            check_elems <<  OpenStudio::Attribute.new('flag', "Can't find target motor efficiency for #{component.name}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Can't find target motor efficiency for #{component.name}.",
+              object_type: 'PumpConstantSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard
+            ).to_attribute
           elsif motor_eff < standard_minimum_motor_efficiency_and_size * (1.0 - min_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "Motor efficiency of #{motor_eff.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_motor_efficiency_and_size.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Motor efficiency of #{motor_eff.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_motor_efficiency_and_size.round(2)} for #{target_standard}.",
+              object_type: 'PumpConstantSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: motor_eff,
+              expected_value: standard_minimum_motor_efficiency_and_size
+            ).to_attribute
           elsif motor_eff > standard_minimum_motor_efficiency_and_size * (1.0 + max_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "Motor efficiency of #{motor_eff.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_motor_efficiency_and_size.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Motor efficiency of #{motor_eff.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_motor_efficiency_and_size.round(2)} for #{target_standard}.",
+              object_type: 'PumpConstantSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: motor_eff,
+              expected_value: standard_minimum_motor_efficiency_and_size
+            ).to_attribute
           end
         end
 
@@ -765,19 +1263,50 @@ module OpenstudioStandards
 
           # check actual against target
           if standard_minimum_motor_efficiency_and_size.nil?
-            check_elems <<  OpenStudio::Attribute.new('flag', "Can't find target motor efficiency for #{component.name}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Can't find target motor efficiency for #{component.name}.",
+              object_type: 'PumpVariableSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard
+            ).to_attribute
           elsif motor_eff < standard_minimum_motor_efficiency_and_size * (1.0 - min_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "Motor efficiency of #{motor_eff.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_motor_efficiency_and_size.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Motor efficiency of #{motor_eff.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_motor_efficiency_and_size.round(2)} for #{target_standard}.",
+              object_type: 'PumpVariableSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: motor_eff,
+              expected_value: standard_minimum_motor_efficiency_and_size
+            ).to_attribute
           elsif motor_eff > standard_minimum_motor_efficiency_and_size * (1.0 + max_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "Motor efficiency of #{motor_eff.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_motor_efficiency_and_size.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :error,
+              message: "Motor efficiency of #{motor_eff.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_motor_efficiency_and_size.round(2)} for #{target_standard}.",
+              object_type: 'PumpVariableSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: motor_eff,
+              expected_value: standard_minimum_motor_efficiency_and_size
+            ).to_attribute
           end
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenStudio::Attribute.new('flag', "Error prevented QAQC check from running (#{e}).")
+        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
 
         # backtrace of ruby error for diagnostic use
-        if @error_backtrace then check_elems << OpenStudio::Attribute.new('flag', e.backtrace.join("\n").to_s) end
+        if @error_backtrace
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :info,
+            message: e.backtrace.join("\n").to_s,
+            check_method: check_method
+          ).to_attribute
+        end
       end
 
       # add check_elms to new attribute
@@ -788,6 +1317,8 @@ module OpenstudioStandards
 
     # Check the mechanical system part load efficiencies against a standard
     #
+    # @note This check raises :warning severity flags, since part-load curve deviations are a
+    #   reasonableness signal to review rather than a direct standards violation.
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param min_pass_pct [Double] threshold for throwing an error for percent difference
@@ -813,6 +1344,7 @@ module OpenstudioStandards
       end
 
       std = Standard.build(target_standard)
+      check_method = 'check_hvac_part_load_efficiency'
 
       # @todo add in check for VAV fan
       begin
@@ -849,7 +1381,14 @@ module OpenstudioStandards
             # if no match and also no absorption_type then issue warning
             if (!search_criteria.key?('condenser_type') || search_criteria['condenser_type'].nil?) &&
                (!search_criteria.key?('absorption_type') || search_criteria['absorption_type'].nil?)
-              check_elems <<  OpenStudio::Attribute.new('flag', "Can't find unique search criteria for #{component.name}. #{search_criteria}")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :warning,
+                message: "Can't find unique search criteria for #{component.name}. #{search_criteria}",
+                object_type: 'ChillerElectricEIR',
+                object_name: component.name.to_s,
+                check_method: check_method,
+                standard: target_standard
+              ).to_attribute
               next # don't go past here
             end
           elsif search_criteria['cooling_type'] == 'WaterCooled'
@@ -862,7 +1401,14 @@ module OpenstudioStandards
             # if no match and also no absorption_type then issue warning
             if (!search_criteria.key?('compressor_type') || search_criteria['compressor_type'].nil?) &&
                (!search_criteria.key?('absorption_type') || search_criteria['absorption_type'].nil?)
-              check_elems <<  OpenStudio::Attribute.new('flag', "Can't find unique search criteria for #{component.name}. #{search_criteria}")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :warning,
+                message: "Can't find unique search criteria for #{component.name}. #{search_criteria}",
+                object_type: 'ChillerElectricEIR',
+                object_name: component.name.to_s,
+                check_method: check_method,
+                standard: target_standard
+              ).to_attribute
               next # don't go past here
             end
           end
@@ -872,7 +1418,14 @@ module OpenstudioStandards
           capacity_tons = OpenStudio.convert(capacity_w, 'W', 'ton').get
           chlr_props = std.model_find_object(std.standards_data['chillers'], search_criteria, capacity_tons, Date.today)
           if chlr_props.nil?
-            check_elems <<  OpenStudio::Attribute.new('flag', "Didn't find chiller for #{component.name}. #{search_criteria}")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Didn't find chiller for #{component.name}. #{search_criteria}",
+              object_type: 'ChillerElectricEIR',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard
+            ).to_attribute
             next # don't go past here in loop if can't find curve
           end
 
@@ -882,7 +1435,14 @@ module OpenstudioStandards
           # create temp curve
           target_curve_name = chlr_props['eirfplr']
           if target_curve_name.nil?
-            check_elems <<  OpenStudio::Attribute.new('flag', "Can't find target eirfplr curve for #{component.name}")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Can't find target eirfplr curve for #{component.name}",
+              object_type: 'ChillerElectricEIR',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard
+            ).to_attribute
             next # don't go past here in loop if can't find curve
           end
           temp_curve = std.model_add_curve(model_temp, target_curve_name)
@@ -892,14 +1452,50 @@ module OpenstudioStandards
 
           # check curve at two points
           if curve_40_pct < target_curve_40_pct * (1.0 - min_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The curve value at 40% of #{curve_40_pct.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_curve_40_pct.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "The curve value at 40% of #{curve_40_pct.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_curve_40_pct.round(2)} for #{target_standard}.",
+              object_type: 'ChillerElectricEIR',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: curve_40_pct,
+              expected_value: target_curve_40_pct
+            ).to_attribute
           elsif curve_40_pct > target_curve_40_pct * (1.0 + max_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The curve value at 40% of #{curve_40_pct.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_curve_40_pct.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "The curve value at 40% of #{curve_40_pct.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_curve_40_pct.round(2)} for #{target_standard}.",
+              object_type: 'ChillerElectricEIR',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: curve_40_pct,
+              expected_value: target_curve_40_pct
+            ).to_attribute
           end
           if curve_80_pct < target_curve_80_pct * (1.0 - min_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The curve value at 80% of #{curve_80_pct.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_curve_80_pct.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "The curve value at 80% of #{curve_80_pct.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_curve_80_pct.round(2)} for #{target_standard}.",
+              object_type: 'ChillerElectricEIR',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: curve_80_pct,
+              expected_value: target_curve_80_pct
+            ).to_attribute
           elsif curve_80_pct > target_curve_80_pct * (1.0 + max_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The curve value at 80% of #{curve_80_pct.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_curve_80_pct.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "The curve value at 80% of #{curve_80_pct.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_curve_80_pct.round(2)} for #{target_standard}.",
+              object_type: 'ChillerElectricEIR',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: curve_80_pct,
+              expected_value: target_curve_80_pct
+            ).to_attribute
           end
         end
 
@@ -926,7 +1522,14 @@ module OpenstudioStandards
           # create temp curve
           target_curve_name = ac_props['cool_eir_fflow']
           if target_curve_name.nil?
-            check_elems <<  OpenStudio::Attribute.new('flag', "Can't find target cool_eir_fflow curve for #{component.name}")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Can't find target cool_eir_fflow curve for #{component.name}",
+              object_type: 'CoilCoolingDXSingleSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard
+            ).to_attribute
             next # don't go past here in loop if can't find curve
           end
           temp_curve = std.model_add_curve(model_temp, target_curve_name)
@@ -935,14 +1538,50 @@ module OpenstudioStandards
 
           # check curve at two points
           if curve_40_pct < target_curve_40_pct * (1.0 - min_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The curve value at 40% of #{curve_40_pct.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_curve_40_pct.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "The curve value at 40% of #{curve_40_pct.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_curve_40_pct.round(2)} for #{target_standard}.",
+              object_type: 'CoilCoolingDXSingleSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: curve_40_pct,
+              expected_value: target_curve_40_pct
+            ).to_attribute
           elsif curve_40_pct > target_curve_40_pct * (1.0 + max_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The curve value at 40% of #{curve_40_pct.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_curve_40_pct.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "The curve value at 40% of #{curve_40_pct.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_curve_40_pct.round(2)} for #{target_standard}.",
+              object_type: 'CoilCoolingDXSingleSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: curve_40_pct,
+              expected_value: target_curve_40_pct
+            ).to_attribute
           end
           if curve_80_pct < target_curve_80_pct * (1.0 - min_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The curve value at 80% of #{curve_80_pct.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_curve_80_pct.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "The curve value at 80% of #{curve_80_pct.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_curve_80_pct.round(2)} for #{target_standard}.",
+              object_type: 'CoilCoolingDXSingleSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: curve_80_pct,
+              expected_value: target_curve_80_pct
+            ).to_attribute
           elsif curve_80_pct > target_curve_80_pct * (1.0 + max_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The curve value at 80% of #{curve_80_pct.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_curve_80_pct.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "The curve value at 80% of #{curve_80_pct.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_curve_80_pct.round(2)} for #{target_standard}.",
+              object_type: 'CoilCoolingDXSingleSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: curve_80_pct,
+              expected_value: target_curve_80_pct
+            ).to_attribute
           end
         end
 
@@ -965,7 +1604,14 @@ module OpenstudioStandards
           # create temp curve
           target_curve_name = ac_props['cool_eir_fflow']
           if target_curve_name.nil?
-            check_elems <<  OpenStudio::Attribute.new('flag', "Can't find target cool_eir_flow curve for #{component.name}")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Can't find target cool_eir_flow curve for #{component.name}",
+              object_type: 'CoilCoolingDXTwoSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard
+            ).to_attribute
             next # don't go past here in loop if can't find curve
           end
           temp_curve = std.model_add_curve(model_temp, target_curve_name)
@@ -974,14 +1620,50 @@ module OpenstudioStandards
 
           # check curve at two points
           if curve_40_pct < target_curve_40_pct * (1.0 - min_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The curve value at 40% of #{curve_40_pct.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_curve_40_pct.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "The curve value at 40% of #{curve_40_pct.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_curve_40_pct.round(2)} for #{target_standard}.",
+              object_type: 'CoilCoolingDXTwoSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: curve_40_pct,
+              expected_value: target_curve_40_pct
+            ).to_attribute
           elsif curve_40_pct > target_curve_40_pct * (1.0 + max_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The curve value at 40% of #{curve_40_pct.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_curve_40_pct.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "The curve value at 40% of #{curve_40_pct.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_curve_40_pct.round(2)} for #{target_standard}.",
+              object_type: 'CoilCoolingDXTwoSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: curve_40_pct,
+              expected_value: target_curve_40_pct
+            ).to_attribute
           end
           if curve_80_pct < target_curve_80_pct * (1.0 - min_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The curve value at 80% of #{curve_80_pct.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_curve_80_pct.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "The curve value at 80% of #{curve_80_pct.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_curve_80_pct.round(2)} for #{target_standard}.",
+              object_type: 'CoilCoolingDXTwoSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: curve_80_pct,
+              expected_value: target_curve_80_pct
+            ).to_attribute
           elsif curve_80_pct > target_curve_80_pct * (1.0 + max_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The curve value at 80% of #{curve_80_pct.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_curve_80_pct.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "The curve value at 80% of #{curve_80_pct.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_curve_80_pct.round(2)} for #{target_standard}.",
+              object_type: 'CoilCoolingDXTwoSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: curve_80_pct,
+              expected_value: target_curve_80_pct
+            ).to_attribute
           end
         end
 
@@ -1008,14 +1690,28 @@ module OpenstudioStandards
 
           # create temp curve
           if target_curve_name.nil?
-            check_elems <<  OpenStudio::Attribute.new('flag', "Can't find target curve for #{component.name}")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Can't find target curve for #{component.name}",
+              object_type: 'CoilHeatingDXSingleSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard
+            ).to_attribute
             next # don't go past here in loop if can't find curve
           end
           temp_curve = std.model_add_curve(model_temp, target_curve_name)
 
           # Ensure that the curve was found in standards before attempting to evaluate
           if temp_curve.nil?
-            check_elems << OpenStudio::Attribute.new('flag', "Can't find coefficients of curve called #{target_curve_name} for #{component.name}, cannot check part-load performance.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Can't find coefficients of curve called #{target_curve_name} for #{component.name}, cannot check part-load performance.",
+              object_type: 'CoilHeatingDXSingleSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard
+            ).to_attribute
             next
           end
 
@@ -1024,14 +1720,50 @@ module OpenstudioStandards
 
           # check curve at two points
           if curve_40_pct < target_curve_40_pct * (1.0 - min_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The curve value at 40% of #{curve_40_pct.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_curve_40_pct.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "The curve value at 40% of #{curve_40_pct.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_curve_40_pct.round(2)} for #{target_standard}.",
+              object_type: 'CoilHeatingDXSingleSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: curve_40_pct,
+              expected_value: target_curve_40_pct
+            ).to_attribute
           elsif curve_40_pct > target_curve_40_pct * (1.0 + max_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The curve value at 40% of #{curve_40_pct.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_curve_40_pct.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "The curve value at 40% of #{curve_40_pct.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_curve_40_pct.round(2)} for #{target_standard}.",
+              object_type: 'CoilHeatingDXSingleSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: curve_40_pct,
+              expected_value: target_curve_40_pct
+            ).to_attribute
           end
           if curve_80_pct < target_curve_80_pct * (1.0 - min_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The curve value at 80% of #{curve_80_pct.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_curve_80_pct.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "The curve value at 80% of #{curve_80_pct.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_curve_80_pct.round(2)} for #{target_standard}.",
+              object_type: 'CoilHeatingDXSingleSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: curve_80_pct,
+              expected_value: target_curve_80_pct
+            ).to_attribute
           elsif curve_80_pct > target_curve_80_pct * (1.0 + max_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The curve value at 80% of #{curve_80_pct.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_curve_80_pct.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "The curve value at 80% of #{curve_80_pct.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_curve_80_pct.round(2)} for #{target_standard}.",
+              object_type: 'CoilHeatingDXSingleSpeed',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: curve_80_pct,
+              expected_value: target_curve_80_pct
+            ).to_attribute
           end
         end
 
@@ -1092,22 +1824,64 @@ module OpenstudioStandards
 
           # check curve at two points
           if curve_40_pct < target_curve_40_pct * (1.0 - min_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The curve value at 40% of #{curve_40_pct.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_curve_40_pct.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "The curve value at 40% of #{curve_40_pct.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_curve_40_pct.round(2)} for #{target_standard}.",
+              object_type: 'FanVariableVolume',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: curve_40_pct,
+              expected_value: target_curve_40_pct
+            ).to_attribute
           elsif curve_40_pct > target_curve_40_pct * (1.0 + max_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The curve value at 40% of #{curve_40_pct.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_curve_40_pct.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "The curve value at 40% of #{curve_40_pct.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_curve_40_pct.round(2)} for #{target_standard}.",
+              object_type: 'FanVariableVolume',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: curve_40_pct,
+              expected_value: target_curve_40_pct
+            ).to_attribute
           end
           if curve_80_pct < target_curve_80_pct * (1.0 - min_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The curve value at 80% of #{curve_80_pct.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_curve_80_pct.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "The curve value at 80% of #{curve_80_pct.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_curve_80_pct.round(2)} for #{target_standard}.",
+              object_type: 'FanVariableVolume',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: curve_80_pct,
+              expected_value: target_curve_80_pct
+            ).to_attribute
           elsif curve_80_pct > target_curve_80_pct * (1.0 + max_pass_pct)
-            check_elems <<  OpenStudio::Attribute.new('flag', "The curve value at 80% of #{curve_80_pct.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_curve_80_pct.round(2)} for #{target_standard}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "The curve value at 80% of #{curve_80_pct.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_curve_80_pct.round(2)} for #{target_standard}.",
+              object_type: 'FanVariableVolume',
+              object_name: component.name.to_s,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: curve_80_pct,
+              expected_value: target_curve_80_pct
+            ).to_attribute
           end
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenStudio::Attribute.new('flag', "Error prevented QAQC check from running (#{e}).")
+        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
 
         # backtrace of ruby error for diagnostic use
-        if @error_backtrace then check_elems << OpenStudio::Attribute.new('flag', e.backtrace.join("\n").to_s) end
+        if @error_backtrace
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :info,
+            message: e.backtrace.join("\n").to_s,
+            check_method: check_method
+          ).to_attribute
+        end
       end
 
       # add check_elms to new attribute
@@ -1118,6 +1892,8 @@ module OpenstudioStandards
 
     # Check primary plant loop heating and cooling equipment capacity against coil loads to find equipment that is significantly oversized or undersized.
     #
+    # @note This check raises :warning severity flags, since a capacity mismatch is a reasonableness
+    #   signal to review rather than a direct standards violation.
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param max_pct_delta [Double] threshold for throwing an error for percent difference
@@ -1140,6 +1916,7 @@ module OpenstudioStandards
       end
 
       std = Standard.build(target_standard)
+      check_method = 'check_plant_loop_capacity'
 
       begin
         # Check the heating and cooling capacity of the plant loops against their coil loads
@@ -1177,7 +1954,16 @@ module OpenstudioStandards
             htg_cap_kbtu_per_hr = OpenStudio.convert(htg_cap_w, 'W', 'kBtu/hr').get.round(1)
             htg_load_kbtu_per_hr = OpenStudio.convert(htg_load_w, 'W', 'kBtu/hr').get.round(1)
             if ((htg_cap_w - htg_load_w) / htg_cap_w).abs > max_pct_delta
-              check_elems << OpenStudio::Attribute.new('flag', "For #{plant_loop.name}, the total heating capacity of #{htg_cap_kbtu_per_hr} kBtu/hr is more than #{(max_pct_delta * 100.0).round(2)}% different from the combined coil load of #{htg_load_kbtu_per_hr} kBtu/hr.  This could indicate significantly oversized or undersized equipment.")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :warning,
+                message: "For #{plant_loop.name}, the total heating capacity of #{htg_cap_kbtu_per_hr} kBtu/hr is more than #{(max_pct_delta * 100.0).round(2)}% different from the combined coil load of #{htg_load_kbtu_per_hr} kBtu/hr.  This could indicate significantly oversized or undersized equipment.",
+                object_type: 'PlantLoop',
+                object_name: plant_loop.name.to_s,
+                check_method: check_method,
+                standard: target_standard,
+                actual_value: htg_cap_kbtu_per_hr,
+                expected_value: htg_load_kbtu_per_hr
+              ).to_attribute
             end
           end
 
@@ -1186,16 +1972,31 @@ module OpenstudioStandards
             clg_cap_tons = OpenStudio.convert(clg_cap_w, 'W', 'ton').get.round(1)
             clg_load_tons = OpenStudio.convert(clg_load_w, 'W', 'ton').get.round(1)
             if ((clg_cap_w - clg_load_w) / clg_cap_w).abs > max_pct_delta
-              check_elems << OpenStudio::Attribute.new('flag', "For #{plant_loop.name}, the total cooling capacity of #{clg_load_tons} tons is more than #{(max_pct_delta * 100.0).round(2)}% different from the combined coil load of #{clg_load_tons} tons.  This could indicate significantly oversized or undersized equipment.")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :warning,
+                message: "For #{plant_loop.name}, the total cooling capacity of #{clg_load_tons} tons is more than #{(max_pct_delta * 100.0).round(2)}% different from the combined coil load of #{clg_load_tons} tons.  This could indicate significantly oversized or undersized equipment.",
+                object_type: 'PlantLoop',
+                object_name: plant_loop.name.to_s,
+                check_method: check_method,
+                standard: target_standard,
+                actual_value: clg_cap_tons,
+                expected_value: clg_load_tons
+              ).to_attribute
             end
           end
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenStudio::Attribute.new('flag', "Error prevented QAQC check from running (#{e}).")
+        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
 
         # backtrace of ruby error for diagnostic use
-        if @error_backtrace then check_elems << OpenStudio::Attribute.new('flag', e.backtrace.join("\n").to_s) end
+        if @error_backtrace
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :info,
+            message: e.backtrace.join("\n").to_s,
+            check_method: check_method
+          ).to_attribute
+        end
       end
 
       # add check_elms to new attribute
@@ -1207,6 +2008,9 @@ module OpenstudioStandards
     # Check the plant loop operational vs. sizing temperatures and make sure everything is coordinated.
     # This identifies problems caused by sizing to one set of conditions and operating at a different set.
     #
+    # @note Severity is derived per-flag from this check's existing Minor Error/Warning/Major Error
+    #   classification (minor sizing mismatches vs. major out-of-bounds operating temperatures),
+    #   rather than a single default severity.
     # @param category [String] category to bin this check into
     # @param max_sizing_temp_delta [Double] threshold for throwing an error for design sizing temperatures
     # @param max_operating_temp_delta [Double] threshold for throwing an error on operating temperatures
@@ -1228,6 +2032,8 @@ module OpenstudioStandards
         return results
       end
 
+      check_method = 'check_plant_loop_temperatures'
+
       begin
         # get the weather file run period (as opposed to design day run period)
         ann_env_pd = nil
@@ -1243,7 +2049,11 @@ module OpenstudioStandards
 
         # only try to get the annual timeseries if an annual simulation was run
         if ann_env_pd.nil?
-          check_elems << OpenStudio::Attribute.new('flag', 'Cannot find the annual simulation run period, cannot check equipment part load ratios.')
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :warning,
+            message: 'Cannot find the annual simulation run period, cannot check equipment part load ratios.',
+            check_method: check_method
+          ).to_attribute
           return check_elems
         end
 
@@ -1274,18 +2084,40 @@ module OpenstudioStandards
           case plant_loop.sizingPlant.loopType
           when 'Heating'
             if spm_max_temp_f && ((spm_max_temp_f - design_supply_temperature).abs > max_sizing_temp_delta)
-              check_elems << OpenStudio::Attribute.new('flag', "Minor Error: #{plant_loop.name} sizing uses a #{design_supply_temperature.round(1)}F supply water temperature, but the setpoint manager operates up to #{spm_max_temp_f.round(1)}F.")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :warning,
+                message: "#{plant_loop.name} sizing uses a #{design_supply_temperature.round(1)}F supply water temperature, but the setpoint manager operates up to #{spm_max_temp_f.round(1)}F.",
+                object_type: 'PlantLoop',
+                object_name: plant_loop.name.to_s,
+                check_method: check_method,
+                actual_value: spm_max_temp_f,
+                expected_value: design_supply_temperature
+              ).to_attribute
             end
           when 'Cooling'
             if spm_min_temp_f && ((spm_min_temp_f - design_supply_temperature).abs > max_sizing_temp_delta)
-              check_elems << OpenStudio::Attribute.new('flag', "Minor Error: #{plant_loop.name} sizing uses a #{design_supply_temperature.round(1)}F supply water temperature, but the setpoint manager operates down to #{spm_min_temp_f.round(1)}F.")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :warning,
+                message: "#{plant_loop.name} sizing uses a #{design_supply_temperature.round(1)}F supply water temperature, but the setpoint manager operates down to #{spm_min_temp_f.round(1)}F.",
+                object_type: 'PlantLoop',
+                object_name: plant_loop.name.to_s,
+                check_method: check_method,
+                actual_value: spm_min_temp_f,
+                expected_value: design_supply_temperature
+              ).to_attribute
             end
           end
 
           # get supply water temperatures for supply outlet node
           supply_temp_timeseries = @sql.timeSeries(ann_env_pd, 'Timestep', 'System Node Temperature', supply_outlet_node_name)
           if supply_temp_timeseries.empty?
-            check[:items] << { type: 'warning', msg: "No supply node temperature timeseries found for '#{plant_loop.name}'" }
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "No supply node temperature timeseries found for '#{plant_loop.name}'",
+              object_type: 'PlantLoop',
+              object_name: plant_loop.name.to_s,
+              check_method: check_method
+            ).to_attribute
             next
           else
             # convert to ruby array
@@ -1299,7 +2131,13 @@ module OpenstudioStandards
           # get supply water flow rates for supply outlet node
           supply_flow_timeseries = @sql.timeSeries(ann_env_pd, 'Timestep', 'System Node Standard Density Volume Flow Rate', supply_outlet_node_name)
           if supply_flow_timeseries.empty?
-            check_elems << OpenStudio::Attribute.new('flag', "Warning: No supply node temperature timeseries found for '#{plant_loop.name}'")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "No supply node temperature timeseries found for '#{plant_loop.name}'",
+              object_type: 'PlantLoop',
+              object_name: plant_loop.name.to_s,
+              check_method: check_method
+            ).to_attribute
             next
           else
             # convert to ruby array
@@ -1315,7 +2153,13 @@ module OpenstudioStandards
           operating_temperatures = operating_temperatures.map { |t| ((t * 1.8) + 32.0) }
 
           if operating_temperatures.empty?
-            check_elems << OpenStudio::Attribute.new('flag', "Warning: Flowrates are all zero in supply node timeseries for '#{plant_loop.name}'")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Flowrates are all zero in supply node timeseries for '#{plant_loop.name}'",
+              object_type: 'PlantLoop',
+              object_name: plant_loop.name.to_s,
+              check_method: check_method
+            ).to_attribute
             next
           end
 
@@ -1346,7 +2190,6 @@ module OpenstudioStandards
           spm_min_temp_f = spm_min_temp_f.round(1) unless spm_min_temp_f.nil?
           spm_max_temp_f = spm_max_temp_f.round(1) unless spm_max_temp_f.nil?
           err = []
-          err << 'Major Error:'
           err << 'Expected supply water temperatures out of bounds for'
           err << "#{plant_loop.sizingPlant.loopType} plant loop '#{plant_loop.name}'"
           err << "with a #{design_supply_temperature.round(1)}F design supply temperature and"
@@ -1357,14 +2200,26 @@ module OpenstudioStandards
           err << "Out of #{operating_temperatures.size}/#{temperatures.size} (#{(runtime_fraction * 100.0).round(1)}%) operating supply water temperatures"
           err << "#{temps_out_of_bounds.size}/#{operating_temperatures.size} (#{((temps_out_of_bounds.size.to_f / operating_temperatures.size) * 100.0).round(1)}%)"
           err << "are out of bounds with #{min_op_temp_f.round(1)}F min and #{max_op_temp_f.round(1)}F max."
-          check_elems << OpenStudio::Attribute.new('flag', err.join(' ').gsub(/\n/, ''))
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :error,
+            message: err.join(' ').gsub("\n", ''),
+            object_type: 'PlantLoop',
+            object_name: plant_loop.name.to_s,
+            check_method: check_method
+          ).to_attribute
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenStudio::Attribute.new('flag', "Error prevented QAQC check from running (#{e}).")
+        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
 
         # backtrace of ruby error for diagnostic use
-        if @error_backtrace then check_elems << OpenStudio::Attribute.new('flag', e.backtrace.join("\n").to_s) end
+        if @error_backtrace
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :info,
+            message: e.backtrace.join("\n").to_s,
+            check_method: check_method
+          ).to_attribute
+        end
       end
 
       # add check_elms to new attribute
@@ -1375,6 +2230,8 @@ module OpenstudioStandards
 
     # Check the pumping power (W/gpm) for each pump in the model to identify unrealistically sized pumps.
     #
+    # @note This check raises :warning severity flags, since pump power outside the expected
+    #   range is a reasonableness signal to review rather than a direct standards violation.
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param max_pct_delta [Double] threshold for throwing an error for percent difference
@@ -1397,6 +2254,7 @@ module OpenstudioStandards
       end
 
       std = Standard.build(target_standard)
+      check_method = 'check_pump_power'
 
       begin
         # Check each plant loop
@@ -1431,19 +2289,42 @@ module OpenstudioStandards
             if ((expected_w_per_gpm - actual_w_per_gpm) / actual_w_per_gpm).abs > max_pct_delta
               if plant_loop.name.get.to_s.downcase.include? 'service water loop'
                 # some service water loops use just water main pressure and have a dummy pump
-                check_elems << OpenStudio::Attribute.new('flag', "Warning: For #{component.name} on #{plant_loop.name}, the pumping power is #{actual_w_per_gpm.round(1)} W/gpm.")
+                check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                  severity: :warning,
+                  message: "For #{component.name} on #{plant_loop.name}, the pumping power is #{actual_w_per_gpm.round(1)} W/gpm.",
+                  object_type: obj_type,
+                  object_name: component.name.to_s,
+                  check_method: check_method,
+                  standard: target_standard,
+                  actual_value: actual_w_per_gpm
+                ).to_attribute
               else
-                check_elems << OpenStudio::Attribute.new('flag', "For #{component.name} on #{plant_loop.name}, the actual pumping power of #{actual_w_per_gpm.round(1)} W/gpm is more than #{(max_pct_delta * 100.0).round(2)}% different from the expected #{expected_w_per_gpm} W/gpm for a #{loop_type} plant loop.")
+                check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                  severity: :warning,
+                  message: "For #{component.name} on #{plant_loop.name}, the actual pumping power of #{actual_w_per_gpm.round(1)} W/gpm is more than #{(max_pct_delta * 100.0).round(2)}% different from the expected #{expected_w_per_gpm} W/gpm for a #{loop_type} plant loop.",
+                  object_type: obj_type,
+                  object_name: component.name.to_s,
+                  check_method: check_method,
+                  standard: target_standard,
+                  actual_value: actual_w_per_gpm,
+                  expected_value: expected_w_per_gpm
+                ).to_attribute
               end
             end
           end
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenStudio::Attribute.new('flag', "Error prevented QAQC check from running (#{e}).")
+        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
 
         # backtrace of ruby error for diagnostic use
-        if @error_backtrace then check_elems << OpenStudio::Attribute.new('flag', e.backtrace.join("\n").to_s) end
+        if @error_backtrace
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :info,
+            message: e.backtrace.join("\n").to_s,
+            check_method: check_method
+          ).to_attribute
+        end
       end
 
       # add check_elms to new attribute
@@ -1454,6 +2335,9 @@ module OpenstudioStandards
 
     # Check for excess simulataneous heating and cooling
     #
+    # @note The overcool-reheat threshold violation raises an :error severity flag, since it
+    #   indicates a control or design problem; missing-data flags (e.g. timeseries not found)
+    #   raise :warning severity since they only prevent that terminal from being checked.
     # @param category [String] category to bin this check into
     # @param max_pass_pct [Double] threshold for throwing an error for percent difference
     # @param name_only [Boolean] If true, only return the name of this check
@@ -1474,6 +2358,8 @@ module OpenstudioStandards
         return results
       end
 
+      check_method = 'check_simultaneous_heating_and_cooling'
+
       begin
         # get the weather file run period (as opposed to design day run period)
         ann_env_pd = nil
@@ -1487,8 +2373,12 @@ module OpenstudioStandards
 
         # only try to get the annual timeseries if an annual simulation was run
         if ann_env_pd.nil?
-          check_elems << OpenStudio::Attribute.new('flag', 'Cannot find the annual simulation run period, cannot determine simultaneous heating and cooling.')
-          return check_elem
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :warning,
+            message: 'Cannot find the annual simulation run period, cannot determine simultaneous heating and cooling.',
+            check_method: check_method
+          ).to_attribute
+          return check_elems
         end
 
         # For each VAV reheat terminal, calculate
@@ -1508,7 +2398,13 @@ module OpenstudioStandards
           end
 
           if rht_rate_ts.empty?
-            check_elems << OpenStudio::Attribute.new('flag', "Heating Coil (Air) Heating Rate Timeseries not found for #{key_value}.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Heating Coil (Air) Heating Rate Timeseries not found for #{key_value}.",
+              object_type: 'AirTerminalSingleDuctVAVReheat',
+              object_name: term.name.to_s,
+              check_method: check_method
+            ).to_attribute
           else
 
             rht_rate_ts = rht_rate_ts.get.values
@@ -1524,7 +2420,13 @@ module OpenstudioStandards
             variable_name = 'Zone Air Terminal Sensible Cooling Rate'
             clg_rate_ts = @sql.timeSeries(ann_env_pd, time_step, variable_name, key_value) # key value would go at the end if we used it.
             if clg_rate_ts.empty?
-              check_elems << OpenStudio::Attribute.new('flag', "Zone Air Terminal Sensible Cooling Rate Timeseries not found for #{key_value}.")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :warning,
+                message: "Zone Air Terminal Sensible Cooling Rate Timeseries not found for #{key_value}.",
+                object_type: 'AirTerminalSingleDuctVAVReheat',
+                object_name: term.name.to_s,
+                check_method: check_method
+              ).to_attribute
             else
 
               clg_rate_ts = clg_rate_ts.get.values
@@ -1554,7 +2456,15 @@ module OpenstudioStandards
 
               # Compare to limit
               if ann_pct_reheat > max_pass_pct * 100.0
-                check_elems << OpenStudio::Attribute.new('flag', "#{term.name} has #{ann_pct_reheat}% overcool-reheat, which is greater than the limit of #{max_pass_pct * 100.0}%. This terminal is in cooling mode for #{ann_clg_hrs} hours of the year.")
+                check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                  severity: :error,
+                  message: "#{term.name} has #{ann_pct_reheat}% overcool-reheat, which is greater than the limit of #{max_pass_pct * 100.0}%. This terminal is in cooling mode for #{ann_clg_hrs} hours of the year.",
+                  object_type: 'AirTerminalSingleDuctVAVReheat',
+                  object_name: term.name.to_s,
+                  check_method: check_method,
+                  actual_value: ann_pct_reheat,
+                  expected_value: max_pass_pct * 100.0
+                ).to_attribute
               end
 
             end
@@ -1563,10 +2473,16 @@ module OpenstudioStandards
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenStudio::Attribute.new('flag', "Error prevented QAQC check from running (#{e}).")
+        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
 
         # backtrace of ruby error for diagnostic use
-        if @error_backtrace then check_elems << OpenStudio::Attribute.new('flag', e.backtrace.join("\n").to_s) end
+        if @error_backtrace
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :info,
+            message: e.backtrace.join("\n").to_s,
+            check_method: check_method
+          ).to_attribute
+        end
       end
 
       # add check_elms to new attribute
@@ -1678,8 +2594,43 @@ module OpenstudioStandards
       return msg
     end
 
+    # Converts a legacy "Warning: "/"Minor Error: "/"Major Error: " prefixed message (as returned by
+    # {.hvac_equipment_part_load_ratio_message}) into a QAQCFlag attribute, mapping Major Error to
+    # :error severity and Warning/Minor Error to :warning severity, with the legacy prefix stripped.
+    #
+    # @param msg [String, nil] message as returned by hvac_equipment_part_load_ratio_message, or nil
+    # @param object_type [String] the OpenStudio object class name affected
+    # @param object_name [String] the name of the affected object
+    # @param check_method [String] the name of the check method raising this flag
+    # @return [OpenStudio::Attribute, nil] a 'flag' attribute, or nil if msg is nil
+    def self.flag_from_legacy_prefixed_message(msg, object_type: nil, object_name: nil, check_method: nil)
+      return nil if msg.nil?
+
+      severity = :warning
+      stripped_msg = msg
+      if msg.start_with?('Major Error: ')
+        severity = :error
+        stripped_msg = msg.sub('Major Error: ', '')
+      elsif msg.start_with?('Minor Error: ')
+        stripped_msg = msg.sub('Minor Error: ', '')
+      elsif msg.start_with?('Warning: ')
+        stripped_msg = msg.sub('Warning: ', '')
+      end
+
+      OpenstudioStandards::QAQC::QAQCFlag.new(
+        severity: severity,
+        message: stripped_msg,
+        object_type: object_type,
+        object_name: object_name,
+        check_method: check_method
+      ).to_attribute
+    end
+
     # Check primary heating and cooling equipment part load ratios to find equipment that is significantly oversized or undersized.
     #
+    # @note Severity is derived per-flag from the legacy Warning/Minor Error/Major Error classification
+    #   embedded in messages returned by {.hvac_equipment_part_load_ratio_message}, via
+    #   {.flag_from_legacy_prefixed_message}, rather than a single default severity.
     # @param category [String] category to bin this check into
     # @param name_only [Boolean] If true, only return the name of this check
     # @return [OpenStudio::Attribute] OpenStudio Attribute object containing check results
@@ -1699,6 +2650,8 @@ module OpenstudioStandards
         return results
       end
 
+      check_method = 'check_hvac_equipment_part_load_ratios'
+
       begin
         # Establish limits for % of operating hrs expected above 90% part load
         expected_pct_hrs_above_90 = 0.1
@@ -1715,24 +2668,26 @@ module OpenstudioStandards
 
         # only try to get the annual timeseries if an annual simulation was run
         if ann_env_pd.nil?
-          check_elems << OpenStudio::Attribute.new('flag', 'Cannot find the annual simulation run period, cannot check equipment part load ratios.')
-          return check_elem
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :warning,
+            message: 'Cannot find the annual simulation run period, cannot check equipment part load ratios.',
+            check_method: check_method
+          ).to_attribute
+          return check_elems
         end
 
         # Boilers
         @model.getBoilerHotWaters.sort.each do |boiler|
           msg = OpenstudioStandards::HVAC.hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Boiler Part Load Ratio', boiler, 1.0)
-          unless msg.nil?
-            check_elems << OpenStudio::Attribute.new('flag', msg)
-          end
+          flag = OpenstudioStandards::QAQC.flag_from_legacy_prefixed_message(msg, object_type: 'BoilerHotWater', object_name: boiler.name.to_s, check_method: check_method)
+          check_elems << flag unless flag.nil?
         end
 
         # Chillers
         @model.getChillerElectricEIRs.sort.each do |chiller|
           msg = OpenstudioStandards::HVAC.hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Chiller Part Load Ratio', chiller, 1.0)
-          unless msg.nil?
-            check_elems << OpenStudio::Attribute.new('flag', msg)
-          end
+          flag = OpenstudioStandards::QAQC.flag_from_legacy_prefixed_message(msg, object_type: 'ChillerElectricEIR', object_name: chiller.name.to_s, check_method: check_method)
+          check_elems << flag unless flag.nil?
         end
 
         # Cooling Towers (Single Speed)
@@ -1743,14 +2698,19 @@ module OpenstudioStandards
           elsif cooling_tower.autosizedFanPoweratDesignAirFlowRate.is_initialized
             design_power = cooling_tower.autosizedFanPoweratDesignAirFlowRate.get
           else
-            check_elems << OpenStudio::Attribute.new('flag', "Could not determine peak power for #{cooling_tower.name}, cannot check part load ratios.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Could not determine peak power for #{cooling_tower.name}, cannot check part load ratios.",
+              object_type: 'CoolingTowerSingleSpeed',
+              object_name: cooling_tower.name.to_s,
+              check_method: check_method
+            ).to_attribute
             next
           end
 
           msg = OpenstudioStandards::HVAC.hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Cooling Tower Fan Electric Power', cooling_tower, design_power, units: 'W')
-          unless msg.nil?
-            check_elems << OpenStudio::Attribute.new('flag', msg)
-          end
+          flag = OpenstudioStandards::QAQC.flag_from_legacy_prefixed_message(msg, object_type: 'CoolingTowerSingleSpeed', object_name: cooling_tower.name.to_s, check_method: check_method)
+          check_elems << flag unless flag.nil?
         end
 
         # Cooling Towers (Two Speed)
@@ -1761,14 +2721,19 @@ module OpenstudioStandards
           elsif cooling_tower.autosizedHighFanSpeedFanPower.is_initialized
             design_power = cooling_tower.autosizedHighFanSpeedFanPower.get
           else
-            check_elems << OpenStudio::Attribute.new('flag', "Could not determine peak power for #{cooling_tower.name}, cannot check part load ratios.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Could not determine peak power for #{cooling_tower.name}, cannot check part load ratios.",
+              object_type: 'CoolingTowerTwoSpeed',
+              object_name: cooling_tower.name.to_s,
+              check_method: check_method
+            ).to_attribute
             next
           end
 
           msg = OpenstudioStandards::HVAC.hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Cooling Tower Fan Electric Power', cooling_tower, design_power, units: 'W')
-          unless msg.nil?
-            check_elems << OpenStudio::Attribute.new('flag', msg)
-          end
+          flag = OpenstudioStandards::QAQC.flag_from_legacy_prefixed_message(msg, object_type: 'CoolingTowerTwoSpeed', object_name: cooling_tower.name.to_s, check_method: check_method)
+          check_elems << flag unless flag.nil?
         end
 
         # Cooling Towers (Variable Speed)
@@ -1779,14 +2744,19 @@ module OpenstudioStandards
           elsif cooling_tower.autosizedDesignFanPower.is_initialized
             design_power = cooling_tower.autosizedDesignFanPower.get
           else
-            check_elems << OpenStudio::Attribute.new('flag', "Could not determine peak power for #{cooling_tower.name}, cannot check part load ratios.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Could not determine peak power for #{cooling_tower.name}, cannot check part load ratios.",
+              object_type: 'CoolingTowerVariableSpeed',
+              object_name: cooling_tower.name.to_s,
+              check_method: check_method
+            ).to_attribute
             next
           end
 
           msg = OpenstudioStandards::HVAC.hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Cooling Tower Fan Electric Power', cooling_tower, design_power, units: 'W')
-          unless msg.nil?
-            check_elems << OpenStudio::Attribute.new('flag', msg)
-          end
+          flag = OpenstudioStandards::QAQC.flag_from_legacy_prefixed_message(msg, object_type: 'CoolingTowerVariableSpeed', object_name: cooling_tower.name.to_s, check_method: check_method)
+          check_elems << flag unless flag.nil?
         end
 
         # DX Cooling Coils (Single Speed)
@@ -1797,14 +2767,19 @@ module OpenstudioStandards
           elsif dx_coil.autosizedRatedTotalCoolingCapacity.is_initialized
             design_power = dx_coil.autosizedRatedTotalCoolingCapacity.get
           else
-            check_elems << OpenStudio::Attribute.new('flag', "Could not determine capacity for #{dx_coil.name}, cannot check part load ratios.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Could not determine capacity for #{dx_coil.name}, cannot check part load ratios.",
+              object_type: 'CoilCoolingDXSingleSpeed',
+              object_name: dx_coil.name.to_s,
+              check_method: check_method
+            ).to_attribute
             next
           end
 
           msg = OpenstudioStandards::HVAC.hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Cooling Coil Total Cooling Rate', dx_coil, design_power, units: 'W')
-          unless msg.nil?
-            check_elems << OpenStudio::Attribute.new('flag', msg)
-          end
+          flag = OpenstudioStandards::QAQC.flag_from_legacy_prefixed_message(msg, object_type: 'CoilCoolingDXSingleSpeed', object_name: dx_coil.name.to_s, check_method: check_method)
+          check_elems << flag unless flag.nil?
         end
 
         # DX Cooling Coils (Two Speed)
@@ -1815,14 +2790,19 @@ module OpenstudioStandards
           elsif dx_coil.autosizedRatedHighSpeedTotalCoolingCapacity.is_initialized
             design_power = dx_coil.autosizedRatedHighSpeedTotalCoolingCapacity.get
           else
-            check_elems << OpenStudio::Attribute.new('flag', "Could not determine capacity for #{dx_coil.name}, cannot check part load ratios.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Could not determine capacity for #{dx_coil.name}, cannot check part load ratios.",
+              object_type: 'CoilCoolingDXTwoSpeed',
+              object_name: dx_coil.name.to_s,
+              check_method: check_method
+            ).to_attribute
             next
           end
 
           msg = OpenstudioStandards::HVAC.hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Cooling Coil Total Cooling Rate', dx_coil, design_power, units: 'W')
-          unless msg.nil?
-            check_elems << OpenStudio::Attribute.new('flag', msg)
-          end
+          flag = OpenstudioStandards::QAQC.flag_from_legacy_prefixed_message(msg, object_type: 'CoilCoolingDXTwoSpeed', object_name: dx_coil.name.to_s, check_method: check_method)
+          check_elems << flag unless flag.nil?
         end
 
         # DX Cooling Coils (Variable Speed)
@@ -1833,14 +2813,19 @@ module OpenstudioStandards
           elsif dx_coil.autosizedGrossRatedTotalCoolingCapacityAtSelectedNominalSpeedLevel.is_initialized
             design_power = dx_coil.autosizedGrossRatedTotalCoolingCapacityAtSelectedNominalSpeedLevel.get
           else
-            check_elems << OpenStudio::Attribute.new('flag', "Could not determine capacity for #{dx_coil.name}, cannot check part load ratios.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Could not determine capacity for #{dx_coil.name}, cannot check part load ratios.",
+              object_type: 'CoilCoolingDXVariableSpeed',
+              object_name: dx_coil.name.to_s,
+              check_method: check_method
+            ).to_attribute
             next
           end
 
           msg = OpenstudioStandards::HVAC.hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Cooling Coil Total Cooling Rate', dx_coil, design_power, units: 'W')
-          unless msg.nil?
-            check_elems << OpenStudio::Attribute.new('flag', msg)
-          end
+          flag = OpenstudioStandards::QAQC.flag_from_legacy_prefixed_message(msg, object_type: 'CoilCoolingDXVariableSpeed', object_name: dx_coil.name.to_s, check_method: check_method)
+          check_elems << flag unless flag.nil?
         end
 
         # Gas Heating Coils
@@ -1851,7 +2836,13 @@ module OpenstudioStandards
           elsif gas_coil.autosizedNominalCapacity.is_initialized
             design_power = gas_coil.autosizedNominalCapacity.get
           else
-            check_elems << OpenStudio::Attribute.new('flag', "Could not determine capacity for #{gas_coil.name}, cannot check part load ratios.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Could not determine capacity for #{gas_coil.name}, cannot check part load ratios.",
+              object_type: 'CoilHeatingGas',
+              object_name: gas_coil.name.to_s,
+              check_method: check_method
+            ).to_attribute
             next
           end
 
@@ -1860,9 +2851,8 @@ module OpenstudioStandards
           else
             msg = OpenstudioStandards::HVAC.hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Heating Coil Heating Rate', gas_coil, design_power, units: 'W')
           end
-          unless msg.nil?
-            check_elems << OpenStudio::Attribute.new('flag', msg)
-          end
+          flag = OpenstudioStandards::QAQC.flag_from_legacy_prefixed_message(msg, object_type: 'CoilHeatingGas', object_name: gas_coil.name.to_s, check_method: check_method)
+          check_elems << flag unless flag.nil?
         end
 
         # Electric Heating Coils
@@ -1873,7 +2863,13 @@ module OpenstudioStandards
           elsif electric_coil.autosizedNominalCapacity.is_initialized
             design_power = electric_coil.autosizedNominalCapacity.get
           else
-            check_elems << OpenStudio::Attribute.new('flag', "Could not determine capacity for #{electric_coil.name}, cannot check part load ratios.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Could not determine capacity for #{electric_coil.name}, cannot check part load ratios.",
+              object_type: 'CoilHeatingElectric',
+              object_name: electric_coil.name.to_s,
+              check_method: check_method
+            ).to_attribute
             next
           end
 
@@ -1882,9 +2878,8 @@ module OpenstudioStandards
           else
             msg = OpenstudioStandards::HVAC.hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Heating Coil Heating Rate', electric_coil, design_power, units: 'W')
           end
-          unless msg.nil?
-            check_elems << OpenStudio::Attribute.new('flag', msg)
-          end
+          flag = OpenstudioStandards::QAQC.flag_from_legacy_prefixed_message(msg, object_type: 'CoilHeatingElectric', object_name: electric_coil.name.to_s, check_method: check_method)
+          check_elems << flag unless flag.nil?
         end
 
         # DX Heating Coils (Single Speed)
@@ -1895,21 +2890,32 @@ module OpenstudioStandards
           elsif dx_coil.autosizedRatedTotalHeatingCapacity.is_initialized
             design_power = dx_coil.autosizedRatedTotalHeatingCapacity.get
           else
-            check_elems << OpenStudio::Attribute.new('flag', "Could not determine capacity for #{dx_coil.name}, cannot check part load ratios.")
+            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Could not determine capacity for #{dx_coil.name}, cannot check part load ratios.",
+              object_type: 'CoilHeatingDXSingleSpeed',
+              object_name: dx_coil.name.to_s,
+              check_method: check_method
+            ).to_attribute
             next
           end
 
           msg = OpenstudioStandards::HVAC.hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Heating Coil Heating Rate', dx_coil, design_power, units: 'W')
-          unless msg.nil?
-            check_elems << OpenStudio::Attribute.new('flag', msg)
-          end
+          flag = OpenstudioStandards::QAQC.flag_from_legacy_prefixed_message(msg, object_type: 'CoilHeatingDXSingleSpeed', object_name: dx_coil.name.to_s, check_method: check_method)
+          check_elems << flag unless flag.nil?
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenStudio::Attribute.new('flag', "Error prevented QAQC check from running (#{e}).")
+        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
 
         # backtrace of ruby error for diagnostic use
-        if @error_backtrace then check_elems << OpenStudio::Attribute.new('flag', e.backtrace.join("\n").to_s) end
+        if @error_backtrace
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :info,
+            message: e.backtrace.join("\n").to_s,
+            check_method: check_method
+          ).to_attribute
+        end
       end
 
       # add check_elms to new attribute

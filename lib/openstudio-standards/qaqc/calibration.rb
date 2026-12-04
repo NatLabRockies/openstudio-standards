@@ -5,6 +5,8 @@ module OpenstudioStandards
 
     # Check the calibration against utility bills
     #
+    # @note This check raises :error severity flags, since failing to meet ASHRAE Guideline 14
+    #   NMBE/CVRMSE calibration tolerances means the model does not represent actual building performance.
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param max_nmbe [Double] maximum allowable normalized mean bias error (NMBE), default 5.0%
@@ -28,11 +30,17 @@ module OpenstudioStandards
       end
 
       std = Standard.build(target_standard)
+      check_method = 'check_calibration'
 
       begin
         # Check that there are utility bills in the model
         if @model.getUtilityBills.empty?
-          check_elems << OpenStudio::Attribute.new('flag', 'Model contains no utility bills, cannot check calibration.')
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :error,
+            message: 'Model contains no utility bills, cannot check calibration.',
+            check_method: check_method,
+            standard: target_standard
+          ).to_attribute
         end
 
         # Check the calibration for each utility bill
@@ -46,7 +54,16 @@ module OpenstudioStandards
           if bill.NMBE.is_initialized
             nmbe = bill.NMBE.get
             if nmbe > max_nmbe || nmbe < -1.0 * max_nmbe
-              check_elems << OpenStudio::Attribute.new('flag', "For the #{fuel} bill called #{bill_name}, the consumption NMBE of #{nmbe.round(1)}% is outside the limit of +/- #{max_nmbe}%, so the model is not calibrated.")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :error,
+                message: "For the #{fuel} bill called #{bill_name}, the consumption NMBE of #{nmbe.round(1)}% is outside the limit of +/- #{max_nmbe}%, so the model is not calibrated.",
+                object_type: 'UtilityBill',
+                object_name: bill_name,
+                check_method: check_method,
+                standard: target_standard,
+                actual_value: nmbe,
+                expected_value: max_nmbe
+              ).to_attribute
             end
           end
 
@@ -54,7 +71,16 @@ module OpenstudioStandards
           if bill.CVRMSE.is_initialized
             cvrmse = bill.CVRMSE.get
             if cvrmse > max_cvrmse
-              check_elems << OpenStudio::Attribute.new('flag', "For the #{fuel} bill called #{bill_name}, the consumption CVRMSE of #{cvrmse.round(1)}% is above the limit of #{max_cvrmse}%, so the model is not calibrated.")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :error,
+                message: "For the #{fuel} bill called #{bill_name}, the consumption CVRMSE of #{cvrmse.round(1)}% is above the limit of #{max_cvrmse}%, so the model is not calibrated.",
+                object_type: 'UtilityBill',
+                object_name: bill_name,
+                check_method: check_method,
+                standard: target_standard,
+                actual_value: cvrmse,
+                expected_value: max_cvrmse
+              ).to_attribute
             end
           end
 
@@ -79,7 +105,14 @@ module OpenstudioStandards
 
             # Check that both arrays are the same size
             unless actual_vals.size == modeled_vals.size
-              check_elems << OpenStudio::Attribute.new('flag', "For the #{fuel} bill called #{bill_name}, cannot get the same number of modeled and actual peak demand values, cannot check peak demand calibration.")
+              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :error,
+                message: "For the #{fuel} bill called #{bill_name}, cannot get the same number of modeled and actual peak demand values, cannot check peak demand calibration.",
+                object_type: 'UtilityBill',
+                object_name: bill_name,
+                check_method: check_method,
+                standard: target_standard
+              ).to_attribute
             end
 
             # NMBE and CMRMSE
@@ -102,13 +135,31 @@ module OpenstudioStandards
               # NMBE
               demand_nmbe = 100.0 * (sum_err / (n - 1)) / ybar
               if demand_nmbe > max_nmbe || demand_nmbe < -1.0 * max_nmbe
-                check_elems << OpenStudio::Attribute.new('flag', "For the #{fuel} bill called #{bill_name}, the peak demand NMBE of #{demand_nmbe.round(1)}% is outside the limit of +/- #{max_nmbe}%, so the model is not calibrated.")
+                check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                  severity: :error,
+                  message: "For the #{fuel} bill called #{bill_name}, the peak demand NMBE of #{demand_nmbe.round(1)}% is outside the limit of +/- #{max_nmbe}%, so the model is not calibrated.",
+                  object_type: 'UtilityBill',
+                  object_name: bill_name,
+                  check_method: check_method,
+                  standard: target_standard,
+                  actual_value: demand_nmbe,
+                  expected_value: max_nmbe
+                ).to_attribute
               end
 
               # CVRMSE
               demand_cvrmse = 100.0 * ((squared_err / (n - 1))**0.5) / ybar
               if demand_cvrmse > max_cvrmse
-                check_elems << OpenStudio::Attribute.new('flag', "For the #{fuel} bill called #{bill_name}, the peak demand CVRMSE of #{demand_cvrmse.round(1)}% is above the limit of #{max_cvrmse}%, so the model is not calibrated.")
+                check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                  severity: :error,
+                  message: "For the #{fuel} bill called #{bill_name}, the peak demand CVRMSE of #{demand_cvrmse.round(1)}% is above the limit of #{max_cvrmse}%, so the model is not calibrated.",
+                  object_type: 'UtilityBill',
+                  object_name: bill_name,
+                  check_method: check_method,
+                  standard: target_standard,
+                  actual_value: demand_cvrmse,
+                  expected_value: max_cvrmse
+                ).to_attribute
               end
             end
 
@@ -116,10 +167,16 @@ module OpenstudioStandards
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenStudio::Attribute.new('flag', "Error prevented QAQC check from running (#{e}).")
+        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
 
         # backtrace of ruby error for diagnostic use
-        if @error_backtrace then check_elems << OpenStudio::Attribute.new('flag', e.backtrace.join("\n").to_s) end
+        if @error_backtrace
+          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            severity: :info,
+            message: e.backtrace.join("\n").to_s,
+            check_method: check_method
+          ).to_attribute
+        end
       end
 
       # add check_elms to new attribute
