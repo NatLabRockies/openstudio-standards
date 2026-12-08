@@ -141,9 +141,7 @@ module BTAP
     # @param multiplier   [Float]
     # @return [Array([Float], [Float])] Material cost, labour cost.
     def get_material_cost_by_id(material_type, material_hash, multiplier)
-      costing_data = @costing_database['costs'].detect do |data|
-        data['id'] == material_hash['id']
-      end
+      costing_data = @costing_database.cost_by_id(material_hash['id'])
       unless costing_data.nil?
 
         # Get cost information from lookup and adjust for material and labour

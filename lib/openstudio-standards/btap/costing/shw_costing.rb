@@ -659,22 +659,17 @@ module BTAP
     def get_cost_info(mat:, size: nil, unit: nil)
       comp_info = nil
       if unit.nil?
-        comp_info = @costing_database['materials_hvac'].select {|data|
-          data['Material'].to_s.upcase == mat.to_s.upcase and
+        comp_info = @costing_database.materials_hvac_by_material(mat).select {|data|
             data['Size'].round(2) == size.to_f.round(2)
         }.first
       elsif size.nil?
-        comp_info = @costing_database['materials_hvac'].select {|data|
-          data['Material'].to_s.upcase == mat.to_s.upcase and
+        comp_info = @costing_database.materials_hvac_by_material(mat).select {|data|
             data['unit'].to_s.upcase == unit.to_s.upcase
         }.first
       elsif size.nil? && unit.nil?
-        comp_info = @costing_database['materials_hvac'].select {|data|
-          data['Material'].to_s.upcase == mat.to_s.upcase
-        }.first
+        comp_info = @costing_database.materials_hvac_by_material(mat).first
       else
-        comp_info = @costing_database['materials_hvac'].select {|data|
-          data['Material'].to_s.upcase == mat.to_s.upcase and
+        comp_info = @costing_database.materials_hvac_by_material(mat).select {|data|
             data['Size'].round(2) == size.to_f.round(2) and
             data['unit'].to_s.upcase == unit.to_s.upcase
         }.first

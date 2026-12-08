@@ -1088,8 +1088,8 @@ module BTAP
     #   is at least this value.
     # @return [Integer]
     def get_hvac_multiplier(type, quantity, column, min_size = nil)
-      materials_hvac = @costing_database["materials_hvac"].select {|data|
-        data["Material"].to_s.downcase == type.to_s.downcase && (min_size.nil? || data["Size"] >= min_size.to_f)
+      materials_hvac = @costing_database.materials_hvac_by_material(type).select {|data|
+        min_size.nil? || data["Size"] >= min_size.to_f
       }
       if materials_hvac.empty?
         raise("Error: No HVAC information available for equipment type #{type}")
@@ -1155,21 +1155,20 @@ module BTAP
     # }
     def getHVACDBInfo(name:, materialLookup:, materialSize:, exactMatch: true)
       multiplier = 1.0
-      materials_hvac = @costing_database["materials_hvac"]
+      materials_hvac = @costing_database.materials_hvac_by_material(materialLookup)
       if materialSize == 'nil' || materialSize == '' || materialSize == nil
 
         # When materialSize is blank because there is only one row in the data
         # sheet, the value is nil.
-        hvac_material = materials_hvac.select { |data|
-          data['Material'].to_s.upcase == materialLookup.to_s.upcase }.first
+        hvac_material = materials_hvac.first
       else
         if exactMatch
           hvac_material = materials_hvac.select {|data|
-            data['Material'].to_s.upcase == materialLookup.to_s.upcase && data['Size'] == materialSize
+            data['Size'] == materialSize
           }.first
         else
           hvac_material_info = materials_hvac.select {|data|
-            data['Material'].to_s.upcase == materialLookup.to_s.upcase && data['Size'] >= materialSize
+            data['Size'] >= materialSize
           }
           if hvac_material_info.empty?
             hvac_material = nil
@@ -1189,7 +1188,7 @@ module BTAP
           # There is no exact match in the costing spreadsheet so redo search
           # for next largest size.
           hvac_material = materials_hvac.select {|data|
-            data['Material'].to_s.upcase == materialLookup.to_s.upcase && data['Size'] >= materialSize.to_f
+            data['Size'] >= materialSize.to_f
           }.min_by{|mat_info| mat_info['Size']}
           if hvac_material.nil?
 
@@ -1198,7 +1197,7 @@ module BTAP
             # multiple of req'd size/max size.
             multiplier = get_hvac_multiplier(materialLookup, materialSize, 'Size')
             hvac_materials = materials_hvac.select {|data|
-              data['Material'].to_s.upcase == materialLookup.to_s.upcase && data['Size'] >= materialSize.to_f / multiplier.to_f
+              data['Size'] >= materialSize.to_f / multiplier.to_f
             }
             if hvac_materials.size == 0
               puts "HVAC material error! Could not find next largest size for #{name} in #{materials_hvac}"
@@ -2515,10 +2514,10 @@ module BTAP
       multiplier = 1.0
       numConLoops = 1.0
       # Get the materials_hvac sheet info from the costing spreadsheet
-      materials_hvac = @costing_database["materials_hvac"]
+      materials_hvac = @costing_database.materials_hvac_by_material(materialLookup)
       # Find material that meet the materialCon requirement
       hvac_material_con_info = materials_hvac.select {|data|
-        data['Material'].to_s.upcase == materialLookup.to_s.upcase && data['Fuel'].to_f >= materialCon
+        data['Fuel'].to_f >= materialCon
       }
       hvac_material = []
       unless hvac_material_con_info.empty?
@@ -2542,7 +2541,7 @@ module BTAP
       end
       if hvac_material.empty?
         # If no equipment met the materialCon criteria then find all with the material type we want
-        hvac_material_info = materials_hvac.select {|data| data['Material'].to_s.upcase == materialLookup.to_s.upcase}
+        hvac_material_info = materials_hvac
         # If you cannot find even the material type then something has gone very wrong.  Stop everything and tell the user.
         raise "HVAC material error! Could not find next largest size for #{name} in the materials_hvac sheet of the costing spreadsheet of #{materialLookup} type." if hvac_material_info.empty?
         # Find the equipment with the largest 'Fuel' (this is what defines the materialCon options for this material type)
@@ -2575,7 +2574,7 @@ module BTAP
         modMatCap = (materialCap / totLoops).to_f
         modMatCon = (materialCon / totLoops).to_f
         # Search for equipment that meet both the modMatCap and modMatCon criteria
-        hvac_material_info = materials_hvac.select {|data| data['Material'].to_s.upcase == materialLookup.to_s.upcase}
+        hvac_material_info = materials_hvac
         material_cap = hvac_material_info.select{|data| (data['Size'] >= modMatCap) && (data['Fuel'].to_f >= modMatCon)}
         if material_cap.empty?
           # It should have gotten something.  If it didn't then select the one with largest capacity and use that.
@@ -2600,7 +2599,7 @@ module BTAP
         if (redCon > 0) || (redCap > 0)
           # Find material that meet the remaining connection and capacity requirements.
           hvac_material_red = materials_hvac.select {|data|
-            data['Material'].to_s.upcase == materialLookup.to_s.upcase && data['Fuel'].to_f >= redCon && data['Size'] >= redCap
+            data['Fuel'].to_f >= redCon && data['Size'] >= redCap
           }
           if hvac_material_red.size == 0
             # If no equipment could be found which meet the remaining connection and capacity requirements then return
@@ -2639,9 +2638,7 @@ module BTAP
     # This method is for the calculation of VSD chiller cost
     def vsd_chiller_cost(primaryCap:)
       # Gather a list of VSD chillers that exist in the costing spreadsheet
-      vsd_chiller_sizes = @costing_database['materials_hvac'].select {|data|
-        data['Material'].to_s.upcase == 'ChillerElectricEIR_VSDCentrifugalWaterChiller'.upcase
-      }.map { |data| data['Size'] }
+      vsd_chiller_sizes = @costing_database.materials_hvac_by_material('ChillerElectricEIR_VSDCentrifugalWaterChiller').map { |data| data['Size'] }
 
       # Look for a VSD in the list of VSDs that has the closest size, and calculate its cost
       vsd_chiller_closet_to_current_kw = vsd_chiller_sizes.sort_by { |item| (primaryCap-item).abs }.first(1)

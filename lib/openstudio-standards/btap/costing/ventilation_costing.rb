@@ -504,9 +504,7 @@ module BTAP
     def get_vent_system_mult(loop_equip:, mult_floor: nil)
       # Look for all of the equipment in the materials_hvac sheet that has a 'Material' that matches the cat_search
       # criteria.
-      heat_cool_cost = @costing_database['materials_hvac'].select {|data|
-        data['Material'].to_s.upcase == loop_equip[:cat_search].to_s.upcase
-      }
+      heat_cool_cost = @costing_database.materials_hvac_by_material(loop_equip[:cat_search])
 
       # In some cases loop_equip[:supply_comp] may not be an object but a string.  If this is the case then the string
       # should be given rather than a message that nameString does not exist.
@@ -638,7 +636,7 @@ module BTAP
         raise("Error: no assembly information available for material!")
       end
       # Look for the costing information for the piece of equipment in the costing database.
-      costing_data = @costing_database['costs'].detect {|data| data['id'] == mat_cost_info['id']}
+      costing_data = @costing_database.cost_by_id(mat_cost_info['id'])
       # If no costing information is found then return an error.
       if costing_data.nil?
         raise "Error: no costing information available for material id #{mat_cost_info['id']}!"
@@ -717,9 +715,8 @@ module BTAP
       if equipment_info[:heating_fuel] == 'HP'
         if sys_type == 3 || sys_type == 6
           # Remove the DX cooling unit for ashp in type 3 and 6 systems
-          heat_cool_cost = @costing_database['materials_hvac'].select {|data|
-            data['Material'].to_s.upcase == 'DX' and
-                data['Size'].round(8) >= equipment_info[:mech_capacity_kw].to_f
+          heat_cool_cost = @costing_database.materials_hvac_by_material('DX').select {|data|
+            data['Size'].round(8) >= equipment_info[:mech_capacity_kw].to_f
           }.first
           if heat_cool_cost.nil?
             heat_cool_cost, multiplier = get_vent_system_mult(loop_equip: equipment_info)
@@ -727,9 +724,8 @@ module BTAP
           total_cost -= (get_vent_mat_cost(mat_cost_info: heat_cool_cost))*multiplier
 
           # Remove the heating coil for ashp in type 3 and 6 systems
-          heat_cool_cost = @costing_database['materials_hvac'].select {|data|
-            data['Material'].to_s.upcase == 'COILS' and
-                data['Size'].round(8) >= equipment_info[:mech_capacity_kw].to_f
+          heat_cool_cost = @costing_database.materials_hvac_by_material('COILS').select {|data|
+            data['Size'].round(8) >= equipment_info[:mech_capacity_kw].to_f
           }.first
           if heat_cool_cost.nil?
             heat_cool_cost, multiplier = get_vent_system_mult(loop_equip: equipment_info)
@@ -741,9 +737,8 @@ module BTAP
         # This needs to be refined as well.  Only add the cost of an electric heat if a heater (presumably of any type) if
         # one is not already explicitly modeled in the air loop (and thus costed already as part of this method).  This is
         # also part of btap_tasks issue 156.
-        heat_cool_cost = @costing_database['materials_hvac'].select {|data|
-          data['Material'].to_s.upcase == 'ELECHEAT' and
-              data['Size'].round(8) >= equipment_info[:mech_capacity_kw].to_f
+        heat_cool_cost = @costing_database.materials_hvac_by_material('ELECHEAT').select {|data|
+          data['Size'].round(8) >= equipment_info[:mech_capacity_kw].to_f
         }.first
         if heat_cool_cost.nil?
           heat_cool_cost, multiplier = get_vent_system_mult(loop_equip: equipment_info)
@@ -776,8 +771,7 @@ module BTAP
       multiplier = 1.0
       # Find the smallest piece of equipment in 'materials_hvac' sheet that matches the equipment type and meets the
       # capacity requirement.
-      heat_cool_cost_data = @costing_database['materials_hvac'].select {|data|
-        data['Material'].to_s.upcase == equipment_info[:cat_search].to_s.upcase and
+      heat_cool_cost_data = @costing_database.materials_hvac_by_material(equipment_info[:cat_search]).select {|data|
           data['Size'].round(8) >= equipment_info[:mech_capacity_kw].to_f
       }.min_by{|heat_cool| heat_cool['Size']}
       # If it cannot find any then assume the largest piece of equipment in the costing spreadsheet is too small and
@@ -1283,18 +1277,15 @@ module BTAP
       cost_info.each do |comp|
         comp_info = nil
         if comp[:unit].to_s == 'none'
-          comp_info = @costing_database['materials_hvac'].select {|data|
-            data['Material'].to_s.upcase == comp[:mat].to_s.upcase and
+          comp_info = @costing_database.materials_hvac_by_material(comp[:mat]).select {|data|
                 data['Size'].round(2) == comp[:size].to_f.round(2)
           }.first
         elsif comp[:size].to_f == 0
-          comp_info = @costing_database['materials_hvac'].select {|data|
-            data['Material'].to_s.upcase == comp[:mat].to_s.upcase and
+          comp_info = @costing_database.materials_hvac_by_material(comp[:mat]).select {|data|
                 data['unit'].to_s.upcase == comp[:unit].to_s.upcase
           }.first
         else
-          comp_info = @costing_database['materials_hvac'].select {|data|
-            data['Material'].to_s.upcase == comp[:mat].to_s.upcase and
+          comp_info = @costing_database.materials_hvac_by_material(comp[:mat]).select {|data|
                 data['Size'].round(2) == comp[:size].to_f.round(2) and
                 data['unit'].to_s.upcase == comp[:unit].to_s.upcase
           }.first
@@ -1899,15 +1890,12 @@ module BTAP
 
     def get_duct_cost(cost_info:)
       comp_info = nil
-      comp_info_all = @costing_database['materials_hvac'].select {|data|
-        data['Material'].to_s.upcase == cost_info[:mat].to_s.upcase and
+      comp_info_all = @costing_database.materials_hvac_by_material(cost_info[:mat]).select {|data|
             data['Size'].round(1) >= cost_info[:size].to_f.round(1) and
             data['unit'].to_s.upcase == cost_info[:unit].to_s.upcase
       }
       if comp_info_all.nil? || comp_info_all.empty?
-        max_size_info = @costing_database['materials_hvac'].select {|data|
-          data['Material'].to_s.upcase == cost_info[:mat].to_s.upcase
-        }
+        max_size_info = @costing_database.materials_hvac_by_material(cost_info[:mat])
         if max_size_info.nil?
           puts("No data found for #{cost_info}!")
           raise

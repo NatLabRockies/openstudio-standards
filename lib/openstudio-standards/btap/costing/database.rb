@@ -104,7 +104,27 @@ module BTAP
 
     # Overload the element assignment operator for inputting additional data.
     def []=(element, value)
+      @indexes = nil
       @db[element] = value
+    end
+
+    # Returns the first row of the 'costs' table with the given id.
+    # @param id [String]
+    # @return [CSV::Row, nil]
+    def cost_by_id(id)
+      index = (@indexes ||= {})[:costs_by_id] ||= @db['costs'].each_with_object({}) { |row, hash| hash[row['id']] ||= row }
+      return index[id]
+    end
+
+    # Returns the rows of the 'materials_hvac' table whose 'Material' matches
+    # the given material (case insensitive), in table order. The returned
+    # array is shared and frozen; use select/dup before modifying it.
+    # @param material [String]
+    # @return [Array<CSV::Row>]
+    def materials_hvac_by_material(material)
+      index = (@indexes ||= {})[:materials_hvac_by_material] ||=
+        @db['materials_hvac'].group_by { |row| row['Material'].to_s.upcase }.each_value(&:freeze)
+      return index.fetch(material.to_s.upcase, [].freeze)
     end
   end
 end
