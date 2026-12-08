@@ -1302,10 +1302,9 @@ module BTAP
         break if found
       end
       distance_info_hash = get_story_cent_to_edge(
-        building_story:    mech_room_story,
-        prototype_creator: prototype_creator,
-        target_cent:       target_cent,
-        full_length:       false)
+        building_story: mech_room_story,
+        target_cent:    target_cent,
+        full_length:    false)
 
       horizontal_dist = distance_info_hash[:start_point][:line][:dist]  # in metres
 
@@ -1344,7 +1343,7 @@ module BTAP
     # This function gets all costs associated zonal heating and cooling systems
     # (i.e., zonal units, pumps, flues & utility costs)
     # --------------------------------------------------------------------------
-    def zonalsys_costing(model, prototype_creator, mech_room, cond_spaces)
+    def zonalsys_costing(model, prototype_creator)
 
       totalCost = 0.0
 
@@ -1440,7 +1439,7 @@ module BTAP
             elsif component.to_ZoneHVACTerminalUnitVariableRefrigerantFlow.is_initialized
               # Use separate method to get zonal VRF system info
               zonalSys = component.to_ZoneHVACTerminalUnitVariableRefrigerantFlow.get
-              vrfSystemFloors = getZonalVRFInfo(zone: zone, model: model, prototype_creator: prototype_creator, zonalSys: zonalSys, vrfSystemFloors: vrfSystemFloors, regMat: regional_material, regLab: regional_installation, numZones: numZones)
+              vrfSystemFloors = getZonalVRFInfo(zone: zone, prototype_creator: prototype_creator, zonalSys: zonalSys, vrfSystemFloors: vrfSystemFloors, regMat: regional_material, regLab: regional_installation, numZones: numZones)
               # When done, go to the next piece of equipment.  Will do VRF costing once all thermal zones are
               # investigated.
               next
@@ -1687,7 +1686,7 @@ module BTAP
                   hdrGasLineCost = hdrGasLen * (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
 
                   # Cost of gas line from header (centre of flr) to unit heater (centre of zone)
-                  #centreOfFloor = get_story_cent_to_edge( building_story: zone_info[:flrnum], prototype_creator: prototype_creator, target_cent: target_cent, full_length: false )
+                  #centreOfFloor = get_story_cent_to_edge( building_story: zone_info[:flrnum], target_cent: target_cent, full_length: false )
                   #centreOfSpace = get_space_floor_centroid(space:)
                   #gasLineLen = ABS(centreOfFloor - centreOfSpace)
 
@@ -1984,7 +1983,7 @@ module BTAP
     end
 
     # Get information on Zonal VRF System in a Thermal Zone
-    def getZonalVRFInfo(zone:, model:, prototype_creator:, zonalSys:, vrfSystemFloors:, regMat:, regLab:, numZones:)
+    def getZonalVRFInfo(zone:, prototype_creator:, zonalSys:, vrfSystemFloors:, regMat:, regLab:, numZones:)
       #Get heating and cooling coil objects
       heatingCoil = zonalSys.heatingCoil.get.to_CoilHeatingDXVariableRefrigerantFlow.get
       coolingCoil = zonalSys.coolingCoil.get.to_CoilCoolingDXVariableRefrigerantFlow.get
@@ -2105,11 +2104,8 @@ module BTAP
       roof_cent = roof_cent_info[:roof_centroid]
       # Find the distance between the highest roof and the ceiling of the lowest space served by a VRF system
       maxHeightDiff = (roof_cent[2] - vrfSystemFloors[:lowCeil]).to_f.round(8)
-      # Find the roof height for the condenensate line cost.  If the maxHeightDiff includes basement spaces use it,
-      # otherwise use the height of the roof.
-      maxHeightDiff > roof_cent[2].to_f.round(8) ? roofHeight = maxHeightDiff : roofHeight = roof_cent[2].to_f.round(8)
       # Get the condenser cost
-      vrfCondenserCost = costVRFCondenser(model: model, maxHeightDiff: maxHeightDiff, regMat: regMat, regLab: regLab, regMatElec: regMatElec, regLabElec:regLabElec, roofHeight: roofHeight)
+      vrfCondenserCost = costVRFCondenser(model: model, maxHeightDiff: maxHeightDiff, regMat: regMat, regLab: regLab, regMatElec: regMatElec, regLabElec:regLabElec)
       total_cost += vrfCondenserCost
       vrfSystemFloors[:vrfFloors].each do |currFloor|
         vrfDistWallInfo = getWallWithLargestArea(currFloor: currFloor)
@@ -2428,7 +2424,7 @@ module BTAP
     #
     # Returns:
     # Total VRF condensor cost (also adds information to @costing_report).
-    def costVRFCondenser(model:, maxHeightDiff:, regMat:, regLab:, regMatElec:, regLabElec:, roofHeight:)
+    def costVRFCondenser(model:, maxHeightDiff:, regMat:, regLab:, regMatElec:, regLabElec:)
       # VRF systems have a maximum height difference of 50m.  If the height difference calculated above is greater than
       # 50m then determine how many VRF condensers are required (one every 50m)
       numVRFheight = 1.0

@@ -1,6 +1,6 @@
 module BTAP
   class Costing
-    def cost_audit_led_lighting(model:, prototype_creator:)
+    def cost_audit_led_lighting(model:)
       a = 0 # This is for reporting purposes.
       standards_template = model.building.get.standardsTemplate.to_s
       if standards_template.include?('NECB')
@@ -136,6 +136,6 @@ module BTAP
 
       return led_cost_total
 
-    end # cost_audit_led_lighting(model, prototype_creator)
+    end # cost_audit_led_lighting(model)
   end
 end

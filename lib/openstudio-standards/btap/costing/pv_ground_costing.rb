@@ -9,7 +9,7 @@ module BTAP
       "ThinFilm" => ['Powerfilm, Soltronic Semi-Flex with Sunpower cells, 21 x 44.5 x 0.08', 100.0]  # 'thin'
     }.freeze
 
-    def cost_audit_pv_ground(model, prototype_creator)
+    def cost_audit_pv_ground(model)
       @costing_report['renewables']['pv'] = []
       pv_ground_total_cost = 0.0
 
@@ -175,7 +175,7 @@ module BTAP
       puts "\nGround-mounted PV costing data successfully generated. Total PV costs: $#{pv_ground_total_cost.round(2)}"
 
       return pv_ground_total_cost
-    end #cost_audit_pv_ground(model, prototype_creator)
+    end #cost_audit_pv_ground(model)
 
     # Picks the available size closest to the required value. If the value
     # exceeds the largest size, the largest size is used as many times as

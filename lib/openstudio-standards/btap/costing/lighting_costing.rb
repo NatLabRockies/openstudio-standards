@@ -10,7 +10,7 @@ module BTAP
 
       # Calculate daylighting sensor control and lighting costing.
       dsc_cost_total = cost_audit_daylighting_sensor_control(model: model, prototype_creator: prototype_creator)
-      led_cost_total = cost_audit_led_lighting(model: model, prototype_creator: prototype_creator)
+      led_cost_total = cost_audit_led_lighting(model: model)
       totLgtCost    += dsc_cost_total
 
       # Create zonal report.

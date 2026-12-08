@@ -1,7 +1,6 @@
 module BTAP
   class Costing
-    # @param prototype_creator [Standard]
-    def cost_audit_envelope(prototype_creator)
+    def cost_audit_envelope
 
       # Populate the `costing_report` hash to report costing details per surface
       # type.

@@ -1,8 +1,7 @@
 module BTAP
   class Costing
 
-    # @param prototype_creator [Standard]
-    def cost_audit_thermal_bridging(prototype_creator)
+    def cost_audit_thermal_bridging
       total_tbd_cost      = 0.0
       csv                 = CSV.read(Paths::THERMAL_BRIDGING_PATH, headers: true)
       material_quantities = {}
