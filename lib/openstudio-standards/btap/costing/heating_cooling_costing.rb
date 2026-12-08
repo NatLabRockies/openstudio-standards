@@ -116,32 +116,10 @@ module BTAP
              boiler[:fueltype] == 'CondensingBoilers' ||
              boiler[:fueltype] == 'PulseBoilers'
 
-            # Calculate flue costs once for all boilers since flues combined by
-            # header when multiple boilers.
-            # 6 inch diameter flue (#384)
-            materialHash = get_cost_info(mat: 'Venting', size: '6')
-            matCost, labCost = get_material_cost_by_id('flue', materialHash, multiplier)
-            flueVentCost = localize_cost(matCost, labCost, regional_material, regional_installation)
-
-            # 6 inch elbow fitting (#386)
-            materialHash = get_cost_info(mat: 'VentingElbow', size: '6')
-            matCost, labCost = get_material_cost_by_id('flue elbow', materialHash, multiplier)
-            flueElbowCost = localize_cost(matCost, labCost, regional_material, regional_installation)
-
-            # 6 inch top (#392)
-            materialHash = get_cost_info(mat: 'VentingTop', size: '6')
-            matCost, labCost = get_material_cost_by_id('flue top', materialHash, multiplier)
-            flueTopCost = localize_cost(matCost, labCost, regional_material, regional_installation)
-
-            # Gas/Oil line piping cost per ft (#1)
-            materialHash = get_cost_info(mat: 'GasLine', unit: 'L.F.')
-            matCost, labCost = get_material_cost_by_id('fuel line', materialHash, multiplier)
-            fuelLineCost = localize_cost(matCost, labCost, regional_material, regional_installation)
-
-            # Gas/Oil line fitting connection per boiler (#2)
-            materialHash = get_cost_info(mat: 'GasLine', unit: 'each')
-            matCost, labCost = get_material_cost_by_id('fuel line fitting connection', materialHash, multiplier)
-            fuelFittingCost = localize_cost(matCost, labCost, regional_material, regional_installation)
+            # Calculate flue costs once since flues are combined by header when
+            # there are multiple units.
+            flueVentCost, flueElbowCost, flueTopCost, fuelLineCost, fuelFittingCost =
+              get_flue_and_fuel_line_costs(regional_material, regional_installation)
 
             # Header cost is only non-zero if there is a secondary/backup
             # gas/oil boiler.
@@ -154,15 +132,7 @@ module BTAP
           # Calculate utility cost for primary boiler only since multiple
           # boilers use common utilities.
 
-          # elec 600V #14 wire /100 ft (#848)
-          materialHash = get_cost_info(mat: 'Wiring', size: 14)
-          matCost, labCost = get_material_cost_by_id('electrical wire - 600V #14', materialHash, multiplier)
-          elecWireCost = localize_cost(matCost, labCost, reg_mat_elec, reg_lab_elec)
-
-          # 1 inch metal conduit (#851)
-          materialHash = get_cost_info(mat: 'Conduit', unit: 'L.F.')
-          matCost, labCost = get_material_cost_by_id('1 inch metal conduit', materialHash, multiplier)
-          metalConduitCost = localize_cost(matCost, labCost, reg_mat_elec, reg_lab_elec)
+          elecWireCost, metalConduitCost = get_elec_utility_costs(reg_mat_elec, reg_lab_elec)
 
           # 2020-09-02 CK Adding Condensing and Pulse boilers to those that need
           #   additional connections
@@ -237,19 +207,7 @@ module BTAP
           if thisBoilerCost > 0.0 && ((backupBoiler && primaryFuel != 'ElecBoilers') ||
              (boiler[:fueltype] != 'ElecBoilers' && boiler[:fueltype] != 'wshp' && boiler[:fueltype] != 'Airtowaterhp'))
 
-            # 6 inch diameter header (#384)
-            materialHash = get_cost_info(mat: 'Venting', size: 6)
-            matCost, labCost = get_material_cost_by_id('flue header', materialHash, multiplier)
-            headerVentCost = localize_cost(matCost, labCost, regional_material, regional_installation)
-
-            # 6 inch elbow fitting for header (#386)
-            materialHash = get_cost_info(mat: 'VentingElbow', size: 6)
-            matCost, labCost = get_material_cost_by_id('flue header elbow', materialHash, multiplier)
-            headerElbowCost = localize_cost(matCost, labCost, regional_material, regional_installation)
-
-            # Assume a header length of 20 ft and an elbow fitting for each
-            # boiler connected to the header.
-            headerCost = (headerVentCost * 20  + headerElbowCost) * numBoilers
+            headerCost = get_flue_header_cost(numBoilers, regional_material, regional_installation)
           else
             headerCost = 0.0
           end
@@ -296,17 +254,7 @@ module BTAP
 
       if numBoilers > 0
 
-        # 1 inch Steel pipe.
-        pipingToPumpCost += 10.0 * numPumps * getLocalizedHVACCost('1 inch steel pipe', 'SteelPipe', 1, true, regional_material, regional_installation)
-
-        # 1 inch Steel pipe insulation.
-        pipingToPumpCost += 10.0 * numPumps * getLocalizedHVACCost('1 inch pipe insulation', 'PipeInsulation', 1, true, regional_material, regional_installation)
-
-        # 1 inch Steel pipe elbow.
-        pipingToPumpCost += 2.0 * numPumps * getLocalizedHVACCost('1 inch steel pipe elbow', 'SteelPipeElbow', 1, true, regional_material, regional_installation)
-
-        # 1 inch gate valves.
-        pipingToPumpCost += 1.0 * numPumps * getLocalizedHVACCost('1 inch gate valves', 'ValvesGate', 1, true, regional_material, regional_installation)
+        pipingToPumpCost = get_piping_to_pump_cost(numPumps, regional_material, regional_installation)
       end
 
       if numBoilers > 0
@@ -484,33 +432,10 @@ module BTAP
           # Flue cost for gas (absorption) chillers!
           if chiller[:fuel] == 'NaturalGas'
 
-            # Calculate flue costs once for all chillets since flues combined by
-            # header when multiple chillers.
-            # 6 inch diameter flue (#384)
-            materialHash = get_cost_info(mat: 'Venting', size: 6)
-            matCost, labCost = get_material_cost_by_id('flue', materialHash, multiplier)
-            flueVentCost = localize_cost(matCost, labCost, regional_material, regional_installation)
-
-            # 6 inch elbow fitting (#386)
-            materialHash = get_cost_info(mat: 'VentingElbow', size: 6)
-            matCost, labCost = get_material_cost_by_id('flue elbow', materialHash, multiplier)
-            flueElbowCost = localize_cost(matCost, labCost, regional_material, regional_installation)
-
-            # 6 inch top (#392)
-            materialHash = get_cost_info(mat: 'VentingTop', size: 6)
-            matCost, labCost = get_material_cost_by_id('flue top', materialHash, multiplier)
-            flueTopCost = localize_cost(matCost, labCost, regional_material, regional_installation)
-
-            # Gas line piping cost per ft (#1)
-            materialHash = get_cost_info(mat: 'GasLine', unit: 'L.F.')
-            matCost, labCost = get_material_cost_by_id('fuel line', materialHash, multiplier)
-            fuelLineCost = localize_cost(matCost, labCost, regional_material, regional_installation)
-
-            # Gas line fitting connection per boiler (#2)
-            materialHash = get_cost_info(mat: 'GasLine', unit: 'each')
-            matCost, labCost = get_material_cost_by_id('fuel line fitting connection', materialHash, multiplier)
-            fuelFittingCost = localize_cost(matCost, labCost, regional_material, regional_installation)
-
+            # Calculate flue costs once since flues are combined by header when
+            # there are multiple units.
+            flueVentCost, flueElbowCost, flueTopCost, fuelLineCost, fuelFittingCost =
+              get_flue_and_fuel_line_costs(regional_material, regional_installation)
 
             # Header cost only non-zero if there is a secondary/backup gas/oil boiler
             headerCost = 0.0
@@ -522,15 +447,7 @@ module BTAP
           # Calculate utility cost components for primary chiller only since
           # multiple chillers use common utilities.
 
-          # elec 600V #14 wire /100 ft (#848)
-          materialHash = get_cost_info(mat: 'Wiring', size: 14)
-          matCost, labCost = get_material_cost_by_id('electrical wire - 600V #14', materialHash, multiplier)
-          elecWireCost = localize_cost(matCost, labCost, reg_mat_elec, reg_lab_elec)
-
-          # 1 inch metal conduit (#851)
-          materialHash = get_cost_info(mat: 'Conduit', unit: 'L.F.')
-          matCost, labCost = get_material_cost_by_id('1 inch metal conduit', materialHash, multiplier)
-          metalConduitCost = localize_cost(matCost, labCost, reg_mat_elec, reg_lab_elec)
+          elecWireCost, metalConduitCost = get_elec_utility_costs(reg_mat_elec, reg_lab_elec)
 
           if chiller[:fuel] == 'NaturalGas'
 
@@ -568,19 +485,7 @@ module BTAP
           # chillers are gas absorption).
           if thisChillerCost > 0.0 && primaryFuel == 'NaturalGas' && chiller[:fuel] == 'NaturalGas'
 
-            # 6 inch diameter header (#384)
-            materialHash = get_cost_info(mat: 'Venting', size: 6)
-            matCost, labCost = get_material_cost_by_id('flue header', materialHash, multiplier)
-            headerVentCost = localize_cost(matCost, labCost, regional_material, regional_installation)
-
-            # 6 inch elbow fitting for header (#386)
-            materialHash = get_cost_info(mat: 'VentingElbow', size: 6)
-            matCost, labCost = get_material_cost_by_id('flue header elbow', materialHash, multiplier)
-            headerElbowCost = localize_cost(matCost, labCost, regional_material, regional_installation)
-
-            # Assume a header length of 20 ft and an elbow fitting for each
-            # boiler connected to the header.
-            headerCost = (headerVentCost * 20 + headerElbowCost) * numChillers
+            headerCost = get_flue_header_cost(numChillers, regional_material, regional_installation)
           else
             headerCost = 0.0
           end
@@ -638,17 +543,7 @@ module BTAP
       # distance of 10 ft per pump.
       if numChillers > 0
 
-        # 1 inch Steel pipe.
-        pipingToPumpCost = 10.0 * numPumps * getLocalizedHVACCost('1 inch steel pipe', 'SteelPipe', 1, true, regional_material, regional_installation)
-
-        # 1 inch Steel pipe insulation.
-        pipingToPumpCost += 10.0 * numPumps * getLocalizedHVACCost('1 inch pipe insulation', 'PipeInsulation', 1, true, regional_material, regional_installation)
-
-        # 1 inch Steel pipe elbow.
-        pipingToPumpCost += 2.0 * numPumps * getLocalizedHVACCost('1 inch steel pipe elbow', 'SteelPipeElbow', 1, true, regional_material, regional_installation)
-
-        # 1 inch gate valves.
-        pipingToPumpCost += 1.0 * numPumps * getLocalizedHVACCost('1 inch gate valves', 'ValvesGate', 1, true, regional_material, regional_installation)
+        pipingToPumpCost = get_piping_to_pump_cost(numPumps, regional_material, regional_installation)
       end
 
       if numChillers > 0
@@ -782,15 +677,7 @@ module BTAP
 
         # Electric utility costs (i.e., power lines) for cooling tower(s).
 
-        # elec 600V #14 wire /100 ft (#848)
-        materialHash = get_cost_info(mat: 'Wiring', size: 14)
-        matCost, labCost = get_material_cost_by_id('electrical wire - 600V #14', materialHash, multiplier)
-        elecWireCost = localize_cost(matCost, labCost, reg_mat_elec, reg_lab_elec)
-
-        # 1 inch metal conduit (#851)
-        materialHash = get_cost_info(mat: 'Conduit', unit: 'L.F.')
-        matCost, labCost = get_material_cost_by_id('1 inch metal conduit', materialHash, multiplier)
-        metalConduitCost = localize_cost(matCost, labCost, reg_mat_elec, reg_lab_elec)
+        elecWireCost, metalConduitCost = get_elec_utility_costs(reg_mat_elec, reg_lab_elec)
 
         utilCost += metalConduitCost * (ht_roof + 20) + elecWireCost * (ht_roof + 20) / 100
       end
@@ -1088,6 +975,69 @@ module BTAP
         multiplier: multiplier
       }
       return costDBInfo
+    end
+
+    # Returns the localized cost of a costing database material.
+    # @param name [String] Name used for error reporting.
+    # @param material_hash [Hash] Row from the costing database.
+    # @param reg_mat [Float] Regional material cost factor (percent).
+    # @param reg_lab [Float] Regional labour cost factor (percent).
+    # @return [Float]
+    def get_localized_material_cost(name, material_hash, reg_mat, reg_lab)
+      matCost, labCost = get_material_cost_by_id(name, material_hash, 1.0)
+      return localize_cost(matCost, labCost, reg_mat, reg_lab)
+    end
+
+    # Returns the localized costs of a 6 inch flue (per ft, elbow and top) and
+    # of a gas/oil fuel line (per ft and fitting connection) used by fuel
+    # fired plant equipment.
+    # @param reg_mat [Float] Regional material cost factor (percent).
+    # @param reg_lab [Float] Regional labour cost factor (percent).
+    # @return [Array<Float>] flue vent, flue elbow, flue top, fuel line and fuel fitting costs.
+    def get_flue_and_fuel_line_costs(reg_mat, reg_lab)
+      flueVentCost    = get_localized_material_cost('flue', get_cost_info(mat: 'Venting', size: 6), reg_mat, reg_lab) # 384
+      flueElbowCost   = get_localized_material_cost('flue elbow', get_cost_info(mat: 'VentingElbow', size: 6), reg_mat, reg_lab) # 386
+      flueTopCost     = get_localized_material_cost('flue top', get_cost_info(mat: 'VentingTop', size: 6), reg_mat, reg_lab) # 392
+      fuelLineCost    = get_localized_material_cost('fuel line', get_cost_info(mat: 'GasLine', unit: 'L.F.'), reg_mat, reg_lab) # 1
+      fuelFittingCost = get_localized_material_cost('fuel line fitting connection', get_cost_info(mat: 'GasLine', unit: 'each'), reg_mat, reg_lab) # 2
+      return flueVentCost, flueElbowCost, flueTopCost, fuelLineCost, fuelFittingCost
+    end
+
+    # Returns the localized costs of the electrical utility components
+    # (600V #14 wire per 100 ft and 1 inch metal conduit per ft).
+    # @param reg_mat_elec [Float] Regional electrical material cost factor (percent).
+    # @param reg_lab_elec [Float] Regional electrical labour cost factor (percent).
+    # @return [Array<Float>] wire cost, conduit cost.
+    def get_elec_utility_costs(reg_mat_elec, reg_lab_elec)
+      elecWireCost     = get_localized_material_cost('electrical wire - 600V #14', get_cost_info(mat: 'Wiring', size: 14), reg_mat_elec, reg_lab_elec) # 848
+      metalConduitCost = get_localized_material_cost('1 inch metal conduit', get_cost_info(mat: 'Conduit', unit: 'L.F.'), reg_mat_elec, reg_lab_elec) # 851
+      return elecWireCost, metalConduitCost
+    end
+
+    # Returns the cost of a 6 inch flue header connecting multiple units,
+    # assuming a 20 ft header and an elbow fitting for each unit.
+    # @param num_units [Integer] Number of units connected to the header.
+    # @param reg_mat [Float] Regional material cost factor (percent).
+    # @param reg_lab [Float] Regional labour cost factor (percent).
+    # @return [Float]
+    def get_flue_header_cost(num_units, reg_mat, reg_lab)
+      headerVentCost  = get_localized_material_cost('flue header', get_cost_info(mat: 'Venting', size: 6), reg_mat, reg_lab) # 384
+      headerElbowCost = get_localized_material_cost('flue header elbow', get_cost_info(mat: 'VentingElbow', size: 6), reg_mat, reg_lab) # 386
+      return (headerVentCost * 20 + headerElbowCost) * num_units
+    end
+
+    # Returns the cost of 1 inch piping from plant equipment to its pumps,
+    # assuming 10 ft of insulated pipe, 2 elbows and a gate valve per pump.
+    # @param num_pumps [Integer]
+    # @param reg_mat [Float] Regional material cost factor (percent).
+    # @param reg_lab [Float] Regional labour cost factor (percent).
+    # @return [Float]
+    def get_piping_to_pump_cost(num_pumps, reg_mat, reg_lab)
+      cost = 10.0 * num_pumps * getLocalizedHVACCost('1 inch steel pipe', 'SteelPipe', 1, true, reg_mat, reg_lab)
+      cost += 10.0 * num_pumps * getLocalizedHVACCost('1 inch pipe insulation', 'PipeInsulation', 1, true, reg_mat, reg_lab)
+      cost += 2.0 * num_pumps * getLocalizedHVACCost('1 inch steel pipe elbow', 'SteelPipeElbow', 1, true, reg_mat, reg_lab)
+      cost += 1.0 * num_pumps * getLocalizedHVACCost('1 inch gate valves', 'ValvesGate', 1, true, reg_mat, reg_lab)
+      return cost
     end
 
     # Returns the costing information of a constant or variable speed pump.
