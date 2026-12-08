@@ -4,8 +4,6 @@ module BTAP
       # Set up reporting hash
       @costing_report['ventilation'] = {system_1: [], system_2: [], system_3: [], system_4: [], system_5: [], system_6: [], system_7: [], mech_to_roof: [], trunk_duct: [], floor_trunk_ducts: [], tz_distribution: [], hrv_return_ducting: [], natural_ventilation: [], demand_controlled_ventilation: []}
       # Get mechanical sizing for costing information from mech_sizing.json
-      # Find the mechanical room in the model and conditioned spaces - moved to btap_costing.rb
-      # mech_room, cond_spaces = prototype_creator.find_mech_room(model)
       # Find the center of the highest roof in the model (this will be surrounded by roof top mechancial equipment and is where utility lines will be sent)
       roof_cent = prototype_creator.find_highest_roof_centre(model)
       # Find the lowest space in the building (trunk duct runs from here to the highest space).

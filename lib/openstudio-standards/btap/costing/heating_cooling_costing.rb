@@ -1014,7 +1014,7 @@ module BTAP
 
         # Interior piping cost.
         # Get mechanical room lacotion (assume this is where the GSHP is)
-        mech_room, cond_spaces = prototype_creator.find_mech_room(model)
+        mech_room, cond_spaces = get_mech_room(model, prototype_creator)
         mech_centroid = mech_room["space_centroid"]
 
         # Determine the length to the largest exterior wall.
@@ -1255,6 +1255,14 @@ module BTAP
     # @param prototype_creator [Standard]
     # @return [Array]
     def getGeometryData(model, prototype_creator)
+      return model_cache(model, :geometry_data) { compute_geometry_data(model, prototype_creator) }
+    end
+
+    # Computes the values returned by getGeometryData.
+    # @param model [OpenStudio::Model::Model]
+    # @param prototype_creator [Standard]
+    # @return [Array]
+    def compute_geometry_data(model, prototype_creator)
       num_of_above_ground_stories = model.getBuilding.standardsNumberOfAboveGroundStories.to_i
       space_mod = OpenstudioStandards::Space
       if model.building.get.nominalFloortoFloorHeight().empty?
@@ -1280,7 +1288,7 @@ module BTAP
       # (space_centroid is an array in mech_room hash containing the x,y and z
       # coordinates of space centroid). Utility distance uses the distance from
       # the mech room centroid to the perimeter of the building.
-      mech_room, cond_spaces = prototype_creator.find_mech_room(model)
+      mech_room, cond_spaces = get_mech_room(model, prototype_creator)
       mech_room_story = nil
       target_cent = [mech_room['space_centroid'][0], mech_room['space_centroid'][1]]
       found = false

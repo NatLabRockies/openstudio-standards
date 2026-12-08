@@ -404,7 +404,7 @@ module BTAP
     def shw_distribution_costing(model:, prototype_creator:)
       total_shw_dist_cost = 0
       roof_cent = prototype_creator.find_highest_roof_centre(model)
-      mech_room, cond_spaces = prototype_creator.find_mech_room(model)
+      mech_room, cond_spaces = get_mech_room(model, prototype_creator)
       min_space = get_lowest_space(spaces: cond_spaces)
       shw_sp_types = get_mech_table(mech_size_info: @costing_database["mech_sizing"], table_name: 'shw_space_types')
       excl_sp_types = get_mech_table(
