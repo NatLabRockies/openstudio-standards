@@ -4,7 +4,6 @@ module BTAP
       # Set up reporting hash
       @costing_report['ventilation'] = {system_1: [], system_2: [], system_3: [], system_4: [], system_5: [], system_6: [], system_7: [], mech_to_roof: [], trunk_duct: [], floor_trunk_ducts: [], tz_distribution: [], hrv_return_ducting: [], natural_ventilation: [], demand_controlled_ventilation: []}
       # Get mechanical sizing for costing information from mech_sizing.json
-      mech_sizing_info = read_mech_sizing()
       # Find the mechanical room in the model and conditioned spaces - moved to btap_costing.rb
       # mech_room, cond_spaces = prototype_creator.find_mech_room(model)
       # Find the center of the highest roof in the model (this will be surrounded by roof top mechancial equipment and is where utility lines will be sent)
@@ -13,7 +12,7 @@ module BTAP
       min_space = get_lowest_space(spaces: cond_spaces)
       vent_cost = 0
       # Start ventilation costing
-      vent_cost += ahu_costing(model: model, prototype_creator: prototype_creator, template_type: template_type, mech_room: mech_room, roof_cent: roof_cent, mech_sizing_info: mech_sizing_info, min_space: min_space)
+      vent_cost += ahu_costing(model: model, prototype_creator: prototype_creator, template_type: template_type, mech_room: mech_room, roof_cent: roof_cent, mech_sizing_info: @costing_database["mech_sizing"], min_space: min_space)
       #  natural ventilation costing
       nv_total_cost = cost_audit_nv(model: model, prototype_creator: prototype_creator)
       # demand-controlled ventilation costing
@@ -282,7 +281,7 @@ module BTAP
         heat_type = ahu_heat_cool_info[:heat_type]
         cool_type = ahu_heat_cool_info[:cool_type]
         # Cost rooftop ventilation unit.
-        costed_ahu_info = cost_ahu(sys_type: sys_type, airloop_flow_lps: airloop_flow_lps, airloop_flow_cfm: airloop_flow_cfm, mech_sizing_info: mech_sizing_info, heating_fuel: ahu_heat_cool_info[:heating_fuel], cooling_type: ahu_heat_cool_info[:cooling_type], airloop_name: airloop_name, vent_tags: ahu_tags)
+        costed_ahu_info = cost_ahu(sys_type: sys_type, airloop_flow_lps: airloop_flow_lps, airloop_flow_cfm: airloop_flow_cfm, mech_sizing_info: @costing_database["mech_sizing"], heating_fuel: ahu_heat_cool_info[:heating_fuel], cooling_type: ahu_heat_cool_info[:cooling_type], airloop_name: airloop_name, vent_tags: ahu_tags)
         # Get ventilation heating and cooling equipment costs.
         air_loop_equip_return_info = airloop_equipment_costing(airloop_equipment: airloop_equipment, ahu_mult: costed_ahu_info[:mult].to_f, vent_tags: ahu_tags)
         # Get the air loop equipment reporting information from the air loop equipment costing method return hash
@@ -294,7 +293,7 @@ module BTAP
         hvac_floors = gen_hvac_info_by_floor(hvac_floors: hvac_floors, model: model, prototype_creator: prototype_creator, airloop: airloop, sys_type: sys_type, hrv_info: hrv_info)
         sys_1_4 = false unless (sys_type == 1 || sys_type == 4)
 
-        reheat_cost, reheat_array = reheat_recool_cost(airloop: airloop, prototype_creator: prototype_creator, model: model, roof_cent: roof_cent, mech_sizing_info: mech_sizing_info, vent_tags: ahu_tags, report_mult: 1.0)
+        reheat_cost, reheat_array = reheat_recool_cost(airloop: airloop, prototype_creator: prototype_creator, model: model, roof_cent: roof_cent, mech_sizing_info: @costing_database["mech_sizing"], vent_tags: ahu_tags, report_mult: 1.0)
 
         if hrv_info[:hrv_present]
           hrv_rep = hrv_cost(hrv_info: hrv_info, airloop: airloop, vent_tags: ahu_tags, report_mult: 1.0)
@@ -319,13 +318,13 @@ module BTAP
       @costing_report['ventilation'][:hrv_total_cost] = hrv_total_cost.round(2)
       mech_roof_cost, mech_roof_rep = mech_to_roof_cost(heat_type: heat_type, cool_type: cool_type, mech_room: mech_room, roof_cent: roof_cent, rt_unit_num: rt_unit_num)
       @costing_report['ventilation'][:mech_to_roof] = mech_roof_rep
-      trunk_duct_cost, trunk_duct_info = vent_trunk_duct_cost(tot_air_m3pers: total_vent_flow_m3_per_s, min_space: min_space, roof_cent: roof_cent, mech_sizing_info: mech_sizing_info, sys_1_4: sys_1_4)
+      trunk_duct_cost, trunk_duct_info = vent_trunk_duct_cost(tot_air_m3pers: total_vent_flow_m3_per_s, min_space: min_space, roof_cent: roof_cent, mech_sizing_info: @costing_database["mech_sizing"], sys_1_4: sys_1_4)
       @costing_report['ventilation'][:trunk_duct] << trunk_duct_info
-      floor_dist_cost, build_floor_trunk_info = floor_vent_dist_cost(hvac_floors: hvac_floors, prototype_creator: prototype_creator, roof_cent: roof_cent, mech_sizing_info: mech_sizing_info)
+      floor_dist_cost, build_floor_trunk_info = floor_vent_dist_cost(hvac_floors: hvac_floors, prototype_creator: prototype_creator, roof_cent: roof_cent, mech_sizing_info: @costing_database["mech_sizing"])
       @costing_report['ventilation'][:floor_trunk_ducts] << build_floor_trunk_info
-      tz_dist_cost, duct_dist_rep = tz_vent_dist_cost(hvac_floors: hvac_floors, mech_sizing_info: mech_sizing_info)
+      tz_dist_cost, duct_dist_rep = tz_vent_dist_cost(hvac_floors: hvac_floors, mech_sizing_info: @costing_database["mech_sizing"])
       @costing_report['ventilation'][:tz_distribution] << duct_dist_rep
-      hrv_ducting_cost, hrv_ret_duct_report = hrv_duct_cost(prototype_creator: prototype_creator, roof_cent: roof_cent, mech_sizing_info: mech_sizing_info, hvac_floors: hvac_floors)
+      hrv_ducting_cost, hrv_ret_duct_report = hrv_duct_cost(prototype_creator: prototype_creator, roof_cent: roof_cent, mech_sizing_info: @costing_database["mech_sizing"], hvac_floors: hvac_floors)
       @costing_report['ventilation'][:hrv_return_ducting] = hrv_ret_duct_report
       ahu_cost += tz_dist_cost  + trunk_duct_cost + floor_dist_cost  + hrv_ducting_cost + hrv_total_cost + mech_roof_cost
       return ahu_cost.round(2)
@@ -799,7 +798,7 @@ module BTAP
       burner_tags = vent_tags.clone
       if (sys_type == 3 || sys_type == 6)
         return 0
-        mech_table = get_mech_table(mech_size_info: mech_sizing_info, table_name: 'ahu_airflow')
+        mech_table = get_mech_table(mech_size_info: @costing_database["mech_sizing"], table_name: 'ahu_airflow')
         coil_sizing_info = mech_table.select{|data| (data['ahu_airflow_range_lps'][0].to_f <= ahu_airflow_lps) && (data['ahu_airflow_range_lps'][1].to_f > ahu_airflow_lps) }
         if coil_sizing_info.empty?
           coil_sizing_kW = mech_table.max_by{|data| data['ahu_airflow_range_lps'][1]}
@@ -915,7 +914,7 @@ module BTAP
       new_tags.pop
       # Remove gas burner cost from ahu cost because it is accounted for in the heating and cooling equipment calculated later.
       new_tags << "AHU Cost Adjustment"
-      ahu_mech_adj = gas_burner_cost(heating_fuel: heating_fuel, sys_type: sys_type, airloop_flow_cfm: airloop_flow_cfm, mech_sizing_info: mech_sizing_info, costed_ahu_info: costed_ahu_info, vent_tags: new_tags, report_mult: ahu_cost_mod)
+      ahu_mech_adj = gas_burner_cost(heating_fuel: heating_fuel, sys_type: sys_type, airloop_flow_cfm: airloop_flow_cfm, mech_sizing_info: @costing_database["mech_sizing"], costed_ahu_info: costed_ahu_info, vent_tags: new_tags, report_mult: ahu_cost_mod)
       base_ahu_cost = calc_ahu_cost - ahu_mech_adj
       # Caclculate the adjusted ahu cost
       adj_ahu_cost = (ind_ahu_cost*mult- ahu_mech_adj)*ahu_cost_mod
@@ -1051,11 +1050,11 @@ module BTAP
           reheat_recool_tags << thermalzone.name.to_s
           if box_name == 'CVMixingBoxes'
             reheat_recool_tags << "Contant Volume Mixing Box" unless vent_tags.empty?
-            tz_eq_cost, box_info = reheat_coil_costing(terminal: terminal, tz_centroids: tz_centroids, model: model, tz: thermalzone, roof_cent: roof_cent, tz_mult: tz_mult, mech_sizing_info: mech_sizing_info, air_m3_per_s: air_m3_per_s, box_name: box_name, vent_tags: reheat_recool_tags, report_mult: (tz_mult*report_mult))
+            tz_eq_cost, box_info = reheat_coil_costing(terminal: terminal, tz_centroids: tz_centroids, model: model, tz: thermalzone, roof_cent: roof_cent, tz_mult: tz_mult, mech_sizing_info: @costing_database["mech_sizing"], air_m3_per_s: air_m3_per_s, box_name: box_name, vent_tags: reheat_recool_tags, report_mult: (tz_mult*report_mult))
             reheat_recool_tags.pop()
           else
             reheat_recool_tags << "VAV" unless vent_tags.empty?
-            tz_eq_cost, box_info = vav_cost(terminal: terminal, tz_centroids: tz_centroids, tz: thermalzone, roof_cent: roof_cent, mech_sizing_info: mech_sizing_info, air_flow_m3_per_s: air_m3_per_s, box_name: box_name, vent_tags: reheat_recool_tags, report_mult: (tz_mult*report_mult))
+            tz_eq_cost, box_info = vav_cost(terminal: terminal, tz_centroids: tz_centroids, tz: thermalzone, roof_cent: roof_cent, mech_sizing_info: @costing_database["mech_sizing"], air_flow_m3_per_s: air_m3_per_s, box_name: box_name, vent_tags: reheat_recool_tags, report_mult: (tz_mult*report_mult))
             reheat_recool_tags.pop()
           end
           reheat_recool_tags.pop()
@@ -1135,7 +1134,7 @@ module BTAP
         ut_dist = (tz_cent[:centroid][0].to_f - roof_cent[:roof_centroid][0].to_f).abs + (tz_cent[:centroid][1].to_f - roof_cent[:roof_centroid][1].to_f).abs
         if coil_mat == 'Coils'
           pipe_length_m += ut_dist
-          coil_cost += piping_cost(pipe_dist_m: ut_dist, mech_sizing_info: mech_sizing_info, air_m3_per_s: air_m3_per_s, vent_tags: coil_tags, report_mult: report_mult)
+          coil_cost += piping_cost(pipe_dist_m: ut_dist, mech_sizing_info: @costing_database["mech_sizing"], air_m3_per_s: air_m3_per_s, vent_tags: coil_tags, report_mult: report_mult)
         end
         elect_length_m += ut_dist
         coil_cost += vent_box_elec_cost(cond_dist_m: ut_dist, vent_tags: coil_tags, report_mult: report_mult)
@@ -1161,7 +1160,7 @@ module BTAP
         ut_dist = (tz_cent[:centroid][0].to_f - roof_cent[:roof_centroid][0].to_f).abs + (tz_cent[:centroid][1].to_f - roof_cent[:roof_centroid][1].to_f).abs
         if /Htg/.match(box_name)
           pipe_length_m += ut_dist
-          cost += piping_cost(pipe_dist_m: ut_dist, mech_sizing_info: mech_sizing_info, air_m3_per_s: floor_area_frac*air_flow_m3_per_s, vent_tags: vav_tags, report_mult: report_mult)
+          cost += piping_cost(pipe_dist_m: ut_dist, mech_sizing_info: @costing_database["mech_sizing"], air_m3_per_s: floor_area_frac*air_flow_m3_per_s, vent_tags: vav_tags, report_mult: report_mult)
         end
         elect_length_m += ut_dist
         cost += vent_box_elec_cost(cond_dist_m: ut_dist, vent_tags: vav_tags, report_mult: report_mult)
@@ -1200,7 +1199,7 @@ module BTAP
       pipe_dist = OpenStudio.convert(pipe_dist_m, 'm', 'ft').get
       air_flow = (OpenStudio.convert(air_m3_per_s, 'm^3/s', 'L/s').get)
       air_flow = 15000 if air_flow > 15000
-      mech_table = get_mech_table(mech_size_info: mech_sizing_info, table_name: 'piping')
+      mech_table = get_mech_table(mech_size_info: @costing_database["mech_sizing"], table_name: 'piping')
       pipe_sz_info = mech_table.select {|pipe_choice|
         pipe_choice['ahu_airflow_range_Literpers'][0].to_f.round(0) < air_flow.round(0) and
             pipe_choice['ahu_airflow_range_Literpers'][1].to_f.round(0) >= air_flow.round(0)
@@ -1685,7 +1684,7 @@ module BTAP
     def vent_trunk_duct_cost(tot_air_m3pers:, min_space:, roof_cent:, mech_sizing_info:, sys_1_4:)
       sys_1_4 ? overall_mult = 1 : overall_mult = 2
       duct_cost_search = []
-      mech_table = get_mech_table(mech_size_info: mech_sizing_info, table_name: 'trunk')
+      mech_table = get_mech_table(mech_size_info: @costing_database["mech_sizing"], table_name: 'trunk')
       max_trunk_line = mech_table.max_by {|entry| entry['max_flow_range_m3pers'][0]}
       tot_air_m3pers = max_trunk_line['max_flow_range_m3pers'][0].to_f.round(2) if tot_air_m3pers.round(2) > max_trunk_line['max_flow_range_m3pers'][1].to_f.round(2)
       trunk_sz_info = mech_table.select {|trunk_choice|
@@ -1811,7 +1810,7 @@ module BTAP
     def floor_vent_dist_cost(hvac_floors:, prototype_creator:, roof_cent:, mech_sizing_info:)
       floor_duct_cost = 0
       build_floor_trunk_info = []
-      mech_table = get_mech_table(mech_size_info: mech_sizing_info, table_name: 'vel_prof')
+      mech_table = get_mech_table(mech_size_info: @costing_database["mech_sizing"], table_name: 'vel_prof')
       hvac_floors.each do |hvac_floor|
         next if hvac_floor[:tz_num] < 2 && hvac_floor[:floor_tz][0][:sys_type] == 3
         tz_floor_mult = (hvac_floor[:tz_mult].to_f)/(hvac_floor[:tz_num].to_f)
@@ -1964,8 +1963,8 @@ module BTAP
     def tz_vent_dist_cost(hvac_floors:, mech_sizing_info:)
       dist_reporting = []
       vent_dist_cost = 0
-      mech_table = get_mech_table(mech_size_info: mech_sizing_info, table_name: 'tz_dist_info')
-      flexduct_table = get_mech_table(mech_size_info: mech_sizing_info, table_name: 'flex_duct')
+      mech_table = get_mech_table(mech_size_info: @costing_database["mech_sizing"], table_name: 'tz_dist_info')
+      flexduct_table = get_mech_table(mech_size_info: @costing_database["mech_sizing"], table_name: 'flex_duct')
       hvac_floors.each_with_index do |hvac_floor, index|
         dist_reporting << {
             Story: hvac_floor[:story_name],
@@ -2127,7 +2126,7 @@ module BTAP
 
     def hrv_duct_cost(prototype_creator:, roof_cent:, mech_sizing_info:, hvac_floors:)
       hrv_cost_tot = 0
-      mech_table = get_mech_table(mech_size_info: mech_sizing_info, table_name: 'trunk')
+      mech_table = get_mech_table(mech_size_info: @costing_database["mech_sizing"], table_name: 'trunk')
       air_system_totals = []
       hrv_dist_rep = []
       hvac_floors.each_with_index do |hvac_floor, floor_index|

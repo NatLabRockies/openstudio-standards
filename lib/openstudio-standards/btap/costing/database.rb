@@ -23,8 +23,11 @@ module BTAP
         @db["localization_factors"][header] = @db["localization_factors"][header].map(&:to_f)
       end
 
-      # Load the construction data
+      # Load the construction data.
       @db["constructions"] = File.open(Paths::CONSTRUCTIONS_PATH) { |file| JSON.load(file) }
+
+      # Load the mechanical sizing table.
+      @db["mech_sizing"] = File.open(Paths::MECH_SIZING_PATH) { |file| JSON.load(file) }
 
       # Load the raw data
       costing_file_names = Paths::COSTING_DATA_PATHS.map { |path| path.basename(".*").to_s }

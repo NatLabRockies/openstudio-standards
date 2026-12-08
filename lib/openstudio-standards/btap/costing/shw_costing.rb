@@ -407,9 +407,10 @@ module BTAP
       roof_cent = prototype_creator.find_highest_roof_centre(model)
       mech_room, cond_spaces = prototype_creator.find_mech_room(model)
       min_space = get_lowest_space(spaces: cond_spaces)
-      mech_sizing_info = read_mech_sizing()
-      shw_sp_types = get_mech_table(mech_size_info: mech_sizing_info, table_name: 'shw_space_types')
-      excl_sp_types = get_mech_table(mech_size_info: mech_sizing_info, table_name: 'exclusive_shw_space_types')
+      shw_sp_types = get_mech_table(mech_size_info: @costing_database["mech_sizing"], table_name: 'shw_space_types')
+      excl_sp_types = get_mech_table(
+        mech_size_info: @costing_database["mech_sizing"], table_name: 'exclusive_shw_space_types')
+
       shw_main_cost = cost_shw_main(mech_room: mech_room, roof_cent: roof_cent, min_space: min_space)
       total_shw_dist_cost += shw_main_cost[:cost]
       #determine if space is wet:  prototype_creator.is_an_necb_wet_space?(space)

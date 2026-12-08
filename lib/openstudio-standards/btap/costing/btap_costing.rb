@@ -174,10 +174,6 @@ module BTAP
       return closest_loc
     end
 
-    def read_mech_sizing()
-      return JSON.parse(File.read(Paths::MECH_SIZING_PATH))
-    end
-
     # This adds costed items to the array of costed items which end up in
     # btap_items.json. Note that the array this method uses is created in the
     # cost_audit_all method. The array is created with an initial element that
