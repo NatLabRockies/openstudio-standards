@@ -1040,6 +1040,21 @@ module BTAP
       return cost
     end
 
+    # Returns the localized costs of the 1.25 inch gate valves, copper tees and copper elbows used to connect
+    # zonal terminal units (convectors, fan coils, unit heaters) to their hydronic piping.
+    # @param valves_per_unit [Integer] number of gate valves per unit
+    # @param fittings_per_unit [Integer] number of tees (and of elbows) per unit
+    # @param num_units [Numeric] number of units
+    # @param reg_mat [Float] regional material cost factor
+    # @param reg_lab [Float] regional installation cost factor
+    # @return [Array<Float>] valves cost, tees cost and elbows cost
+    def get_unit_fittings_costs(valves_per_unit, fittings_per_unit, num_units, reg_mat, reg_lab)
+      valves = getLocalizedHVACCost('1.25 inch gate valve', 'ValvesGate', 1.25, true, reg_mat, reg_lab) * valves_per_unit * num_units
+      tees = getLocalizedHVACCost('1.25 inch copper tees', 'CopperPipeTee', 1.25, true, reg_mat, reg_lab) * fittings_per_unit * num_units
+      elbows = getLocalizedHVACCost('1.25 inch copper elbows', 'CopperPipeElbow', 1.25, true, reg_mat, reg_lab) * fittings_per_unit * num_units
+      return valves, tees, elbows
+    end
+
     # Returns the costing information of a constant or variable speed pump.
     # @param pump [OpenStudio::Model::PumpConstantSpeed, OpenStudio::Model::PumpVariableSpeed]
     # @return [Hash] name, size (rated power in W) and water_flow_m3_per_s.
@@ -1261,12 +1276,8 @@ module BTAP
                 # convectors per thermal zone is (rounded up to nearest integer):
                 ratio = convLength.to_f / 8.0
                 numConvectors = (ratio - ratio.floor) > 0.10 ? ratio.ceil : ratio.floor
-                # Cost of valves:
-                convValvesCost = getLocalizedHVACCost('1.25 inch gate valve', 'ValvesGate', 1.25, true, regional_material, regional_installation) * numConvectors
-                # Cost of tees:
-                convTeesCost = getLocalizedHVACCost('1.25 inch copper tees', 'CopperPipeTee', 1.25, true, regional_material, regional_installation) * 2 * numConvectors
-                # Cost of elbows:
-                convElbowsCost = getLocalizedHVACCost('1.25 inch copper elbows', 'CopperPipeElbow', 1.25, true, regional_material, regional_installation) * 2 * numConvectors
+                # Cost of valves, tees and elbows:
+                convValvesCost, convTeesCost, convElbowsCost = get_unit_fittings_costs(1, 2, numConvectors, regional_material, regional_installation)
                 # Total convector cost for this zone (excluding distribution piping):
                 convCost = (convPipeCost + convValvesCost + convTeesCost + convElbowsCost) * zone.multiplier
                 zone_info[:heatcost] = convCost
@@ -1359,12 +1370,8 @@ module BTAP
                 # For each 2PFC unit there will be a shut-off valve, 2 Tee connections and 2 elbows to
                 # isolate the convector from the hot water loop distribution for servicing and balancing.
                 # Assumed unit piping is 1.25 inches in diameter.
-                # Cost of valves:
-                fcValvesCost = getLocalizedHVACCost('1.25 inch gate valve', 'ValvesGate', 1.25, true, regional_material, regional_installation) * numFCUnits
-                # Cost of tees:
-                fcTeesCost = getLocalizedHVACCost('1.25 inch copper tees', 'CopperPipeTee', 1.25, true, regional_material, regional_installation) * 2 * numFCUnits
-                # Cost of elbows:
-                fcElbowsCost = getLocalizedHVACCost('1.25 inch copper elbows', 'CopperPipeElbow', 1.25, true, regional_material, regional_installation) * 2 * numFCUnits
+                # Cost of valves, tees and elbows:
+                fcValvesCost, fcTeesCost, fcElbowsCost = get_unit_fittings_costs(1, 2, numFCUnits, regional_material, regional_installation)
                 # For each 2PFC unit there will be an electrical junction box (wiring costed with distribution - not here)
                 elecBoxCost = getLocalizedHVACCost('Electrical Outlet Box', 'Box', 1, true, reg_mat_elec, reg_lab_elec) * numFCUnits
                 # Total 2PFC cost for this zone (excluding distribution piping):
@@ -1394,12 +1401,8 @@ module BTAP
                 # For each 4PFC unit there will be 2 shut-off valves, 4 Tee connections and 4 elbows to
                 # isolate the convector from the hot water loop distribution for servicing and balancing.
                 # Assumed unit piping is 1.25 inches in diameter.
-                # Cost of valves:
-                fcValvesCost = getLocalizedHVACCost('1.25 inch gate valve', 'ValvesGate', 1.25, true, regional_material, regional_installation) * 2 * numFCUnits
-                # Cost of tees:
-                fcTeesCost = getLocalizedHVACCost('1.25 inch copper tees', 'CopperPipeTee', 1.25, true, regional_material, regional_installation) * 4 * numFCUnits
-                # Cost of elbows:
-                fcElbowsCost = getLocalizedHVACCost('1.25 inch copper elbows', 'CopperPipeElbow', 1.25, true, regional_material, regional_installation) * 4 * numFCUnits
+                # Cost of valves, tees and elbows:
+                fcValvesCost, fcTeesCost, fcElbowsCost = get_unit_fittings_costs(2, 4, numFCUnits, regional_material, regional_installation)
                 # For each 4PFC unit there will be an electrical junction box (wiring costed with distribution - not here)
                 elecBoxCost = getLocalizedHVACCost('Electrical Outlet Box', 'Box', 1, true, reg_mat_elec, reg_lab_elec) * numFCUnits
                 # Total 4PFC cost for this zone (excluding distribution piping):
@@ -1493,12 +1496,8 @@ module BTAP
                   unitHtrCost = getLocalizedHVACCost(zone_info[:sysname], 'hotwateruh', heatCapacity, false, regional_material, regional_installation)
                   # For each unit heater there will be a shut-off valve, 2 Tee connections and 2 elbows to
                   # isolate the convector from the hot water loop distribution for servicing and balancing.
-                  # Cost of valves:
-                  unitHtrValvesCost = getLocalizedHVACCost('1.25 inch gate valve', 'ValvesGate', 1.25, true, regional_material, regional_installation) * numUnits
-                  # Cost of tees:
-                  unitHtrTeesCost = getLocalizedHVACCost('1.25 inch copper tees', 'CopperPipeTee', 1.25, true, regional_material, regional_installation) * 2 * numUnits
-                  # Cost of elbows:
-                  unitHtrElbowsCost = getLocalizedHVACCost('1.25 inch copper elbows', 'CopperPipeElbow', 1.25, true, regional_material, regional_installation) * 2 * numUnits
+                  # Cost of valves, tees and elbows:
+                  unitHtrValvesCost, unitHtrTeesCost, unitHtrElbowsCost = get_unit_fittings_costs(1, 2, numUnits, regional_material, regional_installation)
                   # For each unit heater there will be an electrical junction box (wiring costed with distribution - not here)
                   elecBoxCost = getLocalizedHVACCost('Electrical Outlet Box', 'Box', 1, true, reg_mat_elec, reg_lab_elec) * numUnits
                   # Total convector cost for this zone (excluding distribution piping):
