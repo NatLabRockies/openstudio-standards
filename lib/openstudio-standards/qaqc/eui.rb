@@ -9,6 +9,9 @@ module OpenstudioStandards
     #   been run and @sql and @model to be set to the completed run's sql file and model.
     #   Flags raised by this check default to :warning severity, since EUI outside the
     #   tolerance is a reasonableness signal rather than a direct standards violation.
+    # @note EUI targets come from DOE Commercial Reference Building/prototype simulation results
+    #   for the given standard and building type, not a published ASHRAE 90.1 (or other standard)
+    #   numbered table, since EUI itself is not a code-mandated metric.
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'; used to look up
     #   the comparable DOE prototype/reference building target EUI
@@ -157,6 +160,9 @@ module OpenstudioStandards
     #   been run and @sql and @model to be set to the completed run's sql file and model.
     #   Flags raised by this check default to :warning severity, since EUI outside the
     #   tolerance is a reasonableness signal rather than a direct standards violation.
+    # @note EUI targets come from DOE Commercial Reference Building/prototype simulation results
+    #   for the given standard and building type, not a published ASHRAE 90.1 (or other standard)
+    #   numbered table, since EUI itself is not a code-mandated metric.
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'; used to look up
     #   the comparable DOE prototype/reference building target EUI by end use

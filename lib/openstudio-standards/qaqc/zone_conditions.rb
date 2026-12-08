@@ -79,10 +79,15 @@ module OpenstudioStandards
       return check_elem
     end
 
-    # Check for excess simulataneous heating and cooling
+    # Check the supply air temperature for each thermal zone against the thermostat setpoints to
+    # verify fans are modeled with a reasonable temperature difference.
     #
     # @note This check raises :warning severity flags, since a supply air / thermostat
     #   temperature mismatch is a design consistency signal to review.
+    # @standards_reference ASHRAE 90.1-2013, Appendix G, Section G3.1.2.9 (per this check's
+    #   existing implementation, requires a minimum 20°F delta between supply air temperature and
+    #   zone air temperature for baseline models); not independently re-verified against the
+    #   standard text in this pass
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param max_delta [Double] threshold for throwing an error for temperature difference
@@ -206,6 +211,8 @@ module OpenstudioStandards
     #
     # @note This check raises :error severity flags, since an occupied but unconditioned zone
     #   is a modeling error rather than a reasonableness concern.
+    # @note This is a general modeling completeness check (every occupied zone needs a
+    #   thermostat), not tied to a specific ASHRAE 90.1 (or other standard) section or table.
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param name_only [Boolean] If true, only return the name of this check
@@ -272,6 +279,12 @@ module OpenstudioStandards
     # @note Severity is derived per-flag from this check's existing Warning/Major Error
     #   classification of unmet hours scenarios (expected vs. unexpected combinations of
     #   heating and cooling unmet hours), rather than a single default severity.
+    # @standards_reference ASHRAE 90.1-2013, Appendix G, Section G3.1.2.3 "Unmet Loads" defines
+    #   unmet load hours and sets a 300-hour (of 8760 simulated) limit for Performance Rating
+    #   Method baseline/proposed models. This check's own default threshold (550 hours) is a more
+    #   lenient general-purpose reasonableness check, not an implementation of the stricter
+    #   Appendix G PRM compliance limit; pass `max_unmet_hrs: 300.0` to check against the
+    #   Appendix G limit directly.
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param max_unmet_hrs [Double] threshold for unmet hours reporting

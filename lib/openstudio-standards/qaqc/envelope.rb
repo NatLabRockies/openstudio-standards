@@ -5,6 +5,9 @@ module OpenstudioStandards
 
     # Check the envelope conductance against a standard
     #
+    # @standards_reference ASHRAE 90.1-2013, Table 5.5.2: Building Envelope Requirements, Table
+    #   G2.1.5(b)-(e): Climate zone-specific baseline envelope reflectance values, Section 5.5.3.1.1a:
+    #   (for 'ICC IECC 2015', see Tables R402.1.2 and R402.1.4 Residential Provisions instead)
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param min_pass_pct [Double] threshold for throwing an error for percent difference

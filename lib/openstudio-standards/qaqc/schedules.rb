@@ -8,6 +8,8 @@ module OpenstudioStandards
     #
     # @note This check raises :warning severity flags, since schedule mismatches are a reasonableness
     #   signal rather than a direct standards violation.
+    # @note This is a general modeling consistency check comparing schedules within the model
+    #   itself, not tied to a specific ASHRAE 90.1 (or other standard) section or table.
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param max_hrs [Double] threshold for throwing an error for schedule coordination

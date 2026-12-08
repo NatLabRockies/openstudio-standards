@@ -9,6 +9,9 @@ module OpenstudioStandards
     # @note Severity is derived per-flag from this check's existing Minor Error/Warning/Major Error
     #   classification (minor sizing mismatches vs. major out-of-bounds operating temperatures),
     #   rather than a single default severity.
+    # @note This is a general modeling consistency check, not a direct code compliance check:
+    #   it compares sizing inputs against operating setpoints/schedules within the model itself,
+    #   so no ASHRAE 90.1 (or other standard) section or table applies.
     # @param category [String] category to bin this check into
     # @param max_sizing_temp_delta [Double] threshold for throwing an error for design sizing temperatures
     # @param max_operating_temp_delta [Double] threshold for throwing an error on operating temperatures
@@ -312,6 +315,10 @@ module OpenstudioStandards
     #
     # @note This check raises :warning severity flags, since fan power outside the expected
     #   range is a reasonableness signal to review rather than a direct standards violation.
+    # @note This check compares against typical design W/cfm values (0.5 for single-zone, 1.1 for
+    #   multi-zone systems), not ASHRAE 90.1's Fan Power Limitation (Section 6.5.3.1, Tables
+    #   6.5.3.1-1 and 6.5.3.1-2), which requires a full brake horsepower and pressure-drop-adjustment
+    #   calculation that this reasonableness check does not perform.
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param max_pct_delta [Double] threshold for throwing an error for percent difference
@@ -401,6 +408,8 @@ module OpenstudioStandards
     #
     # @note This check raises :error severity flags, since the inferred HVAC system type
     #   must match ASHRAE 90.1 Tables G3.1.1 A-B baseline requirements.
+    # @standards_reference ASHRAE 90.1-2013, Appendix G, Tables G3.1.1-A and G3.1.1-B: Baseline HVAC
+    #   System Type
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'; compared against
     #   ASHRAE 90.1 Tables G3.1.1 A-B baseline system type requirements
@@ -493,6 +502,10 @@ module OpenstudioStandards
     #
     # @note Severity is derived per-flag from this check's sizing_benchmarks thresholds
     #   (min_error/min_warning/max_warning/max_error tiers) rather than a single default severity.
+    # @note This check compares equipment capacity against internal rule-of-thumb sizing
+    #   benchmarks (chiller max flow rate, air loop max flow rate/cooling capacity, zone heating
+    #   capacity), not a published ASHRAE 90.1 (or other standard) table, so no standards
+    #   reference applies.
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param name_only [Boolean] If true, only return the name of this check
@@ -835,6 +848,9 @@ module OpenstudioStandards
     #
     # @note This check raises :error severity flags, since equipment efficiency below the
     #   standard minimum is a direct standards compliance issue.
+    # @standards_reference ASHRAE 90.1-2013, Section 6.8.1 "Minimum Efficiency Requirements" (the
+    #   code's existing "Tables 6.8.1 A-K" notation refers to the per-equipment-type subtables in
+    #   this section, e.g. chillers, unitary/split-system AC and heat pumps, boilers, fans, and pumps)
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'; see ASHRAE 90.1
     #   Tables 6.8.1 A-K for the component minimum efficiency requirements this check uses
@@ -1321,6 +1337,10 @@ module OpenstudioStandards
     #
     # @note This check raises :warning severity flags, since part-load curve deviations are a
     #   reasonableness signal to review rather than a direct standards violation.
+    # @note This check compares the model's performance curves against the Standard's prototype
+    #   equipment curve (e.g. EIR-FPLR) for the same equipment, looked up from the standards
+    #   dataset rather than a published numeric table, since ASHRAE 90.1 does not publish part-load
+    #   curve coefficients directly (only full-load/IPLV minimum values in Section 6.8.1).
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param min_pass_pct [Double] threshold for throwing an error for percent difference
@@ -1896,6 +1916,9 @@ module OpenstudioStandards
     #
     # @note This check raises :warning severity flags, since a capacity mismatch is a reasonableness
     #   signal to review rather than a direct standards violation.
+    # @note This check compares plant equipment capacity against modeled coil loads within the
+    #   model itself, not a published ASHRAE 90.1 (or other standard) sizing table, so no standards
+    #   reference applies.
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param max_pct_delta [Double] threshold for throwing an error for percent difference
@@ -2013,6 +2036,9 @@ module OpenstudioStandards
     # @note Severity is derived per-flag from this check's existing Minor Error/Warning/Major Error
     #   classification (minor sizing mismatches vs. major out-of-bounds operating temperatures),
     #   rather than a single default severity.
+    # @note This is a general modeling consistency check, not a direct code compliance check:
+    #   it compares sizing inputs against operating setpoints/schedules within the model itself,
+    #   so no ASHRAE 90.1 (or other standard) section or table applies.
     # @param category [String] category to bin this check into
     # @param max_sizing_temp_delta [Double] threshold for throwing an error for design sizing temperatures
     # @param max_operating_temp_delta [Double] threshold for throwing an error on operating temperatures
@@ -2236,6 +2262,9 @@ module OpenstudioStandards
     #
     # @note This check raises :warning severity flags, since pump power outside the expected
     #   range is a reasonableness signal to review rather than a direct standards violation.
+    # @note This check compares against typical design W/gpm values, not a published ASHRAE 90.1
+    #   table: Section 6.5.4 governs pump system design (e.g. variable flow/VSD requirements) but
+    #   does not publish a pump power density limit table, so no standards reference applies.
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param max_pct_delta [Double] threshold for throwing an error for percent difference
@@ -2342,6 +2371,10 @@ module OpenstudioStandards
     # @note The overcool-reheat threshold violation raises an :error severity flag, since it
     #   indicates a control or design problem; missing-data flags (e.g. timeseries not found)
     #   raise :warning severity since they only prevent that terminal from being checked.
+    # @standards_reference ASHRAE 90.1-2013, Section 6.5.2 "Simultaneous Heating and Cooling
+    #   Limitation", Section 6.5.2.1 "Zone Controls" (zone thermostatic controls shall prevent
+    #   reheating, recooling, mixing of previously heated and cooled air, or other simultaneous
+    #   operation of heating and cooling systems to the same zone)
     # @param category [String] category to bin this check into
     # @param max_pass_pct [Double] threshold for throwing an error for percent difference
     # @param name_only [Boolean] If true, only return the name of this check
@@ -2637,6 +2670,9 @@ module OpenstudioStandards
     # @note Severity is derived per-flag from the legacy Warning/Minor Error/Major Error classification
     #   embedded in messages returned by {.hvac_equipment_part_load_ratio_message}, via
     #   {.flag_from_legacy_prefixed_message}, rather than a single default severity.
+    # @note This check compares equipment part load ratios against internal reasonableness
+    #   thresholds, not a published ASHRAE 90.1 (or other standard) table, so no standards
+    #   reference applies.
     # @param category [String] category to bin this check into
     # @param name_only [Boolean] If true, only return the name of this check
     # @return [OpenStudio::Attribute] OpenStudio Attribute object containing check results

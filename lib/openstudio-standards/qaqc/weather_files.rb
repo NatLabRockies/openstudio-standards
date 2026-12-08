@@ -8,6 +8,11 @@ module OpenstudioStandards
     # @note This is a general modeling best-practice check comparing the model's weather file,
     #   design days, and climate zone against an allowed list (@utility_name); flags default to
     #   :warning severity since a mismatch may be intentional for some project workflows.
+    # @standards_reference Climate zone definitions and criteria (heating/cooling degree-day
+    #   thresholds) are defined in ANSI/ASHRAE Standard 169 and reproduced in ASHRAE 90.1-2013,
+    #   Normative Appendix B (e.g. Table B1-4 "International Climate Zone Definitions"); this check
+    #   validates the model's assigned climate zone string against the allowed list, it does not
+    #   re-derive the climate zone from weather data itself.
     # @param category [String] category to bin this check into
     # @param options [Hash] Hash with epw file as a string,
     # with child objects, 'summer' and 'winter' for each design day (strings),
@@ -156,6 +161,8 @@ module OpenstudioStandards
     #
     # @note This check raises :warning severity flags, since an incorrect weather file for the
     #   zip code is a reasonableness issue to review rather than a direct standards violation.
+    # @note This check validates against an internal zip-code-to-weather-file lookup table
+    #   specific to the Los Angeles area, not a published ASHRAE or ICC standard table.
     # @param category [String] category to bin this check into
     # @param zip_code [String] Los Angeles zip code
     # @param name_only [Boolean] If true, only return the name of this check

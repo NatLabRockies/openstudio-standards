@@ -7,6 +7,9 @@ module OpenstudioStandards
     #
     # @note This check raises :warning severity flags, since hot water consumption outside the
     #   expected range is a reasonableness signal rather than a direct standards violation.
+    # @standards_reference 2011 ASHRAE Handbook - HVAC Applications, Chapter 50, Table 7: Service
+    #   Water Heating Loads for Various Types of Buildings (ICC IECC 2015, Table R405.5.2(1) for
+    #   residential)
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'; see the 2011 ASHRAE
     #   Handbook - HVAC Applications, Table 7 Section 50.14 (or ICC IECC 2015 Table R405.5.2(1)

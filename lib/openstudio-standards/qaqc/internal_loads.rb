@@ -7,6 +7,14 @@ module OpenstudioStandards
     #
     # @note This check raises :warning severity flags, since internal loads outside the expected
     #   range are a reasonableness signal to review rather than a direct standards violation.
+    # @standards_reference This check compares several metrics against different sources, per
+    #   metric: lighting power density against ASHRAE 90.1-2013, Table 9.6.1 "Lighting Power
+    #   Densities Using the Space-by-Space Method"; mechanical ventilation rate and default
+    #   occupant density against ASHRAE 62.1-2013, Table 6.2.2.1 "Minimum Ventilation Rates in
+    #   Breathing Zone". Electric and gas equipment (plug load) power densities are compared
+    #   against DOE Commercial Reference Building assumptions only; ASHRAE 90.1 and 62.1 do not
+    #   regulate plug loads, so no standard table applies to those two metrics.
+    #   (For 'ICC IECC 2015', see Table R405.5.2(1) Residential Provisions instead.)
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param min_pass_pct [Double] threshold for throwing an error for percent difference
@@ -512,6 +520,9 @@ module OpenstudioStandards
     #
     # @note This check raises :warning severity flags, since schedule mismatches are a
     #   reasonableness signal to review rather than a direct standards violation.
+    # @note This check compares full load hours per year against DOE Commercial Reference
+    #   Building/prototype schedules, not a published ASHRAE 90.1 (or other standard) table, since
+    #   90.1 does not prescribe operating schedules, so no standards reference applies.
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param min_pass_pct [Double] threshold for throwing an error for percent difference

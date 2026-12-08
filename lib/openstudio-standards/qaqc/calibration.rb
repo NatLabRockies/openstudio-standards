@@ -7,6 +7,11 @@ module OpenstudioStandards
     #
     # @note This check raises :error severity flags, since failing to meet ASHRAE Guideline 14
     #   NMBE/CVRMSE calibration tolerances means the model does not represent actual building performance.
+    # @standards_reference ASHRAE Guideline 14-2014 defines monthly calibration tolerances of
+    #   NMBE within ±5% and CV(RMSE) within 15% (not verified against a local copy of Guideline 14
+    #   in this pass, since it is a measurement and verification guideline rather than an energy
+    #   code and was not available in the referenced energy code document folder; the default
+    #   thresholds here, max_nmbe: 5.0 and max_cvrmse: 15.0, match this widely cited criteria).
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param max_nmbe [Double] maximum allowable normalized mean bias error (NMBE), default 5.0%
