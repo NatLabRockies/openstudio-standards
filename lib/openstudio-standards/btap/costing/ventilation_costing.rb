@@ -473,8 +473,7 @@ module BTAP
       end
       # Find the revised number of pieces of equipment and round to the next largest whole number.
       mult = (loop_equip[:mech_capacity_kw].to_f) / (max_size['Size'])
-      # This is to handle the small possibility that the revised capacity is a whole number.
-      mult > (mult.to_i).to_f.round(0) ? multiplier = (mult.to_i).to_f.round(0) + 1 : multiplier = mult.round(0)
+      multiplier = mult.ceil
       # Find the new capacity of the pieces of equipment
       new_cap = loop_equip[:mech_capacity_kw].to_f/multiplier.to_f
       # Find the smallest piece of costed equimpent that meets the new size requirement.
@@ -524,8 +523,8 @@ module BTAP
       # will likely not be a whole number.
       mult = (loop_equip[:airloop_flow_lps].to_f) / (ahu['Supply_air'])
       # Since air handlers only come in integer numbers (half and air handler would not be too useful) round up to the
-      # next whole number (the if statement is for the off chance that the required number ended up being an integer).
-      mult > (mult.to_i).to_f.round(0) ? multiplier = (mult.to_i).to_f.round(0) + 1 : multiplier = mult.round(0)
+      # next whole number.
+      multiplier = mult.ceil
       # Get the revised required air flow rate by dividing the air loop air flow by the number of air handlers
       rev_air_flow = loop_equip[:airloop_flow_lps].to_f / multiplier
       # Find air handlers that can meet that air flow and choose the smallest one that meets the requirement.
