@@ -657,7 +657,7 @@ module BTAP
       # adjustment factors.
       mat_mult, inst_mult = get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], mat_cost_info)
       if mat_mult.nil? || inst_mult.nil?
-        raise("Error: no localization information available for material id #{id}!")
+        raise("Error: no localization information available for material id #{mat_cost_info['id']}!")
       end
       # Get any associated material or labour multiplier for the equipment present in the 'materials_hvac' sheet in the
       # costing spreadsheet.

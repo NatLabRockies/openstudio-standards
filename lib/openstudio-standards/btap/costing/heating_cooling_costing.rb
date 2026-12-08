@@ -1122,9 +1122,7 @@ module BTAP
       materials_hvac = @costing_database['materials_hvac'].select {|data|
         data['Material'].to_s.upcase == materialLookup.to_s.upcase
       }
-      if materials_hvac.nil?
-        raise("Error: No HVAC information available for equipment #{materialLookup}!")
-      elsif materials_hvac.empty?
+      if materials_hvac.nil? or materials_hvac.empty?
         raise("Error: No HVAC information available for equipment #{materialLookup}!")
       end
       materials_hvac.length == 1 ? max_size = materials_hvac[0] : max_size = materials_hvac.max_by {|d| d['Size']}
