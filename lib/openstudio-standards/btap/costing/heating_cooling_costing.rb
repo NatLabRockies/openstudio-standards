@@ -559,7 +559,7 @@ module BTAP
           thisChillerCost += (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0) * 2
 
           # Include glycol cost.
-          materalHash = get_cost_info(mat: 'glycol')
+          materialHash = get_cost_info(mat: 'glycol')
 
           # Costing for AWHP only buffer tank, AWHP included in boiler cost.
           matCost, labCost = get_material_cost_by_id('solartank', materialHash, multiplier)
@@ -2172,7 +2172,7 @@ module BTAP
             'piping_cost' => ((zoneRefrigTubingCost + zoneCondLineCost) * floorTZ[:tzMult]).round(0),
             'wiring_cost' => ((zoneWiringCost + zoneConduitCost) * floorTZ[:tzMult]).round(0),
             'num_units' => floorTZ[:vrfCeilMountInfo][:multiplier],
-            'cummultive_zonal_cost' => cumulCost.round(0)
+            'cumulative_zonal_cost' => cumulCost.round(0)
           }
           totalFloorCapkW += floorTZ[:tzFloorCapkW]
           totalFloorCeilUnits += floorTZ[:vrfCeilMountInfo][:multiplier]

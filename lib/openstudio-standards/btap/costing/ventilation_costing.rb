@@ -1841,7 +1841,7 @@ module BTAP
       floor_trunk_dist = (OpenStudio.convert(floor_trunk_dist_m, 'm', 'ft').get)
       space_type = get_predominant_floor_space_type_area(hvac_floor: hvac_floor, prototype_creator: prototype_creator)
       floor_trunk_info[:Predominant_space_type] = space_type[:space_type]
-      loor_vel_fpm = nil
+      floor_vel_fpm = nil
       mech_table.each do |vel_prof|
         spc_type_name = nil
         spc_type_name = vel_prof['space_types'].select {|spc_type|
