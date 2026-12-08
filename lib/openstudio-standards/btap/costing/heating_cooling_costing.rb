@@ -1120,8 +1120,17 @@ module BTAP
     # @return [Float] The material cost and labor cost for the equipment
     #   including any multipliers.
     def getHVACCost(name, materialLookup, materialSize, exactMatch=true)
+      # Costs only depend on the lookup arguments (not name) so they are
+      # cached; many fixed-size items are costed once per zone.
+      @hvac_cost_cache ||= {}
+      cache_key = [materialLookup.to_s.upcase, materialSize, exactMatch]
+      cached = @hvac_cost_cache[cache_key]
+      return cached.dup unless cached.nil?
+
       eqCostInfo = getHVACDBInfo(name: name, materialLookup: materialLookup, materialSize: materialSize, exactMatch: exactMatch)
-      return get_material_cost_by_id(eqCostInfo[:name], eqCostInfo[:hvac_material], eqCostInfo[:multiplier])
+      costs = get_material_cost_by_id(eqCostInfo[:name], eqCostInfo[:hvac_material], eqCostInfo[:multiplier])
+      @hvac_cost_cache[cache_key] = costs
+      return costs.dup
     end
 
     # This method was originally part of getHVACCOST but was split out because
