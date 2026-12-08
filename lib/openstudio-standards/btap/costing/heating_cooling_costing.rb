@@ -56,37 +56,9 @@ module BTAP
             end
             boiler_info[:nominal_capacity] = boiler.nominalCapacity.to_f / 1000 # kW
           elsif supply_comp.to_PumpConstantSpeed.is_initialized
-            csPump = supply_comp.to_PumpConstantSpeed.get
-            csPump_info = {}
-            plant_loop_info[:boilerpumps] << csPump_info
-            csPump_info[:name] = csPump.name.get
-            if csPump.isRatedPowerConsumptionAutosized.to_bool
-              csPumpSize = csPump.autosizedRatedPowerConsumption.to_f
-            else
-              csPumpSize = csPump.ratedPowerConsumption.to_f
-            end
-            csPump_info[:size] = csPumpSize.to_f # Watts
-            if csPump.isRatedFlowRateAutosized.to_bool
-              csPump_info[:water_flow_m3_per_s] = csPump.autosizedRatedFlowRate.to_f
-            else
-              csPump_info[:water_flow_m3_per_s] = csPump.ratedFlowRate.to_f
-            end
+            plant_loop_info[:boilerpumps] << get_pump_info(supply_comp.to_PumpConstantSpeed.get)
           elsif supply_comp.to_PumpVariableSpeed.is_initialized
-            vsPump = supply_comp.to_PumpVariableSpeed.get
-            vsPump_info = {}
-            plant_loop_info[:boilerpumps] << vsPump_info
-            vsPump_info[:name] = vsPump.name.get
-            if vsPump.isRatedPowerConsumptionAutosized.to_bool
-              vsPumpSize = vsPump.autosizedRatedPowerConsumption.to_f
-            else
-              vsPumpSize = vsPump.ratedPowerConsumption.to_f
-            end
-            vsPump_info[:size] = vsPumpSize.to_f # Watts
-            if vsPump.isRatedFlowRateAutosized.to_bool
-              vsPump_info[:water_flow_m3_per_s] = vsPump.autosizedRatedFlowRate.to_f
-            else
-              vsPump_info[:water_flow_m3_per_s] = vsPump.ratedFlowRate.to_f
-            end
+            plant_loop_info[:boilerpumps] << get_pump_info(supply_comp.to_PumpVariableSpeed.get)
           elsif supply_comp.to_HeatPumpWaterToWaterEquationFitHeating.is_initialized
             gshp = supply_comp.to_HeatPumpWaterToWaterEquationFitHeating.get
             gshp_info = {}
@@ -473,37 +445,9 @@ module BTAP
             awhp_chiller = true
             plant_loop_info[:chillers] << chiller_info
           elsif supply_comp.to_PumpConstantSpeed.is_initialized
-            csPump = supply_comp.to_PumpConstantSpeed.get
-            csPump_info = {}
-            plant_loop_info[:chillerpumps] << csPump_info
-            csPump_info[:name] = csPump.name.get
-            if csPump.isRatedPowerConsumptionAutosized.to_bool
-              csPumpSize = csPump.autosizedRatedPowerConsumption.to_f
-            else
-              csPumpSize = csPump.ratedPowerConsumption.to_f
-            end
-            csPump_info[:size] = csPumpSize.to_f # Watts
-            if csPump.isRatedFlowRateAutosized.to_bool
-              csPump_info[:water_flow_m3_per_s] = csPump.autosizedRatedFlowRate.to_f
-            else
-              csPump_info[:water_flow_m3_per_s] = csPump.ratedFlowRate.to_f
-            end
+            plant_loop_info[:chillerpumps] << get_pump_info(supply_comp.to_PumpConstantSpeed.get)
           elsif supply_comp.to_PumpVariableSpeed.is_initialized
-            vsPump = supply_comp.to_PumpVariableSpeed.get
-            vsPump_info = {}
-            plant_loop_info[:chillerpumps] << vsPump_info
-            vsPump_info[:name] = vsPump.name.get
-            if vsPump.isRatedPowerConsumptionAutosized.to_bool
-              vsPumpSize = vsPump.autosizedRatedPowerConsumption.to_f
-            else
-              vsPumpSize = vsPump.ratedPowerConsumption.to_f
-            end
-            vsPump_info[:size] = vsPumpSize.to_f # Watts
-            if vsPump.isRatedFlowRateAutosized.to_bool
-              vsPump_info[:water_flow_m3_per_s] = vsPump.autosizedRatedFlowRate.to_f
-            else
-              vsPump_info[:water_flow_m3_per_s] = vsPump.ratedFlowRate.to_f
-            end
+            plant_loop_info[:chillerpumps] << get_pump_info(supply_comp.to_PumpVariableSpeed.get)
           end
         end
       end
@@ -821,27 +765,9 @@ module BTAP
               "TableName='Central Plant' AND ColumnName='Nominal Capacity' AND " +
               "RowName='#{cltower_info[:name].upcase}' ").to_f / 1000 # kW
           elsif supply_comp.to_PumpConstantSpeed.is_initialized
-            csPump = supply_comp.to_PumpConstantSpeed.get
-            csPump_info = {}
-            plant_loop_info[:coolingtowerpumps] << csPump_info
-            csPump_info[:name] = csPump.name.get
-            if csPump.isRatedPowerConsumptionAutosized.to_bool
-              csPumpSize = csPump.autosizedRatedPowerConsumption.to_f
-            else
-              csPumpSize = csPump.ratedPowerConsumption.to_f
-            end
-            csPump_info[:size] = csPumpSize.to_f # Watts
+            plant_loop_info[:coolingtowerpumps] << get_pump_info(supply_comp.to_PumpConstantSpeed.get)
           elsif supply_comp.to_PumpVariableSpeed.is_initialized
-            vsPump = supply_comp.to_PumpVariableSpeed.get
-            vsPump_info = {}
-            plant_loop_info[:coolingtowerpumps] << vsPump_info
-            vsPump_info[:name] = vsPump.name.get
-            if vsPump.isRatedPowerConsumptionAutosized.to_bool
-              vsPumpSize = vsPump.autosizedRatedPowerConsumption.to_f
-            else
-              vsPumpSize = vsPump.ratedPowerConsumption.to_f
-            end
-            vsPump_info[:size] = vsPumpSize.to_f # Watts
+            plant_loop_info[:coolingtowerpumps] << get_pump_info(supply_comp.to_PumpVariableSpeed.get)
           elsif supply_comp.to_DistrictHeating.is_initialized
             groundLoop = supply_comp.to_DistrictHeating.get
             groundLoop_info = {}
@@ -1202,6 +1128,27 @@ module BTAP
         multiplier: multiplier
       }
       return costDBInfo
+    end
+
+    # Returns the costing information of a constant or variable speed pump.
+    # @param pump [OpenStudio::Model::PumpConstantSpeed, OpenStudio::Model::PumpVariableSpeed]
+    # @return [Hash] name, size (rated power in W) and water_flow_m3_per_s.
+    def get_pump_info(pump)
+      if pump.isRatedPowerConsumptionAutosized.to_bool
+        size = pump.autosizedRatedPowerConsumption.to_f
+      else
+        size = pump.ratedPowerConsumption.to_f
+      end
+      if pump.isRatedFlowRateAutosized.to_bool
+        water_flow_m3_per_s = pump.autosizedRatedFlowRate.to_f
+      else
+        water_flow_m3_per_s = pump.ratedFlowRate.to_f
+      end
+      return {
+        name: pump.name.get,
+        size: size, # Watts
+        water_flow_m3_per_s: water_flow_m3_per_s
+      }
     end
 
     # @param model [OpenStudio::Model::Model]
