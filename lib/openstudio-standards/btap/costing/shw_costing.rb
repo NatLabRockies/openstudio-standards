@@ -177,7 +177,7 @@ module BTAP
         matCost = shwTankCostInfo[:matCost]*tank[:tank_mult].to_f
         labCost = shwTankCostInfo[:labCost]*tank[:tank_mult].to_f
 
-        thisTankCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+        thisTankCost = localize_cost(matCost, labCost, regional_material, regional_installation)
         tankCost += thisTankCost
 
         # Determine power venting costs for high efficiency tanks.  Doing this here because tank multiplier and capacity
@@ -188,13 +188,13 @@ module BTAP
             materialHash = materials_hvac.find {|data|
               data['Material'] == 'Waterheater_power_vent' && data['Size'] == 0.125}
             matCost, labCost = get_material_cost_by_id('1/8 hp power vent', materialHash, multiplier)
-            flueCost += (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0) * tank[:tank_mult]
+            flueCost += localize_cost(matCost, labCost, regional_material, regional_installation) * tank[:tank_mult]
           else
             # 1/2 hp power vent
             materialHash = materials_hvac.find {|data|
               data['Material'] == 'Waterheater_power_vent' && data['Size'] == 0.5}
             matCost, labCost = get_material_cost_by_id('1/2 hp power vent', materialHash, multiplier)
-            flueCost += (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0) * tank[:tank_mult]
+            flueCost += localize_cost(matCost, labCost, regional_material, regional_installation) * tank[:tank_mult]
           end
         end
       end
@@ -208,12 +208,12 @@ module BTAP
         # elec 600V #14 wire /100 ft (#848)
         materialHash = get_cost_info(mat: 'Wiring', size: 14)
         matCost, labCost = get_material_cost_by_id('electrical wire - 600V #14', materialHash, multiplier)
-        elecWireCost = matCost * regional_material_elec / 100.0 + labCost * regional_installation_elec / 100.0
+        elecWireCost = localize_cost(matCost, labCost, regional_material_elec, regional_installation_elec)
 
         # 1 inch metal conduit (#851)
         materialHash = get_cost_info(mat: 'Conduit', unit: 'L.F.')
         matCost, labCost = get_material_cost_by_id('1 inch metal conduit', materialHash, multiplier)
-        metalConduitCost = matCost * regional_material_elec / 100.0 + labCost * regional_installation_elec / 100.0
+        metalConduitCost = localize_cost(matCost, labCost, regional_material_elec, regional_installation_elec)
 
         # Electric utility wire and conduit cost used by all tanks except HPHW
         utilCost += (metalConduitCost * util_dist + elecWireCost * util_dist / 100) * (numTanks - num_hphw_tanks)
@@ -226,12 +226,12 @@ module BTAP
           # Gas/Oil line piping cost per ft (#1)
           materialHash = get_cost_info(mat: 'GasLine', unit: 'L.F.')
           matCost, labCost = get_material_cost_by_id('fuel line', materialHash, multiplier)
-          fuelLineCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+          fuelLineCost = localize_cost(matCost, labCost, regional_material, regional_installation)
 
           # Gas/Oil line fitting connection per tank (#2)
           materialHash = get_cost_info(mat: 'GasLine', unit: 'each')
           matCost, labCost = get_material_cost_by_id('fuel line fitting connection', materialHash, multiplier)
-          fuelFittingCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+          fuelFittingCost = localize_cost(matCost, labCost, regional_material, regional_installation)
 
           if numRegFuelTanks > 0
             # Flue and utility component costs (for gas and oil tanks only)
@@ -239,17 +239,17 @@ module BTAP
             # 6 inch diameter flue (#384)
             materialHash = get_cost_info(mat: 'Venting', size: 6)
             matCost, labCost = get_material_cost_by_id('flue', materialHash, multiplier)
-            flueVentCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+            flueVentCost = localize_cost(matCost, labCost, regional_material, regional_installation)
 
             #6 inch elbow fitting (#386)
             materialHash = get_cost_info(mat: 'VentingElbow', size: 6)
             matCost, labCost = get_material_cost_by_id('flue elbow', materialHash, multiplier)
-            flueElbowCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+            flueElbowCost = localize_cost(matCost, labCost, regional_material, regional_installation)
 
             # 6 inch top (#392)
             materialHash = get_cost_info(mat: 'VentingTop', size: 6)
             matCost, labCost = get_material_cost_by_id('flue top', materialHash, multiplier)
-            flueTopCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+            flueTopCost = localize_cost(matCost, labCost, regional_material, regional_installation)
 
             # Adding one regular flue if any regular efficiency shw tanks are present
             flueCost += flueVentCost * ht_roof + flueElbowCost + flueTopCost
@@ -260,12 +260,12 @@ module BTAP
               # 6 inch diameter header (#384)
               materialHash = get_cost_info(mat: 'Venting', size: 6)
               matCost, labCost = get_material_cost_by_id('flue header', materialHash, multiplier)
-              headerVentCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+              headerVentCost = localize_cost(matCost, labCost, regional_material, regional_installation)
 
               #6 inch elbow fitting for header (#386)
               materialHash = get_cost_info(mat: 'VentingElbow', size: 6)
               matCost, labCost = get_material_cost_by_id('flue header elbow', materialHash, multiplier)
-              headerElbowCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+              headerElbowCost = localize_cost(matCost, labCost, regional_material, regional_installation)
 
               # Adding a regular tank header for every additional regular efficiency SHW tank present
               # Assume a header length of 20 ft and an elbow fitting for each tank connected to the header
@@ -278,17 +278,17 @@ module BTAP
             #6 inch PVC pipe (#1327)
             materialHash = get_cost_info(mat: 'Vent_pvc', size: 6)
             matCost, labCost = get_material_cost_by_id('flue', materialHash, multiplier)
-            pvcFluePipe = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+            pvcFluePipe = localize_cost(matCost, labCost, regional_material, regional_installation)
 
             #6 inch PVC Coupling (#1319)
             materialHash = get_cost_info(mat: 'Vent_pvc_coupling', size: 6)
             matCost, labCost = get_material_cost_by_id('flue elbow', materialHash, multiplier)
-            pvcFlueCoupling = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+            pvcFlueCoupling = localize_cost(matCost, labCost, regional_material, regional_installation)
 
             # 6 inch PVC elbow (#1329)
             materialHash = get_cost_info(mat: 'Vent_pvc_elbow', size: 6)
             matCost, labCost = get_material_cost_by_id('flue top', materialHash, multiplier)
-            pvcFlueElbow = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+            pvcFlueElbow = localize_cost(matCost, labCost, regional_material, regional_installation)
 
             # Adding PVC flue costs for all high efficiency fuel fired SHW tanks
             flueCost += (pvcFluePipe * 20.0 + pvcFlueCoupling + pvcFlueElbow) * numHighEffFuelTanks
@@ -305,12 +305,12 @@ module BTAP
             # Oil filtering system (#4)
             materialHash = get_cost_info(mat: 'OilLine', unit: 'each')
             matCost, labCost = get_material_cost_by_id('Oil filtering system', materialHash, multiplier)
-            oilFilterCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+            oilFilterCost = localize_cost(matCost, labCost, regional_material, regional_installation)
 
             # 2000 USG above ground tank (#5)
             materialHash = get_cost_info(mat: 'OilTanks', size: 2000)
             matCost, labCost = get_material_cost_by_id('Oil tank (2000 USG)', materialHash, multiplier)
-            oilTankCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+            oilTankCost = localize_cost(matCost, labCost, regional_material, regional_installation)
 
             utilCost += (fuelLineCost * util_dist + fuelFittingCost) * (num_reg_oil_tanks + num_high_eff_oil_tanks) + oilFilterCost + oilTankCost
           end
@@ -323,13 +323,11 @@ module BTAP
         numPumps += 1
         # Cost variable and constant volume pumps the same (the difference is in extra cost for VFD controller)
         pumpSize = pump[:size]; pumpName = pump[:name]
-        matCost, labCost = getHVACCost(pumpName, 'Pumps', pumpSize, false)
-        pumpCost += matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+        pumpCost += getLocalizedHVACCost(pumpName, 'Pumps', pumpSize, false, regional_material, regional_installation)
         if pump[:name] =~ /variable/i
           # Cost the VFD controller for the variable pump costed above
           pumpSize = pump[:size]; pumpName = pump[:name]
-          matCost, labCost = getHVACCost(pumpName, 'VFD', pumpSize, false)
-          pumpCost += matCost * regional_material_elec / 100.0 + labCost * regional_installation_elec / 100.0
+          pumpCost += getLocalizedHVACCost(pumpName, 'VFD', pumpSize, false, regional_material_elec, regional_installation_elec)
         end
       end
       #if numTanks > 1 && numPumps < 2
@@ -346,20 +344,16 @@ module BTAP
       # to the pumps(s) assuming a pipe diameter of 1” and a distance of 10 ft per pump
       if numTanks > 0
         # 1 inch Steel pipe
-        matCost, labCost = getHVACCost('1 inch steel pipe', 'SteelPipe', 1)
-        pipingCost += 10.0 * numPumps * (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+        pipingCost += 10.0 * numPumps * getLocalizedHVACCost('1 inch steel pipe', 'SteelPipe', 1, true, regional_material, regional_installation)
 
         # 1 inch Steel pipe insulation
-        matCost, labCost = getHVACCost('1 inch pipe insulation', 'PipeInsulation', 1)
-        pipingCost += 10.0 * numPumps * (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+        pipingCost += 10.0 * numPumps * getLocalizedHVACCost('1 inch pipe insulation', 'PipeInsulation', 1, true, regional_material, regional_installation)
 
         # 1 inch Steel pipe elbow
-        matCost, labCost = getHVACCost('1 inch steel pipe elbow', 'SteelPipeElbow', 1)
-        pipingCost += 2.0 * numPumps * (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+        pipingCost += 2.0 * numPumps * getLocalizedHVACCost('1 inch steel pipe elbow', 'SteelPipeElbow', 1, true, regional_material, regional_installation)
 
         # 1 inch gate valves
-        matCost, labCost = getHVACCost('1 inch gate valves', 'ValvesGate', 1)
-        pipingCost += 1.0 * numPumps * (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+        pipingCost += 1.0 * numPumps * getLocalizedHVACCost('1 inch gate valves', 'ValvesGate', 1, true, regional_material, regional_installation)
       end
 
       # 2023-04-25:  Removing costing for redundant equipment and piping.

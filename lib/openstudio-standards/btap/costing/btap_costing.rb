@@ -125,6 +125,16 @@ module BTAP
       @model_cache[key] = yield
     end
 
+    # Applies regional cost factors to a material and labour cost.
+    # @param mat_cost [Float] Material cost.
+    # @param lab_cost [Float] Labour cost.
+    # @param reg_mat [Float] Regional material cost factor (percent).
+    # @param reg_lab [Float] Regional labour cost factor (percent).
+    # @return [Float] The localized total cost.
+    def localize_cost(mat_cost, lab_cost, reg_mat, reg_lab)
+      return mat_cost * reg_mat / 100.0 + lab_cost * reg_lab / 100.0
+    end
+
     # Returns the autosized value of a field of a model object if the field
     # is autosized, otherwise the hard sized value.
     # @param object [OpenStudio::Model::ModelObject]
