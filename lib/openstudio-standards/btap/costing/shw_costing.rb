@@ -65,20 +65,20 @@ module BTAP
               # Check if the tank is associated with a HPHW heater
               if hphw_tank_names.include?(tank.name.get)
                 tank_info[:heater_fuel_type] = 'HPHW_Heater'
-                tank_info[:tank_mult] = get_HVAC_multiplier(tank_info[:heater_fuel_type], tank_info[:nominal_capacity])
+                tank_info[:tank_mult] = get_hvac_multiplier(tank_info[:heater_fuel_type], tank_info[:nominal_capacity], 'Size')
                 tank_info[:nominal_capacity] /= tank_info[:tank_mult]
                 tank_info[:heater_volume_gal] /= tank_info[:tank_mult]
                 num_hphw_tanks += tank_info[:tank_mult]
               elsif !hphw_tank_names.include?(tank.name.get)
                 tank_info[:heater_fuel_type] = 'WaterElec'
-                tank_info[:tank_mult] = get_HVAC_multiplier(tank_info[:heater_fuel_type], tank_info[:nominal_capacity])
+                tank_info[:tank_mult] = get_hvac_multiplier(tank_info[:heater_fuel_type], tank_info[:nominal_capacity], 'Size')
                 tank_info[:nominal_capacity] /= tank_info[:tank_mult]
                 tank_info[:heater_volume_gal] /= tank_info[:tank_mult]
                 num_elec_tanks += tank_info[:tank_mult]
               end
             elsif tank.heaterFuelType =~ /NaturalGas/i
               tank_info[:heater_fuel_type] = 'WaterGas'
-              tank_info[:tank_mult] = get_HVAC_multiplier(tank_info[:heater_fuel_type], tank_info[:nominal_capacity])
+              tank_info[:tank_mult] = get_hvac_multiplier(tank_info[:heater_fuel_type], tank_info[:nominal_capacity], 'Size')
               tank_info[:nominal_capacity] /= tank_info[:tank_mult]
               tank_info[:heater_volume_gal] /= tank_info[:tank_mult]
               if tank_info[:heater_thermal_efficiency] >= 0.85
@@ -90,7 +90,7 @@ module BTAP
               end
             elsif tank.heaterFuelType =~ /Oil/i       # Oil, FuelOil, FuelOil#2
               tank_info[:heater_fuel_type] = 'WaterOil'
-              tank_info[:tank_mult] = get_HVAC_multiplier(tank_info[:heater_fuel_type], tank_info[:nominal_capacity])
+              tank_info[:tank_mult] = get_hvac_multiplier(tank_info[:heater_fuel_type], tank_info[:nominal_capacity], 'Size')
               tank_info[:nominal_capacity] /= tank_info[:tank_mult]
               tank_info[:heater_volume_gal] /= tank_info[:tank_mult]
               if tank_info[:heater_thermal_efficiency] >= 0.85
@@ -146,10 +146,9 @@ module BTAP
           tank[:nominal_cacacity] = shwTankCostInfo[:Cap_kW]
         else
           # If the SHW tank is electric or oil need to find the cost for one with a large enough capacity and volume. If
-          # no tanks have a large enough volume then get_SHWTankCost will find the tank with the largest volume and find
-          # how many tanks of that size are needed (multiplier).  Below, if this multiplier is larger than one then
-          # the tank volume is adjusted to be the largest one that was found (by revVol) and the tank required capacity is
-          # reduced by dividing by the multiplier.
+          # no tanks have a large enough volume then getSHWTankCost finds the largest volume tank with a large enough
+          # capacity and how many of those tanks are needed (multiplier).  The tank volume is set to that largest volume
+          # and the required capacity is divided by the multiplier before the tank is costed.
           shwTankCostInfo  = getSHWTankCost(name: tank[:name], materialLookup: primaryFuel, materialSize: primaryCap, tankVol: heaterVolGal)
           tank[:heater_volume_gal] = shwTankCostInfo[:Vol_USGal]
           tank[:nominal_capacity] = shwTankCostInfo[:Cap_kW]
@@ -530,7 +529,7 @@ module BTAP
     # IMPORTANT:  This method assumes that when SHW tanks are retrieved from the model their capacity is checked against
     # the capacities of costed tanks.  If the modeled capacity is too large then it is costed as though multiple smaller
     # tanks are present.  Thus, this method assumes that anything passed to it will be small enough to be costed.  This is
-    # another difference from the getHVACCost method which includes a call to get_HVAC_multiplier that checks if a costed
+    # another difference from the getHVACCost method which includes a call to get_hvac_multiplier that checks if a costed
     # item is too big and should be replaced by several smaller items.
     #
     # Note that the multiplier is always set to 1.0 when claculating the cost.  That is because the multiplier is applied
@@ -583,15 +582,20 @@ module BTAP
           data['Material'] == materialLookup.to_s && data['Size'] >= materialSize.to_f && data['Fuel'].to_f >= tankVol
         }
         if hvac_materials.empty?
-          # If none exists see if the tank volume is big enough.  Note that tank capacity was checked earlier so capacity
-          # should not be an issue.  However, volume was not checked.  It is possible that tanks with a big enough
-          # capacity are in the costing database but not a big enough volume.
+          # If none exists see if the tank volume is big enough. Note that tank
+          # capacity was checked earlier so capacity should not be an issue.
+          # However, volume was not checked. It is possible that tanks with a
+          # big enough capacity are in the costing database but not a big enough
+          # volume.
           #
-          # Find the largest volume tank with a big enough capacity.  Find out how many of those tanks are needed to
-          # satisfy the volume requirement.
-          multiplier, revVol = get_SHW_vol_multiplier(materialLookup: materialLookup, materialSize: materialSize, materialVol: tankVol)
+          # Find the largest volume tank with a big enough capacity.  Find
+          # out how many of those tanks are needed to satisfy the volume
+          # requirement.
+          multiplier = get_hvac_multiplier(materialLookup, tankVol, 'Fuel', materialSize)
+          tankVol = materials_hvac.select {|data|
+            data['Material'] == materialLookup.to_s && data['Size'] >= materialSize.to_f
+          }.map {|data| data['Fuel'].to_f}.max
           materialSize /= multiplier
-          tankVol = revVol
           # Try again to get tanks with a large enough size and capacity
           hvac_materials = materials_hvac.select {|data|
             data['Material'] == materialLookup.to_s && data['Size'] >= materialSize.to_f && data['Fuel'].to_f >= tankVol
@@ -650,28 +654,6 @@ module BTAP
           return ret_hash
         end
       end
-    end
-
-    # This method is a copy of get_HVAC_multiplier but searches for volume in the 'Fuel' column of the materials_hvac
-    # sheet.  The 'Fuel' column is where tank volume information is kept for electric and oil SHW tanks.
-    def get_SHW_vol_multiplier(materialLookup:, materialSize:, materialVol:)
-      multiplier = 1.0
-      materials_hvac = @costing_database['materials_hvac'].select {|data|
-        data['Material'].to_s.upcase == materialLookup.to_s.upcase && data['Size'] >= materialSize
-      }
-      if materials_hvac.nil? || materials_hvac.empty?
-        puts("Error: no hvac information available for equipment #{materialLookup}!")
-        raise
-      end
-      materials_hvac.length == 1 ? max_size = materials_hvac[0] : max_size = materials_hvac.max_by {|d| d['Fuel'].to_f}
-      if max_size['Fuel'].to_f <= 0
-        puts("Error: #{materialLookup} has a volume of 0 or less.  Please check that the correct costing_database.json file is being used or check the costing spreadsheet!")
-        raise
-      end
-      mult = materialVol.to_f / (max_size['Fuel'].to_f)
-
-      multiplier = (mult.to_i).to_f + 1.0  # Use next largest integer for multiplier
-      return multiplier.to_f, max_size['Fuel'].to_f
     end
 
     def get_cost_info(mat:, size: nil, unit: nil)

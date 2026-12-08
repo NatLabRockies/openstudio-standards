@@ -1110,30 +1110,25 @@ module BTAP
     # This method determines how many pieces of equipment are required to
     # satisfy the required size if 1 piece is not enough.
     #
-    # @param materialLookup [String] The name to search for in the 'Material'
-    #   column of the materials_hvac sheet of the costing spreadsheet.
-    #
-    # @param materialSize [Float] The size to search for in the 'Size' column of
-    #   the materials_hvac sheet of the costing spreadsheet.
-    #
-    # @return [Float] Number of materialLookup with the largest size required to meet the materialSize.
-    def get_HVAC_multiplier(materialLookup, materialSize)
-      multiplier = 1.0
-      materials_hvac = @costing_database['materials_hvac'].select {|data|
-        data['Material'].to_s.upcase == materialLookup.to_s.upcase
+    # @param type     [String] The name to search for in the "Material" column.
+    # @param quantity [Float]  The quantity to search for in the chosen column.
+    # @param column   [String] The column to search for the chosen quantity
+    #   (e.g. "Size", or "Fuel" for SHW tank volumes).
+    # @param min_size [Float]  Optional. Only consider equipment whose "Size"
+    #   is at least this value.
+    # @return [Integer]
+    def get_hvac_multiplier(type, quantity, column, min_size = nil)
+      materials_hvac = @costing_database["materials_hvac"].select {|data|
+        data["Material"].to_s.downcase == type.to_s.downcase && (min_size.nil? || data["Size"] >= min_size.to_f)
       }
-      if materials_hvac.nil? or materials_hvac.empty?
-        raise("Error: No HVAC information available for equipment #{materialLookup}!")
+      if materials_hvac.empty?
+        raise("Error: No HVAC information available for equipment type #{type}")
       end
-      materials_hvac.length == 1 ? max_size = materials_hvac[0] : max_size = materials_hvac.max_by {|d| d['Size']}
-      if max_size['Size'] <= 0
-        raise("Error: #{materialLookup} has a size of 0 or less.")
+      max_size = materials_hvac.max_by {|material| material[column].to_f}
+      if max_size[column].to_f <= 0
+        raise("Error: No results for equipment type \"#{type}\"")
       end
-      mult = materialSize.to_f / (max_size['Size'])
-
-      # Use next largest integer for multiplier.
-      multiplier = (mult.to_i).to_f.round(0) + 1
-      return multiplier.to_f
+      return (quantity.to_f / max_size[column].to_f).ceil
     end
 
     # This method provides the material and labour cost for a required piece
@@ -1231,7 +1226,7 @@ module BTAP
             # The nominal capacity is greater than the maximum value in the API
             # data for this boiler! Lookup cost for a capacity divided by the
             # multiple of req'd size/max size.
-            multiplier = get_HVAC_multiplier( materialLookup, materialSize )
+            multiplier = get_hvac_multiplier(materialLookup, materialSize, 'Size')
             hvac_materials = materials_hvac.select {|data|
               data['Material'].to_s.upcase == materialLookup.to_s.upcase && data['Size'] >= materialSize.to_f / multiplier.to_f
             }
@@ -1519,7 +1514,7 @@ module BTAP
               if zone_info[:coolcapacity] > 0
                 # DX cooling unit
                 coolCapacity = zone_info[:coolcapacity] / zone.multiplier
-                numUnits = get_HVAC_multiplier('PTAC', coolCapacity)
+                numUnits = get_hvac_multiplier('PTAC', coolCapacity, 'Size')
                 # PTAC unit cost (Note that same numUnits multiple applied within getHVACCost())
                 matCost, labCost = getHVACCost(zone_info[:sysname], 'PTAC', coolCapacity, false)
                 thePTACUnitCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
@@ -1544,7 +1539,7 @@ module BTAP
                 # DX heat pump unit
                 capacityHPUnit = zone_info[:coolcapacity] > zone_info[:heatcapacity] ?
                                   zone_info[:coolcapacity] / zone.multiplier : zone_info[:heatcapacity] / zone.multiplier
-                numUnits = get_HVAC_multiplier('ashp', capacityHPUnit)
+                numUnits = get_hvac_multiplier('ashp', capacityHPUnit, 'Size')
                 # HP unit cost (Note that same numUnits multiple applied within getHVACCost())
                 matCost, labCost = getHVACCost(zone_info[:sysname], 'ashp', capacityHPUnit, false)
                 theHPUnitCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
@@ -1568,7 +1563,7 @@ module BTAP
                 # Hot water heating and chilled water cooling type fan coil unit
                 capacityFCUnit = zone_info[:coolcapacity] > zone_info[:heatcapacity] ?
                                 zone_info[:coolcapacity] / zone.multiplier : zone_info[:heatcapacity] / zone.multiplier
-                numFCUnits = get_HVAC_multiplier('FanCoilHtgClgVent', capacityFCUnit)
+                numFCUnits = get_hvac_multiplier('FanCoilHtgClgVent', capacityFCUnit, 'Size')
                 # 2PFC unit cost (Note that same numFCUnits multiple applied within getHVACCost())
                 matCost, labCost = getHVACCost(zone_info[:sysname], 'FanCoilHtgClgVent', capacityFCUnit, false)
                 fcUnitCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
@@ -1608,7 +1603,7 @@ module BTAP
                 # Hot water heating and chilled water cooling type fan coil unit
                 capacityFCUnit = zone_info[:coolcapacity] > zone_info[:heatcapacity] ?
                                     zone_info[:coolcapacity] / zone.multiplier : zone_info[:heatcapacity] / zone.multiplier
-                numFCUnits = get_HVAC_multiplier('FanCoilHtgClgVent', capacityFCUnit)
+                numFCUnits = get_hvac_multiplier('FanCoilHtgClgVent', capacityFCUnit, 'Size')
                 # 4PFC unit cost (Note that same numFCUnits multiple applied within getHVACCost())
                 matCost, labCost = getHVACCost(zone_info[:sysname], 'FanCoilHtgClgVent', capacityFCUnit, false)
                 fcUnitCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
@@ -1657,7 +1652,7 @@ module BTAP
                 end
                 if zone_info[:heatcapacity] > 0
                   heatCapacity = zone_info[:heatcapacity] / zone.multiplier
-                  numUnits = get_HVAC_multiplier('gasheater', heatCapacity)
+                  numUnits = get_hvac_multiplier('gasheater', heatCapacity, 'Size')
                   # Unit cost (Note that same unit multiple applied within getHVACCost())
                   matCost, labCost = getHVACCost(zone_info[:sysname], 'gasheater', heatCapacity, false)
                   unitCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
@@ -1704,7 +1699,7 @@ module BTAP
                 end
                 if zone_info[:heatcapacity] > 0
                   heatCapacity = zone_info[:heatcapacity] / zone.multiplier
-                  numUnits = get_HVAC_multiplier('elecheat', heatCapacity)
+                  numUnits = get_hvac_multiplier('elecheat', heatCapacity, 'Size')
                   # Unit cost (Note that same unit multiple applied within getHVACCost())
                   matCost, labCost = getHVACCost(zone_info[:sysname], 'elecheat', heatCapacity, false)
                   unitCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
@@ -1728,7 +1723,7 @@ module BTAP
                 if zone_info[:heatcapacity] > 0
                   heatCapacity = zone_info[:heatcapacity] / zone.multiplier
                   # Max capacity for hot water heater is 75300 Watts
-                  numUnits = get_HVAC_multiplier('hotwateruh', heatCapacity)
+                  numUnits = get_hvac_multiplier('hotwateruh', heatCapacity, 'Size')
                   matCost, labCost = getHVACCost(zone_info[:sysname], 'hotwateruh', heatCapacity, false)
                   unitHtrCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
                   # For each unit heater there will be a shut-off valve, 2 Tee connections and 2 elbows to
@@ -1768,7 +1763,7 @@ module BTAP
               if zone_info[:coolcapacity] > 0
                 # DX cooling unit. WINAC sizes in the costing database are in Watts.
                 coolCapacity_W = zone_info[:coolcapacity] * 1000.0 / zone.multiplier
-                numUnits = get_HVAC_multiplier('WINAC', coolCapacity_W)
+                numUnits = get_hvac_multiplier('WINAC', coolCapacity_W, 'Size')
                 # Window AC unit cost (Note that same numUnits multiple applied within getHVACCost())
                 matCost, labCost = getHVACCost(zone_info[:sysname], 'WINAC', coolCapacity_W, false)
                 unitWinACCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
@@ -1794,7 +1789,7 @@ module BTAP
               if zone_info[:coolcapacity] > 0
                 # Mini-split cooling unit. SplitSZWall sizes in the costing database are in Watts.
                 coolCapacity_W = zone_info[:coolcapacity] * 1000.0 / zone.multiplier
-                numUnits = get_HVAC_multiplier('SplitSZWall', coolCapacity_W)
+                numUnits = get_hvac_multiplier('SplitSZWall', coolCapacity_W, 'Size')
                 # Mini-split unit cost (Note that same numUnits multiple applied within getHVACCost())
                 matCost, labCost = getHVACCost(zone_info[:sysname], 'SplitSZWall', coolCapacity_W, false)
                 theMiniSplitUnitCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
