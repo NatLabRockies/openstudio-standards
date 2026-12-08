@@ -1165,58 +1165,33 @@ module BTAP
     def getHVACDBInfo(name:, materialLookup:, materialSize:, exactMatch: true)
       multiplier = 1.0
       materials_hvac = @costing_database.materials_hvac_by_material(materialLookup)
-      if materialSize == 'nil' || materialSize == '' || materialSize == nil
+      if materialSize == 'nil' || materialSize == '' || materialSize.nil?
 
         # When materialSize is blank because there is only one row in the data
         # sheet, the value is nil.
         hvac_material = materials_hvac.first
+      elsif exactMatch
+        hvac_material = materials_hvac.find { |data| data['Size'] == materialSize }
       else
-        if exactMatch
-          hvac_material = materials_hvac.select {|data|
-            data['Size'] == materialSize
-          }.first
-        else
-          hvac_material_info = materials_hvac.select {|data|
-            data['Size'] >= materialSize
-          }
-          if hvac_material_info.empty?
-            hvac_material = nil
-          elsif hvac_material_info.size == 1
-            hvac_material = hvac_material_info[0]
-          else
-            hvac_material = hvac_material_info.min_by{|data| data['Size']}
-          end
-        end
+        # Find the next largest size.
+        hvac_material = materials_hvac.select { |data| data['Size'] >= materialSize }.min_by { |data| data['Size'] }
       end
       if hvac_material.nil?
         if exactMatch
           puts "HVAC material error! Could not find #{name} in materials_hvac!"
           raise
-        else
+        end
 
-          # There is no exact match in the costing spreadsheet so redo search
-          # for next largest size.
-          hvac_material = materials_hvac.select {|data|
-            data['Size'] >= materialSize.to_f
-          }.min_by{|mat_info| mat_info['Size']}
-          if hvac_material.nil?
-
-            # The nominal capacity is greater than the maximum value in the API
-            # data for this boiler! Lookup cost for a capacity divided by the
-            # multiple of req'd size/max size.
-            multiplier = get_hvac_multiplier(materialLookup, materialSize, 'Size')
-            hvac_materials = materials_hvac.select {|data|
-              data['Size'] >= materialSize.to_f / multiplier.to_f
-            }
-            if hvac_materials.size == 0
-              puts "HVAC material error! Could not find next largest size for #{name} in #{materials_hvac}"
-              raise
-            elsif hvac_materials.size == 1
-              hvac_material = hvac_materials[0]
-            else
-              hvac_material = hvac_materials.min_by{|data| data['Size']}
-            end
-          end
+        # The required size is greater than the largest size in the costing
+        # data. Lookup cost for the required size divided by the multiple of
+        # required size/max size.
+        multiplier = get_hvac_multiplier(materialLookup, materialSize, 'Size')
+        hvac_material = materials_hvac.select { |data|
+          data['Size'] >= materialSize.to_f / multiplier.to_f
+        }.min_by { |data| data['Size'] }
+        if hvac_material.nil?
+          puts "HVAC material error! Could not find next largest size for #{name} in materials_hvac!"
+          raise
         end
       end
 
