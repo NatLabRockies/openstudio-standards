@@ -1721,7 +1721,9 @@ module BTAP
     end
 
     def add_floor_sys(hvac_floors:, tz_floor_sys:)
-      if hvac_floors.empty?
+      story_name = tz_floor_sys[:story_name].to_s.upcase
+      hvac_floor = hvac_floors.find { |floor| floor[:story_name].to_s.upcase == story_name }
+      if hvac_floor.nil?
         hvac_floors << {
             story_name: tz_floor_sys[:story_name],
             story: tz_floor_sys[:story],
@@ -1732,28 +1734,11 @@ module BTAP
             floor_tz: [tz_floor_sys]
         }
       else
-        found_story = false
-        hvac_floors.each do |hvac_floor|
-          if hvac_floor[:story_name].to_s.upcase == tz_floor_sys[:story_name].to_s.upcase
-            hvac_floor[:supply_air_m3ps] += tz_floor_sys[:tz_floor_supp_air_m3ps]
-            hvac_floor[:return_air_m3ps] += tz_floor_sys[:tz_floor_ret_air_m3ps]
-            hvac_floor[:tz_mult] += tz_floor_sys[:tz_mult]
-            hvac_floor[:tz_num] += 1
-            hvac_floor[:floor_tz] << tz_floor_sys
-            found_story = true
-          end
-        end
-        if found_story == false
-          hvac_floors << {
-              story_name: tz_floor_sys[:story_name],
-              story: tz_floor_sys[:story],
-              supply_air_m3ps: tz_floor_sys[:tz_floor_supp_air_m3ps],
-              return_air_m3ps: tz_floor_sys[:tz_floor_ret_air_m3ps],
-              tz_mult: tz_floor_sys[:tz_mult],
-              tz_num: 1,
-              floor_tz: [tz_floor_sys]
-          }
-        end
+        hvac_floor[:supply_air_m3ps] += tz_floor_sys[:tz_floor_supp_air_m3ps]
+        hvac_floor[:return_air_m3ps] += tz_floor_sys[:tz_floor_ret_air_m3ps]
+        hvac_floor[:tz_mult] += tz_floor_sys[:tz_mult]
+        hvac_floor[:tz_num] += 1
+        hvac_floor[:floor_tz] << tz_floor_sys
       end
       return hvac_floors
     end
@@ -2182,7 +2167,8 @@ module BTAP
         air_sys = floor_tz[:sys_info]
         next if floor_tz[:hrv_info][:hrv_present] == false
         floor_tz[:tz_floor_ret_air_m3ps] >= floor_tz[:tz_floor_outdoor_air_m3ps] ? hrv_ret_air_m3ps = 0 : hrv_ret_air_m3ps = (floor_tz[:tz_floor_outdoor_air_m3ps] - floor_tz[:tz_floor_ret_air_m3ps]).abs
-        if floor_systems.empty?
+        current_sys = floor_systems.find { |floor_sys| floor_sys[:air_sys] == air_sys }
+        if current_sys.nil?
           floor_systems << {
               air_sys: air_sys,
               sys_hrv_flow_m3ps: hrv_ret_air_m3ps,
@@ -2192,29 +2178,18 @@ module BTAP
               floor_tz: [floor_tz]
           }
         else
-          current_sys = floor_systems.select {|floor_sys| floor_sys[:air_sys] == air_sys}
-          if current_sys.empty?
-            floor_systems << {
-                air_sys: air_sys,
-                sys_hrv_flow_m3ps: hrv_ret_air_m3ps,
-                num_tz: 1,
-                tz_mult: floor_tz[:tz_mult],
-                hrv_info: floor_tz[:hrv_info],
-                floor_tz: [floor_tz]
-            }
-          else
-            current_sys[0][:sys_hrv_flow_m3ps] += hrv_ret_air_m3ps
-            current_sys[0][:num_tz] += 1
-            current_sys[0][:tz_mult] += floor_tz[:tz_mult]
-            current_sys[0][:floor_tz] << floor_tz
-          end
+          current_sys[:sys_hrv_flow_m3ps] += hrv_ret_air_m3ps
+          current_sys[:num_tz] += 1
+          current_sys[:tz_mult] += floor_tz[:tz_mult]
+          current_sys[:floor_tz] << floor_tz
         end
       end
       return floor_systems
     end
 
     def add_tz_to_air_sys(air_system:, air_system_total:, air_system_totals:, floor_tz:)
-      if air_system_totals.empty?
+      curr_air_sys = air_system_totals.find { |air_sys| air_sys[:air_system] == air_system[:air_sys] }
+      if curr_air_sys.nil?
         air_system_totals << {
             air_system: air_system[:air_sys],
             hrv_air_m3ps: air_system_total[:hrv_air_m3ps],
@@ -2224,22 +2199,10 @@ module BTAP
             floor_tz: [floor_tz]
         }
       else
-        curr_air_sys = air_system_totals.select {|air_sys| air_sys[:air_system] == air_system[:air_sys]}
-        if curr_air_sys.empty?
-          air_system_totals << {
-              air_system: air_system[:air_sys],
-              hrv_air_m3ps: air_system_total[:hrv_air_m3ps],
-              dist_to_roof_m: air_system_total[:dist_to_roof_m],
-              num_systems: air_system_total[:num_systems],
-              hrv_info: air_system[:hrv_info],
-              floor_tz: [floor_tz]
-          }
-        else
-          curr_air_sys[0][:hrv_air_m3ps] += air_system_total[:hrv_air_m3ps]
-          curr_air_sys[0][:dist_to_roof_m] = [curr_air_sys[0][:dist_to_roof_m], air_system_total[:dist_to_roof_m]].max
-          curr_air_sys[0][:num_systems] += air_system_total[:num_systems]
-          curr_air_sys[0][:floor_tz] << floor_tz
-        end
+        curr_air_sys[:hrv_air_m3ps] += air_system_total[:hrv_air_m3ps]
+        curr_air_sys[:dist_to_roof_m] = [curr_air_sys[:dist_to_roof_m], air_system_total[:dist_to_roof_m]].max
+        curr_air_sys[:num_systems] += air_system_total[:num_systems]
+        curr_air_sys[:floor_tz] << floor_tz
       end
       return air_system_totals
     end
