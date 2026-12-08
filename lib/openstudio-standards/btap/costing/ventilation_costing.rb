@@ -66,11 +66,7 @@ module BTAP
         @airloop_info[:name] = airloop_name
 
         # Get the air loop supply airflow rate (used for sizing the ahu for costing)
-        if airloop.isDesignSupplyAirFlowRateAutosized
-          airloop_flow_m3_per_s = airloop.autosizedDesignSupplyAirFlowRate.to_f
-        else
-          airloop_flow_m3_per_s = airloop.designSupplyAirFlowRate.to_f
-        end
+        airloop_flow_m3_per_s = get_sized_value(airloop, 'DesignSupplyAirFlowRate')
         airloop_flow_cfm = (OpenStudio.convert(airloop_flow_m3_per_s, 'm^3/s', 'cfm').get)
         airloop_flow_lps = (OpenStudio.convert(airloop_flow_m3_per_s, 'm^3/s', 'L/s').get)
         total_vent_flow_m3_per_s += airloop_flow_m3_per_s
@@ -108,11 +104,7 @@ module BTAP
             # Get the object and make sure it is cast correctly
             suppcomp = supplycomp.to_CoilHeatingDXVariableSpeed.get
             # Determine the size of the object if either autosized or manualy sized
-            if suppcomp.isRatedHeatingCapacityAtSelectedNominalSpeedLevelAutosized
-              mech_capacity = suppcomp.autosizedRatedHeatingCapacityAtSelectedNominalSpeedLevel.to_f/1000.0
-            else
-              mech_capacity = suppcomp.ratedHeatingCapacityAtSelectedNominalSpeedLevel.to_f/1000.0
-            end
+            mech_capacity = get_sized_value(suppcomp, 'RatedHeatingCapacityAtSelectedNominalSpeedLevel')/1000.0
             # Determine from the name if it is a CCASHP
             if suppcomp.name.to_s.upcase.include?("CCASHP")
               # Set the heating equipment type (used to determine how to cost the equipment)
@@ -128,11 +120,7 @@ module BTAP
             end
           when /OS_Coil_Heating_DX_SingleSpeed/
             suppcomp = supplycomp.to_CoilHeatingDXSingleSpeed.get
-            if suppcomp.isRatedTotalHeatingCapacityAutosized
-              mech_capacity = suppcomp.autosizedRatedTotalHeatingCapacity.to_f/1000.0
-            else
-              mech_capacity = suppcomp.ratedTotalHeatingCapacity.to_f/1000.0
-            end
+            mech_capacity = get_sized_value(suppcomp, 'RatedTotalHeatingCapacity')/1000.0
             if suppcomp.name.to_s.upcase.include?("CCASHP")
               heating_fuel = 'CCASHP'
               # There is a separate method which costs additional CCASHP cost information.  The 'coils' category is only
@@ -147,40 +135,24 @@ module BTAP
           when 'OS_Coil_Heating_Electric'
             heating_fuel = 'elec'
             suppcomp = supplycomp.to_CoilHeatingElectric.get
-            if suppcomp.isNominalCapacityAutosized
-              mech_capacity = suppcomp.autosizedNominalCapacity.to_f/1000.0
-            else
-              mech_capacity = suppcomp.nominalCapacity.to_f/1000.0
-            end
+            mech_capacity = get_sized_value(suppcomp, 'NominalCapacity')/1000.0
             cat_search = 'elecheat'
             heat_cap['elec'] += mech_capacity
           when /OS_Coil_Heating_Gas/
             heating_fuel = 'Gas'
             suppcomp = supplycomp.to_CoilHeatingGas.get
-            if suppcomp.isNominalCapacityAutosized
-              mech_capacity = suppcomp.autosizedNominalCapacity.to_f/1000.0
-            else
-              mech_capacity = suppcomp.nominalCapacity.to_f/1000.0
-            end
+            mech_capacity = get_sized_value(suppcomp, 'NominalCapacity')/1000.0
             cat_search = 'FurnaceGas'
             heat_cap['Gas'] += mech_capacity
           when /OS_Coil_Heating_Water/
             heating_fuel = 'HW'
             suppcomp = supplycomp.to_CoilHeatingWater.get
-            if suppcomp.isRatedCapacityAutosized
-              mech_capacity = suppcomp.autosizedRatedCapacity.to_f/1000.0
-            else
-              mech_capacity = suppcomp.ratedCapacity.to_f/1000.0
-            end
+            mech_capacity = get_sized_value(suppcomp, 'RatedCapacity')/1000.0
             cat_search = 'coils'
             heat_cap['HW'] += mech_capacity
           when /OS_Coil_Cooling_DX_SingleSpeed/
             suppcomp = supplycomp.to_CoilCoolingDXSingleSpeed.get
-            if suppcomp.isRatedTotalCoolingCapacityAutosized
-              mech_capacity = suppcomp.autosizedRatedTotalCoolingCapacity.to_f/1000.0
-            else
-              mech_capacity = suppcomp.ratedTotalCoolingCapacity.to_f/1000.0
-            end
+            mech_capacity = get_sized_value(suppcomp, 'RatedTotalCoolingCapacity')/1000.0
             if suppcomp.name.to_s.upcase.include?('DX-ADV')
               cooling_type = 'DX-adv'
               cat_search = 'coils'
@@ -192,11 +164,7 @@ module BTAP
             end
           when /OS_Coil_Cooling_DX_VariableSpeed/
             suppcomp = supplycomp.to_CoilCoolingDXVariableSpeed.get
-            if suppcomp.isGrossRatedTotalCoolingCapacityAtSelectedNominalSpeedLevelAutosized
-              mech_capacity = suppcomp.autosizedGrossRatedTotalCoolingCapacityAtSelectedNominalSpeedLevel.to_f/1000.0
-            else
-              mech_capacity = suppcomp.grossRatedTotalCoolingCapacityAtSelectedNominalSpeedLevel.to_f/1000.0
-            end
+            mech_capacity = get_sized_value(suppcomp, 'GrossRatedTotalCoolingCapacityAtSelectedNominalSpeedLevel')/1000.0
             if suppcomp.name.to_s.upcase.include?('DX-ADV')
               cooling_type = 'DX-adv'
               cat_search = 'coils'
@@ -217,11 +185,7 @@ module BTAP
             htg_coil = suppcomp.heatingCoil
             if htg_coil.to_CoilHeatingDXSingleSpeed.is_initialized
               htg_coil = htg_coil.to_CoilHeatingDXSingleSpeed.get
-              if htg_coil.isRatedTotalHeatingCapacityAutosized
-                mech_capacity = htg_coil.autosizedRatedTotalHeatingCapacity.to_f/1000.0
-              else
-                mech_capacity = htg_coil.ratedTotalHeatingCapacity.to_f/1000.0
-              end
+              mech_capacity = get_sized_value(htg_coil, 'RatedTotalHeatingCapacity')/1000.0
               heating_fuel = 'HP'
               cat_search = 'ashp'
               heat_cap['HP'] += mech_capacity
@@ -229,11 +193,7 @@ module BTAP
             clg_coil = suppcomp.coolingCoil
             if clg_coil.to_CoilCoolingDXSingleSpeed.is_initialized
               clg_coil = clg_coil.to_CoilCoolingDXSingleSpeed.get
-              if clg_coil.isRatedTotalCoolingCapacityAutosized
-                mech_capacity = clg_coil.autosizedRatedTotalCoolingCapacity.to_f/1000.0
-              else
-                mech_capacity = clg_coil.ratedTotalCoolingCapacity.to_f/1000.0
-              end
+              mech_capacity = get_sized_value(clg_coil, 'RatedTotalCoolingCapacity')/1000.0
               cooling_type = 'DX'
               cat_search = 'coils'
               cool_cap['DX'] += mech_capacity
@@ -244,11 +204,7 @@ module BTAP
             elsif supp_htg_coil.to_CoilHeatingGas.is_initialized
               supp_htg_coil = supp_htg_coil.to_CoilHeatingGas.get
             end
-            if supp_htg_coil.isNominalCapacityAutosized
-              mech_capacity = supp_htg_coil.autosizedNominalCapacity.to_f/1000.0
-            else
-              mech_capacity = supp_htg_coil.nominalCapacity.to_f/1000.0
-            end
+            mech_capacity = get_sized_value(supp_htg_coil, 'NominalCapacity')/1000.0
             if supp_htg_coil.class.name.include? 'CoilHeatingElectric'
               cat_search = 'elecheat'
               heat_cap['elec'] += mech_capacity
@@ -1123,11 +1079,7 @@ module BTAP
       case coil.iddObject.name
       when /Water/
         coil = coil.to_CoilHeatingWater.get
-        if coil.isRatedCapacityAutosized
-          capacity = coil.autosizedRatedCapacity.to_f/(1000.0*tz_mult)
-        else
-          capacity = coil.ratedCapacity.to_f/(1000.0*tz_mult)
-        end
+        capacity = get_sized_value(coil, 'RatedCapacity')/(1000.0*tz_mult)
         coil_mat = 'Coils'
         coil_tags << "water coil" unless coil_tags.empty?
       when /Electric/
@@ -2078,11 +2030,7 @@ module BTAP
         if oaComp.iddObjectType.valueName.to_s == 'OS_HeatExchanger_AirToAir_SensibleAndLatent'
           hrv_present = true
           hrv_data = oaComp.to_HeatExchangerAirToAirSensibleAndLatent.get
-          if hrv_data.isNominalSupplyAirFlowRateAutosized
-            hrv_design_flow_m3ps = hrv_data.autosizedNominalSupplyAirFlowRate.to_f
-          else
-            hrv_design_flow_m3ps = hrv_data.nominalSupplyAirFlowRate.to_f
-          end
+          hrv_design_flow_m3ps = get_sized_value(hrv_data, 'NominalSupplyAirFlowRate')
         end
       end
       return {
@@ -2108,18 +2056,10 @@ module BTAP
       case fan_type
       when /OS_Fan_VariableVolume/
         fan_obj = fan.to_FanVariableVolume.get
-        if fan_obj.isMaximumFlowRateAutosized
-          fan_cap_m3ps = fan_obj.autosizedMaximumFlowRate.to_f
-        else
-          fan_cap_m3ps = fan_obj.maximumFlowRate.to_f
-        end
+        fan_cap_m3ps = get_sized_value(fan_obj, 'MaximumFlowRate')
       when /OS_Fan_ConstantVolume/
         fan_obj = fan.to_FanConstantVolume.get
-        if fan_obj.isMaximumFlowRateAutosized
-          fan_cap_m3ps = fan_obj.autosizedMaximumFlowRate.to_f
-        else
-          fan_cap_m3ps = fan_obj.maximumFlowRate.to_f
-        end
+        fan_cap_m3ps = get_sized_value(fan_obj, 'MaximumFlowRate')
       else
         fan_cap_m3ps = 0
       end

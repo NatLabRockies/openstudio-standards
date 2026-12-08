@@ -125,6 +125,21 @@ module BTAP
       @model_cache[key] = yield
     end
 
+    # Returns the autosized value of a field of a model object if the field
+    # is autosized, otherwise the hard sized value.
+    # @param object [OpenStudio::Model::ModelObject]
+    # @param field [String] Field name as used in the OpenStudio getters,
+    #   e.g. 'NominalCapacity' for isNominalCapacityAutosized,
+    #   autosizedNominalCapacity and nominalCapacity.
+    # @return [Float]
+    def get_sized_value(object, field)
+      if object.send("is#{field}Autosized")
+        return object.send("autosized#{field}").to_f
+      end
+
+      return object.send(field[0].downcase + field[1..]).to_f
+    end
+
     # Find the mechanical room and conditioned spaces of the model. Cached
     # because find_mech_room is expensive and used by several costing methods.
     # @param model [OpenStudio::Model::Model]

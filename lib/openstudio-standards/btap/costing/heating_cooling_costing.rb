@@ -64,11 +64,7 @@ module BTAP
             gshp_info = {}
             gshp_info[:fueltype] = 'wshp'
             gshp_info[:name] = gshp.name.to_s
-            if gshp.isRatedHeatingCapacityAutosized.to_bool
-              gshp_info[:nominal_capacity] = gshp.autosizedRatedHeatingCapacity.to_f/1000.0
-            else
-              gshp_info[:nominal_capacity] = gshp.ratedHeatingCapacity.to_f/1000.0
-            end
+            gshp_info[:nominal_capacity] = get_sized_value(gshp, 'RatedHeatingCapacity')/1000.0
             plant_loop_info[:boilers] << gshp_info
             @gshp_flag = true
           elsif supply_comp.to_HeatPumpPlantLoopEIRHeating.is_initialized
@@ -76,11 +72,7 @@ module BTAP
             awhp_info = {}
             awhp_info[:fueltype] = 'Airtowaterhp'
             awhp_info[:name] = awhp.name.to_s
-            if awhp.isReferenceCapacityAutosized.to_bool
-              awhp_info[:nominal_capacity] = awhp.autosizedReferenceCapacity.to_f/1000.0
-            else
-              awhp_info[:nominal_capacity] = awhp.referenceCapacity.to_f/1000.0
-            end
+            awhp_info[:nominal_capacity] = get_sized_value(awhp, 'ReferenceCapacity')/1000.0
             plant_loop_info[:boilers] << awhp_info
             @awhp_flag = true
           end
@@ -437,11 +429,7 @@ module BTAP
             chiller_info[:name] = chiller.name.get
             chiller_info[:type] = 'Airtowaterhp'
             chiller_info[:fuel] = 'Electric'
-            if chiller.isReferenceCapacityAutosized
-              chiller_info[:reference_capacity] = chiller.autosizedReferenceCapacity.to_f / 1000 # kW
-            else
-              chiller_info[:reference_capacity] = chiller.referenceCapacity.to_f / 1000 # kW
-            end
+            chiller_info[:reference_capacity] = get_sized_value(chiller, 'ReferenceCapacity') / 1000 # kW
             awhp_chiller = true
             plant_loop_info[:chillers] << chiller_info
           elsif supply_comp.to_PumpConstantSpeed.is_initialized
@@ -772,33 +760,17 @@ module BTAP
             groundLoop = supply_comp.to_DistrictHeating.get
             groundLoop_info = {}
             groundLoop_info[:name] = groundLoop.name.to_s
-            if groundLoop.isNominalCapacityAutosized.to_bool
-              groundLoop_info[:nominal_capacity] = groundLoop.autosizedNominalCapacity.to_f/1000.0
-            else
-              groundLoop_info[:nominal_capacity] = groundLoop.nominalCapacity.to_f/1000.0
-            end
+            groundLoop_info[:nominal_capacity] = get_sized_value(groundLoop, 'NominalCapacity')/1000.0
             # Get flow rate to ground loop
-            if plant_loop.isMaximumLoopFlowRateAutosized.to_bool
-              groundLoop_info[:plant_loop_flow_rate_m3ps] = plant_loop.autosizedMaximumLoopFlowRate.to_f
-            else
-              groundLoop_info[:plant_loop_flow_rate_m3ps] = plant_loop.maximumLoopFlowRate.to_f
-            end
+            groundLoop_info[:plant_loop_flow_rate_m3ps] = get_sized_value(plant_loop, 'MaximumLoopFlowRate')
             plant_loop_info[:groundloops] << groundLoop_info
           elsif supply_comp.to_DistrictCooling.is_initialized
             groundLoop = supply_comp.to_DistrictCooling.get
             groundLoop_info = {}
             groundLoop_info[:name] = groundLoop.name.to_s
-            if groundLoop.isNominalCapacityAutosized.to_bool
-              groundLoop_info[:nominal_capacity] = groundLoop.autosizedNominalCapacity.to_f/1000.0
-            else
-              groundLoop_info[:nominal_capacity] = groundLoop.nominalCapacity.to_f/1000.0
-            end
+            groundLoop_info[:nominal_capacity] = get_sized_value(groundLoop, 'NominalCapacity')/1000.0
             # Get flow rate to ground loop
-            if plant_loop.isMaximumLoopFlowRateAutosized.to_bool
-              groundLoop_info[:plant_loop_flow_rate_m3ps] = plant_loop.autosizedMaximumLoopFlowRate.to_f
-            else
-              groundLoop_info[:plant_loop_flow_rate_m3ps] = plant_loop.maximumLoopFlowRate.to_f
-            end
+            groundLoop_info[:plant_loop_flow_rate_m3ps] = get_sized_value(plant_loop, 'MaximumLoopFlowRate')
             plant_loop_info[:groundloops] << groundLoop_info
           end
         end
@@ -1134,16 +1106,8 @@ module BTAP
     # @param pump [OpenStudio::Model::PumpConstantSpeed, OpenStudio::Model::PumpVariableSpeed]
     # @return [Hash] name, size (rated power in W) and water_flow_m3_per_s.
     def get_pump_info(pump)
-      if pump.isRatedPowerConsumptionAutosized.to_bool
-        size = pump.autosizedRatedPowerConsumption.to_f
-      else
-        size = pump.ratedPowerConsumption.to_f
-      end
-      if pump.isRatedFlowRateAutosized.to_bool
-        water_flow_m3_per_s = pump.autosizedRatedFlowRate.to_f
-      else
-        water_flow_m3_per_s = pump.ratedFlowRate.to_f
-      end
+      size = get_sized_value(pump, 'RatedPowerConsumption')
+      water_flow_m3_per_s = get_sized_value(pump, 'RatedFlowRate')
       return {
         name: pump.name.get,
         size: size, # Watts
@@ -1590,11 +1554,7 @@ module BTAP
                 end
               elsif heatCoil.to_CoilHeatingElectric.is_initialized # Electric Unit Heater
                 elecCoil = heatCoil.to_CoilHeatingElectric.get
-                if elecCoil.isNominalCapacityAutosized.to_bool
-                  zone_info[:heatcapacity] = elecCoil.autosizedNominalCapacity.to_f/1000.0
-                else
-                  zone_info[:heatcapacity] = elecCoil.nominalCapacity.to_f/1000.0
-                end
+                zone_info[:heatcapacity] = get_sized_value(elecCoil, 'NominalCapacity')/1000.0
                 if zone_info[:heatcapacity] > 0
                   heatCapacity = zone_info[:heatcapacity] / zone.multiplier
                   numUnits = get_hvac_multiplier('elecheat', heatCapacity, 'Size')
@@ -1613,11 +1573,7 @@ module BTAP
                 end
               elsif heatCoil.to_CoilHeatingWater.is_initialized  # Hot water unit heater
                 waterCoil = heatCoil.to_CoilHeatingWater.get
-                if waterCoil.isRatedCapacityAutosized.to_bool
-                  zone_info[:heatcapacity] = waterCoil.autosizedRatedCapacity.to_f/1000.0
-                else
-                  zone_info[:heatcapacity] = waterCoil.ratedCapacity.to_f/1000.0
-                end
+                zone_info[:heatcapacity] = get_sized_value(waterCoil, 'RatedCapacity')/1000.0
                 if zone_info[:heatcapacity] > 0
                   heatCapacity = zone_info[:heatcapacity] / zone.multiplier
                   # Max capacity for hot water heater is 75300 Watts
@@ -1881,11 +1837,7 @@ module BTAP
       coolingCoil = zonalSys.coolingCoil.get.to_CoilCoolingDXVariableRefrigerantFlow.get
 
       # Get heating capacity
-      if heatingCoil.isRatedTotalHeatingCapacityAutosized.to_bool
-        heatingCapkW = heatingCoil.autosizedRatedTotalHeatingCapacity.to_f/1000.0
-      else
-        heatingCapkW = (heatingCoil.ratedTotalHeatingCapacity).to_f/1000.0
-      end
+      heatingCapkW = get_sized_value(heatingCoil, 'RatedTotalHeatingCapacity')/1000.0
 
       # Get cooling capacity
       if coolingCoil.isRatedTotalCoolingCapacityAutosized.to_bool
@@ -2325,16 +2277,8 @@ module BTAP
       end
       # Get the VRF condenser and calculate the overall capacity as the largest of the heating or cooling capacities.
       vrfCond = model.getAirConditionerVariableRefrigerantFlows[0]
-      if vrfCond.isGrossRatedHeatingCapacityAutosized.to_bool
-        heatingCapkW = vrfCond.autosizedGrossRatedHeatingCapacity.to_f/1000.0
-      else
-        heatingCapkW = vrfCond.grossRatedHeatingCapacity.to_f/1000.0
-      end
-      if vrfCond.isGrossRatedTotalCoolingCapacityAutosized.to_bool
-        coolingCapkW = vrfCond.autosizedGrossRatedTotalCoolingCapacity.to_f/1000.0
-      else
-        coolingCapkW = vrfCond.grossRatedTotalCoolingCapacity.to_f/1000.0
-      end
+      heatingCapkW = get_sized_value(vrfCond, 'GrossRatedHeatingCapacity')/1000.0
+      coolingCapkW = get_sized_value(vrfCond, 'GrossRatedTotalCoolingCapacity')/1000.0
       heatingCapkW >= coolingCapkW ? vrfCondCapkW = heatingCapkW : vrfCondCapkW = coolingCapkW
       # If more than one VRF condenser is present because of a large height difference then assume each VRF condenser will
       # serve the same fraction of the load.  Divide the revised capacity as the original capacity divided by the number
