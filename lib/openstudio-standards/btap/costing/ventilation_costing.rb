@@ -153,27 +153,15 @@ module BTAP
           when /OS_Coil_Cooling_DX_SingleSpeed/
             suppcomp = supplycomp.to_CoilCoolingDXSingleSpeed.get
             mech_capacity = get_sized_value(suppcomp, 'RatedTotalCoolingCapacity')/1000.0
-            if suppcomp.name.to_s.upcase.include?('DX-ADV')
-              cooling_type = 'DX-adv'
-              cat_search = 'coils'
-              cool_cap['DX'] += mech_capacity
-            else
-              cooling_type = 'DX'
-              cat_search = 'coils'
-              cool_cap['DX'] += mech_capacity
-            end
+            cooling_type = suppcomp.name.to_s.upcase.include?('DX-ADV') ? 'DX-adv' : 'DX'
+            cat_search = 'coils'
+            cool_cap['DX'] += mech_capacity
           when /OS_Coil_Cooling_DX_VariableSpeed/
             suppcomp = supplycomp.to_CoilCoolingDXVariableSpeed.get
             mech_capacity = get_sized_value(suppcomp, 'GrossRatedTotalCoolingCapacityAtSelectedNominalSpeedLevel')/1000.0
-            if suppcomp.name.to_s.upcase.include?('DX-ADV')
-              cooling_type = 'DX-adv'
-              cat_search = 'coils'
-              cool_cap['DX'] += mech_capacity
-            else
-              cooling_type = 'DX'
-              cat_search = 'coils'
-              cool_cap['DX'] += mech_capacity
-            end
+            cooling_type = suppcomp.name.to_s.upcase.include?('DX-ADV') ? 'DX-adv' : 'DX'
+            cat_search = 'coils'
+            cool_cap['DX'] += mech_capacity
           when /Coil_Cooling_Water/
             cooling_type = 'CHW'
             suppcomp = supplycomp.to_CoilCoolingWater.get
