@@ -1563,7 +1563,7 @@ module BTAP
               end
 
             elsif zone_info[:sysname] =~ /2-pipe Fan Coil/i
-              zone_info[:sfurnaceystype] = '2FC'
+              zone_info[:systype] = '2FC'
               if zone_info[:heatcapacity] > 0 || zone_info[:coolcapacity] > 0
                 # Hot water heating and chilled water cooling type fan coil unit
                 capacityFCUnit = zone_info[:coolcapacity] > zone_info[:heatcapacity] ?
@@ -1766,11 +1766,11 @@ module BTAP
                 zone_info[:coolcapacity] = coolCapVal.to_f / 1000.0 # Watts -> kW
               end
               if zone_info[:coolcapacity] > 0
-                # DX cooling unit
-                coolCapacity = zone_info[:coolcapacity] / zone.multiplier
-                numUnits = get_HVAC_multiplier('WINAC', coolCapacity)
+                # DX cooling unit. WINAC sizes in the costing database are in Watts.
+                coolCapacity_W = zone_info[:coolcapacity] * 1000.0 / zone.multiplier
+                numUnits = get_HVAC_multiplier('WINAC', coolCapacity_W)
                 # Window AC unit cost (Note that same numUnits multiple applied within getHVACCost())
-                matCost, labCost = getHVACCost(zone_info[:sysname], 'WINAC', coolCapacity, false)
+                matCost, labCost = getHVACCost(zone_info[:sysname], 'WINAC', coolCapacity_W, false)
                 unitWinACCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
                 # For each WinAC unit there will be an electrical junction box (wiring costed with distribution - not here)
                 matCost, labCost = getHVACCost('Electrical Outlet Box', 'Box', 1, true)
@@ -1786,22 +1786,22 @@ module BTAP
               # Cooling cost of Mini-split AC ...
               if cooling_coil_name == 'nil'
                 # The cooling coil name doesn't exist so must use a different method to determine cooling
-                # capacity for mini-spli units!
-                query = "SELECT Value FROM ComponentSizes WHERE CompName='WindowAC' AND Units='W'"
+                # capacity for mini-split units!
+                query = "SELECT Value FROM ComponentSizes WHERE CompName='#{zone_info[:sysname].to_s.upcase}' AND Units='W'"
                 coolCapVal = model.sqlFile().get().execAndReturnFirstDouble(query)
                 zone_info[:coolcapacity] = coolCapVal.to_f / 1000.0 # Watts -> kW
               end
               if zone_info[:coolcapacity] > 0
-                # Mini-splt cooling unit
-                coolCapacity = zone_info[:coolcapacity] / zone.multiplier
-                numUnits = get_HVAC_multiplier('SplitSZWall', coolCapacity)
-                # PTAC unit cost (Note that same numUnits multiple applied within getHVACCost())
-                matCost, labCost = getHVACCost(zone_info[:sysname], 'PTAC', coolCapacity, false)
+                # Mini-split cooling unit. SplitSZWall sizes in the costing database are in Watts.
+                coolCapacity_W = zone_info[:coolcapacity] * 1000.0 / zone.multiplier
+                numUnits = get_HVAC_multiplier('SplitSZWall', coolCapacity_W)
+                # Mini-split unit cost (Note that same numUnits multiple applied within getHVACCost())
+                matCost, labCost = getHVACCost(zone_info[:sysname], 'SplitSZWall', coolCapacity_W, false)
                 theMiniSplitUnitCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
-                # For each PTAC unit there will be an electrical junction box (wiring costed with distribution - not here)
+                # For each mini-split unit there will be an electrical junction box (wiring costed with distribution - not here)
                 matCost, labCost = getHVACCost('Electrical Outlet Box', 'Box', 1, true)
                 elecBoxCost = (matCost * reg_mat_elec / 100.0 + labCost * reg_lab_elec / 100.0) * numUnits
-                # Total PTAC cost for this zone (excluding distribution piping):
+                # Total mini-split cost for this zone (excluding distribution piping):
                 theMiniSplitCost = (theMiniSplitUnitCost + elecBoxCost) * zone.multiplier
                 zone_info[:coolcost] = theMiniSplitCost
                 zone_info[:num_units] = numUnits
