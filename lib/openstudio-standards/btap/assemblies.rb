@@ -11,11 +11,10 @@ module BTAP
     # against (a nil column matches any row).
     ASSEMBLY_LOOKUPS = {
       lighting:       { sheet_name: 'materials_lighting', column_1: 'unit',        column_2: 'lighting_type_id' },
-      hvac_id:        { sheet_name: 'materials_hvac',     column_1: 'Material',    column_2: 'material_id' },
       hvac_size:      { sheet_name: 'materials_hvac',     column_1: 'Material',    column_2: 'Size' },
       hvac_material:  { sheet_name: 'materials_hvac',     column_1: 'Material',    column_2: nil },
       hvac_desc_size: { sheet_name: 'materials_hvac',     column_1: 'description', column_2: 'Size' },
-      hvac_id_only:   { sheet_name: 'materials_hvac',     column_1: nil,           column_2: 'material_id' }
+      hvac_material_desc: { sheet_name: 'materials_hvac', column_1: 'Material',    column_2: 'description' }
     }.freeze
 
     # Electrical/controls items (from "materials_lighting") shared by the
@@ -35,7 +34,8 @@ module BTAP
     #
     # @param lookup [Symbol] key of `ASSEMBLY_LOOKUPS` describing which sheet and columns to search
     # @param row_id_1 [String, nil] value matched (case-insensitively) against the lookup's column_1
-    # @param row_id_2 [Numeric, nil] value matched against the lookup's column_2
+    # @param row_id_2 [Numeric, String, nil] value matched against the lookup's column_2
+    #   (numerically, or as case-insensitive text if non-numeric, e.g. description '4/0')
     # @param quantity [Float] number of units of the item
     # @param tags [Array<String>]
     # @return [Float] total cost of the item
@@ -57,9 +57,16 @@ module BTAP
     # @param tags [Array<String>]
     # @return [Float] total cost of the item
     def assembly_cost(cost_info:, sheet_name:, column_1:, column_2:, quantity:, tags:)
+      row_id_2 = cost_info[:row_id_2]
+      # Non-numeric values (e.g. a description like '4/0') are matched as text rather than via to_f.
+      text_match = row_id_2.is_a?(String) && Float(row_id_2, exception: false).nil?
       mat_data = @costing_database[sheet_name].find do |data|
-        data[column_1].to_s.downcase == cost_info[:row_id_1].to_s.downcase and
-            data[column_2].to_f.round(1) == cost_info[:row_id_2].to_f.round(1)
+        next false unless data[column_1].to_s.downcase == cost_info[:row_id_1].to_s.downcase
+        if text_match
+          data[column_2].to_s.strip.downcase == row_id_2.strip.downcase
+        else
+          data[column_2].to_f.round(1) == row_id_2.to_f.round(1)
+        end
       end
 
       mat_id          = mat_data['id']

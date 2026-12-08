@@ -2540,9 +2540,8 @@ module BTAP
     # The method uses a number of different costing methods to get equipment costs.  The methods used depend on what best
     # suits the costing.  For example evaporator costing is found by size and material so the get_vent_cost_data method
     # is most appropriate.  Wiring has a material and size but the size should be an exact match so the get_comp_cost
-    # method is used.  Finally, a number of pieces of equipment with no size are costed.  The esiest way to cost these
-    # items was to refer to their 'materials_hvac' sheet 'material_id' column numbers and associated quantities and use
-    # the vent_assembly_cost method.
+    # method is used.  Finally, a number of other pieces of equipment are costed by their 'materials_hvac' sheet
+    # 'Material' and 'Size' using the get_comp_cost method.
     def cost_ccashp_additional_components(ahu_mult:, heat_pump:, vent_tags: [], report_mult: 1.0)
       ccashp_tags = vent_tags.clone
       # Initialize the ccashp additional equipment cost.
@@ -2591,27 +2590,19 @@ module BTAP
       # Get the Wiring costs.
       ccashp_add_cost += get_comp_cost(cost_info: ccashp_add_equip, vent_tags: ccashp_tags)
 
-      # Set an array containing the equipment 'material_id' references to search in the costing spreadsheet
-      # 'materials_hvac' sheet.
-      ids = [
-        #1307, #Low Temperature Kit this belongs with the air handlers not the equipment
-        1295, # Remote Condensor Controller
-        1662, # Refrigerant tubing-large, 20' of 0.5" supply and 1-1/8" return
-        30, # 1.25" pipe insulation for refrigerant tubing
-        1415 # Safety Switch
+      # Equipment found in the 'materials_hvac' sheet by 'Material' and 'Size' (a unit of 'none' matches on size only).
+      # The Low Temperature Kit belongs with the air handlers, not the equipment, so it is not costed here.
+      ccashp_misc_equip = [
+        # Remote Condensor Controller
+        { mat: 'remotecondensor',     unit: 'none', size: 0,    mult: cond_mult * ahu_mult },
+        # Refrigerant tubing-large, 20' of 0.5" supply and 1-1/8" return
+        { mat: 'Refrig-tubing-large', unit: 'none', size: 10,   mult: cond_mult * ahu_mult },
+        # 1.25" pipe insulation for 20' of supply and return refrigerant tubing
+        { mat: 'PipeInsulation',      unit: 'none', size: 1.25, mult: cond_mult * 20 * 2 * ahu_mult },
+        # Safety Switch
+        { mat: 'Safety_switch',       unit: 'none', size: 60,   mult: cond_mult * ahu_mult }
       ]
-
-      # Set the quantities associated with the above ids.  Note that ahu_mult is included when getting the cost.
-      id_quants = [
-        #1.0,
-        cond_mult,
-        cond_mult,
-        cond_mult * 20 * 2, # 20' of supply and return pipe insulation for refrigerant tubing
-        cond_mult
-      ]
-
-      # Get the costs for equipment in the ids with id_quants quantities above.
-      ccashp_add_cost += vent_assembly_cost(ids: ids, id_quants: id_quants, overall_mult: ahu_mult, vent_tags: ccashp_tags)
+      ccashp_add_cost += get_comp_cost(cost_info: ccashp_misc_equip, vent_tags: ccashp_tags)
       return ccashp_add_cost
     end
   end

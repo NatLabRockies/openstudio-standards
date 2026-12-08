@@ -79,9 +79,9 @@ module BTAP
             # the natural ventilation controller, total wiring is 90 ft for the
             # Tin sensor.
             thermal_zone_cost = [
-              item_cost(:hvac_id, 'nat_vent_control', 1537, quantity: 1.0 * tz_mult, tags: tags),
-              item_cost(:hvac_id, 'nat_vent_sensor',  1538, quantity: 1.0 * tz_mult, tags: tags),
-              item_cost(:hvac_id, 'nat_vent_usb',     1539, quantity: 1.0 * tz_mult, tags: tags),
+              item_cost(:hvac_material, 'nat_vent_control', quantity: 1.0 * tz_mult, tags: tags),
+              item_cost(:hvac_material, 'nat_vent_sensor',  quantity: 1.0 * tz_mult, tags: tags),
+              item_cost(:hvac_material, 'nat_vent_usb',     quantity: 1.0 * tz_mult, tags: tags),
               item_cost(*ELECTRICAL_ITEMS[:wire_clf],       quantity: (90.0/100.0) * tz_mult, tags: tags),
               item_cost(*ELECTRICAL_ITEMS[:pvc_conduit_lf], quantity: 2.0 * 30.0 * tz_mult,  tags: tags),
               item_cost(*ELECTRICAL_ITEMS[:junction_box],   quantity: 1.0 * tz_mult,         tags: tags),
@@ -125,7 +125,7 @@ module BTAP
         tags = ['ventilation', 'natural_ventilation']
 
         # Note: the wind speed sensor is costed as a daylight sensor.
-        nv_total_cost_rooftop_sensors = item_cost(:hvac_id, 'Temperaturesensor', 1326, quantity: 1.0, tags: tags) +
+        nv_total_cost_rooftop_sensors = item_cost(:hvac_material, 'Temperaturesensor', quantity: 1.0, tags: tags) +
                                         item_cost(*ELECTRICAL_ITEMS[:daylight_sensor], quantity: 1.0, tags: tags)
 
         nv_total_cost = nv_total_cost_tz + nv_total_cost_ahu + nv_total_cost_rooftop_sensors

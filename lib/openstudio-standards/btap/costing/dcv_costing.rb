@@ -99,7 +99,7 @@ module BTAP
               if controller_mechanical_ventilation_system_outdoor_air_method == 'ZoneSum'
                 cost_tz_sensor = item_cost(*ELECTRICAL_ITEMS[:occupancy_sensor], quantity: 1.0 * zones_served, tags: tags)
               else
-                cost_tz_sensor = item_cost(:hvac_id_only, nil, 1316, quantity: 1.0 * zones_served, tags: tags)
+                cost_tz_sensor = item_cost(:hvac_material, 'CO-CO2sensor', quantity: 1.0 * zones_served, tags: tags)
               end
               dcv_cost_zone_sensors = cost_tz_sensor +
                                       item_cost(*ELECTRICAL_ITEMS[:wire_clf],       quantity: 30.0/100.0 * zones_served, tags: tags) +

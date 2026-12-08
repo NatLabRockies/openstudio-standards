@@ -42,22 +42,22 @@ module BTAP
           item_cost(:hvac_size,     'Compaction_WalkBehind', 4.0,    quantity: 3.0 * dc_system_capacity_kw, tags: tags),
 
           # 2F: Underground electrical duct
-          item_cost(:hvac_id,       'groundconduit',         1470.0, quantity: 100.0,                       tags: tags)
+          item_cost(:hvac_size,     'groundconduit',         1.5,    quantity: 100.0,                       tags: tags)
         ]
 
         # 2G: Grounding
         pv_ground_grounding = [
-          item_cost(:hvac_id, 'Ground_Rod',           1356.0, quantity: 1.0,           tags: tags),
-          item_cost(:hvac_id, 'Exo_weld',             1373.0, quantity: 2.0,           tags: tags),
+          item_cost(:hvac_size,     'Ground_Rod',           10.0,  quantity: 1.0,           tags: tags),
+          item_cost(:hvac_material, 'Exo_weld',                    quantity: 2.0,           tags: tags),
 
-          # ground wire #4
-          item_cost(:hvac_id, 'Wire_copper_stranded', 1372.0, quantity: 100.0 / 100.0, tags: tags),
+          # ground wire 4/0
+          item_cost(:hvac_material_desc, 'Wire_copper_stranded', '4/0', quantity: 100.0 / 100.0, tags: tags),
 
           # ground wire #6
-          item_cost(:hvac_id, 'Wire_copper_solid',    1361.0, quantity: 20.0,          tags: tags),
+          item_cost(:hvac_size,     'Wire_copper_solid',    6.0,   quantity: 20.0,          tags: tags),
 
           # wire brazing
-          item_cost(:hvac_id, 'Brazed_connection',    1374.0, quantity: 1.0,           tags: tags)
+          item_cost(:hvac_size,     'Brazed_connection',    6.0,   quantity: 1.0,           tags: tags)
         ].inject(:+)
 
         # 2H: Total cost of concrete base (2A + 2B + 2C + 2D + 2E + 2F + 2G)
@@ -81,7 +81,7 @@ module BTAP
         # Step 5: PV wiring costing (wire in CLF, conduit in LF)
         pv_ground_wiring = item_cost(:hvac_size, 'Wire_copper_stranded', 6.0,
                                      quantity: dc_system_capacity_kw * 1.0, tags: tags) +
-                           item_cost(:hvac_id, 'Conduit', 851.0, quantity: dc_system_capacity_kw * 27.0, tags: tags)
+                           item_cost(:hvac_material, 'Conduit', quantity: dc_system_capacity_kw * 27.0, tags: tags)
 
         # Step 6: PV inverter costing (inverters themselves and their boxes)
         if dc_system_capacity_kw < 4.0
@@ -97,7 +97,7 @@ module BTAP
         end
         pv_ground_inverter = item_cost(:hvac_size, 'inverter24', inverter_size,
                                        quantity: inverter_multiplier.to_f, tags: tags) +
-                             item_cost(:hvac_id, 'pvbox', 1135.0, quantity: inverter_multiplier.to_f, tags: tags)
+                             item_cost(:hvac_material, 'pvbox', quantity: inverter_multiplier.to_f, tags: tags)
 
         # Step 7: Transformer costing
         # Based on Mike Lubun's costing spreadsheet
@@ -128,12 +128,12 @@ module BTAP
         # Step 10: PV fuses costing (fuses and combiner boxes)
         pv_ground_pv_fuses = item_cost(:hvac_size, 'fuse_120V', 15.0,
                                        quantity: (dc_system_capacity_kw * 1.0).ceil.to_f, tags: tags) +
-                             item_cost(:hvac_id, 'pvcombinerbox', 1125.0,
+                             item_cost(:hvac_material, 'pvcombinerbox',
                                        quantity: (dc_system_capacity_kw / 10.0).ceil.to_f, tags: tags)
 
         # Step 11: Disconnects costing (before inverter and after transformer)
-        pv_ground_disconnects = item_cost(:hvac_id, 'Circuit_breaker240', 1403.0, quantity: 1.0, tags: tags) +
-                                item_cost(:hvac_id, 'Circuit_breaker240', 1407.0, quantity: 1.0, tags: tags)
+        pv_ground_disconnects = item_cost(:hvac_size, 'Circuit_breaker240', 60.0,  quantity: 1.0, tags: tags) +
+                                item_cost(:hvac_size, 'Circuit_breaker240', 600.0, quantity: 1.0, tags: tags)
 
         # Step 12: Calculate total cost of the ground mount PV system (sum of steps 2 to 11)
         pv_ground_total_cost_handle = costing_of_concrete_base +
