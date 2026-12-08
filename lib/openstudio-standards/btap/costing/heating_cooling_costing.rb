@@ -1905,17 +1905,26 @@ module BTAP
       return hdrDistributionCost
     end
 
-    def getPerimDistPipingCost(zone, nom_flr_hght, regional_material, regional_installation)
-      # Get perimeter distribution piping cost
+    # Returns the length (ft) of exterior wall perimeter in a thermal zone
+    # (including the zone multiplier), estimated as the exterior wall area
+    # divided by the floor to floor height.
+    # @param zone [OpenStudio::Model::ThermalZone]
+    # @param nom_flr_hght [Float] Nominal floor to floor height (ft).
+    # @return [Float]
+    def getZonePerimeterLength(zone, nom_flr_hght)
       extWallArea = 0.0
-      perimPipingCost = 0.0
       zone.getSpacesSorted.each do |space|
         if space.spaceType.empty? or space.spaceType.get.standardsSpaceType.empty? or space.spaceType.get.standardsBuildingType.empty?
           raise ("standards Space type and building type is not defined for space:#{space.name.get}. Skipping this space for costing.")
         end
         extWallArea += OpenStudio.convert(space.exteriorWallArea.to_f,"m^2","ft^2").get  # sq.ft.
       end
-      perimTotal = ( extWallArea / nom_flr_hght ) * zone.multiplier
+      return ( extWallArea / nom_flr_hght ) * zone.multiplier
+    end
+
+    def getPerimDistPipingCost(zone, nom_flr_hght, regional_material, regional_installation)
+      # Get perimeter distribution piping cost
+      perimTotal = getZonePerimeterLength(zone, nom_flr_hght)
 
       # 1.25 inch Steel pipe
       matCost, labCost = getHVACCost('Perimeter Distribution - 1.25 inch steel pipe', 'SteelPipe', 1.25)
@@ -1930,15 +1939,7 @@ module BTAP
 
     def getPerimDistWiringCost(zone, nom_flr_hght, regional_material, regional_installation)
       # Get perimeter distribution wiring cost
-      extWallArea = 0.0
-      perimWiringCost = 0.0
-      zone.getSpacesSorted.each do |space|
-        if space.spaceType.empty? or space.spaceType.get.standardsSpaceType.empty? or space.spaceType.get.standardsBuildingType.empty?
-          raise ("standards Space type and building type is not defined for space:#{space.name.get}. Skipping this space for costing.")
-        end
-        extWallArea += OpenStudio.convert(space.exteriorWallArea.to_f,"m^2","ft^2").get  # sq.ft.
-      end
-      perimTotal = ( extWallArea / nom_flr_hght ) * zone.multiplier
+      perimTotal = getZonePerimeterLength(zone, nom_flr_hght)
 
       # Conduit - only one spreadsheet entry
       matCost, labCost = getHVACCost('Perimeter Distribution - Metal conduit', 'Conduit', '')
