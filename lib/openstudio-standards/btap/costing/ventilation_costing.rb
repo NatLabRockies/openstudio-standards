@@ -1925,37 +1925,21 @@ module BTAP
     end
 
     def get_predominant_floor_space_type_area(hvac_floor:)
-      spaces = hvac_floor[:story].spaces
-      space_list = []
       space_mod = OpenstudioStandards::Space
-      spaces.sort.each do |space|
-        if (space_mod.space_cooled?(space) || space_mod.space_heated?(space)) && !space_mod.space_plenum?(space)
-          space_type = space.spaceType.get.nameString[15..-1]
-          if space_list.empty?
-            space_list << {
-                space_type: space_type,
-                floor_area: space.floorArea
-            }
-          else
-            new_space = nil
-            space_list.each do |spc_lst|
-              if space_type.upcase == spc_lst[:space_type]
-                spc_lst[:floor_area] += space.floorArea
-              else
-                new_space = {
-                    space_type: space_type,
-                    floor_area: space.floorArea
-                }
-              end
-            end
-            unless new_space.nil?
-              space_list << new_space
-            end
-          end
-        end
+      area_by_space_type = Hash.new(0.0)
+      hvac_floor[:story].spaces.sort.each do |space|
+        next unless (space_mod.space_cooled?(space)  ||
+                     space_mod.space_heated?(space)) &&
+                     !space_mod.space_plenum?(space)
+
+        # Strip the 'Space Function ' prefix from the space type name.
+        space_type = space.spaceType.get.nameString[15..-1]
+        area_by_space_type[space_type] += space.floorArea
       end
-      max_space_type = space_list.max_by {|spc_lst| spc_lst[:floor_area]}
-      return max_space_type
+      return nil if area_by_space_type.empty?
+
+      space_type, floor_area = area_by_space_type.max_by { |type, area| area }
+      return { space_type: space_type, floor_area: floor_area }
     end
 
     def tz_vent_dist_cost(hvac_floors:)

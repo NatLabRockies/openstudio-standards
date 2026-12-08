@@ -3340,17 +3340,17 @@
       [
         {
           "Floor": "Building Story 3",
-          "Predominant_space_type": "Corridor/Transition area other-sch-F",
-          "SupplyDuctSize_in": 15.81,
+          "Predominant_space_type": "Guest room",
+          "SupplyDuctSize_in": 20.91,
           "SupplyDuctLength_m": 87.0,
           "ReturnDuctSize_in": 0,
           "ReturnDuctLength_m": 0,
-          "TotalDuctCost": 58164.31,
+          "TotalDuctCost": 78687.45,
           "Multiplier": 4.0
         },
         {
           "Floor": "Building Story 4",
-          "Predominant_space_type": "Corridor/Transition area other-sch-F",
+          "Predominant_space_type": "Dining area - other",
           "SupplyDuctSize_in": 34.78,
           "SupplyDuctLength_m": 87.0,
           "ReturnDuctSize_in": 27.9,
@@ -4810,8 +4810,8 @@
     "lighting": 1974414,
     "heating_and_cooling": 1885210,
     "shw": 338115,
-    "ventilation": 3334928,
+    "ventilation": 3417021,
     "renewables": 0,
-    "grand_total": 17715244
+    "grand_total": 17797336
   }
 }
