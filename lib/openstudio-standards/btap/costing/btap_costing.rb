@@ -157,18 +157,42 @@ module BTAP
       raise("Material #{material_type} with id #{material_hash['id']} could not be found in the costing database.")
     end
 
+    # Get the regional material, installation and total cost factors for a
+    # material. Factors depend only on the location and the first two
+    # characters of the material id, so results are cached on those.
+    # @param province_state [String]
+    # @param city [String]
+    # @param material [Hash] Costing database row with an 'id'.
+    # @return [Array] material, installation and total factors (percent).
     def get_regional_cost_factors(province_state, city, material)
-      @costing_database['localization_factors'].select { |code|
-        code['province_state'] == province_state && code['city'] == city }.each do |code|
-        prefix_id = material['id'][0..1]
-        prefix_stored = code['code_prefix']
-        if prefix_id == prefix_stored
-          return code['material'], code['installation'], code['total']
+      prefix_id = material['id'][0..1]
+      @regional_cost_factors ||= {}
+      cache_key = [province_state, city, prefix_id]
+      cached = @regional_cost_factors[cache_key]
+      return cached.dup unless cached.nil?
+
+      @costing_database['localization_factors'].each do |code|
+        if code['province_state'] == province_state && code['city'] == city && code['code_prefix'] == prefix_id
+          factors = [code['material'], code['installation'], code['total']]
+          @regional_cost_factors[cache_key] = factors
+          return factors.dup
         end
       end
       error = [material, "Could not find regional adjustment factor for material used in #{city}, #{province_state}."]
       @costing_database['db_errors'] << error unless @costing_database['db_errors'].include?(error)
       return 100.0, 100.0, 100.0
+    end
+
+    # Get the regional factors used for HVAC equipment: mechanical factors
+    # (from a GasBoilers row) and electrical factors (from a BOX row).
+    # @return [Array] regional_material, regional_installation, reg_mat_elec, reg_lab_elec
+    def get_hvac_regional_factors
+      materials_hvac = @costing_database['materials_hvac']
+      mech_material = materials_hvac.find { |data| data['Material'] == 'GasBoilers' }
+      elec_material = materials_hvac.find { |data| data['Material'].to_s.upcase == 'BOX' && data['Size'] == 1 }
+      regional_material, regional_installation = get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], mech_material)
+      reg_mat_elec, reg_lab_elec = get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], elec_material)
+      return regional_material, regional_installation, reg_mat_elec, reg_lab_elec
     end
 
     # Enter in [latitude, longitude] for each loc and this method will return the distance.

@@ -14,18 +14,8 @@ module BTAP
 
       totalCost = 0.0
 
-      # Get regional cost factors for this province and city.
-      materials_hvac = @costing_database["materials_hvac"]
-      hvac_material = materials_hvac.select {|data|
-        data['Material'] == "GasBoilers"}.first  # Get any row from spreadsheet in case of region error.
-      regional_material, regional_installation =
-          get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], hvac_material)
-
-      # Get regional electric cost factors for this province and city.
-      hvac_material = materials_hvac.select {|data|
-        data['Material'].to_s.upcase == "BOX" && data['Size'] == 1}.first
-      reg_mat_elec, reg_lab_elec =
-        get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], hvac_material)
+      # Get regional mechanical and electrical cost factors for this province and city.
+      regional_material, regional_installation, reg_mat_elec, reg_lab_elec = get_hvac_regional_factors
 
       # Store some geometry data for use below.
       util_dist, ht_roof, nom_flr_hght, horz_dist, numAGFlrs, mechRmInBsmt = getGeometryData(model, prototype_creator)
@@ -410,18 +400,8 @@ module BTAP
 
       totalCost = 0.0
 
-      # Get regional cost factors for this province and city.
-      materials_hvac = @costing_database["materials_hvac"]
-      hvac_material = materials_hvac.select {|data|
-        data['Material'] == "GasBoilers"}.first  # Get any row from spreadsheet in case of region error
-      regional_material, regional_installation =
-          get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], hvac_material)
-
-      # Get regional electric cost factors for this province and city.
-      hvac_material = materials_hvac.select {|data|
-        data['Material'].to_s.upcase == "BOX" && data['Size'] == 1}.first
-      reg_mat_elec, reg_lab_elec =
-        get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], hvac_material)
+      # Get regional mechanical and electrical cost factors for this province and city.
+      regional_material, regional_installation, reg_mat_elec, reg_lab_elec = get_hvac_regional_factors
 
       # Store some geometry data for use below.
       util_dist, ht_roof, nom_flr_hght, horz_dist, numAGFlrs, mechRmInBsmt = getGeometryData(model, prototype_creator)
@@ -808,18 +788,8 @@ module BTAP
 
       totalCost = 0.0
 
-      # Get regional cost factors for this province and city.
-      materials_hvac = @costing_database["materials_hvac"]
-      hvac_material = materials_hvac.select {|data|
-        data['Material'] == "GasBoilers"}.first  # Get any row from spreadsheet in case of region error.
-      regional_material, regional_installation =
-          get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], hvac_material)
-
-      # Get regional electric cost factors for this province and city.
-      hvac_material = materials_hvac.select {|data|
-        data['Material'].to_s.upcase == "BOX" && data['Size'] == 1}.first
-      reg_mat_elec, reg_lab_elec =
-        get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], hvac_material)
+      # Get regional mechanical and electrical cost factors for this province and city.
+      regional_material, regional_installation, reg_mat_elec, reg_lab_elec = get_hvac_regional_factors
 
       # Store some geometry data for use below.
       util_dist, ht_roof, nom_flr_hght, horz_dist, numAGFlrs, mechRmInBsmt = getGeometryData(model, prototype_creator)
@@ -1348,18 +1318,8 @@ module BTAP
 
       totalCost = 0.0
 
-      # Get regional cost factors for this province and city.
-      materials_hvac = @costing_database["materials_hvac"]
-      hvac_material = materials_hvac.select {|data|
-        data['Material'] == "GasBoilers"}.first  # Get any row from spreadsheet in case of region error
-      regional_material, regional_installation =
-          get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], hvac_material)
-
-      # Get regional electric cost factors for this province and city
-      hvac_material = materials_hvac.select {|data|
-        data['Material'].to_s.upcase == "BOX" && data['Size'] == 1}.first
-      reg_mat_elec, reg_lab_elec =
-        get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], hvac_material)
+      # Get regional mechanical and electrical cost factors for this province and city.
+      regional_material, regional_installation, reg_mat_elec, reg_lab_elec = get_hvac_regional_factors
 
       # Store some geometry data for use below...
       util_dist, ht_roof, nom_flr_hght, horz_dist, numAGFlrs, mechRmInBsmt = getGeometryData(model, prototype_creator)
