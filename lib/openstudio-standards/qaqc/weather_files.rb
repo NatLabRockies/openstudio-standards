@@ -117,6 +117,7 @@ module OpenstudioStandards
             severity: :warning,
             message: "The model's ASHRAE climate zone has not been defined. Expected climate zone was #{valid_climate_zones.uniq.join(',')}.",
             object_type: 'ClimateZone',
+            object_name: @model.getBuilding.name.to_s,
             check_method: check_method,
             expected_value: valid_climate_zones.uniq.join(',')
           ).to_attribute
@@ -125,6 +126,7 @@ module OpenstudioStandards
             severity: :warning,
             message: "The model's ASHRAE climate zone was #{model_climate_zone}. Expected climate zone was #{valid_climate_zones.uniq.join(',')}.",
             object_type: 'ClimateZone',
+            object_name: @model.getBuilding.name.to_s,
             check_method: check_method,
             actual_value: model_climate_zone,
             expected_value: valid_climate_zones.uniq.join(',')
@@ -529,6 +531,7 @@ module OpenstudioStandards
             severity: :warning,
             message: "There is no correct weather file specified for the zip code #{zip_code}",
             object_type: 'WeatherFile',
+            object_name: zip_code.to_s,
             check_method: check_method
           ).to_attribute
         end

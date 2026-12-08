@@ -49,6 +49,8 @@ module OpenstudioStandards
           check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :warning,
             message: "Can't calculate EUI, SQL query for building area failed.",
+            object_type: 'Building',
+            object_name: @model.getBuilding.name.to_s,
             check_method: check_method,
             standard: target_standard
           ).to_attribute
@@ -63,6 +65,8 @@ module OpenstudioStandards
           check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :warning,
             message: "EnergyPlus reported area is #{energy_plus_area} (m^2). OpenStudio reported area is #{@model.getBuilding.floorArea} (m^2).",
+            object_type: 'Building',
+            object_name: @model.getBuilding.name.to_s,
             check_method: check_method,
             standard: target_standard
           ).to_attribute
@@ -78,6 +82,8 @@ module OpenstudioStandards
           check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :warning,
             message: "Can't calculate model EUI, building doesn't have any floor area.",
+            object_type: 'Building',
+            object_name: @model.getBuilding.name.to_s,
             check_method: check_method,
             standard: target_standard
           ).to_attribute
@@ -93,6 +99,8 @@ module OpenstudioStandards
           check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :warning,
             message: "Can't calculate target EUI. Make sure model has expected climate zone and building type.",
+            object_type: 'Building',
+            object_name: @model.getBuilding.name.to_s,
             check_method: check_method,
             standard: target_standard
           ).to_attribute
@@ -104,6 +112,7 @@ module OpenstudioStandards
               severity: :warning,
               message: "Model EUI of #{eui_ip_neat} (#{target_units}) is less than #{min_pass_pct * 100} % below the expected EUI of #{target_eui_ip_neat} (#{target_units}) for #{target_standard}.",
               object_type: 'Building',
+              object_name: @model.getBuilding.name.to_s,
               check_method: check_method,
               standard: target_standard,
               actual_value: eui,
@@ -114,6 +123,7 @@ module OpenstudioStandards
               severity: :warning,
               message: "Model EUI of #{eui_ip_neat} (#{target_units}) is more than #{max_pass_pct * 100} % above the expected EUI of #{target_eui_ip_neat} (#{target_units}) for #{target_standard}.",
               object_type: 'Building',
+              object_name: @model.getBuilding.name.to_s,
               check_method: check_method,
               standard: target_standard,
               actual_value: eui,
@@ -187,6 +197,8 @@ module OpenstudioStandards
           check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :warning,
             message: "Can't calculate EUI, SQL query for building area failed.",
+            object_type: 'Building',
+            object_name: @model.getBuilding.name.to_s,
             check_method: check_method,
             standard: target_standard
           ).to_attribute
@@ -201,6 +213,8 @@ module OpenstudioStandards
           check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :warning,
             message: "EnergyPlus reported area is #{energy_plus_area} (m^2). OpenStudio reported area is #{@model.getBuilding.floorArea} (m^2).",
+            object_type: 'Building',
+            object_name: @model.getBuilding.name.to_s,
             check_method: check_method,
             standard: target_standard
           ).to_attribute
@@ -240,6 +254,8 @@ module OpenstudioStandards
           check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :warning,
             message: "Can't calculate target end use EUIs. Make sure model has expected climate zone and building type.",
+            object_type: 'Building',
+            object_name: @model.getBuilding.name.to_s,
             check_method: check_method,
             standard: target_standard
           ).to_attribute

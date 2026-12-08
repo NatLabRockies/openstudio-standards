@@ -283,6 +283,8 @@ module OpenstudioStandards
           check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :warning,
             message: "Annual average of #{service_water_consumption_daily_avg_gal.round} gallons per day of hot water is more than #{min_pass_pct * 100} % below the expected value of #{target_consumption.round} gallons per day.",
+            object_type: 'Building',
+            object_name: @model.getBuilding.name.to_s,
             check_method: check_method,
             standard: target_standard,
             actual_value: service_water_consumption_daily_avg_gal,
@@ -292,6 +294,8 @@ module OpenstudioStandards
           check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :warning,
             message: "Annual average of #{service_water_consumption_daily_avg_gal.round} gallons per day of hot water is more than #{max_pass_pct * 100} % above the expected value of #{target_consumption.round} gallons per day.",
+            object_type: 'Building',
+            object_name: @model.getBuilding.name.to_s,
             check_method: check_method,
             standard: target_standard,
             actual_value: service_water_consumption_daily_avg_gal,

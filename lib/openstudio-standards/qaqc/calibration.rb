@@ -38,6 +38,8 @@ module OpenstudioStandards
           check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :error,
             message: 'Model contains no utility bills, cannot check calibration.',
+            object_type: 'Building',
+            object_name: @model.getBuilding.name.to_s,
             check_method: check_method,
             standard: target_standard
           ).to_attribute

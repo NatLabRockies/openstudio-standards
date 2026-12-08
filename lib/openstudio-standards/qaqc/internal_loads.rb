@@ -78,6 +78,8 @@ module OpenstudioStandards
             check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
               message: "The model average of #{OpenStudio.toNeatString(model_internal_gains_si_kbtu_per_day, 2, true)} (kBtu/day) is more than #{min_pass_pct * 100} % below the expected value of #{OpenStudio.toNeatString(target_igain_kbtu_per_day, 2, true)} (kBtu/day) for #{target_standard}.",
+              object_type: 'Building',
+              object_name: @model.getBuilding.name.to_s,
               check_method: check_method,
               standard: target_standard,
               actual_value: model_internal_gains_si_kbtu_per_day,
@@ -87,6 +89,8 @@ module OpenstudioStandards
             check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
               message: "The model average of #{OpenStudio.toNeatString(model_internal_gains_si_kbtu_per_day, 2, true)} (kBtu/day) is more than #{max_pass_pct * 100} % above the expected value of #{OpenStudio.toNeatString(target_igain_kbtu_per_day, 2, true)} k(Btu/day) for #{target_standard}.",
+              object_type: 'Building',
+              object_name: @model.getBuilding.name.to_s,
               check_method: check_method,
               standard: target_standard,
               actual_value: model_internal_gains_si_kbtu_per_day,
@@ -154,6 +158,8 @@ module OpenstudioStandards
             check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
               message: "The model mechanical ventilation of  #{OpenStudio.toNeatString(model_mech_vent_cfm, 2, true)} cfm is more than #{min_pass_pct * 100} % below the expected value of #{OpenStudio.toNeatString(target_mech_vent_cfm, 2, true)} cfm for #{target_standard}.",
+              object_type: 'Building',
+              object_name: @model.getBuilding.name.to_s,
               check_method: check_method,
               standard: target_standard,
               actual_value: model_mech_vent_cfm,
@@ -163,6 +169,8 @@ module OpenstudioStandards
             check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
               message: "The model mechanical ventilation of #{OpenStudio.toNeatString(model_mech_vent_cfm, 2, true)} cfm is more than #{max_pass_pct * 100} % above the expected value of #{OpenStudio.toNeatString(target_mech_vent_cfm, 2, true)} cfm for #{target_standard}.",
+              object_type: 'Building',
+              object_name: @model.getBuilding.name.to_s,
               check_method: check_method,
               standard: target_standard,
               actual_value: model_mech_vent_cfm,

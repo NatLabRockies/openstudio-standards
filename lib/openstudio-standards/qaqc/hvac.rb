@@ -49,6 +49,8 @@ module OpenstudioStandards
           check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :warning,
             message: 'Cannot find the annual simulation run period, cannot check equipment part load ratios.',
+            object_type: 'Model',
+            object_name: @model.getBuilding.name.to_s,
             check_method: check_method
           ).to_attribute
           return check_elems
@@ -2052,6 +2054,8 @@ module OpenstudioStandards
           check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :warning,
             message: 'Cannot find the annual simulation run period, cannot check equipment part load ratios.',
+            object_type: 'Model',
+            object_name: @model.getBuilding.name.to_s,
             check_method: check_method
           ).to_attribute
           return check_elems
@@ -2376,6 +2380,8 @@ module OpenstudioStandards
           check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :warning,
             message: 'Cannot find the annual simulation run period, cannot determine simultaneous heating and cooling.',
+            object_type: 'Model',
+            object_name: @model.getBuilding.name.to_s,
             check_method: check_method
           ).to_attribute
           return check_elems
@@ -2671,6 +2677,8 @@ module OpenstudioStandards
           check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :warning,
             message: 'Cannot find the annual simulation run period, cannot check equipment part load ratios.',
+            object_type: 'Model',
+            object_name: @model.getBuilding.name.to_s,
             check_method: check_method
           ).to_attribute
           return check_elems

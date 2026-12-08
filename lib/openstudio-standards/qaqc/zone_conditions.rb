@@ -312,6 +312,8 @@ module OpenstudioStandards
               check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "Unmet heating and cooling hours expected.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
+                object_type: 'Building',
+                object_name: @model.getBuilding.name.to_s,
                 check_method: check_method,
                 standard: target_standard
               ).to_attribute
@@ -319,6 +321,8 @@ module OpenstudioStandards
               check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :error,
                 message: "Unmet cooling hours expected, but unmet heating hours exceeds limit of #{max_unmet_hrs}.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
+                object_type: 'Building',
+                object_name: @model.getBuilding.name.to_s,
                 check_method: check_method,
                 standard: target_standard,
                 actual_value: unmet_heating_hrs,
@@ -328,6 +332,8 @@ module OpenstudioStandards
               check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "Unmet cooling hours expected.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
+                object_type: 'Building',
+                object_name: @model.getBuilding.name.to_s,
                 check_method: check_method,
                 standard: target_standard
               ).to_attribute
@@ -335,6 +341,8 @@ module OpenstudioStandards
               check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :error,
                 message: "Unmet heating hours expected, but unmet cooling hours exceeds limit of #{max_unmet_hrs}.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
+                object_type: 'Building',
+                object_name: @model.getBuilding.name.to_s,
                 check_method: check_method,
                 standard: target_standard,
                 actual_value: unmet_cooling_hrs,
@@ -344,6 +352,8 @@ module OpenstudioStandards
               check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "Unmet heating hours expected.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
+                object_type: 'Building',
+                object_name: @model.getBuilding.name.to_s,
                 check_method: check_method,
                 standard: target_standard
               ).to_attribute
@@ -351,6 +361,8 @@ module OpenstudioStandards
               check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :error,
                 message: "There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}), more than the limit of #{max_unmet_hrs}.",
+                object_type: 'Building',
+                object_name: @model.getBuilding.name.to_s,
                 check_method: check_method,
                 standard: target_standard,
                 actual_value: unmet_hrs,
@@ -362,6 +374,8 @@ module OpenstudioStandards
           check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :warning,
             message: 'Could not determine unmet hours; simulation may have failed.',
+            object_type: 'Building',
+            object_name: @model.getBuilding.name.to_s,
             check_method: check_method
           ).to_attribute
         end
