@@ -1032,13 +1032,8 @@ module BTAP
           tz_eq_cost = 0
           terminal, box_name = get_airloop_terminal_type(eq: eq)
           next if box_name.nil?
-          if terminal.isMaximumAirFlowRateAutosized.to_bool
-            query = "SELECT Value FROM ComponentSizes WHERE CompName='#{eq.name.to_s.upcase}' AND Description='Design Size Maximum Air Flow Rate'"
-            air_m3_per_s = model.sqlFile().get().execAndReturnFirstDouble(query).to_f/tz_mult
-          else
-            air_m3_per_s = terminal.maximumAirFlowRate.to_f/tz_mult
-          end
-          tz_centroids = prototype_creator.thermal_zone_get_centroid_per_floor(thermalzone)
+          air_m3_per_s = get_terminal_max_air_m3_per_s(model: model, eq: eq, terminal: terminal)/tz_mult
+          tz_centroids = get_zone_centroids_per_floor(model: model, prototype_creator: prototype_creator, tz: thermalzone)
           reheat_recool_tags << thermalzone.name.to_s
           if box_name == 'CVMixingBoxes'
             reheat_recool_tags << "Contant Volume Mixing Box" unless vent_tags.empty?
@@ -1062,6 +1057,41 @@ module BTAP
         end
       end
       return heat_cost, out_reheat_array
+    end
+
+    # Returns the maximum air flow rate (m3/s) of an air terminal, without any
+    # thermal zone multiplier applied, reading autosized values from the
+    # sizing results. Cached per terminal for the current costing run.
+    # @param model [OpenStudio::Model::Model]
+    # @param eq [OpenStudio::Model::ModelObject] The zone equipment (air terminal).
+    # @param terminal [OpenStudio::Model::ModelObject] The cast air terminal.
+    # @return [Float]
+    def get_terminal_max_air_m3_per_s(model:, eq:, terminal:)
+      cache = model_cache(model, :terminal_max_air_m3_per_s) { {} }
+      key = eq.handle.to_s
+      return cache[key] if cache.key?(key)
+
+      if terminal.isMaximumAirFlowRateAutosized.to_bool
+        query = "SELECT Value FROM ComponentSizes WHERE CompName='#{eq.name.to_s.upcase}' AND Description='Design Size Maximum Air Flow Rate'"
+        cache[key] = model.sqlFile().get().execAndReturnFirstDouble(query).to_f
+      else
+        cache[key] = terminal.maximumAirFlowRate.to_f
+      end
+    end
+
+    # Returns prototype_creator.thermal_zone_get_centroid_per_floor for a
+    # thermal zone, cached per zone for the current costing run. The result is
+    # shared so it must not be modified.
+    # @param model [OpenStudio::Model::Model]
+    # @param prototype_creator [Standard]
+    # @param tz [OpenStudio::Model::ThermalZone]
+    # @return [Array<Hash>]
+    def get_zone_centroids_per_floor(model:, prototype_creator:, tz:)
+      cache = model_cache(model, :zone_centroids_per_floor) { {} }
+      key = tz.handle.to_s
+      return cache[key] if cache.key?(key)
+
+      cache[key] = prototype_creator.thermal_zone_get_centroid_per_floor(tz)
     end
 
     def get_airloop_terminal_type(eq:)
@@ -1710,13 +1740,8 @@ module BTAP
           tz_mult = tz.multiplier.to_f
           terminal, box_name = get_airloop_terminal_type(eq: eq)
           next if terminal.nil?
-          if terminal.isMaximumAirFlowRateAutosized.to_bool
-            query = "SELECT Value FROM ComponentSizes WHERE CompName='#{eq.name.to_s.upcase}' AND Description='Design Size Maximum Air Flow Rate'"
-            tz_air = model.sqlFile().get().execAndReturnFirstDouble(query).to_f/tz_mult
-          else
-            tz_air = terminal.maximumAirFlowRate.to_f/tz_mult
-          end
-          tz_cents = prototype_creator.thermal_zone_get_centroid_per_floor(tz)
+          tz_air = get_terminal_max_air_m3_per_s(model: model, eq: eq, terminal: terminal)/tz_mult
+          tz_cents = get_zone_centroids_per_floor(model: model, prototype_creator: prototype_creator, tz: tz)
           tz_cents.each do |tz_cent|
             story_floor_area = 0
             tz_outdoor_air_m3ps = 0
@@ -1801,7 +1826,7 @@ module BTAP
       hvac_floors.each do |hvac_floor|
         next if hvac_floor[:tz_num] < 2 && hvac_floor[:floor_tz][0][:sys_type] == 3
         tz_floor_mult = (hvac_floor[:tz_mult].to_f)/(hvac_floor[:tz_num].to_f)
-        floor_trunk_line = get_story_cent_to_edge(building_story: hvac_floor[:story], target_cent: roof_cent[:roof_centroid], full_length: true)
+        floor_trunk_line = get_floor_trunk_line(hvac_floor: hvac_floor, roof_cent: roof_cent)
         current_floor_duct_cost, floor_trunk_info = get_floor_trunk_cost(mech_table: mech_table, hvac_floor: hvac_floor, floor_trunk_dist_m: floor_trunk_line[:end_point][:line][:dist])
         floor_duct_cost += current_floor_duct_cost*tz_floor_mult
         floor_trunk_info[:Floor] = hvac_floor[:story_name]
@@ -1809,6 +1834,15 @@ module BTAP
         build_floor_trunk_info << floor_trunk_info
       end
       return floor_duct_cost, build_floor_trunk_info
+    end
+
+    # Returns the trunk line for an hvac floor (see get_story_cent_to_edge),
+    # computing it only once per floor.
+    # @param hvac_floor [Hash] Floor information from gen_hvac_info_by_floor.
+    # @param roof_cent [Hash] Roof centroid information.
+    # @return [Hash]
+    def get_floor_trunk_line(hvac_floor:, roof_cent:)
+      hvac_floor[:trunk_line] ||= get_story_cent_to_edge(building_story: hvac_floor[:story], target_cent: roof_cent[:roof_centroid], full_length: true)
     end
 
     def get_floor_trunk_cost(mech_table:, hvac_floor:, floor_trunk_dist_m:, fric_allow: 1)
@@ -2115,7 +2149,7 @@ module BTAP
           }
           if air_system[:num_tz] > 1
             sys_floor_mult = air_system[:tz_mult]/(air_system[:num_tz])
-            floor_trunk_line = get_story_cent_to_edge(building_story: hvac_floor[:story], target_cent: roof_cent[:roof_centroid], full_length: true)
+            floor_trunk_line = get_floor_trunk_line(hvac_floor: hvac_floor, roof_cent: roof_cent)
             hrv_trunk_cost, floor_air_sys[:hrv_ret_trunk] = get_hrv_floor_trunk_cost(mech_table: mech_table, air_system: air_system, floor_trunk_dist_m: floor_trunk_line[:end_point][:line][:dist])
             hrv_cost_tot += hrv_trunk_cost*sys_floor_mult
             floor_air_sys[:floor_mult] = sys_floor_mult
