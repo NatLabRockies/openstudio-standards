@@ -1589,6 +1589,17 @@ module BTAP
       return totalCost
     end
 
+    # Header pipe size (inches) used for a given hydronic loop pump flow, as [max pump flow (m3/s), pipe size] pairs.
+    HEADER_PIPE_SIZE_BY_FLOW = [
+      [0.0001262, 0.5],
+      [0.0002524, 0.75],
+      [0.0005047, 1.0],
+      [0.0010090, 1.25],
+      [0.0015773, 1.5],
+      [0.0031545, 2.0],
+      [Float::INFINITY, 2.5]
+    ].freeze
+
     def getHeaderPipingDistributionCost(numAGFlrs, mechRmInBsmt, regional_material, regional_installation, reg_elec_mat, reg_elec_inst, pumpFlow, horz_dist, nom_flr_hght)
       # Hot water central header piping distribution costs. Note that the piping distribution cost
       # of zone piping is done in the zonalsys_costing function
@@ -1616,21 +1627,7 @@ module BTAP
         retHdrCost = supHdrCost
       else  # Greater than 3 floors (including basement)
         # Use pumpFlow to determine pipe size
-        if pumpFlow <= 0.0001262
-          hdrPipeSize = 0.5
-        elsif pumpFlow > 0.0001262 && pumpFlow <= 0.0002524
-          hdrPipeSize = 0.75
-        elsif pumpFlow > 0.0002524 && pumpFlow <= 0.0005047
-          hdrPipeSize = 1.0
-        elsif pumpFlow > 0.0005047 && pumpFlow <= 0.0010090
-          hdrPipeSize = 1.25
-        elsif pumpFlow > 0.0010090 && pumpFlow <= 0.0015773
-          hdrPipeSize = 1.5
-        elsif pumpFlow > 0.0015773 && pumpFlow <= 0.0031545
-          hdrPipeSize = 2.0
-        elsif pumpFlow > 0.0031545
-          hdrPipeSize = 2.5
-        end
+        hdrPipeSize = HEADER_PIPE_SIZE_BY_FLOW.find { |max_flow, _size| pumpFlow <= max_flow }[1]
 
         hdrPipeLen = horz_dist + nom_flr_hght * numFlrs
 
