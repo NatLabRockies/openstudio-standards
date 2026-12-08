@@ -1465,8 +1465,8 @@ module BTAP
                 # isolate the convector from the hot water loop distribution for servicing and balancing.
                 # Hot water convectors are manufactured in maximum 8 ft lengths, therefore the number of
                 # convectors per thermal zone is (rounded up to nearest integer):
-                ratio = (convLength.to_f / 8.0).to_f
-                numConvectors = (ratio - ratio.to_i) > 0.10 ? (ratio + 0.5).round(0) : ratio
+                ratio = convLength.to_f / 8.0
+                numConvectors = (ratio - ratio.floor) > 0.10 ? ratio.ceil : ratio.floor
                 # Cost of valves:
                 matCost, labCost = getHVACCost('1.25 inch gate valve', 'ValvesGate', 1.25, true)
                 convValvesCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0) * numConvectors
@@ -1493,8 +1493,8 @@ module BTAP
               # BB number based on 0.935 kW/unit
               if zone_info[:heatcapacity] > 0
                 heatCapacity = zone_info[:heatcapacity] / zone.multiplier
-                ratio = (heatCapacity / 0.935).to_f
-                numConvectors = (ratio - ratio.to_i) > 0.10 ? (ratio + 0.5).round(0) : ratio
+                ratio = heatCapacity / 0.935
+                numConvectors = (ratio - ratio.floor) > 0.10 ? ratio.ceil : ratio.floor
                 # BB electric convector unit cost (Just one in sheet)
                 matCost, labCost = getHVACCost(zone_info[:sysname], 'ElectricBaseboard', 'nil', true)
                 elecBBCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0) * numConvectors
