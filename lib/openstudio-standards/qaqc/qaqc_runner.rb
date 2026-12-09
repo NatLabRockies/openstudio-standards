@@ -6,7 +6,7 @@ module OpenstudioStandards
     # handling (skip checks that need a completed simulation when no SQL file is available), and
     # delegation to {OpenstudioStandards::QAQC} reporting/export helpers.
     #
-    # @note Implementation detail: every one of the 26 existing `check_*` methods is defined as
+    # @note Implementation detail: every one of the existing `check_*` methods is defined as
     #   `def self.check_xxx(...)` directly on the {OpenstudioStandards::QAQC} module, and each reads
     #   its model/sql/context from bare `@model`/`@sql`/`@error_backtrace`/`@utility_name` instance
     #   variables *on that module object*, not on whatever object happens to call the method. So
@@ -276,21 +276,17 @@ module OpenstudioStandards
         OpenstudioStandards::QAQC.create_csv_from_flags(all_flags, csv_path: csv_path, fields: fields)
       end
 
-      # Builds the standard list of {#run_checks} specs for all 26 check methods. Checks that need
-      # extra building-specific information beyond `target_standard` (`check_weather_files` needs
-      # an options hash; `check_la_weather_files` needs a zip code) are only included if that
-      # information is supplied.
+      # Builds the standard list of {#run_checks} specs for all 25 check methods. `check_weather_files`
+      # needs extra building-specific information beyond `target_standard` (an options hash) and is
+      # only included if that information is supplied.
       #
       # @param target_standard [String] standard template, e.g. '90.1-2013'
       # @param weather_file_options [Hash, nil] options hash for `check_weather_files`
       #   (see that method's documentation); omitted from the returned specs if nil
-      # @param la_zip_code [String, nil] zip code for `check_la_weather_files`; omitted from the
-      #   returned specs if nil
       # @return [Array<Hash>] specs suitable for {#run_checks}
-      def self.default_check_specs(target_standard, weather_file_options: nil, la_zip_code: nil)
+      def self.default_check_specs(target_standard, weather_file_options: nil)
         specs = []
         specs << { method: :check_weather_files, category: 'Weather Files', args: [weather_file_options] } unless weather_file_options.nil?
-        specs << { method: :check_la_weather_files, category: 'Weather Files', args: [la_zip_code] } unless la_zip_code.nil?
         specs << { method: :check_envelope_conductance, category: 'Envelope', args: [target_standard] }
         specs << { method: :check_internal_loads, category: 'Internal Loads', args: [target_standard] }
         specs << { method: :check_internal_loads_schedules, category: 'Internal Loads', args: [target_standard] }

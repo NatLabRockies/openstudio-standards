@@ -138,7 +138,7 @@ module OpenstudioStandards
       # suggested_fix text; object_type, object_name, check_method, standard, actual_value, and
       # expected_value are lost once a flag becomes an Attribute.
       #
-      # Rather than changing any of the 26 existing check methods (which all build their own
+      # Rather than changing any of the existing check methods (which all build their own
       # OpenStudio::AttributeVector and call `QAQCFlag.new(...).to_attribute` directly) to also
       # report flags through some other channel, QAQCFlag can optionally record every flag it
       # constructs into a class-level registry. QAQCRunner turns recording on immediately before

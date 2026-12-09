@@ -130,15 +130,13 @@ class TestQAQCRunner < Minitest::Test
     specs = OpenstudioStandards::QAQC::QAQCRunner.default_check_specs('90.1-2013')
     methods = specs.map { |spec| spec[:method] }
     refute_includes(methods, :check_weather_files)
-    refute_includes(methods, :check_la_weather_files)
     assert_includes(methods, :check_hvac_efficiency)
   end
 
   def test_default_check_specs_includes_weather_checks_when_options_given
-    specs = OpenstudioStandards::QAQC::QAQCRunner.default_check_specs('90.1-2013', weather_file_options: {}, la_zip_code: '90001')
+    specs = OpenstudioStandards::QAQC::QAQCRunner.default_check_specs('90.1-2013', weather_file_options: {})
     methods = specs.map { |spec| spec[:method] }
     assert_includes(methods, :check_weather_files)
-    assert_includes(methods, :check_la_weather_files)
   end
 
   def test_export_json_and_csv_include_structured_fields
