@@ -129,6 +129,7 @@ module OpenstudioStandards
   require_relative 'openstudio-standards/qaqc/zone_conditions'
   require_relative 'openstudio-standards/qaqc/create_results'
   require_relative 'openstudio-standards/qaqc/reporting'
+  require_relative 'openstudio-standards/qaqc/qaqc_runner'
 
   # SQL File Module
   require_relative 'openstudio-standards/sql_file/sql_file'

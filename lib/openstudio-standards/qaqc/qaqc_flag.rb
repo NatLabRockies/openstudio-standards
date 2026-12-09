@@ -64,6 +64,7 @@ module OpenstudioStandards
         @actual_value = actual_value
         @expected_value = expected_value
         @suggested_fix = suggested_fix
+        record!
       end
 
       # Renders the flag as a plain string with a leading severity tag, e.g. "[ERROR] message text".
@@ -128,6 +129,64 @@ module OpenstudioStandards
 
         match[1].downcase.to_sym
       end
+
+      # --- Opt-in flag recording registry (used by QAQCRunner) ---
+      #
+      # QAQCFlag#to_attribute renders a flag down to a plain string, which is all that
+      # OpenStudio::Attribute (and therefore the existing check methods, reporting.rb, and the
+      # test suite) have ever needed. That rendered string only preserves severity, message, and
+      # suggested_fix text; object_type, object_name, check_method, standard, actual_value, and
+      # expected_value are lost once a flag becomes an Attribute.
+      #
+      # Rather than changing any of the 26 existing check methods (which all build their own
+      # OpenStudio::AttributeVector and call `QAQCFlag.new(...).to_attribute` directly) to also
+      # report flags through some other channel, QAQCFlag can optionally record every flag it
+      # constructs into a class-level registry. QAQCRunner turns recording on immediately before
+      # calling a check method and off immediately after, so it can capture the fully structured
+      # QAQCFlag objects for that one check without requiring any changes to the check itself.
+      #
+      # Recording defaults to off, so calling `QAQCFlag.new(...)` directly (as every existing
+      # check method does today) has no behavior change and no memory growth.
+      class << self
+        # @return [Boolean] whether flag recording is currently active
+        def recording?
+          @recording ||= false
+        end
+
+        # Clears the registry and turns recording on.
+        #
+        # @return [void]
+        def start_recording!
+          @recorded_flags = []
+          @recording = true
+          nil
+        end
+
+        # Turns recording off. The registry contents are left in place so callers can still
+        # read {.recorded_flags} after stopping; call {.start_recording!} again to clear it.
+        #
+        # @return [void]
+        def stop_recording!
+          @recording = false
+          nil
+        end
+
+        # @return [Array<QAQCFlag>] all flags constructed since the most recent {.start_recording!}
+        def recorded_flags
+          @recorded_flags ||= []
+        end
+      end
+
+      # Appends this flag to the recording registry if recording is active. Called automatically
+      # at the end of {#initialize}; has no effect (and no cost beyond the boolean check) when
+      # recording is off, which is the default.
+      #
+      # @return [void]
+      def record!
+        self.class.recorded_flags << self if self.class.recording?
+        nil
+      end
+      private :record!
     end
   end
 end
