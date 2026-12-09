@@ -23,6 +23,18 @@ module OpenstudioStandards
     #   puts "#{runner.flags_by_severity(:error).size} error-severity flags"
     #   runner.export_json(json_path: 'qaqc_results.json')
     #   runner.export_csv(csv_path: 'qaqc_results.csv')
+    #
+    # @example Running named checklists before and after a simulation
+    #   runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: model)
+    #   runner.run_checklist(:qa, target_standard: '90.1-2013')
+    #   model.setSqlFile(sql)
+    #   runner.sql = sql
+    #   runner.run_checklist(:qc_basic, target_standard: '90.1-2013')
+    #   runner.run_benchmark(building_type: 'SmallOffice', template: '90.1-2013')
+    #   runner.run_checklist(:qc_benchmark, target_standard: '90.1-2013')
+    # @note Benchmark simulation is explicitly requested with {#run_benchmark}; alternatively,
+    #   a separately simulated benchmark SQL can be supplied. The caller must supply annual
+    #   results for the correct model.
     class QAQCRunner
       # Names of check methods that, per direct inspection of their implementation, require a
       # completed annual simulation (i.e. a connected `@sql` file, or a `@model` with
@@ -52,21 +64,40 @@ module OpenstudioStandards
         'check_calibration'
       ].freeze
 
+      # Checklist phase is separate from SQL_REQUIRED_CHECKS: calibration additionally needs
+      # utility bills, and the ICC internal-loads branch needs results only for that template.
+      POST_SIMULATION_CHECKS = [
+        :check_eui, :check_eui_by_end_use, :check_air_loop_temperatures, :check_plant_loop_temperatures,
+        :check_simultaneous_heating_and_cooling, :check_hvac_equipment_part_load_ratios,
+        :check_unmet_hours, :check_hvac_capacity, :check_calibration
+      ].freeze
+      PROTOTYPE_BENCHMARK_CHECKS = [:check_eui, :check_eui_by_end_use].freeze
+      ALIGNMENT_CHECKS = [:check_envelope_conductance, :check_hvac_efficiency].freeze
+      MODEL_SQL_CHECKS = [
+        :check_air_loop_temperatures, :check_unmet_hours, :check_hvac_capacity,
+        :check_hvac_equipment_part_load_ratios
+      ].freeze
+      CHECKLISTS = ['qa', 'qc', 'qc_basic', 'qc_benchmark', 'ashrae_90_1', 'calibration'].freeze
+
       attr_reader :model, :sql, :error_backtrace, :utility_name
+      # @return [OpenStudio::SqlFile, nil] simulated benchmark results
+      attr_accessor :benchmark_sql
 
       # @param model [OpenStudio::Model::Model] the model to check; required
       # @param sql [OpenStudio::SqlFile, nil] the completed annual simulation's sql file, if available
+      # @param benchmark_sql [OpenStudio::SqlFile, nil] externally simulated benchmark results
       # @param error_backtrace [Boolean] whether checks should include Ruby backtraces (as :info
       #   severity flags) when they rescue an exception
       # @param utility_name [String, nil] optional utility name, used by a few checks (e.g.
       #   `check_supply_air_and_thermostat_temperature_difference`) to customize messages when a
       #   utility-specific tolerance applies
       # @raise [ArgumentError] if model is nil
-      def initialize(model: nil, sql: nil, error_backtrace: false, utility_name: nil)
+      def initialize(model: nil, sql: nil, benchmark_sql: nil, error_backtrace: false, utility_name: nil)
         raise ArgumentError, 'QAQCRunner requires a model.' if model.nil?
 
         @model = model
         @sql = sql
+        @benchmark_sql = benchmark_sql
         @error_backtrace = error_backtrace
         @utility_name = utility_name
 
@@ -87,13 +118,38 @@ module OpenstudioStandards
       end
 
       # Replaces the model this runner uses for subsequent checks and re-syncs context onto
-      # {OpenstudioStandards::QAQC}.
+      # {OpenstudioStandards::QAQC}. Replacing it clears the weather-specific benchmark SQL.
       #
       # @param model [OpenStudio::Model::Model]
       # @return [void]
       def model=(model)
+        @benchmark_sql = nil unless @model.equal?(model)
         @model = model
         sync_context!
+      end
+
+      # Explicitly builds and simulates a benchmark and stores its SQL for subsequent checks.
+      #
+      # @param building_type [String, nil] DOE prototype building type
+      # @param template [String, nil] registered 90.1 template for Create Typical
+      # @param run_parent [String, nil] existing directory for the new unique run directory
+      # @param hvac_system_type [String, nil] Create Typical HVAC system type
+      # @param hvac_delivery_type [String, nil] inferred HVAC delivery type
+      # @param heating_fuel [String, nil] inferred HVAC heating fuel
+      # @param cooling_fuel [String, nil] inferred HVAC cooling fuel
+      # @param service_water_heating_fuel [String, nil] service water heating fuel
+      # @return [Hash] benchmark model, SQL, and run directory
+      # @raise [ArgumentError, RuntimeError] when the benchmark cannot be built or simulated
+      def run_benchmark(building_type: nil, template: nil, run_parent: nil, hvac_system_type: nil,
+                        hvac_delivery_type: nil, heating_fuel: nil, cooling_fuel: nil, service_water_heating_fuel: nil)
+        @benchmark_sql = nil
+        result = OpenstudioStandards::QAQC.create_and_run_benchmark(
+          @model, building_type: building_type, template: template, run_parent: run_parent,
+                  hvac_system_type: hvac_system_type, hvac_delivery_type: hvac_delivery_type,
+                  heating_fuel: heating_fuel, cooling_fuel: cooling_fuel, service_water_heating_fuel: service_water_heating_fuel
+        )
+        @benchmark_sql = result.fetch(:sql)
+        result
       end
 
       # @return [Boolean] whether this runner currently has a connected sql file available
@@ -138,11 +194,9 @@ module OpenstudioStandards
         needs_sql = requires_sql == :auto ? SQL_REQUIRED_CHECKS.include?(method_name) : requires_sql
 
         if needs_sql && !sql_available?
-          attribute, flag = skipped_check_attribute(method_name, category)
-          @flags << flag
-          @check_results << { method: method_name, category: category, requires_sql: true, skipped: true,
-                              attribute: attribute, flags: [flag] }
-          return attribute
+          return record_skipped_check(method_name, category,
+                                      'requires a completed annual simulation (a connected sql file), which this QAQCRunner does not currently have.',
+                                      needs_sql)
         end
 
         sync_context!
@@ -177,18 +231,61 @@ module OpenstudioStandards
       #
       # @param specs [Array<Hash>] each a hash with keys `:method` (required), `:category`
       #   (required), `:args` (optional Array), `:kwargs` (optional Hash), and `:requires_sql`
-      #   (optional, defaults to `:auto`)
+      #   (optional, defaults to `:auto`). Specs from {.checklist_specs} also have prerequisites.
       # @return [Array<OpenStudio::Attribute>] the 'check' attribute for each spec, in order
       def run_checks(specs)
+        if @sql.nil? && specs.any? { |spec| spec.key?(:prerequisites) } && !@model.sqlFile.empty?
+          self.sql = @model.sqlFile.get
+        end
+
         specs.map do |spec|
+          prerequisites = spec.fetch(:prerequisites, [])
+          method_name = spec.fetch(:method).to_s
+          category = spec.fetch(:category)
+          if prerequisites.include?(:benchmark_sql) && (@benchmark_sql.nil? || !@benchmark_sql.connectionOpen)
+            reason = 'requires a connected benchmark sql file'
+            reason += ' and a connected simulation sql file' unless sql_available?
+            next record_skipped_check(method_name, category, "#{reason}.", true)
+          end
+
+          if prerequisites.include?(:utility_bills) && @model.getUtilityBills.empty?
+            reason = 'requires utility bills in the model'
+            reason += ' and a completed annual simulation (a connected sql file)' unless sql_available?
+            next record_skipped_check(method_name, category, "#{reason}.", true)
+          end
+
+          if prerequisites.include?(:simulation_sql) && sql_available? && !@model.sqlFile.empty? &&
+             @model.sqlFile.get.path.to_s != @sql.path.to_s
+            next record_skipped_check(method_name, category, 'the model and runner are connected to different simulation sql files.', true)
+          end
+
+          if prerequisites.include?(:model_sql) && sql_available? &&
+             (@model.sqlFile.empty? || !@model.sqlFile.get.connectionOpen)
+            next record_skipped_check(method_name, category, 'requires the simulation sql file to be connected to the model with setSqlFile.', true)
+          end
+
+          kwargs = spec.fetch(:kwargs, {}).dup
+          kwargs[:benchmark_sql] = @benchmark_sql if prerequisites.include?(:benchmark_sql)
           run_check(
-            spec.fetch(:method),
-            spec.fetch(:category),
+            method_name,
+            category,
             *spec.fetch(:args, []),
             requires_sql: spec.fetch(:requires_sql, :auto),
-            **spec.fetch(:kwargs, {})
+            **kwargs
           )
         end
+      end
+
+      # Runs one named checklist, accumulating results alongside other runner calls.
+      #
+      # @param checklist [String, Symbol] qa, qc (alias for qc_basic), qc_basic, qc_benchmark,
+      #   ashrae_90_1, or calibration
+      # @param target_standard [String, nil] standard template used by checks
+      # @return [Array<OpenStudio::Attribute>] one result per selected check
+      # @raise [ArgumentError] for an unknown checklist or invalid target standard
+      # @note The ASHRAE 90.1 selection is a limited alignment screen, not a compliance determination.
+      def run_checklist(checklist, target_standard: nil)
+        run_checks(self.class.checklist_specs(checklist, target_standard: target_standard))
       end
 
       # @return [Array<QAQCFlag>] every flag raised across all checks run so far, in call order
@@ -322,30 +419,90 @@ module OpenstudioStandards
         specs
       end
 
+      # Selects checks by execution phase and purpose. QC basic excludes calibration and
+      # benchmark comparisons. QC benchmark includes the existing prototype-target EUI
+      # checks and the simulated-benchmark comparison.
+      #
+      # @param checklist [String, Symbol] one of {CHECKLISTS}
+      # @param target_standard [String, nil] standard template used by checks
+      # @return [Array<Hash>] {#run_checks} specs with phase, purposes, and prerequisites
+      # @raise [ArgumentError] for an unknown checklist or invalid target standard
+      # @note ASHRAE 90.1 alignment includes only envelope conductance and HVAC efficiency
+      #   reasonableness checks with their existing tolerances. It is not a compliance assessment.
+      # @note The EUI checks use precomputed prototype targets and do not require benchmark SQL.
+      #   The checks themselves report problems finding those targets.
+      def self.checklist_specs(checklist, target_standard: nil)
+        name = checklist.to_s
+        raise ArgumentError, "Unknown QAQC checklist: #{checklist.inspect}." unless CHECKLISTS.include?(name)
+        unless target_standard.is_a?(String) && Standard::STANDARDS_LIST.key?(target_standard)
+          raise ArgumentError, "Unknown QAQC target standard: #{target_standard.inspect}."
+        end
+        if name == 'ashrae_90_1' && !(/\A90\.1-\d{4}\z/ =~ target_standard)
+          raise ArgumentError, 'The ASHRAE 90.1 alignment checklist requires a 90.1 vintage template.'
+        end
+
+        specs = default_check_specs(target_standard).map do |spec|
+          method = spec[:method]
+          post_simulation = POST_SIMULATION_CHECKS.include?(method) ||
+                            (method == :check_internal_loads && target_standard == 'ICC IECC 2015')
+          prerequisites = [:model]
+          prerequisites << :simulation_sql if post_simulation
+          prerequisites << :model_sql if MODEL_SQL_CHECKS.include?(method)
+          prerequisites << :utility_bills if method == :check_calibration
+          prerequisites << :prototype_targets if PROTOTYPE_BENCHMARK_CHECKS.include?(method)
+          purposes = [post_simulation ? :performance : :model_quality]
+          purposes << :standards_alignment if ALIGNMENT_CHECKS.include?(method)
+          purposes << :benchmark_comparison if PROTOTYPE_BENCHMARK_CHECKS.include?(method)
+          spec.merge(phase: post_simulation ? :post_simulation : :pre_simulation,
+                     purposes: purposes, prerequisites: prerequisites, requires_sql: post_simulation)
+        end
+
+        selected = specs.select do |spec|
+          case name
+          when 'qa'
+            spec[:phase] == :pre_simulation
+          when 'qc', 'qc_basic'
+            spec[:phase] == :post_simulation && spec[:method] != :check_calibration &&
+              !spec[:purposes].include?(:benchmark_comparison)
+          when 'qc_benchmark'
+            spec[:phase] == :post_simulation && spec[:method] != :check_calibration
+          when 'ashrae_90_1'
+            spec[:purposes].include?(:standards_alignment)
+          when 'calibration'
+            spec[:method] == :check_calibration
+          end
+        end
+        if name == 'qc_benchmark'
+          selected << { method: :check_benchmark_eui_comparison, category: 'Energy Use Intensity',
+                        phase: :post_simulation, purposes: [:benchmark_comparison],
+                        prerequisites: [:model, :simulation_sql, :benchmark_sql], requires_sql: true }
+        end
+        selected
+      end
+
       private
 
-      # Builds the 'check' attribute returned for a check that was skipped due to a missing
-      # prerequisite (currently only "requires sql"), so the skip is still visible in reports and
-      # exports rather than silently producing nothing.
-      #
-      # @param method_name [String]
-      # @param category [String]
-      # @return [Array(OpenStudio::Attribute, QAQCFlag)] the 'check' attribute and the single info
-      #   flag it contains, returned together since the flag's structured fields (not recoverable
-      #   from the attribute alone) are needed by {#run_check} to update {#all_flags}
-      def skipped_check_attribute(method_name, category)
+      def record_skipped_check(method_name, category, reason, requires_sql)
         flag = QAQCFlag.new(
           severity: :info,
-          message: "Skipped #{method_name}: requires a completed annual simulation (a connected " \
-                   'sql file), which this QAQCRunner does not currently have.',
+          message: "Skipped #{method_name}: #{reason}",
           check_method: method_name
         )
         check_elems = OpenStudio::AttributeVector.new
         check_elems << OpenStudio::Attribute.new('name', method_name)
         check_elems << OpenStudio::Attribute.new('category', category)
-        check_elems << OpenStudio::Attribute.new('description', "#{method_name} (skipped - requires sql)")
+        description = if reason.start_with?('requires a completed annual simulation')
+                        "#{method_name} (skipped - requires sql)"
+                      else
+                        "#{method_name} (skipped)"
+                      end
+        check_elems << OpenStudio::Attribute.new('description', description)
         check_elems << flag.to_attribute
-        [OpenStudio::Attribute.new('check', check_elems), flag]
+        attribute = OpenStudio::Attribute.new('check', check_elems)
+        @flags << flag
+        @check_results << { method: method_name, category: category, requires_sql: requires_sql, skipped: true,
+                            attribute: attribute, flags: [flag] }
+        attribute
       end
     end
   end

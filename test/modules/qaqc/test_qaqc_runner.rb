@@ -139,6 +139,153 @@ class TestQAQCRunner < Minitest::Test
     refute_includes(methods, :check_weather_files)
   end
 
+  def test_checklists_partition_default_checks_and_identify_requirements
+    runner_class = OpenstudioStandards::QAQC::QAQCRunner
+    qa = runner_class.checklist_specs(:qa, target_standard: '90.1-2013')
+    qc = runner_class.checklist_specs(:qc_basic, target_standard: '90.1-2013')
+    benchmark = runner_class.checklist_specs(:qc_benchmark, target_standard: '90.1-2013')
+    calibration = runner_class.checklist_specs(:calibration, target_standard: '90.1-2013')
+    defaults = runner_class.default_check_specs('90.1-2013').map { |spec| spec[:method] }
+
+    assert_empty(qa.map { |spec| spec[:method] } & qc.map { |spec| spec[:method] })
+    assert_equal(defaults.sort, (qa + benchmark[0...-1] + calibration).map { |spec| spec[:method] }.sort)
+    assert(qa.all? { |spec| spec[:phase] == :pre_simulation && !spec[:requires_sql] })
+    assert(qc.all? { |spec| spec[:phase] == :post_simulation && spec[:prerequisites].include?(:simulation_sql) })
+    assert_includes(qa.map { |spec| spec[:method] }, :check_air_loop_fan_power)
+    assert_includes(qc.map { |spec| spec[:method] }, :check_air_loop_temperatures)
+    assert_includes(calibration.first[:prerequisites], :utility_bills)
+    assert_equal(qc, runner_class.checklist_specs('qc', target_standard: '90.1-2013'))
+  end
+
+  def test_icc_internal_loads_move_to_qc_and_require_sql
+    runner_class = OpenstudioStandards::QAQC::QAQCRunner
+    qa = runner_class.checklist_specs(:qa, target_standard: 'ICC IECC 2015')
+    qc = runner_class.checklist_specs(:qc_basic, target_standard: 'ICC IECC 2015')
+    refute_includes(qa.map { |spec| spec[:method] }, :check_internal_loads)
+    spec = qc.find { |item| item[:method] == :check_internal_loads }
+    refute_nil(spec)
+    assert(spec[:requires_sql])
+    runner = runner_class.new(model: @model)
+    runner.run_checks([spec])
+    assert(runner.check_results.last[:skipped])
+    assert_includes(runner.all_flags.last.message, 'completed annual simulation')
+  end
+
+  def test_qc_basic_reports_missing_simulation_without_running_checks
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
+    attributes = runner.run_checklist(:qc_basic, target_standard: '90.1-2013')
+
+    refute_empty(attributes)
+    assert(runner.check_results.all? { |result| result[:skipped] })
+    assert(runner.all_flags.all? { |flag| flag.message.include?('completed annual simulation') })
+    assert_equal(attributes.size, runner.to_report_attribute.valueAsAttributeVector.first.valueAsAttributeVector.first.valueAsAttributeVector.size)
+  end
+
+  def test_qa_runs_without_simulation_sql
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
+    runner.run_checklist(:qa, target_standard: '90.1-2013')
+    refute_empty(runner.check_results)
+    refute(runner.check_results.any? { |result| result[:skipped] })
+    refute_includes(runner.check_results.map { |result| result[:method] }, 'check_eui')
+  end
+
+  def test_calibration_reports_missing_utility_bills
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
+    runner.run_checklist(:calibration, target_standard: '90.1-2013')
+    assert(runner.check_results.last[:skipped])
+    assert_includes(runner.all_flags.last.message, 'requires utility bills')
+    assert_includes(runner.all_flags.last.message, 'completed annual simulation')
+  end
+
+  def test_benchmark_checklist_extends_basic_and_reports_missing_sql
+    runner_class = OpenstudioStandards::QAQC::QAQCRunner
+    basic = runner_class.checklist_specs(:qc_basic, target_standard: '90.1-2013')
+    benchmark = runner_class.checklist_specs(:qc_benchmark, target_standard: '90.1-2013')
+    assert_equal(basic, benchmark.select { |spec| basic.include?(spec) })
+    eui_specs = benchmark.select { |spec| [:check_eui, :check_eui_by_end_use].include?(spec[:method]) }
+    assert_equal([:check_eui, :check_eui_by_end_use], eui_specs.map { |spec| spec[:method] })
+    assert_empty(basic.map { |spec| spec[:method] } & eui_specs.map { |spec| spec[:method] })
+    assert(eui_specs.all? { |spec| spec[:purposes].include?(:benchmark_comparison) })
+    assert(eui_specs.all? { |spec| spec[:prerequisites].include?(:prototype_targets) && !spec[:prerequisites].include?(:benchmark_sql) })
+    runner = runner_class.new(model: @model)
+    runner.run_checks([benchmark.last])
+    assert(runner.check_results.last[:skipped])
+    assert_includes(runner.all_flags.last.message, 'benchmark sql file')
+    assert_includes(runner.all_flags.last.message, 'simulation sql file')
+
+    runner.benchmark_sql = Struct.new(:connectionOpen).new(false)
+    runner.run_checks([benchmark.last])
+    assert_includes(runner.all_flags.last.message, 'benchmark sql file')
+
+    runner.benchmark_sql = Struct.new(:connectionOpen).new(true)
+    runner.run_checks([benchmark.last])
+    assert(runner.check_results.last[:skipped])
+    assert_includes(runner.all_flags.last.message, 'completed annual simulation')
+    refute_includes(runner.all_flags.last.message, 'benchmark sql file')
+    assert_includes(runner.export_json, 'completed annual simulation')
+  end
+
+  def test_prototype_eui_checks_do_not_require_benchmark_sql
+    runner_class = OpenstudioStandards::QAQC::QAQCRunner
+    specs = runner_class.checklist_specs(:qc_benchmark, target_standard: '90.1-2013').select do |spec|
+      [:check_eui, :check_eui_by_end_use].include?(spec[:method])
+    end
+    sql = Struct.new(:connectionOpen).new(true)
+    runner = runner_class.new(model: @model, sql: sql)
+    check = OpenStudio::Attribute.new('check', OpenStudio::AttributeVector.new)
+    OpenstudioStandards::QAQC.stub(:check_eui, check) do
+      OpenstudioStandards::QAQC.stub(:check_eui_by_end_use, check) do
+        runner.run_checks(specs)
+      end
+    end
+    assert_equal(2, runner.check_results.size)
+    refute(runner.check_results.any? { |result| result[:skipped] })
+  end
+
+  def test_checklists_respect_model_sql_connection
+    runner_class = OpenstudioStandards::QAQC::QAQCRunner
+    spec = runner_class.checklist_specs(:qc_basic, target_standard: '90.1-2013').find do |item|
+      item[:method] == :check_air_loop_temperatures
+    end
+    sql = Struct.new(:connectionOpen, :path).new(true, 'simulation.sql')
+    optional_sql = Struct.new(:get) do
+      def empty?
+        false
+      end
+    end
+    runner = runner_class.new(model: @model, sql: sql)
+    runner.run_checks([spec])
+    assert(runner.check_results.last[:skipped])
+    assert_includes(runner.all_flags.last.message, 'connected to the model')
+
+    other_sql = Struct.new(:connectionOpen, :path).new(true, 'different.sql')
+    @model.stub(:sqlFile, optional_sql.new(other_sql)) do
+      runner.run_checks([spec])
+      assert(runner.check_results.last[:skipped])
+      assert_includes(runner.all_flags.last.message, 'different simulation sql files')
+    end
+
+    @model.stub(:sqlFile, optional_sql.new(sql)) do
+      inferred = runner_class.new(model: @model)
+      check = OpenStudio::Attribute.new('check', OpenStudio::AttributeVector.new)
+      OpenstudioStandards::QAQC.stub(:check_air_loop_temperatures, check) do
+        inferred.run_checks([spec])
+      end
+      assert_same(sql, inferred.sql)
+      refute(inferred.check_results.last[:skipped])
+    end
+  end
+
+  def test_ashrae_alignment_is_limited_and_validates_standard
+    runner_class = OpenstudioStandards::QAQC::QAQCRunner
+    specs = runner_class.checklist_specs(:ashrae_90_1, target_standard: '90.1-2013')
+    assert_equal(%i[check_envelope_conductance check_hvac_efficiency], specs.map { |spec| spec[:method] })
+    assert(specs.all? { |spec| spec[:purposes].include?(:standards_alignment) })
+    assert_raises(ArgumentError) { runner_class.checklist_specs(:ashrae_90_1, target_standard: 'NECB2011') }
+    assert_raises(ArgumentError) { runner_class.checklist_specs(:qa, target_standard: 'not-a-standard') }
+    assert_raises(ArgumentError) { runner_class.checklist_specs(:not_a_checklist, target_standard: '90.1-2013') }
+  end
+
   def test_export_json_and_csv_include_structured_fields
     runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
     runner.run_check(:check_plenum_loads, 'General', '90.1-2013')
