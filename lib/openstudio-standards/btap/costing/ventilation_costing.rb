@@ -1,16 +1,16 @@
 module BTAP
   class Costing
-    def ventilation_costing(model, prototype_creator, mech_room, cond_spaces)
+    def ventilation_costing(model, prototype_creator)
       # Set up reporting hash
       @costing_report['ventilation'] = {system_1: [], system_2: [], system_3: [], system_4: [], system_5: [], system_6: [], system_7: [], mech_to_roof: [], trunk_duct: [], floor_trunk_ducts: [], tz_distribution: [], hrv_return_ducting: [], natural_ventilation: [], demand_controlled_ventilation: []}
       # Get mechanical sizing for costing information from mech_sizing.json
       # Find the center of the highest roof in the model (this will be surrounded by roof top mechancial equipment and is where utility lines will be sent)
       roof_cent = prototype_creator.find_highest_roof_centre(model)
       # Find the lowest space in the building (trunk duct runs from here to the highest space).
-      min_space = get_lowest_space(spaces: cond_spaces)
+      min_space = get_lowest_space(spaces: @attributes.cond_spaces)
       vent_cost = 0
       # Start ventilation costing
-      vent_cost += ahu_costing(model: model, prototype_creator: prototype_creator, mech_room: mech_room, roof_cent: roof_cent, min_space: min_space)
+      vent_cost += ahu_costing(model: model, prototype_creator: prototype_creator, mech_room: @attributes.mech_room, roof_cent: roof_cent, min_space: min_space)
       #  natural ventilation costing
       nv_total_cost = cost_audit_nv(model: model, prototype_creator: prototype_creator)
       # demand-controlled ventilation costing
@@ -1010,7 +1010,7 @@ module BTAP
     # @param terminal [OpenStudio::Model::ModelObject] The cast air terminal.
     # @return [Float]
     def get_terminal_max_air_m3_per_s(model:, eq:, terminal:)
-      cache = model_cache(model, :terminal_max_air_m3_per_s) { {} }
+      cache = @attributes.cache(:terminal_max_air_m3_per_s) { {} }
       key = eq.handle.to_s
       return cache[key] if cache.key?(key)
 
@@ -1030,7 +1030,7 @@ module BTAP
     # @param tz [OpenStudio::Model::ThermalZone]
     # @return [Array<Hash>]
     def get_zone_centroids_per_floor(model:, prototype_creator:, tz:)
-      cache = model_cache(model, :zone_centroids_per_floor) { {} }
+      cache = @attributes.cache(:zone_centroids_per_floor) { {} }
       key = tz.handle.to_s
       return cache[key] if cache.key?(key)
 
@@ -1276,293 +1276,6 @@ module BTAP
       return table['table']
     end
 
-    # This method finds the centroid of the ceiling line on a given story furthest from the specified point.  It only
-    # takes into account ceilings that above conditioned spaces that are not plenums.  A line can be defined between the
-    # supplied point (we'll call it point O) and the ceiling line centroid furthest from that point(we'll call it point A).
-    # We will call this line AO.  If the full_length input argument is set to true the method will also return the point
-    # where line AO intercepts the ceiling line on the other side of the building.  Note that the method only looks at x
-    # and y coordinates and ignores the z coordinate of the point you pass it.  The method assumes that the ceilings of
-    # all of the spaces on the floor you pass it are flat so generally ignores their z components as well.  This was done
-    # to avoid further complicating things with 3D geometry.  If the ceilings of all of the spaces in the building story
-    # you pass the method are not flat it will still work but pretend as though the ceilings are flat by ignoring the z
-    # coordinate.
-    #
-    # The method works by going through each space in the supplied building story and finding the ones which are
-    # conditioned (either heated or cooled) and which are not considered plenums.  It then goes through the surfaces of
-    # the conditioned spaces and finds the ones which have an OpenStudio SurfaceType of 'RoofCeiling'.  It then goes
-    # through each point on that surface and makes lines going from the current point (CP) to the previous point (PP).  It
-    # calculates the centroid (LC) of the line formed between PP and CP by averaging each coordinate of PP and CP.  It then
-    # determines which LC is furthest from the supplied point (point O) and this becomes point A.  Note that point A is not
-    # necessarily on the outside of a building since no checks are made on where line P lies in the building (only that it
-    # is on a RoofCeiling above a conditioned space that is not a plenum).  For example in the LargeOffice building
-    # archetype point P generally lies on one of the short edges of the trapezoids forming the perimeter spaces.  This is
-    # if this reference point (O) is the center of the building.
-    #
-    # The inputs arguments are are:
-    # building_story:  OpenStudio BuildingStory object.  A building story defined in OpenStudio.
-    # target_cent:  Array.  The point you supply from which you want to find the furthest ceiling line centroid (point O
-    #               in the description above).  This point should be a one dimensional array containing at least two
-    #               elements target_cent[0] = x, target_cent[1] = y.  The array can have more points but they will be
-    #               ignored.  This point should be inside the building.
-    # tol:  Float.  The tolerence used by the method when rounding geometry (default is 8 digits after decimal).
-    # full_length:  Boolean true/false
-    #               The switch which tells the method whether or not it should find, and supply, the point where line AO (
-    #               as defined above) intercepts the other side of the building.  It is defaulted to false, meaning it
-    #               will only return points A and O.  If it set to 'true' it will return the point where line AO
-    #               intercepts the other side of the building.  It does this by going through all of the ceiling lines
-    #               in the specified building story and determining if any intercept line AO (let us call each intercepts
-    #               point C).  It then runs through each intercept (point C) and determines which C makes line AOC the
-    #               longest.
-    #
-    # The output is the following hash.
-    #
-    # {
-    #   start_point:  Hash.  A hash which defines point A and provides a bunch of other information (see below),
-    #   mid_point:  Hash.  This is a hash containing the array defining the point you passed the method in the first
-    #               place.,
-    #   end_point:  Hash.  If full_length was set to true then this defines point C and provides a bunch of other
-    #               information (see below).  If full_length was not set to false or undefined then this is set to nil.
-    #
-    # The structure of the hashes start_point and end_point are identical.  I will only define the hash start_point below
-    # noting differences for end_point.
-    #
-    # start_point: {
-    #   space:  OpenStudio Space object.  The space that contains point A (or point C if in the end_point hash).,
-    #   surface:  OpenStudio Surface object.  The surface in space that contains point A (should have a RoofCeiling
-    #             SpaceType).  In the case of the end_point hash this is the surface that contains point C.,
-    #   verts:  Two dimmensional array.  The points defining ':surface'.  These points are in the building coordinate
-    #           system (rather than the space coordinate system).  These points are ordered clockwise when viewed with the
-    #           surface normal pointed towards the viewer.  The array would be structured as follows:
-    #           [1st point, 2nd point, ..., last point].  Each point is an array as follows:  [x coord, y coord, z coord].
-    #           The points are in meters.,
-    #   line:  Hash.  A hash defining the line containing point A (point C if this is in the 'end_point' hash).  See
-    #          definition below.
-    # }
-    #
-    # 'line' has the identical structure in the start_point and end_point hashes.  I will define it once but note any
-    # differences for when it is containing in the start_point and end_point hashes.
-    #
-    # line: {
-    #   verta:  Array.  The end point of the line containing point A (when in the start_point hash) or point C (when in
-    #           the end_point hash).  It is formed as [x, y, z].  It is in the building coordinate system, in meters.
-    #   ventb:  Array.  The start point of the line containing point A (when in the start_point hash) or point C (when in
-    #           the end_point hash).  It is formed as [x, y, z].  It is in the building coordinate system, in meters.
-    #   int:  Array.  If this is in the start_point hash then this is the centre of the line from vertb to verta.  If this
-    #         is in the end_point hash then this is the intercept of the line AO with the line starting with vertb and
-    #         ending with verta.  It is formed as [x, y, z].  It is in the building coordinate system, in meters.  If in
-    #         the start_point hash then the z coordinate is the average of the z coordinates of verta and vertb.  If in
-    #         the end_point hash then the z coordinate is calculated by first determining of the distance of the line
-    #         between vertb and verta when only using their x and y coordinates (we will call it the xy_dist).  Then the
-    #         distance from just the x and y coordinates of ventb to the x and y coordinates (the only ones provided) of
-    #         point C is determined (we will call it the c_dist).  The fraction c_dist/xy_dist is then found and added to
-    #         the z coordinate of ventb thus providing the z coordinate of point C.
-    #   i:    Integer.  The index of verta in the verts array.
-    #   ip:   Integer.  The index of vertb in the verts array.
-    #   dist:  If in the start_point hash this is the distance between point A and point O using only the x and y
-    #          coordinates of the respective points.  If in the end_point hash this is the distance between point A and
-    #          point C using only the x and y coordinates of the respective points.  In meters.
-    # }
-    #
-    def get_story_cent_to_edge(building_story:, target_cent:, tol: 8, full_length: false)
-      ceiling_start = []
-      space_mod = OpenstudioStandards::Space
-      building_story.spaces.sort.each do |space|
-        if (space_mod.space_heated?(space) || space_mod.space_cooled?(space)) && !space_mod.space_plenum?(space)
-          origin = [space.xOrigin.to_f, space.yOrigin.to_f, space.zOrigin.to_f]
-          space.surfaces.each do |surface|
-            if surface.surfaceType.to_s.upcase == 'ROOFCEILING'
-              verts = surface.vertices
-              dists = []
-              surf_verts = []
-              for index in 1..verts.length
-                index == verts.length ? i = 0 : i = index
-                i == 0 ? ip = verts.length - 1 : ip = i - 1
-                verta = [verts[i].x.to_f + origin[0], verts[i].y.to_f + origin[1], verts[i].z.to_f + origin[2]]
-                vertb = [verts[ip].x.to_f + origin[0], verts[ip].y.to_f + origin[1], verts[ip].z.to_f + origin[2]]
-                cent = [(verta[0] + vertb[0])/2.0 , (verta[1] + vertb[1])/2.0, (verta[2] + vertb[2])/2.0]
-                dist = Math.sqrt((target_cent[0].to_f - cent[0])**2 + (target_cent[1].to_f - cent[1])**2)
-                dists << {
-                    verta: verta,
-                    vertb: vertb,
-                    int: cent,
-                    i: i,
-                    ip: ip,
-                    dist: dist
-                }
-                surf_verts << vertb
-              end
-              max_dist = dists.max_by{|dist_el| dist_el[:dist].to_f}
-              ceiling_start << {
-                  space: space,
-                  surface: surface,
-                  verts: surf_verts,
-                  line: max_dist
-              }
-            end
-          end
-        end
-      end
-
-      return nil if ceiling_start.empty?
-
-      furthest_line = ceiling_start.max_by{|wall| wall[:line][:dist].to_f}
-
-      return {start_point: furthest_line, mid_point: target_cent, end_point: nil} unless full_length
-
-      x_dist_ref = (furthest_line[:line][:int][0].round(tol) - target_cent[0].round(tol))
-      x_dist_ref = 1 if x_dist_ref == 0
-      y_dist_ref = (furthest_line[:line][:int][1].round(tol) - target_cent[1].round(tol))
-      y_dist_ref = 1 if y_dist_ref == 0
-      x_side_ref = x_dist_ref/x_dist_ref.abs
-      y_side_ref = y_dist_ref/y_dist_ref.abs
-      linea_eq = get_line_eq(a: target_cent, b: furthest_line[:line][:int], tol: tol)
-      ints = []
-      ceiling_start.each do |side|
-        verts = side[:verts]
-        for index in 1..(verts.length)
-          index == verts.length ? i = 0 : i = index
-          i == 0 ? ip = verts.length-1 : ip = i - 1
-          lineb = [verts[i], verts[ip]]
-          int = line_int(line_seg: lineb, line: linea_eq, tol: tol)
-          next if int.nil?
-          x_dist = (int[0].round(tol) - target_cent[0].round(tol))
-          x_dist = 1 if x_dist == 0
-          y_dist = (int[1].round(tol) - target_cent[1].round(tol))
-          y_dist = 1 if y_dist == 0
-          x_side = x_dist/x_dist.abs
-          y_side = y_dist/y_dist.abs
-          next if x_side == x_side_ref && y_side == y_side_ref
-          ceil_dist = Math.sqrt((furthest_line[:line][:int][0] - int[0])**2 + (furthest_line[:line][:int][1] - int[1])**2)
-          int_dist = Math.sqrt((int[0] - verts[ip][0])**2 + (int[1] - verts[ip][1])**2)
-          line_dist = Math.sqrt((verts[i][0] - verts[ip][0])**2 + (verts[i][1] - verts[ip][1])**2)
-          z_coord = verts[ip][2] + ((verts[i][2] - verts[ip][2])*int_dist/line_dist)
-          ints << {
-              ceiling_info: side,
-              line: lineb,
-              int: [int[0], int[1], z_coord],
-              i: i,
-              ip: ip,
-              dist: ceil_dist
-          }
-        end
-      end
-
-      return nil if ints.empty?
-      end_wall = ints.max_by{|wall| wall[:dist].to_f}
-      return {
-          start_point: furthest_line,
-          mid_point: target_cent,
-          end_point: {
-              space: end_wall[:ceiling_info][:space],
-              surface: end_wall[:ceiling_info][:surface],
-              verts: end_wall[:ceiling_info][:verts],
-              line: {
-                  verta: end_wall[:line][0],
-                  vertb: end_wall[:line][1],
-                  int: end_wall[:int],
-                  i: end_wall[:i],
-                  ip: end_wall[:ip],
-                  dist: end_wall[:dist]
-              },
-          }
-      }
-    end
-
-    def get_line_eq(a:, b:, tol: 8)
-      if a[0].round(tol) == b[0].round(tol) and a[1].round(tol) == b[1].round(tol)
-        return {
-            slope: 0,
-            int: 0,
-            inf: true
-        }
-      elsif a[0].round(tol) == b[0].round(tol)
-        return {
-            slope: a[0].round(tol),
-            int: 1,
-            inf: true
-        }
-      else
-        slope = (b[1].round(tol) - a[1].round(tol))/(b[0].round(tol) - a[0].round(tol))
-        int = a[1].round(tol) - (slope*a[0].round(tol))
-      end
-      return {
-          slope: slope,
-          int: int,
-          inf: false
-      }
-    end
-
-    def line_int(line_seg:, line:, tol: 8)
-      line[:inf] == true && line[:int] == 1 ? x_cross = line[:slope] : x_cross = nil
-      if line_seg[0][0].round(tol) == line_seg[1][0].round(tol) && line_seg[0][1].round(tol) == line_seg[1][1].round(tol)
-        if x_cross.nil?
-          y_val = line[:slope]*line_seg[0][0] + line[:int]
-          y_val.round(tol) == line_seg[0][1].round(tol) ? (return line_seg[0]) : (return nil)
-        else
-          x_cross.round(tol) == line_seg[0][0].round(tol) ? (return line_seg[0]) : (return nil)
-        end
-      elsif line_seg[0][0].round(tol) == line_seg[1][0]
-        if x_cross.nil?
-          y_val = line[:slope]*line_seg[0][0] + line[:int]
-          if (line_seg[0][1].round(tol) >= y_val.round(tol) && y_val.round(tol) >= line_seg[1][1].round(tol)) ||
-              (line_seg[0][1].round(tol) <= y_val.round(tol) && y_val.round(tol) <= line_seg[1][1].round(tol))
-            return [line_seg[0][0] , y_val, line_seg[0][2]]
-          else
-            return nil
-          end
-        else
-          if x_cross.round(tol) == line_seg[0][0]
-            y_val = (line_seg[0][1] + line_seg[1][1])/2
-            return [line_seg[0][0] , y_val, line_seg[0][2]]
-          else
-            return nil
-          end
-        end
-      end
-      lineb = get_line_eq(a: line_seg[0], b: line_seg[1], tol: tol)
-      if lineb[:slope].round(tol) == 0 && line[:slope].round(tol) == 0
-        if x_cross.nil?
-          if lineb[:int].round(tol) == line[:int].round(tol)
-            x_val = (line_seg[0][0] + line_seg[1][0])/2
-            return [x_val, lineb[:slope], line_seg[0][2]]
-          else
-            return nil
-          end
-        else
-          if (line_seg[0][0].round(tol) <= x_cross.round(tol) && x_cross.round(tol) <= line_seg[1][0].round(tol)) ||
-              (line_seg[0][0].round(tol) >= x_cross.round(tol) && x_cross.round(tol) >= line_seg[1][0].round(tol))
-            [x_cross, lineb[:slope]]
-          else
-            return nil
-          end
-        end
-      end
-      unless x_cross.nil?
-        if (line_seg[0][0].round(tol) <= x_cross.round(tol) && x_cross.round(tol) <= line_seg[1][0].round(tol)) ||
-            (line_seg[0][0].round(tol) >= x_cross.round(tol) && x_cross.round(tol) >= line_seg[1][0].round(tol))
-          y_val = lineb[:slope]*x_cross + lineb[:int]
-          return [x_cross , y_val, line_seg[0][2]]
-        else
-          return nil
-        end
-      end
-      if lineb[:inf] == true && lineb[:int] == 1
-        x_int = lineb[:slope]
-        y_int = line[:slope].to_f*x_int + line[:int].to_f
-      else
-        x_int = (lineb[:int].to_f - line[:int].to_f)/(line[:slope].to_f - lineb[:slope].to_f)
-        y_int = lineb[:slope].to_f*x_int + lineb[:int].to_f
-      end
-      if (line_seg[0][0].round(tol) <= x_int.round(tol) && x_int.round(tol) <= line_seg[1][0].round(tol)) ||
-          (line_seg[0][0].round(tol) >= x_int.round(tol) && x_int.round(tol) >= line_seg[1][0].round(tol))
-        if (line_seg[0][1].round(tol) >= y_int.round(tol) && y_int.round(tol) >= line_seg[1][1].round(tol)) ||
-            (line_seg[0][1].round(tol) <= y_int.round(tol) && y_int.round(tol) <= line_seg[1][1].round(tol))
-          return [x_int, y_int, line_seg[0][2]]
-        end
-      end
-      return nil
-    end
-
     def line_seg_int(linea:, lineb:, tol: 8)
       if linea[0][0].round(tol) == lineb[0][0].round(tol) && linea[0][1].round(tol) == lineb[0][1].round(tol) &&
       linea[1][0].round(tol) == lineb[1][0].round(tol) && linea[1][1].round(tol) == lineb[1][1].round(tol)
@@ -1587,8 +1300,8 @@ module BTAP
 
       return nil if int_sect == 0
 
-      eq_linea = get_line_eq(a: linea[0], b: linea[1], tol: tol)
-      eq_lineb = get_line_eq(a: lineb[0], b: lineb[1], tol: tol)
+      eq_linea = BTAP::Geometry.get_line_eq(a: linea[0], b: linea[1], tol: tol)
+      eq_lineb = BTAP::Geometry.get_line_eq(a: lineb[0], b: lineb[1], tol: tol)
       if eq_linea[:inf] == true && eq_linea[:slope].to_f == 1
         x_int = linea[0][0]
         y_int = eq_lineb[:slope].to_f*x_int + eq_lineb[:int].to_f
@@ -1766,7 +1479,7 @@ module BTAP
     # @param roof_cent [Hash] Roof centroid information.
     # @return [Hash]
     def get_floor_trunk_line(hvac_floor:, roof_cent:)
-      hvac_floor[:trunk_line] ||= get_story_cent_to_edge(building_story: hvac_floor[:story], target_cent: roof_cent[:roof_centroid], full_length: true)
+      hvac_floor[:trunk_line] ||= BTAP::Geometry.get_story_cent_to_edge(building_story: hvac_floor[:story], target_cent: roof_cent[:roof_centroid], full_length: true)
     end
 
     def get_floor_trunk_cost(mech_table:, hvac_floor:, floor_trunk_dist_m:, fric_allow: 1)
@@ -2240,7 +1953,7 @@ module BTAP
     end
 
     def short_dist_point_and_line(point:, line:)
-      line_eq = get_line_eq(a: line[:start], b: line[:end])
+      line_eq = BTAP::Geometry.get_line_eq(a: line[:start], b: line[:end])
       if line_eq[:int] == 1 and line_eq[:inf] == true
         dist = point[0] - line_eq[:slope]
       elsif line_eq[:int] == 0 and line_eq[:inf] == true

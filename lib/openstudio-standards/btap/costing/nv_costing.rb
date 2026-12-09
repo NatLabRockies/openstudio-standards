@@ -17,13 +17,13 @@ module BTAP
       # (1) for the wiring and conduit to the rooftop AHU
       # (2) for the wiring and conduit to the rooftop outdoor air temperature and wind speed sensors
       nv_airloop_items = {
-        vertical_conduit:        [:conduit_lf, 2.0 * @attributes.geometry_data["nominal_flr2flr_height_ft"] *
-                                                     @attributes.geometry_data["standards_number_of_stories"]],
+        vertical_conduit:        [:conduit_lf, 2.0 * @attributes.geometry_data["nominal_flr2flr_height"] *
+                                                     @attributes.geometry_data["num_of_above_ground_stories"]],
 
-        vertical_conduit_wiring: [:wire_clf,   2.0 * @attributes.geometry_data["nominal_flr2flr_height_ft"] *
-                                                     @attributes.geometry_data["standards_number_of_stories"] / 100.0],
+        vertical_conduit_wiring: [:wire_clf,   2.0 * @attributes.geometry_data["nominal_flr2flr_height"] *
+                                                     @attributes.geometry_data["num_of_above_ground_stories"] / 100.0],
 
-        vertical_conduit_box:    [:junction_box, 2.0 * @attributes.geometry_data["standards_number_of_stories"]],
+        vertical_conduit_box:    [:junction_box, 2.0 * @attributes.geometry_data["num_of_above_ground_stories"]],
         roof_conduit:            [:conduit_lf,   20.0], # Step III: roof
         roof_wiring:             [:wire_clf,     20.0 / 100.0],
         roof_box:                [:junction_box, 1.0],

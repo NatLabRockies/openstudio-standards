@@ -263,15 +263,7 @@ module BTAP
         pipingToPumpCost *= numBoilers
 
         hdrDistributionCost = getHeaderPipingDistributionCost(
-          @attributes.geometry_data["num_of_above_ground_stories"],
-          @attributes.geometry_data["mech_rm_in_bsmt"],
-          regional_material,
-          regional_installation,
-          reg_mat_elec,
-          reg_lab_elec,
-          pumpFlow,
-          @attributes.geometry_data["horizontal_dist"],
-          @attributes.geometry_data["nominal_flr2flr_height"])
+          regional_material, regional_installation, reg_mat_elec, reg_lab_elec, pumpFlow)
 
       else
         pipingToPumpCost = 0
@@ -283,7 +275,7 @@ module BTAP
           @costing_report['heating_and_cooling']['plant_equipment']  << {
           'type'                                   => 'boilers',
           'nom_flr2flr_hght_ft'                    => @attributes.geometry_data["nominal_flr2flr_height"].round(1),
-          'ht_roof'                                => @attributes.geometry_data["ht_roof"].round(1),
+          'ht_roof_ft'                             => @attributes.geometry_data["ht_roof"].round(1),
           'longest_distance_to_ext_ft'             => @attributes.geometry_data["horizontal_dist"].round(1),
           'wiring_and_gas_connections_distance_ft' => @attributes.geometry_data["util_dist"].round(1),
           'equipment_cost'                         => boilerCost.round(0),
@@ -552,15 +544,7 @@ module BTAP
         pipingToPumpCost *= numChillers
 
         hdrDistributionCost = getHeaderPipingDistributionCost(
-          @attributes.geometry_data["num_of_above_ground_stories"],
-          @attributes.geometry_data["mech_rm_in_bsmt"],
-          regional_material,
-          regional_installation,
-          reg_mat_elec,
-          reg_lab_elec,
-          pumpFlow,
-          @attributes.geometry_data["horizontal_dist"],
-          @attributes.geometry_data["nominal_flr2flr_height"])
+          regional_material, regional_installation, reg_mat_elec, reg_lab_elec, pumpFlow)
 
       else
         pipingToPumpCost = 0
@@ -572,7 +556,7 @@ module BTAP
       @costing_report['heating_and_cooling']['plant_equipment']  << {
           'type'                                   => 'chillers',
           'nom_flr2flr_hght_ft'                    => @attributes.geometry_data["nominal_flr2flr_height"].round(1),
-          'ht_roof'                                => @attributes.geometry_data["ht_roof"].round(1),
+          'ht_roof_ft'                             => @attributes.geometry_data["ht_roof"].round(1),
           'longest_distance_to_ext_ft'             => @attributes.geometry_data["horizontal_dist"].round(1),
           'wiring_and_gas_connections_distance_ft' => @attributes.geometry_data["util_dist"].round(1),
           'equipment_cost'                         => chillerCost.round(0),
@@ -744,8 +728,7 @@ module BTAP
 
         # Interior piping cost.
         # Get mechanical room lacotion (assume this is where the GSHP is)
-        mech_room, cond_spaces = get_mech_room(model, prototype_creator)
-        mech_centroid = mech_room["space_centroid"]
+        mech_centroid = @attributes.mech_room["space_centroid"]
 
         # Determine the length to the largest exterior wall.
         ground_spaces = []
@@ -821,7 +804,7 @@ module BTAP
       @costing_report['heating_and_cooling']['plant_equipment']  << {
           'type'                                   => cltowertype,
           'nom_flr2flr_hght_ft'                    => @attributes.geometry_data["nominal_flr2flr_height"].round(1),
-          'ht_roof'                                => @attributes.geometry_data["ht_roof"].round(1),
+          'ht_roof_ft'                             => @attributes.geometry_data["ht_roof"].round(1),
           'longest_distance_to_ext_ft'             => @attributes.geometry_data["horizontal_dist"].round(1),
           'wiring_and_gas_connections_distance_ft' => @attributes.geometry_data["util_dist"].round(1),
           'equipment_cost'                         => cltowerCost.round(0),
@@ -1216,8 +1199,7 @@ module BTAP
                 zone_info[:heatcost] = elecConvCost
                 zone_info[:num_units] = numConvectors
 
-                perimWiringCost = getPerimDistWiringCost(zone, @attributes.geometry_data["nominal_flr2flr_height"],
-                  reg_mat_elec, reg_lab_elec)
+                perimWiringCost = getPerimDistWiringCost(zone, reg_mat_elec, reg_lab_elec)
 
                 zone_info[:wiringcost] = perimWiringCost
 
@@ -1241,8 +1223,7 @@ module BTAP
                 zone_info[:coolcost] = thePTACCost
                 zone_info[:num_units] = numUnits
 
-                perimWiringCost = getPerimDistWiringCost(zone, @attributes.geometry_data["nominal_flr2flr_height"],
-                  reg_mat_elec, reg_lab_elec)
+                perimWiringCost = getPerimDistWiringCost(zone, reg_mat_elec, reg_lab_elec)
 
                 zone_info[:wiringcost] = perimWiringCost
 
@@ -1266,8 +1247,7 @@ module BTAP
                 zone_info[:heatcoolcost] = theHPUnitCost
                 zone_info[:num_units] = numUnits
 
-                perimWiringCost = getPerimDistWiringCost(zone, @attributes.geometry_data["nominal_flr2flr_height"],
-                  reg_mat_elec, reg_lab_elec)
+                perimWiringCost = getPerimDistWiringCost(zone, reg_mat_elec, reg_lab_elec)
 
                 zone_info[:wiringcost] = perimWiringCost
 
@@ -1373,10 +1353,7 @@ module BTAP
                   zone_info[:num_units] = numUnits
 
                   # Cost of gas line header for zone. Header is located in the centre of this zone's floor
-                  @attributes.geometry_data["mech_rm_in_bsmt"] ? numFlrs =
-                    @attributes.geometry_data["num_of_above_ground_stories"] + 1 :
-                    numFlrs = @attributes.geometry_data["num_of_above_ground_stories"]
-
+                  numFlrs = @attributes.geometry_data["num_of_above_ground_stories"] + (@attributes.geometry_data["mech_rm_in_bsmt"] ? 1 : 0)
                   hdrGasLen = numFlrs * @attributes.geometry_data["nominal_flr2flr_height"]
                   # Gas line - first one in spreadsheet
                   hdrGasLineCost = hdrGasLen * getLocalizedHVACCost('Central header gas line', 'GasLine', '', true, regional_material, regional_installation)
@@ -1524,19 +1501,13 @@ module BTAP
       [Float::INFINITY, 2.5]
     ].freeze
 
-    def getHeaderPipingDistributionCost(
-      @attributes.geometry_data["num_of_above_ground_stories"], @attributes.geometry_data["mech_rm_in_bsmt"],
-      regional_material, regional_installation, reg_elec_mat, reg_elec_inst, pumpFlow,
-      @attributes.geometry_data["horizontal_dist"], @attributes.geometry_data["nominal_flr2flr_height"])
+    def getHeaderPipingDistributionCost(regional_material, regional_installation, reg_elec_mat, reg_elec_inst, pumpFlow)
       # Hot water central header piping distribution costs. Note that the piping distribution cost
       # of zone piping is done in the zonalsys_costing function
 
       # Central header piping Cost
       supHdrCost = 0; retHdrCost = 0
-      @attributes.geometry_data["mech_rm_in_bsmt"] ? numFlrs =
-        @attributes.geometry_data["num_of_above_ground_stories"] + 1 : numFlrs =
-        @attributes.geometry_data["num_of_above_ground_stories"]
-
+      numFlrs = @attributes.geometry_data["num_of_above_ground_stories"] + (@attributes.geometry_data["mech_rm_in_bsmt"] ? 1 : 0)
       if numFlrs < 3
         # Header pipe is same diameter as distribution pipes to zone floors
         supHdrLen = numFlrs * @attributes.geometry_data["nominal_flr2flr_height"]
@@ -2166,7 +2137,7 @@ module BTAP
       @costing_report['heating_and_cooling']['plant_equipment']  << {
         'type' => 'VRF Zonal System Condenser',
         'nom_flr2flr_hght_ft' => 0.0,
-        'ht_roof' => maxHeightDiffFt.round(1),
+        'ht_roof_ft' => maxHeightDiffFt.round(1),
         'longest_distance_to_ext_ft' => 0.0,
         'wiring_and_gas_connections_distance_ft' => (vrfWireLength*numVRFheight*vrfSizeMult + maxHeightDiffFt).round(1),
         'equipment_cost' => totalVRFCondCost.round(0),

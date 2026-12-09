@@ -71,8 +71,8 @@ module BTAP
               # that runs the entire height of the building for each AirLoopHVAC
               # to accumulate the wiring.
               dcv_cost_vertical_conduit =
-                item_cost(*ELECTRICAL_ITEMS[:wire_clf],   quantity: 1.0/100.0 * @attributes.geometry_data["standards_number_of_stories"] * @attributes.geometry_data["nominal_flr2flr_height"], tags: tags) +
-                item_cost(*ELECTRICAL_ITEMS[:conduit_lf], quantity: 1.0 * @attributes.geometry_data["standards_number_of_stories"] * @attributes.geometry_data["nominal_flr2flr_height"], tags: tags)
+                item_cost(*ELECTRICAL_ITEMS[:wire_clf],   quantity: 1.0/100.0 * @attributes.geometry_data["num_of_above_ground_stories"] * @attributes.geometry_data["nominal_flr2flr_height"], tags: tags) +
+                item_cost(*ELECTRICAL_ITEMS[:conduit_lf], quantity: 1.0 * @attributes.geometry_data["num_of_above_ground_stories"] * @attributes.geometry_data["nominal_flr2flr_height"], tags: tags)
 
               # Step D: Calculate the roof conduit and wiring for each
               # AirLoopHVAC.
@@ -122,7 +122,7 @@ module BTAP
       if dcv_cost_total > 0.0
         # Gather information for reporting
         @costing_report['ventilation'][:demand_controlled_ventilation] << {
-            standards_number_of_building_stories: @attributes.geometry_data["standards_number_of_stories"].to_f,
+            standards_number_of_building_stories: @attributes.geometry_data["num_of_above_ground_stories"].to_f,
             nominal_floor_to_floor_height: OpenStudio.convert(@attributes.geometry_data["nominal_flr2flr_height"],
                                            'ft', 'm').get.to_f.round(2),
 

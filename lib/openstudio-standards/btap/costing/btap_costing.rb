@@ -102,22 +102,6 @@ module BTAP
       return @costing_report, @cost_items
     end
 
-    # Returns the value cached under key for the given model, computing it with
-    # the block if it has not been cached yet. The cache is cleared whenever a
-    # different model is passed.
-    # @param model [OpenStudio::Model::Model]
-    # @param key   [Symbol]
-    # @return [Object] The cached value.
-    def model_cache(model, key)
-      unless @model_cache_model.equal?(model)
-        @model_cache_model = model
-        @model_cache = {}
-      end
-      return @model_cache[key] if @model_cache.key?(key)
-
-      @model_cache[key] = yield
-    end
-
     # Applies regional cost factors to a material and labour cost.
     # @param mat_cost [Float] Material cost.
     # @param lab_cost [Float] Labour cost.

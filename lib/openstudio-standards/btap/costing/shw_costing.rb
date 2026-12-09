@@ -371,7 +371,7 @@ module BTAP
 
       @costing_report['shw'] = {
           'shw_nom_flr2flr_hght_ft' => @attributes.geometry_data["nominal_flr2flr_height"].round(1),
-          'shw_@attributes.geometry_data["ht_roof"]' => @attributes.geometry_data["ht_roof"].round(1),
+          'shw_ht_roof' => @attributes.geometry_data["ht_roof"].round(1),
           'shw_longest_distance_to_ext_ft' => @attributes.geometry_data["horizontal_dist"].round(1),
           'shw_utility_distance_ft' => @attributes.geometry_data["util_dist"].round(1),
           'shw_tanks' => tankCost.round(2),
@@ -398,13 +398,12 @@ module BTAP
     def shw_distribution_costing(model:, prototype_creator:)
       total_shw_dist_cost = 0
       roof_cent = prototype_creator.find_highest_roof_centre(model)
-      mech_room, cond_spaces = get_mech_room(model, prototype_creator)
-      min_space = get_lowest_space(spaces: cond_spaces)
+      min_space = get_lowest_space(spaces: @attributes.cond_spaces)
       shw_sp_types = get_mech_table(mech_size_info: @costing_database["mech_sizing"], table_name: 'shw_space_types')
       excl_sp_types = get_mech_table(
         mech_size_info: @costing_database["mech_sizing"], table_name: 'exclusive_shw_space_types')
 
-      shw_main_cost = cost_shw_main(mech_room: mech_room, roof_cent: roof_cent, min_space: min_space)
+      shw_main_cost = cost_shw_main(mech_room: @attributes.mech_room, roof_cent: roof_cent, min_space: min_space)
       total_shw_dist_cost += shw_main_cost[:cost]
       #determine if space is wet:  prototype_creator.is_an_necb_wet_space?(space)
       #Sort spaces by floor and conditioned spaces
