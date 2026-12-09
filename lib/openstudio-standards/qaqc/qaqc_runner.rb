@@ -59,8 +59,8 @@ module OpenstudioStandards
       # @param error_backtrace [Boolean] whether checks should include Ruby backtraces (as :info
       #   severity flags) when they rescue an exception
       # @param utility_name [String, nil] optional utility name, used by a few checks (e.g.
-      #   `check_weather_files`, `check_supply_air_and_thermostat_temperature_difference`) to
-      #   customize messages when a utility-specific tolerance applies
+      #   `check_supply_air_and_thermostat_temperature_difference`) to customize messages when a
+      #   utility-specific tolerance applies
       # @raise [ArgumentError] if model is nil
       def initialize(model: nil, sql: nil, error_backtrace: false, utility_name: nil)
         raise ArgumentError, 'QAQCRunner requires a model.' if model.nil?
@@ -276,17 +276,18 @@ module OpenstudioStandards
         OpenstudioStandards::QAQC.create_csv_from_flags(all_flags, csv_path: csv_path, fields: fields)
       end
 
-      # Builds the standard list of {#run_checks} specs for all 25 check methods. `check_weather_files`
-      # needs extra building-specific information beyond `target_standard` (an options hash) and is
-      # only included if that information is supplied.
+      # Builds the standard list of {#run_checks} specs for all of the check methods.
       #
       # @param target_standard [String] standard template, e.g. '90.1-2013'
-      # @param weather_file_options [Hash, nil] options hash for `check_weather_files`
-      #   (see that method's documentation); omitted from the returned specs if nil
       # @return [Array<Hash>] specs suitable for {#run_checks}
-      def self.default_check_specs(target_standard, weather_file_options: nil)
+      def self.default_check_specs(target_standard)
         specs = []
-        specs << { method: :check_weather_files, category: 'Weather Files', args: [weather_file_options] } unless weather_file_options.nil?
+        specs << { method: :check_site_location_matches_weather_file, category: 'Site', args: [] }
+        specs << { method: :check_design_day_weather_file_alignment, category: 'Site', args: [] }
+        specs << { method: :check_climate_zone_matches_weather_file, category: 'Site', args: [] }
+        specs << { method: :check_weather_file_anomalies, category: 'Site', args: [] }
+        specs << { method: :check_water_mains_temperature, category: 'Site', args: [] }
+        specs << { method: :check_ground_temperatures_set, category: 'Site', args: [] }
         specs << { method: :check_envelope_conductance, category: 'Envelope', args: [target_standard] }
         specs << { method: :check_internal_loads, category: 'Internal Loads', args: [target_standard] }
         specs << { method: :check_internal_loads_schedules, category: 'Internal Loads', args: [target_standard] }

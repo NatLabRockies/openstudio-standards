@@ -72,6 +72,14 @@ class TestQAQC < Minitest::Test
     # collect attributes
     check_elems = OpenStudio::AttributeVector.new
 
+    # site checks
+    check_elems << @qaqc.check_site_location_matches_weather_file('Site')
+    check_elems << @qaqc.check_design_day_weather_file_alignment('Site')
+    check_elems << @qaqc.check_climate_zone_matches_weather_file('Site')
+    check_elems << @qaqc.check_weather_file_anomalies('Site')
+    check_elems << @qaqc.check_water_mains_temperature('Site')
+    check_elems << @qaqc.check_ground_temperatures_set('Site')
+
     # eui checks
     check_elems << @qaqc.check_eui('General', target_standard)
     check_elems << @qaqc.check_eui_by_end_use('General', target_standard)

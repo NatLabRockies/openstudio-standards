@@ -125,7 +125,7 @@ module OpenstudioStandards
   require_relative 'openstudio-standards/qaqc/internal_loads'
   require_relative 'openstudio-standards/qaqc/schedules'
   require_relative 'openstudio-standards/qaqc/service_water_heating'
-  require_relative 'openstudio-standards/qaqc/weather_files'
+  require_relative 'openstudio-standards/qaqc/site'
   require_relative 'openstudio-standards/qaqc/zone_conditions'
   require_relative 'openstudio-standards/qaqc/create_results'
   require_relative 'openstudio-standards/qaqc/reporting'
