@@ -15,14 +15,11 @@ module BTAP
       hvac_material = materials_hvac.select {|data|
         data['Material'] == "WaterGas"}.first  # Get any row from spreadsheet in case of region error
       regional_material, regional_installation =
-          get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], hvac_material)
+        get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], hvac_material)
       # Use wiring to get regional cost factors for electrical equipment such as conduit and VFDs
       hvac_material_elec = get_cost_info(mat: 'Wiring', size: 14, unit: nil)
       regional_material_elec, regional_installation_elec =
-          get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], hvac_material_elec)
-
-      # Store some geometry data for use below...
-      util_dist, ht_roof, nominal_flr2flr_height, horizontal_dist = getGeometryData(model, prototype_creator)
+        get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], hvac_material_elec)
 
       template_type = prototype_creator.template
 
@@ -216,7 +213,8 @@ module BTAP
         metalConduitCost = localize_cost(matCost, labCost, regional_material_elec, regional_installation_elec)
 
         # Electric utility wire and conduit cost used by all tanks except HPHW
-        utilCost += (metalConduitCost * util_dist + elecWireCost * util_dist / 100) * (numTanks - num_hphw_tanks)
+        utilCost += (metalConduitCost * @attributes.geometry_data["util_dist"] + elecWireCost *
+                    @attributes.geometry_data["util_dist"] / 100) * (numTanks - num_hphw_tanks)
 
         # Get costs condition on fuel types.
         if numFuelTanks> 0
@@ -252,7 +250,7 @@ module BTAP
             flueTopCost = localize_cost(matCost, labCost, regional_material, regional_installation)
 
             # Adding one regular flue if any regular efficiency shw tanks are present
-            flueCost += flueVentCost * ht_roof + flueElbowCost + flueTopCost
+            flueCost += flueVentCost * @attributes.geometry_data["ht_roof"] + flueElbowCost + flueTopCost
 
             # Header cost only non-zero if there is a secondary/backup gas/oil tank
             if numRegFuelTanks > 1
@@ -297,7 +295,8 @@ module BTAP
           # If natural gas tanks are present include fuel line and connectors
           if (num_reg_gas_tanks + num_high_eff_gas_tanks) > 0
             # Gas tanks require fuel line+valves+connectors
-            utilCost += (fuelLineCost * util_dist + fuelFittingCost) * (num_reg_gas_tanks + num_high_eff_gas_tanks)
+            utilCost += (fuelLineCost * @attributes.geometry_data["util_dist"] + fuelFittingCost) *
+                        (num_reg_gas_tanks + num_high_eff_gas_tanks)
 
           elsif (num_reg_oil_tanks + num_high_eff_oil_tanks) > 0
             # Oil tanks require fuel line+valves+connectors and electrical conduit
@@ -312,7 +311,8 @@ module BTAP
             matCost, labCost = get_material_cost_by_id('Oil tank (2000 USG)', materialHash, multiplier)
             oilTankCost = localize_cost(matCost, labCost, regional_material, regional_installation)
 
-            utilCost += (fuelLineCost * util_dist + fuelFittingCost) * (num_reg_oil_tanks + num_high_eff_oil_tanks) + oilFilterCost + oilTankCost
+            utilCost += (fuelLineCost * @attributes.geometry_data["util_dist"] + fuelFittingCost) *
+                        (num_reg_oil_tanks + num_high_eff_oil_tanks) + oilFilterCost + oilTankCost
           end
         end
       end
@@ -370,10 +370,10 @@ module BTAP
       totalCost = tankCost + flueCost + utilCost + pumpCost + pipingCost
 
       @costing_report['shw'] = {
-          'shw_nom_flr2flr_hght_ft' => nominal_flr2flr_height.round(1),
-          'shw_ht_roof' => ht_roof.round(1),
-          'shw_longest_distance_to_ext_ft' => horizontal_dist.round(1),
-          'shw_utility_distance_ft' => util_dist.round(1),
+          'shw_nom_flr2flr_hght_ft' => @attributes.geometry_data["nominal_flr2flr_height"].round(1),
+          'shw_@attributes.geometry_data["ht_roof"]' => @attributes.geometry_data["ht_roof"].round(1),
+          'shw_longest_distance_to_ext_ft' => @attributes.geometry_data["horizontal_dist"].round(1),
+          'shw_utility_distance_ft' => @attributes.geometry_data["util_dist"].round(1),
           'shw_tanks' => tankCost.round(2),
           'shw_num_of_modeled_tanks' => plant_loop_info[:shwtanks].size,
           'num_elec_tanks' => num_elec_tanks,

@@ -12,17 +12,18 @@ module BTAP
       # are required for the calculation of the length of conduit for each
       # AirLoopHVAC if any thermal zone served by that AirLoopHVAC has the
       # potential for NV.
-      util_dist, ht_roof, nominal_flr2flr_height_ft, horizontal_dist, standards_number_of_stories, mechRmInBsmt =
-        getGeometryData(model, prototype_creator)
-
       # Items costed once for each AirLoopHVAC: component => [electrical item, quantity]
       # Step II (vertical conduit) is completed twice for each AirLoopHVAC:
       # (1) for the wiring and conduit to the rooftop AHU
       # (2) for the wiring and conduit to the rooftop outdoor air temperature and wind speed sensors
       nv_airloop_items = {
-        vertical_conduit:        [:conduit_lf,   2.0 * nominal_flr2flr_height_ft * standards_number_of_stories],
-        vertical_conduit_wiring: [:wire_clf,     2.0 * nominal_flr2flr_height_ft * standards_number_of_stories / 100.0],
-        vertical_conduit_box:    [:junction_box, 2.0 * standards_number_of_stories],
+        vertical_conduit:        [:conduit_lf, 2.0 * @attributes.geometry_data["nominal_flr2flr_height_ft"] *
+                                                     @attributes.geometry_data["standards_number_of_stories"]],
+
+        vertical_conduit_wiring: [:wire_clf,   2.0 * @attributes.geometry_data["nominal_flr2flr_height_ft"] *
+                                                     @attributes.geometry_data["standards_number_of_stories"] / 100.0],
+
+        vertical_conduit_box:    [:junction_box, 2.0 * @attributes.geometry_data["standards_number_of_stories"]],
         roof_conduit:            [:conduit_lf,   20.0], # Step III: roof
         roof_wiring:             [:wire_clf,     20.0 / 100.0],
         roof_box:                [:junction_box, 1.0],

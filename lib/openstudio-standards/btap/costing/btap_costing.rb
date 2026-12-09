@@ -75,12 +75,6 @@ module BTAP
         raise("Building information is not complete, please ensure that the standardsBuildingType and standardsNumberOfAboveGroundStories are entered in the model. ")
       end
 
-      # Clear values cached from any previous costing run.
-      @model_cache_model = nil
-
-      # Find the mechanical room.
-      mech_room, cond_spaces = get_mech_room(model, prototype_creator)
-
       envCost             = envelope_costing         ? self.cost_audit_envelope                            : 0.0
       thermalBridgingCost = thermal_bridging_costing ? self.cost_audit_thermal_bridging                    : 0.0
       lgtCost             = lighting_costing         ? self.cost_audit_lighting(model, prototype_creator)  : 0.0
@@ -88,9 +82,8 @@ module BTAP
       chillerCost         = chillers_costing         ? self.chiller_costing(model, prototype_creator)      : 0.0
       coolingTowerCost    = cooling_towers_costing   ? self.coolingtower_costing(model, prototype_creator) : 0.0
       shwCost             = shw_costing              ? self.shw_costing(model, prototype_creator)          : 0.0
-      ventCost            = ventilation_costing      ? self.ventilation_costing(
-        model, prototype_creator, mech_room, cond_spaces) : 0.0
-      zonalSystemCost     = zone_system_costing      ? self.zonalsys_costing(model, prototype_creator) : 0.0
+      ventCost            = ventilation_costing      ? self.ventilation_costing( model, prototype_creator) : 0.0
+      zonalSystemCost     = zone_system_costing      ? self.zonalsys_costing(model, prototype_creator)     : 0.0
       pvGroundCost        = renewables_costing       ? self.cost_audit_pv_ground(model)                    : 0.0
 
       @costing_report["totals"] = {
@@ -148,15 +141,6 @@ module BTAP
       end
 
       return object.send(field[0].downcase + field[1..]).to_f
-    end
-
-    # Find the mechanical room and conditioned spaces of the model. Cached
-    # because find_mech_room is expensive and used by several costing methods.
-    # @param model [OpenStudio::Model::Model]
-    # @param prototype_creator [Standard]
-    # @return [Array] mech_room hash, conditioned spaces.
-    def get_mech_room(model, prototype_creator)
-      return model_cache(model, :mech_room) { prototype_creator.find_mech_room(model) }
     end
 
     # Get the material and labour cost of a material given a hash from the

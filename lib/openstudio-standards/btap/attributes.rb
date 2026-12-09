@@ -40,6 +40,9 @@ module BTAP
     attr_reader :surface_types_to_snake # [Hash]
     attr_reader :constructions          # [Hash]
     attr_reader :surface_types_to_construction_tallies # [Hash]
+    attr_reader :geometry_data          # [Hash]
+    attr_reader :mech_room              # [idk]
+    attr_reader :cond_spaces            # [idk]
 
     class << self
       attr_reader :surface_types_to_construction_names   # [Hash]
@@ -131,9 +134,11 @@ module BTAP
       @zones         = []
       @spaces        = []
       @constructions = {}
-
       self.compile_model
       self.compile_constructions
+      @mech_room, @cond_spaces = @standard.find_mech_room(@model)
+      @geometry_data = compute_geometry_data(@model, @standard)
+require 'pry-byebug'; binding.pry; exit;
     end
 
     # Fetch the additional properties in each default construction set which
@@ -358,6 +363,93 @@ module BTAP
           end
         end
       end
+    end
+
+    # @param model [OpenStudio::Model::Model]
+    # @param prototype_creator [Standard]
+    # @return [Hash]
+    def compute_geometry_data(model, prototype_creator)
+      num_of_above_ground_stories = model.getBuilding.standardsNumberOfAboveGroundStories.to_i
+      space_mod = OpenstudioStandards::Space
+      if model.building.get.nominalFloortoFloorHeight().empty?
+        volume = model.building.get.airVolume()
+        flrArea = 0.0
+        if model.building.get.conditionedFloorArea.empty?
+          model.getThermalZonesSorted.each do |tz|
+            tz.spaces.sort.each do |tz_space|
+              flrArea += tz_space.floorArea.to_f if ((space_mod.space_cooled?(tz_space)) ||
+                                                     (space_mod.space_heated?(tz_space)))
+            end
+          end
+        else
+          flrArea = model.building.get.conditionedFloorArea().get
+        end
+        nominal_flr2flr_height = 0.0
+        nominal_flr2flr_height = volume / flrArea unless flrArea <= 0.01
+      else
+        nominal_flr2flr_height = model.building.get.nominalFloortoFloorHeight.get
+      end
+
+      # Location of mechanical room and utility distances for use below
+      # (space_centroid is an array in @mech_room hash containing the x,y and z
+      # coordinates of space centroid). Utility distance uses the distance from
+      # the mech room centroid to the perimeter of the building.
+      mech_room_story = nil
+      target_cent = [@mech_room['space_centroid'][0], @mech_room['space_centroid'][1]]
+      found = false
+      model.getBuildingStorys.sort.each do |story|
+        story.spaces.sort.each do |space|
+          if space.nameString == @mech_room['space_name']
+            mech_room_story = story
+            found = true
+            break
+          end
+        end
+        break if found
+      end
+      distance_info_hash = get_story_cent_to_edge(
+        building_story: mech_room_story,
+        target_cent:    target_cent,
+        full_length:    false)
+
+      horizontal_dist = distance_info_hash[:start_point][:line][:dist]  # in metres
+
+      ht_roof = 0.0
+      util_dist = 0.0
+      mech_rm_in_bsmt = false
+      if @mech_room['space_centroid'][2] < 0
+
+        # Mechanical room is in the basement (z dimension is negative).
+        mech_rm_in_bsmt = true
+        ht_roof = (num_of_above_ground_stories + 1) * nominal_flr2flr_height
+        util_dist = nominal_flr2flr_height + horizontal_dist
+      elsif @mech_room['space_centroid'][2] == 0
+
+        # Mech room on ground floor
+        ht_roof = num_of_above_ground_stories * nominal_flr2flr_height
+        util_dist = horizontal_dist
+      else
+
+        # Mech room on some other floor
+        ht_roof = (num_of_above_ground_stories -
+          (@mech_room['space_centroid'][2]/nominal_flr2flr_height).round(0)) * nominal_flr2flr_height
+
+        util_dist = ht_roof + horizontal_dist
+      end
+
+      util_dist              = OpenStudio.convert(util_dist,"m","ft").get
+      nominal_flr2flr_height = OpenStudio.convert(nominal_flr2flr_height,"m","ft").get
+      ht_roof                = OpenStudio.convert(ht_roof,"m","ft").get
+      horizontal_dist        = OpenStudio.convert(horizontal_dist,"m","ft").get
+
+      return {
+        "util_dist"                   => util_dist,
+        "ht_roof"                     => ht_roof,
+        "nominal_flr2flr_height"      => nominal_flr2flr_height,
+        "horizontal_dist"             => horizontal_dist,
+        "num_of_above_ground_stories" => num_of_above_ground_stories,
+        "mech_rm_in_bsmt"             => mech_rm_in_bsmt
+      }
     end
   end
 end

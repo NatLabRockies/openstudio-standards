@@ -17,9 +17,6 @@ module BTAP
       # Get regional mechanical and electrical cost factors for this province and city.
       regional_material, regional_installation, reg_mat_elec, reg_lab_elec = get_hvac_regional_factors
 
-      # Store some geometry data for use below.
-      util_dist, ht_roof, nom_flr_hght, horz_dist, numAGFlrs, mechRmInBsmt = getGeometryData(model, prototype_creator)
-
       template_type = prototype_creator.template
 
       plant_loop_info = {}
@@ -142,8 +139,8 @@ module BTAP
 
             # Gas boilers require fuel line + valves + connectors and electrical
             # conduit.
-            utilCost += (fuelLineCost + metalConduitCost) * util_dist + fuelFittingCost +
-                elecWireCost * util_dist / 100
+            utilCost += (fuelLineCost   + metalConduitCost) * @attributes.geometry_data["util_dist"] +
+                        fuelFittingCost + elecWireCost      * @attributes.geometry_data["util_dist"] / 100
 
           elsif boiler[:fueltype] == 'OilBoilers'
 
@@ -159,13 +156,16 @@ module BTAP
             matCost, labCost = get_material_cost_by_id('Oil tank (2000 USG)', materialHash, multiplier)
             oilTankCost = localize_cost(matCost, labCost, regional_material, regional_installation)
 
-            utilCost += (fuelLineCost + metalConduitCost) * util_dist + fuelFittingCost +
-                elecWireCost * util_dist / 100 + oilFilterCost + oilTankCost
+            utilCost += (fuelLineCost   + metalConduitCost) * @attributes.geometry_data["util_dist"] +
+                        fuelFittingCost + elecWireCost      * @attributes.geometry_data["util_dist"] / 100 +
+                        oilFilterCost   + oilTankCost
 
           elsif boiler[:fueltype].to_s.downcase == 'elecboilers' || boiler[:fueltype].to_s.downcase == 'wshp'
 
             # Electric boilers require only conduit
-            utilCost += metalConduitCost * util_dist + elecWireCost * util_dist / 100
+            utilCost += metalConduitCost * @attributes.geometry_data["util_dist"] + elecWireCost *
+                        @attributes.geometry_data["util_dist"] / 100
+
           elsif boiler[:fueltype].to_s.downcase == 'airtowaterhp'
 
             # Add heating buffer tank for awhp
@@ -213,7 +213,7 @@ module BTAP
           end
         end
         boilerCost += thisBoilerCost
-        flueCost += flueVentCost * ht_roof + flueElbowCost + flueTopCost + headerCost
+        flueCost   += flueVentCost * @attributes.geometry_data["ht_roof"] + flueElbowCost + flueTopCost + headerCost
         if numBoilers > 1
 
           # Adjust utility cost for extra fuel line fitting cost.
@@ -263,15 +263,15 @@ module BTAP
         pipingToPumpCost *= numBoilers
 
         hdrDistributionCost = getHeaderPipingDistributionCost(
-          numAGFlrs,
-          mechRmInBsmt,
+          @attributes.geometry_data["num_of_above_ground_stories"],
+          @attributes.geometry_data["mech_rm_in_bsmt"],
           regional_material,
           regional_installation,
           reg_mat_elec,
           reg_lab_elec,
           pumpFlow,
-          horz_dist,
-          nom_flr_hght)
+          @attributes.geometry_data["horizontal_dist"],
+          @attributes.geometry_data["nominal_flr2flr_height"])
 
       else
         pipingToPumpCost = 0
@@ -282,10 +282,10 @@ module BTAP
 
           @costing_report['heating_and_cooling']['plant_equipment']  << {
           'type'                                   => 'boilers',
-          'nom_flr2flr_hght_ft'                    => nom_flr_hght.round(1),
-          'ht_roof_ft'                             => ht_roof.round(1),
-          'longest_distance_to_ext_ft'             => horz_dist.round(1),
-          'wiring_and_gas_connections_distance_ft' => util_dist.round(1),
+          'nom_flr2flr_hght_ft'                    => @attributes.geometry_data["nominal_flr2flr_height"].round(1),
+          'ht_roof'                                => @attributes.geometry_data["ht_roof"].round(1),
+          'longest_distance_to_ext_ft'             => @attributes.geometry_data["horizontal_dist"].round(1),
+          'wiring_and_gas_connections_distance_ft' => @attributes.geometry_data["util_dist"].round(1),
           'equipment_cost'                         => boilerCost.round(0),
           'flue_cost'                              => flueCost.round(0),
           'wiring_and_gas_connections_cost'        => utilCost.round(0),
@@ -308,9 +308,6 @@ module BTAP
 
       # Get regional mechanical and electrical cost factors for this province and city.
       regional_material, regional_installation, reg_mat_elec, reg_lab_elec = get_hvac_regional_factors
-
-      # Store some geometry data for use below.
-      util_dist, ht_roof, nom_flr_hght, horz_dist, numAGFlrs, mechRmInBsmt = getGeometryData(model, prototype_creator)
 
       template_type = prototype_creator.template
 
@@ -453,12 +450,14 @@ module BTAP
 
             # Gas chillers require fuel line + valves + connectors and
             # electrical conduit.
-            utilCost += (fuelLineCost + metalConduitCost) * util_dist + fuelFittingCost + elecWireCost * util_dist / 100
+            utilCost += (fuelLineCost + metalConduitCost) * @attributes.geometry_data["util_dist"] +
+                        fuelFittingCost + elecWireCost * @attributes.geometry_data["util_dist"] / 100
 
           else # Electric
 
             # Electric chillers require only conduit.
-            utilCost += metalConduitCost * util_dist + elecWireCost * util_dist / 100
+            utilCost += metalConduitCost * @attributes.geometry_data["util_dist"] + elecWireCost *
+                        @attributes.geometry_data["util_dist"] / 100
           end
 
         elsif (chiller[:name].to_s.downcase =~ /secondary/i || numChillers > 1)
@@ -491,7 +490,7 @@ module BTAP
           end
         end
         chillerCost += thisChillerCost
-        flueCost += flueVentCost * ht_roof + flueElbowCost + flueTopCost + headerCost
+        flueCost    += flueVentCost * @attributes.geometry_data["ht_roof"] + flueElbowCost + flueTopCost + headerCost
         if numChillers > 1 && primaryFuel == 'NaturalGas'
           # Adjust utility cost for extra fuel line fitting cost
           utilCost += fuelFittingCost * (numChillers - 1)
@@ -553,15 +552,15 @@ module BTAP
         pipingToPumpCost *= numChillers
 
         hdrDistributionCost = getHeaderPipingDistributionCost(
-          numAGFlrs,
-          mechRmInBsmt,
+          @attributes.geometry_data["num_of_above_ground_stories"],
+          @attributes.geometry_data["mech_rm_in_bsmt"],
           regional_material,
           regional_installation,
           reg_mat_elec,
           reg_lab_elec,
           pumpFlow,
-          horz_dist,
-          nom_flr_hght)
+          @attributes.geometry_data["horizontal_dist"],
+          @attributes.geometry_data["nominal_flr2flr_height"])
 
       else
         pipingToPumpCost = 0
@@ -572,10 +571,10 @@ module BTAP
 
       @costing_report['heating_and_cooling']['plant_equipment']  << {
           'type'                                   => 'chillers',
-          'nom_flr2flr_hght_ft'                    => nom_flr_hght.round(1),
-          'ht_roof_ft'                             => ht_roof.round(1),
-          'longest_distance_to_ext_ft'             => horz_dist.round(1),
-          'wiring_and_gas_connections_distance_ft' => util_dist.round(1),
+          'nom_flr2flr_hght_ft'                    => @attributes.geometry_data["nominal_flr2flr_height"].round(1),
+          'ht_roof'                                => @attributes.geometry_data["ht_roof"].round(1),
+          'longest_distance_to_ext_ft'             => @attributes.geometry_data["horizontal_dist"].round(1),
+          'wiring_and_gas_connections_distance_ft' => @attributes.geometry_data["util_dist"].round(1),
           'equipment_cost'                         => chillerCost.round(0),
           'flue_cost'                              => flueCost.round(0),
           'wiring_and_gas_connections_cost'        => utilCost.round(0),
@@ -599,9 +598,6 @@ module BTAP
 
       # Get regional mechanical and electrical cost factors for this province and city.
       regional_material, regional_installation, reg_mat_elec, reg_lab_elec = get_hvac_regional_factors
-
-      # Store some geometry data for use below.
-      util_dist, ht_roof, nom_flr_hght, horz_dist, numAGFlrs, mechRmInBsmt = getGeometryData(model, prototype_creator)
 
       template_type = prototype_creator.template
 
@@ -679,7 +675,8 @@ module BTAP
 
         elecWireCost, metalConduitCost = get_elec_utility_costs(reg_mat_elec, reg_lab_elec)
 
-        utilCost += metalConduitCost * (ht_roof + 20) + elecWireCost * (ht_roof + 20) / 100
+        utilCost += metalConduitCost * (@attributes.geometry_data["ht_roof"] + 20) +
+                    elecWireCost     * (@attributes.geometry_data["ht_roof"] + 20) / 100
       end
 
       # Cooling Tower (condensor) pump costs.
@@ -705,16 +702,20 @@ module BTAP
       if numTowers > 0
 
         # 4 inch Steel pipe (vertical + horizontal)
-        pipingCost += (ht_roof * 2 + 10 * numPumps) * getLocalizedHVACCost('4 inch steel pipe', 'SteelPipe', 4, true, regional_material, regional_installation)
+        pipingCost += (@attributes.geometry_data["ht_roof"] * 2 + 10 * numPumps) *
+          getLocalizedHVACCost('4 inch steel pipe', 'SteelPipe', 4, true, regional_material, regional_installation)
 
         # 4 inch Steel pipe insulation (vertical + horizontal)
-        pipingCost += (ht_roof * 2 + 10 * numPumps) * getLocalizedHVACCost('1 inch pipe insulation', 'PipeInsulation', 4, true, regional_material, regional_installation)
+        pipingCost += (@attributes.geometry_data["ht_roof"] * 2 + 10 * numPumps) * getLocalizedHVACCost(
+          '1 inch pipe insulation', 'PipeInsulation', 4, true, regional_material, regional_installation)
 
         # 4 inch Steel pipe elbow.
-        pipingCost += 1.0 * numPumps * getLocalizedHVACCost('4 inch steel pipe tee', 'SteelPipeTee', 4, true, regional_material, regional_installation)
+        pipingCost += 1.0 * numPumps * getLocalizedHVACCost('4 inch steel pipe tee', 'SteelPipeTee', 4, true,
+          regional_material, regional_installation)
 
         # 4 inch valves.
-        pipingCost += 1.0 * numPumps * getLocalizedHVACCost('4 inch BFly valves', 'ValvesBFly', 4, true, regional_material, regional_installation)
+        pipingCost += 1.0 * numPumps * getLocalizedHVACCost('4 inch BFly valves', 'ValvesBFly', 4, true,
+          regional_material, regional_installation)
       end
 
       # NOTE: No extra costs for piping for backup condenser pump or multiple
@@ -819,10 +820,10 @@ module BTAP
 
       @costing_report['heating_and_cooling']['plant_equipment']  << {
           'type'                                   => cltowertype,
-          'nom_flr2flr_hght_ft'                    => nom_flr_hght.round(1),
-          'ht_roof_ft'                             => ht_roof.round(1),
-          'longest_distance_to_ext_ft'             => horz_dist.round(1),
-          'wiring_and_gas_connections_distance_ft' => util_dist.round(1),
+          'nom_flr2flr_hght_ft'                    => @attributes.geometry_data["nominal_flr2flr_height"].round(1),
+          'ht_roof'                                => @attributes.geometry_data["ht_roof"].round(1),
+          'longest_distance_to_ext_ft'             => @attributes.geometry_data["horizontal_dist"].round(1),
+          'wiring_and_gas_connections_distance_ft' => @attributes.geometry_data["util_dist"].round(1),
           'equipment_cost'                         => cltowerCost.round(0),
           'wiring_and_gas_connections_cost'        => utilCost.round(0),
           'pump_cost'                              => pumpCost.round(0),
@@ -1068,95 +1069,6 @@ module BTAP
       }
     end
 
-    # @param model [OpenStudio::Model::Model]
-    # @param prototype_creator [Standard]
-    # @return [Array]
-    def getGeometryData(model, prototype_creator)
-      return model_cache(model, :geometry_data) { compute_geometry_data(model, prototype_creator) }
-    end
-
-    # Computes the values returned by getGeometryData.
-    # @param model [OpenStudio::Model::Model]
-    # @param prototype_creator [Standard]
-    # @return [Array]
-    def compute_geometry_data(model, prototype_creator)
-      num_of_above_ground_stories = model.getBuilding.standardsNumberOfAboveGroundStories.to_i
-      space_mod = OpenstudioStandards::Space
-      if model.building.get.nominalFloortoFloorHeight().empty?
-        volume = model.building.get.airVolume()
-        flrArea = 0.0
-        if model.building.get.conditionedFloorArea.empty?
-          model.getThermalZonesSorted.each do |tz|
-            tz.spaces.sort.each do |tz_space|
-              flrArea += tz_space.floorArea.to_f if ((space_mod.space_cooled?(tz_space)) ||
-                                                     (space_mod.space_heated?(tz_space)))
-            end
-          end
-        else
-          flrArea = model.building.get.conditionedFloorArea().get
-        end
-        nominal_flr2flr_height = 0.0
-        nominal_flr2flr_height = volume / flrArea unless flrArea <= 0.01
-      else
-        nominal_flr2flr_height = model.building.get.nominalFloortoFloorHeight.get
-      end
-
-      # Location of mechanical room and utility distances for use below
-      # (space_centroid is an array in mech_room hash containing the x,y and z
-      # coordinates of space centroid). Utility distance uses the distance from
-      # the mech room centroid to the perimeter of the building.
-      mech_room, cond_spaces = get_mech_room(model, prototype_creator)
-      mech_room_story = nil
-      target_cent = [mech_room['space_centroid'][0], mech_room['space_centroid'][1]]
-      found = false
-      model.getBuildingStorys.sort.each do |story|
-        story.spaces.sort.each do |space|
-          if space.nameString == mech_room['space_name']
-            mech_room_story = story
-            found = true
-            break
-          end
-        end
-        break if found
-      end
-      distance_info_hash = get_story_cent_to_edge(
-        building_story: mech_room_story,
-        target_cent:    target_cent,
-        full_length:    false)
-
-      horizontal_dist = distance_info_hash[:start_point][:line][:dist]  # in metres
-
-      ht_roof = 0.0
-      util_dist = 0.0
-      mechRmInBsmt = false
-      if mech_room['space_centroid'][2] < 0
-
-        # Mechanical room is in the basement (z dimension is negative).
-        mechRmInBsmt = true
-        ht_roof = (num_of_above_ground_stories + 1) * nominal_flr2flr_height
-        util_dist = nominal_flr2flr_height + horizontal_dist
-      elsif mech_room['space_centroid'][2] == 0
-
-        # Mech room on ground floor
-        ht_roof = num_of_above_ground_stories * nominal_flr2flr_height
-        util_dist = horizontal_dist
-      else
-
-        # Mech room on some other floor
-        ht_roof = (num_of_above_ground_stories -
-          (mech_room['space_centroid'][2]/nominal_flr2flr_height).round(0)) * nominal_flr2flr_height
-
-        util_dist = ht_roof + horizontal_dist
-      end
-
-      util_dist = OpenStudio.convert(util_dist,"m","ft").get
-      nominal_flr2flr_height = OpenStudio.convert(nominal_flr2flr_height,"m","ft").get
-      ht_roof = OpenStudio.convert(ht_roof,"m","ft").get
-      horizontal_dist = OpenStudio.convert(horizontal_dist,"m","ft").get
-
-      return util_dist, ht_roof, nominal_flr2flr_height, horizontal_dist, num_of_above_ground_stories, mechRmInBsmt
-    end
-
     # --------------------------------------------------------------------------
     # This function gets all costs associated zonal heating and cooling systems
     # (i.e., zonal units, pumps, flues & utility costs)
@@ -1167,9 +1079,6 @@ module BTAP
 
       # Get regional mechanical and electrical cost factors for this province and city.
       regional_material, regional_installation, reg_mat_elec, reg_lab_elec = get_hvac_regional_factors
-
-      # Store some geometry data for use below...
-      util_dist, ht_roof, nom_flr_hght, horz_dist, numAGFlrs, mechRmInBsmt = getGeometryData(model, prototype_creator)
 
       template_type = prototype_creator.template
 
@@ -1284,7 +1193,8 @@ module BTAP
                 zone_info[:num_units] = numConvectors
 
                 # Single pipe supply and return
-                perimPipingCost = getPerimDistPipingCost(zone, nom_flr_hght, regional_material, regional_installation)
+                perimPipingCost = getPerimDistPipingCost(zone, regional_material, regional_installation)
+
                 zone_info[:pipingcost] = perimPipingCost
 
                 totalCost += convCost + perimPipingCost
@@ -1306,7 +1216,9 @@ module BTAP
                 zone_info[:heatcost] = elecConvCost
                 zone_info[:num_units] = numConvectors
 
-                perimWiringCost = getPerimDistWiringCost(zone, nom_flr_hght, reg_mat_elec, reg_lab_elec)
+                perimWiringCost = getPerimDistWiringCost(zone, @attributes.geometry_data["nominal_flr2flr_height"],
+                  reg_mat_elec, reg_lab_elec)
+
                 zone_info[:wiringcost] = perimWiringCost
 
                 totalCost += elecConvCost + perimWiringCost
@@ -1329,7 +1241,9 @@ module BTAP
                 zone_info[:coolcost] = thePTACCost
                 zone_info[:num_units] = numUnits
 
-                perimWiringCost = getPerimDistWiringCost(zone, nom_flr_hght, reg_mat_elec, reg_lab_elec)
+                perimWiringCost = getPerimDistWiringCost(zone, @attributes.geometry_data["nominal_flr2flr_height"],
+                  reg_mat_elec, reg_lab_elec)
+
                 zone_info[:wiringcost] = perimWiringCost
 
                 totalCost += thePTACCost + perimWiringCost
@@ -1352,7 +1266,9 @@ module BTAP
                 zone_info[:heatcoolcost] = theHPUnitCost
                 zone_info[:num_units] = numUnits
 
-                perimWiringCost = getPerimDistWiringCost(zone, nom_flr_hght, reg_mat_elec, reg_lab_elec)
+                perimWiringCost = getPerimDistWiringCost(zone, @attributes.geometry_data["nominal_flr2flr_height"],
+                  reg_mat_elec, reg_lab_elec)
+
                 zone_info[:wiringcost] = perimWiringCost
 
                 totalCost += theHPCost + perimWiringCost
@@ -1380,10 +1296,12 @@ module BTAP
                 zone_info[:num_units] = numFCUnits
 
                 # Cost for one set supply/return piping
-                perimPipingCost = getPerimDistPipingCost(zone, nom_flr_hght, regional_material, regional_installation)
+                perimPipingCost = getPerimDistPipingCost(zone, regional_material, regional_installation)
+
                 zone_info[:pipingcost] = perimPipingCost
 
-                perimWiringCost = getPerimDistWiringCost(zone, nom_flr_hght, reg_mat_elec, reg_lab_elec)
+                perimWiringCost = getPerimDistWiringCost(zone, reg_mat_elec, reg_lab_elec)
+
                 zone_info[:wiringcost] = perimWiringCost
 
                 totalCost += fcCost + perimPipingCost + perimWiringCost
@@ -1411,10 +1329,12 @@ module BTAP
                 zone_info[:num_units] = numFCUnits
 
                 # Cost for two sets supply/return piping
-                perimPipingCost = 2 * getPerimDistPipingCost(zone, nom_flr_hght, regional_material, regional_installation)
+                perimPipingCost = 2 * getPerimDistPipingCost(zone, regional_material, regional_installation)
+
                 zone_info[:pipingcost] = perimPipingCost
 
-                perimWiringCost = getPerimDistWiringCost(zone, nom_flr_hght, reg_mat_elec, reg_lab_elec)
+                perimWiringCost = getPerimDistWiringCost(zone, reg_mat_elec, reg_lab_elec)
+
                 zone_info[:wiringcost] = perimWiringCost
 
                 totalCost += fcCost + perimPipingCost + perimWiringCost
@@ -1443,7 +1363,8 @@ module BTAP
                   # It is assumed that the gas unit heater(s) are located in the centre of this zone. An 8 in exhaust duct
                   # must be costed from the unit heater to the exterior via the roof. The centroid of this zone:
                   if zone_info[:flrnum] > 1
-                    zoneCentroidToRoof_Ft = 10 + nom_flr_hght * zone_info[:flrnum]
+                    zoneCentroidToRoof_Ft = 10 + @attributes.geometry_data["nominal_flr2flr_height"] *
+                                            zone_info[:flrnum]
                   else
                     zoneCentroidToRoof_Ft = 10
                   end
@@ -1452,8 +1373,11 @@ module BTAP
                   zone_info[:num_units] = numUnits
 
                   # Cost of gas line header for zone. Header is located in the centre of this zone's floor
-                  mechRmInBsmt ? numFlrs = numAGFlrs + 1 : numFlrs = numAGFlrs
-                  hdrGasLen = numFlrs * nom_flr_hght
+                  @attributes.geometry_data["mech_rm_in_bsmt"] ? numFlrs =
+                    @attributes.geometry_data["num_of_above_ground_stories"] + 1 :
+                    numFlrs = @attributes.geometry_data["num_of_above_ground_stories"]
+
+                  hdrGasLen = numFlrs * @attributes.geometry_data["nominal_flr2flr_height"]
                   # Gas line - first one in spreadsheet
                   hdrGasLineCost = hdrGasLen * getLocalizedHVACCost('Central header gas line', 'GasLine', '', true, regional_material, regional_installation)
 
@@ -1600,16 +1524,22 @@ module BTAP
       [Float::INFINITY, 2.5]
     ].freeze
 
-    def getHeaderPipingDistributionCost(numAGFlrs, mechRmInBsmt, regional_material, regional_installation, reg_elec_mat, reg_elec_inst, pumpFlow, horz_dist, nom_flr_hght)
+    def getHeaderPipingDistributionCost(
+      @attributes.geometry_data["num_of_above_ground_stories"], @attributes.geometry_data["mech_rm_in_bsmt"],
+      regional_material, regional_installation, reg_elec_mat, reg_elec_inst, pumpFlow,
+      @attributes.geometry_data["horizontal_dist"], @attributes.geometry_data["nominal_flr2flr_height"])
       # Hot water central header piping distribution costs. Note that the piping distribution cost
       # of zone piping is done in the zonalsys_costing function
 
       # Central header piping Cost
       supHdrCost = 0; retHdrCost = 0
-      mechRmInBsmt ? numFlrs = numAGFlrs + 1 : numFlrs = numAGFlrs
+      @attributes.geometry_data["mech_rm_in_bsmt"] ? numFlrs =
+        @attributes.geometry_data["num_of_above_ground_stories"] + 1 : numFlrs =
+        @attributes.geometry_data["num_of_above_ground_stories"]
+
       if numFlrs < 3
         # Header pipe is same diameter as distribution pipes to zone floors
-        supHdrLen = numFlrs * nom_flr_hght
+        supHdrLen = numFlrs * @attributes.geometry_data["nominal_flr2flr_height"]
 
         # 1.25 inch Steel pipe
         supHdrpipingCost = supHdrLen * getLocalizedHVACCost('Header 1.25 inch steel pipe', 'SteelPipe', 1.25, true, regional_material, regional_installation)
@@ -1629,7 +1559,8 @@ module BTAP
         # Use pumpFlow to determine pipe size
         hdrPipeSize = HEADER_PIPE_SIZE_BY_FLOW.find { |max_flow, _size| pumpFlow <= max_flow }[1]
 
-        hdrPipeLen = horz_dist + nom_flr_hght * numFlrs
+        hdrPipeLen = @attributes.geometry_data["horizontal_dist"] +
+                     @attributes.geometry_data["nominal_flr2flr_height"] * numFlrs
 
         # Steel pipe
         supHdrpipingCost = hdrPipeLen * getLocalizedHVACCost("Header Steel Pipe - #{hdrPipeSize} inch", 'SteelPipe', hdrPipeSize, true, regional_material, regional_installation)
@@ -1650,7 +1581,7 @@ module BTAP
       hdrPipeCost = supHdrCost + retHdrCost
 
       # Electrical header costs. Central electric header cost for zonal heatingunits
-      hdrLen = numFlrs * nom_flr_hght
+      hdrLen = numFlrs * @attributes.geometry_data["nominal_flr2flr_height"]
 
       # Conduit - only one spreadsheet entry
       hdrConduitCost = hdrLen * getLocalizedHVACCost('Header Metal conduit', 'Conduit', '', true, reg_elec_mat, reg_elec_inst)
@@ -1675,9 +1606,8 @@ module BTAP
     # (including the zone multiplier), estimated as the exterior wall area
     # divided by the floor to floor height.
     # @param zone [OpenStudio::Model::ThermalZone]
-    # @param nom_flr_hght [Float] Nominal floor to floor height (ft).
     # @return [Float]
-    def getZonePerimeterLength(zone, nom_flr_hght)
+    def getZonePerimeterLength(zone)
       extWallArea = 0.0
       zone.getSpacesSorted.each do |space|
         if space.spaceType.empty? or space.spaceType.get.standardsSpaceType.empty? or space.spaceType.get.standardsBuildingType.empty?
@@ -1685,12 +1615,12 @@ module BTAP
         end
         extWallArea += OpenStudio.convert(space.exteriorWallArea.to_f,"m^2","ft^2").get  # sq.ft.
       end
-      return ( extWallArea / nom_flr_hght ) * zone.multiplier
+      return ( extWallArea / @attributes.geometry_data["nominal_flr2flr_height"] ) * zone.multiplier
     end
 
-    def getPerimDistPipingCost(zone, nom_flr_hght, regional_material, regional_installation)
+    def getPerimDistPipingCost(zone, regional_material, regional_installation)
       # Get perimeter distribution piping cost
-      perimTotal = getZonePerimeterLength(zone, nom_flr_hght)
+      perimTotal = getZonePerimeterLength(zone)
 
       # 1.25 inch Steel pipe
       perimPipingCost = perimTotal * getLocalizedHVACCost('Perimeter Distribution - 1.25 inch steel pipe', 'SteelPipe', 1.25, true, regional_material, regional_installation)
@@ -1701,9 +1631,9 @@ module BTAP
       return perimPipingCost
     end
 
-    def getPerimDistWiringCost(zone, nom_flr_hght, regional_material, regional_installation)
+    def getPerimDistWiringCost(zone, regional_material, regional_installation)
       # Get perimeter distribution wiring cost
-      perimTotal = getZonePerimeterLength(zone, nom_flr_hght)
+      perimTotal = getZonePerimeterLength(zone)
 
       # Conduit - only one spreadsheet entry
       perimWiringCost = perimTotal * getLocalizedHVACCost('Perimeter Distribution - Metal conduit', 'Conduit', '', true, regional_material, regional_installation)
@@ -2236,7 +2166,7 @@ module BTAP
       @costing_report['heating_and_cooling']['plant_equipment']  << {
         'type' => 'VRF Zonal System Condenser',
         'nom_flr2flr_hght_ft' => 0.0,
-        'ht_roof_ft' => maxHeightDiffFt.round(1),
+        'ht_roof' => maxHeightDiffFt.round(1),
         'longest_distance_to_ext_ft' => 0.0,
         'wiring_and_gas_connections_distance_ft' => (vrfWireLength*numVRFheight*vrfSizeMult + maxHeightDiffFt).round(1),
         'equipment_cost' => totalVRFCondCost.round(0),
