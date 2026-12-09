@@ -1069,8 +1069,8 @@ module BTAP
       zone_loop_info[:zonesys] = []
       numZones = 0; floorNumber = 0
       vrfSystemFloors = {
-        maxCeil: -9999999999999,
-        lowCeil: 9999999999999,
+        maxCeil: -Float::INFINITY,
+        lowCeil: Float::INFINITY,
         vrfFloors: []
       }
 

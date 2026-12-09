@@ -460,7 +460,7 @@ module BTAP
         raise "Error: no equipment could be found whose type matches the name #{loop_equip[:cat_search]} for the #{equip_name} air loop supply component!"
       end
       # Set the maximum size to be a really large number if it is not defined.
-      mult_floor.nil? ? max_eq_size = 99999999999999999999.0 : max_eq_size = mult_floor.to_f
+      max_eq_size = mult_floor.nil? ? Float::INFINITY : mult_floor
       # Find the largest piece of equipment that is smaller than the size ceiling.
       max_size = heat_cool_cost.select {|element| element['Size'] <= max_eq_size}.max_by{|data| data['Size']}
       # If you cannot find any then the size ceiling is too small.  Raise an error telling the user

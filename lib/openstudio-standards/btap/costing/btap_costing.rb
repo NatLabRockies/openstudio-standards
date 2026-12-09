@@ -204,7 +204,7 @@ module BTAP
     end
 
     def get_closest_cost_location(lat, long)
-      dist = 1000000000000000000000.0
+      dist = Float::INFINITY
       closest_loc = nil
       # province_state	city	latitude	longitude	source
       @costing_database['locations'].each do |location|
