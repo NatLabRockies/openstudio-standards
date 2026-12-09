@@ -177,13 +177,6 @@ namespace :data do
     export_spreadsheet_to_json(spreadsheet_titles)
   end
 
-  desc 'BTAP Costing: Validate the costing database'
-  task 'validate_costing' do
-    require_relative './lib/openstudio-standards/btap/costing/btap_costing'
-    data = BTAPCosting.new
-    data.validate_database
-  end
-
   desc 'Export JSONs from OpenStudio_Standards to data library'
   task 'export:jsons' do
     export_spreadsheet_to_json(spreadsheets_ashrae, dataset_type: 'data_lib')

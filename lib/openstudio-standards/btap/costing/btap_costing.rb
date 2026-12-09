@@ -22,10 +22,6 @@ module BTAP
       end
     end
 
-    def validate_database()
-      @costing_database.validate_ahu_items_and_quantities
-    end
-
     def cost_audit_all(model:,
                        prototype_creator:,
                        envelope_costing: true,
