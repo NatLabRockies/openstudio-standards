@@ -975,8 +975,8 @@ module BTAP
           tz_eq_cost = 0
           terminal, box_name = get_airloop_terminal_type(eq: eq)
           next if box_name.nil?
-          air_m3_per_s = get_terminal_max_air_m3_per_s(model: model, eq: eq, terminal: terminal)/tz_mult
-          tz_centroids = get_zone_centroids_per_floor(model: model, prototype_creator: prototype_creator, tz: thermalzone)
+          air_m3_per_s = @attributes.terminal_max_air_m3_per_s(eq: eq, terminal: terminal)/tz_mult
+          tz_centroids = @attributes.zone_centroids_per_floor(thermalzone)
           reheat_recool_tags << thermalzone.name.to_s
           if box_name == 'CVMixingBoxes'
             reheat_recool_tags << "Contant Volume Mixing Box" unless vent_tags.empty?
@@ -1000,41 +1000,6 @@ module BTAP
         end
       end
       return heat_cost, out_reheat_array
-    end
-
-    # Returns the maximum air flow rate (m3/s) of an air terminal, without any
-    # thermal zone multiplier applied, reading autosized values from the
-    # sizing results. Cached per terminal for the current costing run.
-    # @param model [OpenStudio::Model::Model]
-    # @param eq [OpenStudio::Model::ModelObject] The zone equipment (air terminal).
-    # @param terminal [OpenStudio::Model::ModelObject] The cast air terminal.
-    # @return [Float]
-    def get_terminal_max_air_m3_per_s(model:, eq:, terminal:)
-      cache = @attributes.cache(:terminal_max_air_m3_per_s) { {} }
-      key = eq.handle.to_s
-      return cache[key] if cache.key?(key)
-
-      if terminal.isMaximumAirFlowRateAutosized.to_bool
-        query = "SELECT Value FROM ComponentSizes WHERE CompName='#{eq.name.to_s.upcase}' AND Description='Design Size Maximum Air Flow Rate'"
-        cache[key] = model.sqlFile().get().execAndReturnFirstDouble(query).to_f
-      else
-        cache[key] = terminal.maximumAirFlowRate.to_f
-      end
-    end
-
-    # Returns prototype_creator.thermal_zone_get_centroid_per_floor for a
-    # thermal zone, cached per zone for the current costing run. The result is
-    # shared so it must not be modified.
-    # @param model [OpenStudio::Model::Model]
-    # @param prototype_creator [Standard]
-    # @param tz [OpenStudio::Model::ThermalZone]
-    # @return [Array<Hash>]
-    def get_zone_centroids_per_floor(model:, prototype_creator:, tz:)
-      cache = @attributes.cache(:zone_centroids_per_floor) { {} }
-      key = tz.handle.to_s
-      return cache[key] if cache.key?(key)
-
-      cache[key] = prototype_creator.thermal_zone_get_centroid_per_floor(tz)
     end
 
     def get_airloop_terminal_type(eq:)
@@ -1392,8 +1357,8 @@ module BTAP
           tz_mult = tz.multiplier.to_f
           terminal, box_name = get_airloop_terminal_type(eq: eq)
           next if terminal.nil?
-          tz_air = get_terminal_max_air_m3_per_s(model: model, eq: eq, terminal: terminal)/tz_mult
-          tz_cents = get_zone_centroids_per_floor(model: model, prototype_creator: prototype_creator, tz: tz)
+          tz_air = @attributes.terminal_max_air_m3_per_s(eq: eq, terminal: terminal)/tz_mult
+          tz_cents = @attributes.zone_centroids_per_floor(tz)
           tz_cents.each do |tz_cent|
             story_floor_area = 0
             tz_outdoor_air_m3ps = 0

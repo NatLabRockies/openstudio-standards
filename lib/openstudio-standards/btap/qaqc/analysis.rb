@@ -130,13 +130,13 @@ module BTAP
       @datapoint_id = datapoint_id
       @analysis_id  = analysis_id
 
+      @model.setSqlFile(OpenStudio::SqlFile.new(sql_file_path))
       tbd_enabled, tbd_edge_tallies = Analysis.get_tbd_attributes(model: @model)
       @attributes = BTAP::Attributes.new(
         model: @model,
         standard: @standard,
         tbd_enabled: tbd_enabled,
         tbd_edge_tallies: tbd_edge_tallies)
-      @model.setSqlFile(OpenStudio::SqlFile.new(sql_file_path))
       @qaqc = BTAP::Datapoint.build_qaqc(@model, @standard, @datapoint_id, @analysis_id)
     end
   end
