@@ -288,6 +288,14 @@ module OpenstudioStandards
         specs << { method: :check_weather_file_anomalies, category: 'Site', args: [] }
         specs << { method: :check_water_mains_temperature, category: 'Site', args: [] }
         specs << { method: :check_ground_temperatures_set, category: 'Site', args: [] }
+        specs << { method: :check_space_enclosure, category: 'Geometry', args: [] }
+        specs << { method: :check_surface_matching, category: 'Geometry', args: [] }
+        specs << { method: :check_geometry_boundary_conditions, category: 'Geometry', args: [] }
+        specs << { method: :check_upper_floor_boundaries, category: 'Geometry', args: [] }
+        specs << { method: :check_surface_geometry, category: 'Geometry', args: [] }
+        specs << { method: :check_subsurface_geometry, category: 'Geometry', args: [] }
+        specs << { method: :check_space_assignments, category: 'Geometry', args: [] }
+        specs << { method: :check_space_dimensions, category: 'Geometry', args: [] }
         specs << { method: :check_envelope_conductance, category: 'Envelope', args: [target_standard] }
         specs << { method: :check_internal_loads, category: 'Internal Loads', args: [target_standard] }
         specs << { method: :check_internal_loads_schedules, category: 'Internal Loads', args: [target_standard] }

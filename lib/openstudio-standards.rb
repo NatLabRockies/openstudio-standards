@@ -121,6 +121,7 @@ module OpenstudioStandards
   require_relative 'openstudio-standards/qaqc/calibration'
   require_relative 'openstudio-standards/qaqc/envelope'
   require_relative 'openstudio-standards/qaqc/eui'
+  require_relative 'openstudio-standards/qaqc/geometry'
   require_relative 'openstudio-standards/qaqc/hvac'
   require_relative 'openstudio-standards/qaqc/internal_loads'
   require_relative 'openstudio-standards/qaqc/schedules'
