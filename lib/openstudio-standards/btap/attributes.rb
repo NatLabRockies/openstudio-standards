@@ -150,13 +150,10 @@ module BTAP
     # @param terminal [OpenStudio::Model::ModelObject] The cast air terminal.
     # @return [Float]
     def terminal_max_air_m3_per_s(eq:, terminal:)
-      return @terminal_max_air_m3_per_s[eq.handle.to_s] ||=
-        if terminal.isMaximumAirFlowRateAutosized.to_bool
-          query = "SELECT Value FROM ComponentSizes WHERE CompName='#{eq.name.to_s.upcase}' AND Description='Design Size Maximum Air Flow Rate'"
-          @model.sqlFile().get().execAndReturnFirstDouble(query).to_f
-        else
-          terminal.maximumAirFlowRate.to_f
-        end
+      return @terminal_max_air_m3_per_s[eq.handle.to_s] ||= terminal.isMaximumAirFlowRateAutosized.to_bool ?
+             @model.sqlFile().get().execAndReturnFirstDouble("SELECT Value FROM ComponentSizes WHERE CompName='" \
+               "#{eq.name.to_s.upcase}' AND Description='Design Size Maximum Air Flow Rate'").to_f :
+             terminal.maximumAirFlowRate.to_f
     end
 
     # Returns Standard#thermal_zone_get_centroid_per_floor for a thermal zone.
