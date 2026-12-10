@@ -353,9 +353,21 @@ module OpenstudioStandards
         specs << { method: :check_space_assignments, category: 'Geometry', args: [] }
         specs << { method: :check_space_dimensions, category: 'Geometry', args: [] }
         specs << { method: :check_envelope_conductance, category: 'Envelope', args: [target_standard] }
-        specs << { method: :check_internal_loads, category: 'Internal Loads', args: [target_standard] }
+        specs << { method: :check_internal_loads, category: 'Internal Loads', args: [target_standard], kwargs: { include_ventilation: false } }
         specs << { method: :check_internal_loads_schedules, category: 'Internal Loads', args: [target_standard] }
         specs << { method: :check_schedule_coordination, category: 'Schedules', args: [target_standard] }
+        specs << { method: :check_thermostat_setpoint_coordination, category: 'Schedules' }
+        specs << { method: :check_thermostat_setbacks, category: 'Schedules' }
+        specs << { method: :check_design_day_load_schedules, category: 'Schedules' }
+        specs << { method: :check_zone_sizing_factors, category: 'HVAC' }
+        specs << { method: :check_equipment_curve_normalization, category: 'HVAC' }
+        specs << { method: :check_vav_terminal_airflow, category: 'HVAC' }
+        specs << { method: :check_combustion_elevation, category: 'HVAC' }
+        specs << { method: :check_infiltration_inputs, category: 'Infiltration' }
+        specs << { method: :check_demand_controlled_ventilation, category: 'Ventilation', args: [target_standard] }
+        specs << { method: :check_energy_recovery, category: 'Ventilation', args: [target_standard] }
+        specs << { method: :check_outdoor_air_rates, category: 'Ventilation', args: [target_standard] }
+        specs << { method: :check_outdoor_air_loads, category: 'Ventilation' }
         specs << { method: :check_calibration, category: 'Calibration', args: [target_standard] }
         specs << { method: :check_plenum_loads, category: 'Zone Conditions', args: [target_standard] }
         specs << { method: :check_supply_air_and_thermostat_temperature_difference, category: 'Zone Conditions', args: [target_standard] }

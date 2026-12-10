@@ -442,8 +442,8 @@ class ASHRAE9012013 < ASHRAE901
     # based on the availability schedule.
     ann_op_hrs = 0.0
     avail_sch = air_loop_hvac.availabilitySchedule
-    if avail_sch == air_loop_hvac.model.alwaysOnDiscreteSchedule
-      ann_op_hrs = 8760.0
+    if avail_sch.to_ScheduleConstant.is_initialized
+      ann_op_hrs = avail_sch.to_ScheduleConstant.get.value > 0 ? 8760.0 : 0.0
     elsif avail_sch.to_ScheduleRuleset.is_initialized
       avail_sch = avail_sch.to_ScheduleRuleset.get
       ann_op_hrs = OpenstudioStandards::Schedules.schedule_ruleset_get_hours_above_value(avail_sch, 0.0)

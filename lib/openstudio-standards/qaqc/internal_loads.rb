@@ -19,9 +19,11 @@ module OpenstudioStandards
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param min_pass_pct [Double] threshold for throwing an error for percent difference
     # @param max_pass_pct [Double] threshold for throwing an error for percent difference
+    # @param include_ventilation [Boolean] include legacy space-type OA comparisons for non-ICC
+    #   templates; disable when using check_outdoor_air_rates to avoid duplicate findings
     # @param name_only [Boolean] If true, only return the name of this check
     # @return [CheckResult, Array<String>] structured check result or metadata when name_only
-    def self.check_internal_loads(category, target_standard, min_pass_pct: 0.2, max_pass_pct: 0.2, name_only: false)
+    def self.check_internal_loads(category, target_standard, min_pass_pct: 0.2, max_pass_pct: 0.2, include_ventilation: true, name_only: false)
       # summary of the check
       result = CheckResult.new(check_method: __method__.to_s)
       result.name = 'Internal Loads'
@@ -34,7 +36,7 @@ module OpenstudioStandards
         else
           display_standard = target_standard
         end
-        result.description = "Check LPD, ventilation rates, occupant density, plug loads, and equipment loads against #{display_standard} and DOE Prototype buildings."
+        result.description = "Check LPD, #{'ventilation rates, ' if include_ventilation}occupant density, plug loads, and equipment loads against #{display_standard} and DOE Prototype buildings."
       end
 
       # stop here if only name is requested this is used to populate display name for arguments
@@ -358,6 +360,8 @@ module OpenstudioStandards
                 expected_value: target_ip
               )
             end
+
+            next unless include_ventilation
 
             # get volume for space type for use with ventilation and infiltration
             space_type_volume = 0.0
