@@ -621,6 +621,8 @@ class AppendixGPRMTests < Minitest::Test
       elsif building_type == 'LargeOffice' || building_type == 'MediumOffice'
         # Check that the datacenter basement is assigned to system 11, PSZ-VAV
         check_cmp_dtctr_system_type(model)
+        # Check the fan power allowance of system 11 (if any)
+        check_sz_vav_allowable_fan_bhp(model)
       end
     end
   end
@@ -1865,6 +1867,19 @@ class AppendixGPRMTests < Minitest::Test
       # Check WWR against expected WWR
       srr_goal = 3
       assert((srr_baseline - srr_goal).abs < 0.1, "Baseline SRR for the #{building_type}, #{template}, #{climate_zone} model is incorrect. The SRR of the baseline model is #{srr_baseline} but should be #{srr_goal}.")
+    end
+  end
+
+  # Check that self-shading is disabled in the baseline models
+  #
+  # @param prototypes_base [Hash] Baseline prototypes
+  def check_self_shading(prototypes_base)
+    prototypes_base.each do |prototype, model_baseline|
+      building_type, template, climate_zone, user_data_dir, mod = prototype
+
+      shadow_calculation = model_baseline.getShadowCalculation
+      assert(shadow_calculation.disableSelfShadingWithinShadingZoneGroups, "Self-shading within shading zone groups should be disabled in the #{building_type}, #{template}, #{climate_zone} baseline model.")
+      assert(shadow_calculation.disableSelfShadingFromShadingZoneGroupstoOtherZones, "Self-shading from shading zone groups to other zones should be disabled in the #{building_type}, #{template}, #{climate_zone} baseline model.")
     end
   end
 
