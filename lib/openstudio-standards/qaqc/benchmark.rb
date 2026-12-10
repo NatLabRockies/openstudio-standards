@@ -101,7 +101,7 @@ module OpenstudioStandards
     # @param end_use_tolerance [Numeric] fractional difference from benchmark end-use EUI
     # @param end_use_minimum [Numeric] minimum absolute end-use difference in kBtu/ft^2
     # @param name_only [Boolean] return the check name, category, and description without running
-    # @return [OpenStudio::Attribute, Array<String>] check result or check metadata
+    # @return [CheckResult, Array<String>] check result or check metadata
     # @note Both SQL files must cover 8760 or 8784 hours and contain total site energy,
     #   total building area and end-use results. This is not a standard compliance test.
     def self.check_benchmark_eui_comparison(category, benchmark_sql: nil, total_tolerance: 0.2,
@@ -117,10 +117,7 @@ module OpenstudioStandards
 
       actual = benchmark_annual_euis(@sql)
       expected = benchmark_annual_euis(benchmark_sql)
-      elements = OpenStudio::AttributeVector.new
-      elements << OpenStudio::Attribute.new('name', name)
-      elements << OpenStudio::Attribute.new('category', category)
-      elements << OpenStudio::Attribute.new('description', description)
+      result = CheckResult.new(check_method: __method__.to_s, name: name, category: category, description: description)
 
       comparisons = [['Total', actual[:total], expected[:total], total_tolerance, 0.0]]
       actual[:end_uses].each do |name, value|
@@ -137,9 +134,9 @@ module OpenstudioStandards
         flag = QAQCFlag.new(severity: :warning, message: message, object_type: name == 'Total' ? 'Building' : 'EndUse',
                             object_name: name, check_method: 'check_benchmark_eui_comparison',
                             actual_value: value, expected_value: target)
-        elements << flag.to_attribute
+        result.flags << flag
       end
-      OpenStudio::Attribute.new('check', elements)
+      result
     end
 
     # @api private

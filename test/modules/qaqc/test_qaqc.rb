@@ -81,10 +81,9 @@ class TestQAQC < Minitest::Test
     specs = runner_class.default_check_specs(target_standard).reject { |spec| spec[:method] == :check_calibration }
     runner.run_checks(specs)
     assert_equal(specs.size, runner.check_results.size)
-    refute(runner.check_results.any? { |result| result[:skipped] })
+    refute(runner.check_results.any? { |result| (result.status == :skipped) })
 
-    runner.to_report_attribute.saveToXml(OpenStudio::Path.new(File.join(@output_dir, 'report.xml')))
-    sections = @qaqc.create_sections_from_check_attributes(runner.check_attribute_vector)
+    sections = @qaqc.create_sections_from_check_results(runner.check_results)
     html_path = @qaqc.create_qaqc_html('', sections, 'Primary School QAQC', output_path: File.join(@output_dir, 'report.html'))
     csv_path = File.join(@output_dir, 'qaqc_flags.csv')
     json_path = File.join(@output_dir, 'qaqc_flags.json')
@@ -94,15 +93,38 @@ class TestQAQC < Minitest::Test
     html = File.read(html_path)
     assert_includes(html, '<html lang="en">')
     runner.check_results.each do |result|
-      check_name = result[:attribute].valueAsAttributeVector.first.valueAsString
+      check_name = result.name
       assert_includes(html, ERB::Util.html_escape(check_name))
     end
     rows = CSV.read(csv_path, headers: true)
     data = JSON.parse(File.read(json_path))
-    assert_equal(runner.all_flags.size, rows.size)
+    assert_equal(runner.check_results.sum { |result| [result.flags.size, 1].max }, rows.size)
     assert_equal(runner.all_flags.size, data['metadata']['total_flags'])
-    assert_equal(runner.all_flags.map { |flag| flag.severity.to_s }, rows.map { |row| row['severity'] })
-    assert_equal(runner.all_flags.map(&:message), data['flags'].map { |flag| flag['message'] })
+    assert_equal(runner.all_flags.map { |flag| flag.severity.to_s }, rows.filter_map { |row| row['severity'] })
+    assert_equal(runner.all_flags.map(&:message), data['checks'].flat_map { |check| check['flags'].map { |flag| flag['message'] } })
+    assert_equal(runner.check_results.map { |result| result.status.to_s }, data['checks'].map { |check| check['status'] })
+
+    metrics = @qaqc.extract_simulation_results(sql: @sql)
+    metrics_path = File.join(@output_dir, 'simulation_results.json')
+    File.write(metrics_path, JSON.pretty_generate(metrics))
+    assert_equal(['floor_area', 'cash_flows', 'annual', 'monthly'], metrics.keys)
+    assert_equal('m^2', metrics['floor_area'][:units])
+    assert(metrics['floor_area'][:value] > 0)
+    cash_flows = metrics.fetch('cash_flows')
+    assert_equal(5, cash_flows.size)
+    years = cash_flows.first.fetch('years').map { |year| year[:year] }
+    assert(years.size > 1)
+    assert_equal((years.first..years.last).to_a, years)
+    assert(cash_flows.all? { |flow| flow['years'].size == years.size })
+    consumption = metrics.fetch('monthly').fetch('consumption')
+    water = consumption.fetch('water_systems').fetch('water')
+    assert_equal((1..12).to_a, water.fetch('months').map { |month| month[:month] })
+    assert_equal('m^3', water.fetch('year')[:units])
+    assert_in_delta(water['months'].sum { |month| month[:value] }, water['year'][:value], 0.001)
+    electricity = consumption.fetch('lighting_interior').fetch('electricity')
+    assert_equal('GJ', electricity.fetch('year')[:units])
+    assert_in_delta(electricity['months'].sum { |month| month[:value] }, electricity['year'][:value], 0.001)
+    assert_equal(metrics['floor_area'][:value], JSON.parse(File.read(metrics_path)).fetch('floor_area').fetch('value'))
     puts "QAQC review outputs: #{@output_dir}"
   end
 end

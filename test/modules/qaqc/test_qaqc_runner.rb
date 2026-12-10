@@ -55,16 +55,15 @@ class TestQAQCRunner < Minitest::Test
 
   def test_run_check_skips_sql_required_check_when_sql_missing
     runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
-    attribute = runner.run_check(:check_eui, 'Energy Use Intensity', '90.1-2013')
+    returned_result = runner.run_check(:check_eui, 'Energy Use Intensity', '90.1-2013')
 
     result = runner.check_results.last
-    assert_equal(true, result[:skipped])
+    assert_equal(true, result.status == :skipped)
     assert_equal(1, runner.flags_by_check_method('check_eui').size)
     assert_equal(:info, runner.flags_by_check_method('check_eui').first.severity)
 
-    # the skip is still visible in the raw attribute, not silently dropped
-    check_name = attribute.valueAsAttributeVector.first.valueAsString
-    assert_equal('check_eui', check_name)
+    assert_same(result, returned_result)
+    assert_equal('check_eui', returned_result.name)
   end
 
   def test_run_check_requires_sql_override_forces_the_real_check_to_run
@@ -75,7 +74,7 @@ class TestQAQCRunner < Minitest::Test
     runner.run_check(:check_eui, 'Energy Use Intensity', '90.1-2013', requires_sql: false)
 
     result = runner.check_results.last
-    assert_equal(false, result[:skipped])
+    assert_equal(false, result.status == :skipped)
   end
 
   def test_run_checks_batch_runs_each_spec_in_order
@@ -84,12 +83,12 @@ class TestQAQCRunner < Minitest::Test
       { method: :check_plenum_loads, category: 'General', args: ['90.1-2013'] },
       { method: :check_occupied_zones_conditioned, category: 'General', args: ['90.1-2013'] }
     ]
-    attributes = runner.run_checks(specs)
+    results = runner.run_checks(specs)
 
-    assert_equal(2, attributes.size)
+    assert_equal(2, results.size)
     assert_equal(2, runner.check_results.size)
-    assert_equal('check_plenum_loads', runner.check_results[0][:method])
-    assert_equal('check_occupied_zones_conditioned', runner.check_results[1][:method])
+    assert_equal('check_plenum_loads', runner.check_results[0].check_method)
+    assert_equal('check_occupied_zones_conditioned', runner.check_results[1].check_method)
   end
 
   def test_flag_filtering_methods
@@ -106,24 +105,23 @@ class TestQAQCRunner < Minitest::Test
     assert_equal(1, runner.flags_by_check_method(:check_plenum_loads).size)
   end
 
-  def test_all_check_attributes_are_backward_compatible_with_existing_html_reporting
+  def test_check_results_supply_html_reporting
     runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
     runner.run_check(:check_plenum_loads, 'General', '90.1-2013')
 
-    # the existing HTML reporting method (unchanged by this work) must still accept a runner's
-    # aggregated check attributes exactly as it accepts a manually built check_elems vector
-    sections = OpenstudioStandards::QAQC.create_sections_from_check_attributes(runner.check_attribute_vector)
+    sections = OpenstudioStandards::QAQC.create_sections_from_check_results(runner.check_results)
     refute_empty(sections)
   end
 
-  def test_to_report_attribute_matches_manual_summary_report_structure
+  def test_results_retain_metadata_and_flag_objects_without_a_recording_registry
     runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
     runner.run_check(:check_plenum_loads, 'General', '90.1-2013')
 
-    report_attribute = runner.to_report_attribute
-    assert_equal('summary_report', report_attribute.name)
-    checks = report_attribute.valueAsAttributeVector.first.valueAsAttributeVector.first.valueAsAttributeVector
-    assert_equal(1, checks.size)
+    check = runner.check_results.first
+    assert_equal('Plenum Loads', check.name)
+    assert_equal(:findings, check.status)
+    assert_same(check.flags.first, runner.all_flags.first)
+    assert_equal('Plenum Zone', check.flags.first.object_name)
   end
 
   def test_default_check_specs_includes_site_checks
@@ -167,32 +165,32 @@ class TestQAQCRunner < Minitest::Test
     assert(spec[:requires_sql])
     runner = runner_class.new(model: @model)
     runner.run_checks([spec])
-    assert(runner.check_results.last[:skipped])
+    assert(runner.check_results.last.status == :skipped)
     assert_includes(runner.all_flags.last.message, 'completed annual simulation')
   end
 
   def test_qc_basic_reports_missing_simulation_without_running_checks
     runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
-    attributes = runner.run_checklist(:qc_basic, target_standard: '90.1-2013')
+    results = runner.run_checklist(:qc_basic, target_standard: '90.1-2013')
 
-    refute_empty(attributes)
-    assert(runner.check_results.all? { |result| result[:skipped] })
+    refute_empty(results)
+    assert(runner.check_results.all? { |result| (result.status == :skipped) })
     assert(runner.all_flags.all? { |flag| flag.message.include?('completed annual simulation') })
-    assert_equal(attributes.size, runner.to_report_attribute.valueAsAttributeVector.first.valueAsAttributeVector.first.valueAsAttributeVector.size)
+    assert_equal(results, runner.check_results)
   end
 
   def test_qa_runs_without_simulation_sql
     runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
     runner.run_checklist(:qa, target_standard: '90.1-2013')
     refute_empty(runner.check_results)
-    refute(runner.check_results.any? { |result| result[:skipped] })
-    refute_includes(runner.check_results.map { |result| result[:method] }, 'check_eui')
+    refute(runner.check_results.any? { |result| (result.status == :skipped) })
+    refute_includes(runner.check_results.map(&:check_method), 'check_eui')
   end
 
   def test_calibration_reports_missing_utility_bills
     runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
     runner.run_checklist(:calibration, target_standard: '90.1-2013')
-    assert(runner.check_results.last[:skipped])
+    assert(runner.check_results.last.status == :skipped)
     assert_includes(runner.all_flags.last.message, 'requires utility bills')
     assert_includes(runner.all_flags.last.message, 'completed annual simulation')
   end
@@ -209,7 +207,7 @@ class TestQAQCRunner < Minitest::Test
     assert(eui_specs.all? { |spec| spec[:prerequisites].include?(:prototype_targets) && !spec[:prerequisites].include?(:benchmark_sql) })
     runner = runner_class.new(model: @model)
     runner.run_checks([benchmark.last])
-    assert(runner.check_results.last[:skipped])
+    assert(runner.check_results.last.status == :skipped)
     assert_includes(runner.all_flags.last.message, 'benchmark sql file')
     assert_includes(runner.all_flags.last.message, 'simulation sql file')
 
@@ -219,7 +217,7 @@ class TestQAQCRunner < Minitest::Test
 
     runner.benchmark_sql = Struct.new(:connectionOpen).new(true)
     runner.run_checks([benchmark.last])
-    assert(runner.check_results.last[:skipped])
+    assert(runner.check_results.last.status == :skipped)
     assert_includes(runner.all_flags.last.message, 'completed annual simulation')
     refute_includes(runner.all_flags.last.message, 'benchmark sql file')
     assert_includes(runner.export_json, 'completed annual simulation')
@@ -232,14 +230,14 @@ class TestQAQCRunner < Minitest::Test
     end
     sql = Struct.new(:connectionOpen).new(true)
     runner = runner_class.new(model: @model, sql: sql)
-    check = OpenStudio::Attribute.new('check', OpenStudio::AttributeVector.new)
+    check = OpenstudioStandards::QAQC::CheckResult.new(check_method: 'check_air_loop_temperatures')
     OpenstudioStandards::QAQC.stub(:check_eui, check) do
       OpenstudioStandards::QAQC.stub(:check_eui_by_end_use, check) do
         runner.run_checks(specs)
       end
     end
     assert_equal(2, runner.check_results.size)
-    refute(runner.check_results.any? { |result| result[:skipped] })
+    refute(runner.check_results.any? { |result| (result.status == :skipped) })
   end
 
   def test_checklists_respect_model_sql_connection
@@ -255,24 +253,24 @@ class TestQAQCRunner < Minitest::Test
     end
     runner = runner_class.new(model: @model, sql: sql)
     runner.run_checks([spec])
-    assert(runner.check_results.last[:skipped])
+    assert(runner.check_results.last.status == :skipped)
     assert_includes(runner.all_flags.last.message, 'connected to the model')
 
     other_sql = Struct.new(:connectionOpen, :path).new(true, 'different.sql')
     @model.stub(:sqlFile, optional_sql.new(other_sql)) do
       runner.run_checks([spec])
-      assert(runner.check_results.last[:skipped])
+      assert(runner.check_results.last.status == :skipped)
       assert_includes(runner.all_flags.last.message, 'different simulation sql files')
     end
 
     @model.stub(:sqlFile, optional_sql.new(sql)) do
       inferred = runner_class.new(model: @model)
-      check = OpenStudio::Attribute.new('check', OpenStudio::AttributeVector.new)
+      check = OpenstudioStandards::QAQC::CheckResult.new(check_method: 'check_air_loop_temperatures')
       OpenstudioStandards::QAQC.stub(:check_air_loop_temperatures, check) do
         inferred.run_checks([spec])
       end
       assert_same(sql, inferred.sql)
-      refute(inferred.check_results.last[:skipped])
+      refute(inferred.check_results.last.status == :skipped)
     end
   end
 
@@ -293,11 +291,11 @@ class TestQAQCRunner < Minitest::Test
     json_text = runner.export_json
     parsed = JSON.parse(json_text)
     assert_equal(1, parsed['metadata']['total_flags'])
-    assert_equal('ThermalZone', parsed['flags'].first['object_type'])
+    assert_equal('ThermalZone', parsed['checks'].first['flags'].first['object_type'])
 
     csv_text = runner.export_csv
     lines = csv_text.lines
-    assert_equal("severity,message,object_type,object_name,check_method,standard,actual_value,expected_value,suggested_fix\n", lines[0])
+    assert_includes(lines[0], 'check_name,category,status,description,skip_reason,execution_error,severity')
     assert_includes(lines[1], 'ThermalZone')
   end
 
@@ -319,114 +317,118 @@ class TestQAQCRunner < Minitest::Test
   end
 end
 
-class TestQAQCFlagRecordingRegistry < Minitest::Test
-  Flag = OpenstudioStandards::QAQC::QAQCFlag
+class TestQAQCStructuredResults < Minitest::Test
+  QAQC = OpenstudioStandards::QAQC
 
-  def teardown
-    Flag.stop_recording!
+  def check(name, flags = [])
+    QAQC::CheckResult.new(check_method: 'check_example', name: name, category: 'General',
+                          description: 'Check description', flags: flags)
   end
 
-  def test_recording_defaults_to_off_and_does_not_grow_the_registry
-    Flag.stop_recording!
-    before = Flag.recorded_flags.size
-    Flag.new(severity: :warning, message: 'not recorded')
-    assert_equal(before, Flag.recorded_flags.size)
+  def flag(severity, message = 'Finding')
+    QAQC::QAQCFlag.new(severity: severity, message: message, object_type: 'Space', object_name: 'Room')
   end
 
-  def test_start_recording_clears_and_captures_new_flags
-    Flag.start_recording!
-    Flag.new(severity: :error, message: 'flag one')
-    Flag.new(severity: :warning, message: 'flag two')
-    assert_equal(2, Flag.recorded_flags.size)
+  def test_simulation_extraction_requires_connected_sql_and_required_data
+    assert_raises(ArgumentError) { QAQC.extract_simulation_results }
+    assert_raises(ArgumentError) { QAQC.extract_simulation_results(sql: Struct.new(:connectionOpen).new(false)) }
+    sql = Minitest::Mock.new
+    sql.expect(:nil?, false)
+    sql.expect(:connectionOpen, true)
+    sql.expect(:execAndReturnFirstDouble, OpenStudio::OptionalDouble.new, [String])
+    assert_raises(RuntimeError) { QAQC.extract_simulation_results(sql: sql) }
+    sql.verify
   end
 
-  def test_start_recording_again_clears_previous_registry_contents
-    Flag.start_recording!
-    Flag.new(severity: :error, message: 'flag one')
-    Flag.start_recording!
-    assert_equal(0, Flag.recorded_flags.size)
+  def test_repeated_check_in_different_categories_keeps_findings_separate
+    runner = QAQC::QAQCRunner.new(model: OpenStudio::Model::Model.new)
+    ['First', 'Second'].each do |category|
+      result = QAQC::CheckResult.new(check_method: 'example', category: category, flags: [flag(:warning, category)])
+      QAQC.stub(:check_site_location_matches_weather_file, result) do
+        runner.run_check(:check_site_location_matches_weather_file, category)
+      end
+    end
+    assert_equal(['First'], runner.flags_by_category('First').map(&:message))
+    assert_equal(['Second'], runner.flags_by_category('Second').map(&:message))
   end
 
-  def test_stop_recording_stops_capturing_but_keeps_existing_registry_contents
-    Flag.start_recording!
-    Flag.new(severity: :error, message: 'flag one')
-    Flag.stop_recording!
-    assert_equal(1, Flag.recorded_flags.size)
-    Flag.new(severity: :error, message: 'flag two')
-    assert_equal(1, Flag.recorded_flags.size)
-  end
-end
-
-class TestQAQCReportingExport < Minitest::Test
-  def build_check_attribute(name, category, description, flag_texts)
-    check_elems = OpenStudio::AttributeVector.new
-    check_elems << OpenStudio::Attribute.new('name', name)
-    check_elems << OpenStudio::Attribute.new('category', category)
-    check_elems << OpenStudio::Attribute.new('description', description)
-    flag_texts.each { |text| check_elems << OpenStudio::Attribute.new('flag', text) }
-    OpenStudio::Attribute.new('check', check_elems)
+  def test_check_status_distinguishes_findings_skips_and_execution_errors
+    result = check('Example')
+    assert_equal(:passed, result.status)
+    result.flags << flag(:error)
+    assert_equal(:findings, result.status)
+    result.fail!(ArgumentError.new('Invalid input'))
+    assert_equal(:execution_error, result.status)
+    assert_equal(2, result.flags.size)
+    assert_equal('ArgumentError: Invalid input', result.execution_error)
+    skipped = QAQC::CheckResult.new(check_method: 'check_example', skip_reason: 'Missing SQL')
+    assert_equal(:skipped, skipped.status)
   end
 
-  def test_create_csv_from_check_attributes_works_without_a_qaqc_runner
-    check_elems = OpenStudio::AttributeVector.new
-    check_elems << build_check_attribute('Envelope R-Value', 'Envelope', 'Check envelope.', ['[ERROR] Wall U-value too high.'])
-    check_elems << build_check_attribute('EUI', 'Energy Use Intensity', 'Check EUI.', [])
-
-    csv_text = OpenstudioStandards::QAQC.create_csv_from_check_attributes(check_elems)
-    lines = csv_text.lines
-    assert_equal("check_name,category,description,severity,message\n", lines[0])
-    assert_includes(lines[1], 'error')
-    assert_includes(lines[1], 'Wall U-value too high')
-    assert_includes(lines[2], 'EUI')
+  def test_direct_check_retains_structured_flags_and_exception_status
+    model = OpenStudio::Model::Model.new
+    QAQC::QAQCRunner.new(model: model)
+    result = QAQC.check_site_location_matches_weather_file('Site', name_only: false)
+    assert_kind_of(QAQC::CheckResult, result)
+    assert_equal('check_site_location_matches_weather_file', result.check_method)
+    assert(result.flags.all? { |item| item.is_a?(QAQC::QAQCFlag) })
+    QAQC.stub(:check_site_location_matches_weather_file, ->(*) { raise 'Broken check' }) do
+      runner = QAQC::QAQCRunner.new(model: model)
+      failed = runner.run_check(:check_site_location_matches_weather_file, 'Site')
+      assert_equal(:execution_error, failed.status)
+      assert_includes(failed.execution_error, 'Broken check')
+    end
   end
 
-  def test_create_json_from_check_attributes_works_without_a_qaqc_runner
-    check_elems = OpenStudio::AttributeVector.new
-    check_elems << build_check_attribute('Envelope R-Value', 'Envelope', 'Check envelope.', ['[WARNING] Wall U-value high.'])
-
-    json_text = OpenstudioStandards::QAQC.create_json_from_check_attributes(check_elems)
-    parsed = JSON.parse(json_text)
-    assert_equal(1, parsed['metadata']['total_checks'])
-    assert_equal(1, parsed['metadata']['total_flags'])
-    assert_equal('warning', parsed['checks'].first['flags'].first['severity'])
+  def test_exports_preserve_all_check_statuses_and_full_flag_metadata
+    passed = check('Pass')
+    finding = check('Review', [flag(:warning)])
+    skipped = QAQC::CheckResult.new(name: 'Skip', check_method: 'check_skip', skip_reason: 'Missing SQL')
+    failed = check('Failure').fail!(RuntimeError.new('Broken'))
+    results = [passed, finding, skipped, failed]
+    parsed = JSON.parse(QAQC.create_json_from_check_results(results))
+    assert_equal(['passed', 'findings', 'skipped', 'execution_error'], parsed['checks'].map { |item| item['status'] })
+    assert_equal('Room', parsed['checks'][1]['flags'].first['object_name'])
+    assert_equal(2, parsed['metadata']['total_flags'])
+    rows = CSV.parse(QAQC.create_csv_from_check_results(results), headers: true)
+    assert_equal(4, rows.size)
+    assert_nil(rows.first['severity'])
+    assert_equal('Missing SQL', rows[2]['skip_reason'])
+    assert_equal('Room', rows[1]['object_name'])
+    assert_equal('check_example', rows[1]['check_method'])
+    assert_equal('RuntimeError: Broken', rows[3]['execution_error'])
+    refute(JSON.parse(QAQC.create_json_from_check_results(results, include_metadata: false)).key?('metadata'))
   end
 
-  def test_html_sections_log_and_color_flags_by_severity
+  def test_html_sections_log_and_color_flags_by_severity_and_status
     checks = [
-      build_check_attribute('Errors', 'General', 'Error check', ['[ERROR] Failed']),
-      build_check_attribute('Warnings', 'General', 'Warning check', ['[WARNING] Review']),
-      build_check_attribute('Info', 'General', 'Info check', ['[INFO] Skipped']),
-      build_check_attribute('Legacy', 'General', 'Legacy check', ['Review this']),
-      build_check_attribute('Passed', 'General', 'Passing check', [])
+      check('Errors', [flag(:error)]), check('Warnings', [flag(:warning)]),
+      check('Info', [flag(:info)]), check('Passed'),
+      QAQC::CheckResult.new(name: 'Skipped', skip_reason: 'Missing SQL')
     ]
     messages = []
-    logger = ->(level, _channel, message) { messages << [level, message] }
     sections = nil
-    OpenStudio.stub(:logFree, logger) do
-      sections = OpenstudioStandards::QAQC.create_sections_from_check_attributes(checks)
+    OpenStudio.stub(:logFree, ->(level, _channel, message) { messages << [level, message] }) do
+      sections = QAQC.create_sections_from_check_results(checks)
     end
-    assert_includes(messages, [OpenStudio::Error, 'Errors - [ERROR] Failed'])
-    assert_includes(messages, [OpenStudio::Warn, 'Warnings - [WARNING] Review'])
-    assert_includes(messages, [OpenStudio::Info, 'Info - [INFO] Skipped'])
-    assert_includes(messages, [OpenStudio::Warn, 'Legacy - Review this'])
-    colors = sections.first[:tables].first[:data_color].map { |row| row[2] }
-    assert_equal(['indianred', 'khaki', 'lightblue', 'khaki', 'lightgreen'], colors)
-    assert_equal(['INFO', '[INFO] Skipped'], sections[3][:tables].first[:data].first)
+    assert(messages.any? { |level, message| level == OpenStudio::Error && message.include?('Errors - [ERROR]') })
+    assert(messages.any? { |level, message| level == OpenStudio::Warn && message.include?('Warnings - [WARNING]') })
+    assert(messages.any? { |level, message| level == OpenStudio::Info && message.include?('Info - [INFO]') })
+    assert_equal(['indianred', 'khaki', 'lightblue', 'lightgreen', 'lightblue'],
+                 sections.first[:tables].first[:data_color].map { |row| row[2] })
   end
 
   def test_default_html_template_escapes_content_and_writes_requested_path
-    checks = [build_check_attribute('Check <zone>', 'A&B', 'Description <tag>', ['[WARNING] <script>alert("flag")</script>'])]
-    sections = OpenstudioStandards::QAQC.create_sections_from_check_attributes(checks)
+    sections = QAQC.create_sections_from_check_results([check('Check <zone>', [flag(:warning, '<script>bad</script>')])])
     Dir.mktmpdir('qaqc-html-') do |dir|
       path = File.join(dir, 'review.html')
-      result = OpenstudioStandards::QAQC.create_qaqc_html('', sections, 'QAQC <review>', output_path: path)
-      assert_equal(path, result)
+      assert_equal(path, QAQC.create_qaqc_html('', sections, 'QAQC <review>', output_path: path))
       html = File.read(path)
       assert_includes(html, '<title>QAQC &lt;review&gt;</title>')
       assert_includes(html, 'Check &lt;zone&gt;')
-      assert_includes(html, 'A&amp;B')
       assert_includes(html, '&lt;script&gt;')
       refute_includes(html, '<script>')
+      assert_includes(html, 'Room')
       assert_includes(html, 'background-color: khaki')
     end
   end
@@ -436,7 +438,7 @@ class TestQAQCReportingExport < Minitest::Test
       template = File.join(dir, 'custom.erb')
       File.write(template, '<h1><%= ERB::Util.html_escape(@name) %></h1><p><%= @sections.size %></p>')
       Dir.chdir(dir) do
-        path = OpenstudioStandards::QAQC.create_qaqc_html(template, [], 'Custom')
+        path = QAQC.create_qaqc_html(template, [], 'Custom')
         assert_equal('./report.html', path)
         assert_equal('<h1>Custom</h1><p>0</p>', File.read(path))
       end

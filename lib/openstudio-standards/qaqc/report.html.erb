@@ -16,8 +16,8 @@
 <body>
   <h1><%= ERB::Util.html_escape(@name) %></h1>
   <p>Flag counts are colored by highest severity: red = error, yellow = warning,
-    blue = info, green = no flags. Info flags may describe skipped checks, not passes.
-    Untagged legacy flags are treated as warnings.</p>
+    blue = info or skipped, green = no flags. The status column distinguishes findings,
+    skipped checks, and execution errors from passed checks.</p>
   <nav aria-label="Report sections">
     <ul>
       <% @sections.each_with_index do |section, index| %>

@@ -101,8 +101,7 @@ module OpenstudioStandards
         @error_backtrace = error_backtrace
         @utility_name = utility_name
 
-        @flags = []           # QAQCFlag objects across all checks run so far, in call order
-        @check_results = []   # [{ method:, category:, requires_sql:, skipped:, attribute:, flags: }]
+        @check_results = []
 
         sync_context!
       end
@@ -187,44 +186,29 @@ module OpenstudioStandards
       # @param requires_sql [Boolean, Symbol] `:auto` (default) looks up {SQL_REQUIRED_CHECKS};
       #   `true`/`false` overrides the default for this call
       # @param kwargs [Hash] keyword arguments to pass to the check method, e.g. `{min_pass_pct: 0.15}`
-      # @return [OpenStudio::Attribute] the check's 'check' attribute (name/category/description/flags),
-      #   whether the check actually ran or was skipped for a missing prerequisite
+      # @return [CheckResult] findings and execution outcome, including skipped checks
       def run_check(method_name, category, *args, requires_sql: :auto, **kwargs)
         method_name = method_name.to_s
         needs_sql = requires_sql == :auto ? SQL_REQUIRED_CHECKS.include?(method_name) : requires_sql
 
         if needs_sql && !sql_available?
           return record_skipped_check(method_name, category,
-                                      'requires a completed annual simulation (a connected sql file), which this QAQCRunner does not currently have.',
-                                      needs_sql)
+                                      'requires a completed annual simulation (a connected sql file), which this QAQCRunner does not currently have.')
         end
 
         sync_context!
-        QAQCFlag.start_recording!
-        attribute =
+        result =
           begin
-            OpenstudioStandards::QAQC.public_send(method_name, category, *args, **kwargs)
-          rescue StandardError => e
-            # Defensive catch-all: every existing check method already rescues StandardError
-            # internally, so this only fires for errors outside that (e.g. an ArgumentError from
-            # a bad method_name/args combination) rather than duplicating each check's own
-            # error-flag handling. QAQCFlag.from_exception itself calls QAQCFlag.new, so this flag
-            # is captured by the recording registry just like any other, below.
-            flag = QAQCFlag.from_exception(e, check_method: method_name)
-            check_elems = OpenStudio::AttributeVector.new
-            check_elems << OpenStudio::Attribute.new('name', method_name)
-            check_elems << OpenStudio::Attribute.new('category', category)
-            check_elems << OpenStudio::Attribute.new('description', "Error invoking #{method_name}.")
-            check_elems << flag.to_attribute
-            OpenStudio::Attribute.new('check', check_elems)
-          end
-        flags = QAQCFlag.recorded_flags.dup
-        QAQCFlag.stop_recording!
+            check = OpenstudioStandards::QAQC.public_send(method_name, category, *args, **kwargs)
+            raise TypeError, "#{method_name} did not return a CheckResult." unless check.is_a?(CheckResult)
 
-        @flags.concat(flags)
-        @check_results << { method: method_name, category: category, requires_sql: needs_sql, skipped: false,
-                            attribute: attribute, flags: flags }
-        attribute
+            check
+          rescue StandardError => e
+            CheckResult.new(check_method: method_name, name: method_name, category: category,
+                            description: "Error invoking #{method_name}.").fail!(e)
+          end
+        @check_results << result
+        result
       end
 
       # Runs a batch of checks, e.g. from {.default_check_specs}.
@@ -232,7 +216,7 @@ module OpenstudioStandards
       # @param specs [Array<Hash>] each a hash with keys `:method` (required), `:category`
       #   (required), `:args` (optional Array), `:kwargs` (optional Hash), and `:requires_sql`
       #   (optional, defaults to `:auto`). Specs from {.checklist_specs} also have prerequisites.
-      # @return [Array<OpenStudio::Attribute>] the 'check' attribute for each spec, in order
+      # @return [Array<CheckResult>] result for each spec, in order
       def run_checks(specs)
         if @sql.nil? && specs.any? { |spec| spec.key?(:prerequisites) } && !@model.sqlFile.empty?
           self.sql = @model.sqlFile.get
@@ -245,23 +229,23 @@ module OpenstudioStandards
           if prerequisites.include?(:benchmark_sql) && (@benchmark_sql.nil? || !@benchmark_sql.connectionOpen)
             reason = 'requires a connected benchmark sql file'
             reason += ' and a connected simulation sql file' unless sql_available?
-            next record_skipped_check(method_name, category, "#{reason}.", true)
+            next record_skipped_check(method_name, category, "#{reason}.")
           end
 
           if prerequisites.include?(:utility_bills) && @model.getUtilityBills.empty?
             reason = 'requires utility bills in the model'
             reason += ' and a completed annual simulation (a connected sql file)' unless sql_available?
-            next record_skipped_check(method_name, category, "#{reason}.", true)
+            next record_skipped_check(method_name, category, "#{reason}.")
           end
 
           if prerequisites.include?(:simulation_sql) && sql_available? && !@model.sqlFile.empty? &&
              @model.sqlFile.get.path.to_s != @sql.path.to_s
-            next record_skipped_check(method_name, category, 'the model and runner are connected to different simulation sql files.', true)
+            next record_skipped_check(method_name, category, 'the model and runner are connected to different simulation sql files.')
           end
 
           if prerequisites.include?(:model_sql) && sql_available? &&
              (@model.sqlFile.empty? || !@model.sqlFile.get.connectionOpen)
-            next record_skipped_check(method_name, category, 'requires the simulation sql file to be connected to the model with setSqlFile.', true)
+            next record_skipped_check(method_name, category, 'requires the simulation sql file to be connected to the model with setSqlFile.')
           end
 
           kwargs = spec.fetch(:kwargs, {}).dup
@@ -281,7 +265,7 @@ module OpenstudioStandards
       # @param checklist [String, Symbol] qa, qc (alias for qc_basic), qc_basic, qc_benchmark,
       #   ashrae_90_1, or calibration
       # @param target_standard [String, nil] standard template used by checks
-      # @return [Array<OpenStudio::Attribute>] one result per selected check
+      # @return [Array<CheckResult>] one result per selected check
       # @raise [ArgumentError] for an unknown checklist or invalid target standard
       # @note The ASHRAE 90.1 selection is a limited alignment screen, not a compliance determination.
       def run_checklist(checklist, target_standard: nil)
@@ -290,87 +274,56 @@ module OpenstudioStandards
 
       # @return [Array<QAQCFlag>] every flag raised across all checks run so far, in call order
       def all_flags
-        @flags.dup
+        @check_results.flat_map(&:flags)
       end
 
-      # @return [Array<Hash>] one entry per {#run_check}/{#run_checks} call so far, each with
-      #   `:method`, `:category`, `:requires_sql`, `:skipped`, `:attribute`, and `:flags` keys
+      # @return [Array<CheckResult>] one entry per check call in execution order
       def check_results
         @check_results.dup
-      end
-
-      # @return [Array<OpenStudio::Attribute>] the raw 'check' attribute from every check run so
-      #   far, in call order; pass this directly to
-      #   {OpenstudioStandards::QAQC.create_sections_from_check_attributes} for HTML reporting, the
-      #   same way existing code passes a manually built `check_elems` vector
-      def all_check_attributes
-        @check_results.map { |result| result[:attribute] }
-      end
-
-      # @return [OpenStudio::AttributeVector] {#all_check_attributes} as an AttributeVector
-      def check_attribute_vector
-        vector = OpenStudio::AttributeVector.new
-        all_check_attributes.each { |attribute| vector << attribute }
-        vector
-      end
-
-      # Wraps {#check_attribute_vector} in the same `summary_report > report > checks` nesting
-      # that measures typically build by hand (see `test/modules/qaqc/test_qaqc.rb`), ready to
-      # `.saveToXml`.
-      #
-      # @return [OpenStudio::Attribute] attribute named 'summary_report'
-      def to_report_attribute
-        report_elems = OpenStudio::AttributeVector.new
-        report_elems << OpenStudio::Attribute.new('checks', check_attribute_vector)
-        top_level_elems = OpenStudio::AttributeVector.new
-        top_level_elems << OpenStudio::Attribute.new('report', report_elems)
-        OpenStudio::Attribute.new('summary_report', top_level_elems)
       end
 
       # @param severity [Symbol, String] one of QAQCFlag::SEVERITIES
       # @return [Array<QAQCFlag>] flags matching the given severity
       def flags_by_severity(severity)
         severity = severity.to_s.downcase.to_sym
-        @flags.select { |flag| flag.severity == severity }
+        all_flags.select { |flag| flag.severity == severity }
       end
 
       # @param object_type [String] e.g. 'ThermalZone'
       # @param object_name [String] e.g. 'Zone 1'
       # @return [Array<QAQCFlag>] flags matching both the given object_type and object_name
       def flags_by_object(object_type, object_name)
-        @flags.select { |flag| flag.object_type == object_type && flag.object_name == object_name }
+        all_flags.select { |flag| flag.object_type == object_type && flag.object_name == object_name }
       end
 
       # @param category [String] the category passed to {#run_check}/{#run_checks}, e.g. 'HVAC'
       # @return [Array<QAQCFlag>] flags raised by checks run under the given category
       def flags_by_category(category)
-        methods_in_category = @check_results.select { |result| result[:category] == category }.map { |result| result[:method] }
-        @flags.select { |flag| methods_in_category.include?(flag.check_method) }
+        @check_results.select { |result| result.category == category }.flat_map(&:flags)
       end
 
       # @param method_name [String, Symbol] e.g. `:check_hvac_efficiency`
       # @return [Array<QAQCFlag>] flags raised by the given check method
       def flags_by_check_method(method_name)
         method_name = method_name.to_s
-        @flags.select { |flag| flag.check_method == method_name }
+        @check_results.select { |result| result.check_method == method_name }.flat_map(&:flags)
       end
 
-      # Delegates to {OpenstudioStandards::QAQC.create_json_from_flags} using {#all_flags}.
+      # Exports all check outcomes and their structured flags.
       #
       # @param json_path [String, nil] file path to write to; if nil, only the JSON string is returned
       # @param include_metadata [Boolean] whether to include a metadata header (timestamp, counts)
       # @return [String] the JSON text
       def export_json(json_path: nil, include_metadata: true)
-        OpenstudioStandards::QAQC.create_json_from_flags(all_flags, json_path: json_path, include_metadata: include_metadata)
+        OpenstudioStandards::QAQC.create_json_from_check_results(check_results, json_path: json_path, include_metadata: include_metadata)
       end
 
-      # Delegates to {OpenstudioStandards::QAQC.create_csv_from_flags} using {#all_flags}.
+      # Exports all check outcomes and their structured flags.
       #
       # @param csv_path [String, nil] file path to write to; if nil, only the CSV string is returned
-      # @param fields [Array<Symbol>] which QAQCFlag#to_h fields to include as columns, and in what order
       # @return [String] the CSV text
-      def export_csv(csv_path: nil, fields: OpenstudioStandards::QAQC::DEFAULT_CSV_FIELDS)
-        OpenstudioStandards::QAQC.create_csv_from_flags(all_flags, csv_path: csv_path, fields: fields)
+      def export_csv(csv_path: nil)
+        OpenstudioStandards::QAQC.create_csv_from_check_results(check_results, csv_path: csv_path)
       end
 
       # Builds the standard list of {#run_checks} specs for all of the check methods.
@@ -482,27 +435,16 @@ module OpenstudioStandards
 
       private
 
-      def record_skipped_check(method_name, category, reason, requires_sql)
+      def record_skipped_check(method_name, category, reason)
         flag = QAQCFlag.new(
           severity: :info,
           message: "Skipped #{method_name}: #{reason}",
           check_method: method_name
         )
-        check_elems = OpenStudio::AttributeVector.new
-        check_elems << OpenStudio::Attribute.new('name', method_name)
-        check_elems << OpenStudio::Attribute.new('category', category)
-        description = if reason.start_with?('requires a completed annual simulation')
-                        "#{method_name} (skipped - requires sql)"
-                      else
-                        "#{method_name} (skipped)"
-                      end
-        check_elems << OpenStudio::Attribute.new('description', description)
-        check_elems << flag.to_attribute
-        attribute = OpenStudio::Attribute.new('check', check_elems)
-        @flags << flag
-        @check_results << { method: method_name, category: category, requires_sql: requires_sql, skipped: true,
-                            attribute: attribute, flags: [flag] }
-        attribute
+        result = CheckResult.new(check_method: method_name, name: method_name, category: category,
+                                 description: "#{method_name} (skipped)", flags: [flag], skip_reason: reason)
+        @check_results << result
+        result
       end
     end
   end

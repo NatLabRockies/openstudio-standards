@@ -14,17 +14,17 @@ module OpenstudioStandards
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param max_hrs [Double] threshold for throwing an error for schedule coordination
     # @param name_only [Boolean] If true, only return the name of this check
-    # @return [OpenStudio::Attribute] OpenStudio Attribute object containing check results
+    # @return [CheckResult, Array<String>] structured check result or metadata when name_only
     def self.check_schedule_coordination(category, target_standard, max_hrs: 2.0, name_only: false)
       # summary of the check
-      check_elems = OpenStudio::AttributeVector.new
-      check_elems << OpenStudio::Attribute.new('name', 'Schedule Coordination')
-      check_elems << OpenStudio::Attribute.new('category', category)
-      check_elems << OpenStudio::Attribute.new('description', 'Check that lighting, equipment, and HVAC schedules coordinate with occupancy.')
+      result = CheckResult.new(check_method: __method__.to_s)
+      result.name = 'Schedule Coordination'
+      result.category = category
+      result.description = 'Check that lighting, equipment, and HVAC schedules coordinate with occupancy.'
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
-        return check_elems.map(&:valueAsString)
+        return [result.name, result.category, result.description]
       end
 
       std = Standard.build(target_standard)
@@ -95,28 +95,28 @@ module OpenstudioStandards
             end_time = times['end_time]']
 
             if start_time.nil?
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "Could not determine start time of a schedule called #{coord_sch.name}, cannot determine if schedule coordinates with occupancy schedule.",
                 object_type: 'Schedule',
                 object_name: coord_sch.name.to_s,
                 check_method: check_method
-              ).to_attribute
+              )
               next
             elsif end_time.nil?
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "Could not determine end time of a schedule called #{coord_sch.name}, cannot determine if schedule coordinates with occupancy schedule.",
                 object_type: 'Schedule',
                 object_name: coord_sch.name.to_s,
                 check_method: check_method
-              ).to_attribute
+              )
               next
             end
 
             # Check start time
             if (occ_start_time - start_time) > max_hrs || (start_time - occ_start_time) > max_hrs
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "The start time of #{coord_sch.name} is #{start_time}, which is more than #{max_hrs} away from the occupancy schedule start time of #{occ_start_time} for #{occ_schs[0].name} in #{space.name}.  Schedules do not coordinate.",
                 object_type: 'Schedule',
@@ -124,12 +124,12 @@ module OpenstudioStandards
                 check_method: check_method,
                 actual_value: start_time.to_s,
                 expected_value: occ_start_time.to_s
-              ).to_attribute
+              )
             end
 
             # Check end time
             if (occ_end_time - end_time) > max_hrs || (end_time - occ_end_time) > max_hrs
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "The end time of #{coord_sch.name} is #{end_time}, which is more than #{max_hrs} away from the occupancy schedule end time of #{occ_end_time} for #{occ_schs[0].name} in #{space.name}.  Schedules do not coordinate.",
                 object_type: 'Schedule',
@@ -137,28 +137,25 @@ module OpenstudioStandards
                 check_method: check_method,
                 actual_value: end_time.to_s,
                 expected_value: occ_end_time.to_s
-              ).to_attribute
+              )
             end
           end
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
+        result.fail!(e)
 
         # backtrace of ruby error for diagnostic use
         if @error_backtrace
-          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+          result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :info,
             message: e.backtrace.join("\n").to_s,
             check_method: check_method
-          ).to_attribute
+          )
         end
       end
 
-      # add check_elms to new attribute
-      check_elem = OpenStudio::Attribute.new('check', check_elems)
-
-      return check_elem
+      return result
     end
   end
 end

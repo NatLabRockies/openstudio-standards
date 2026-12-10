@@ -50,12 +50,12 @@ class TestQAQCBenchmark < Minitest::Test
     runner.run_checks([spec])
 
     result = runner.check_results.last
-    refute(result[:skipped])
-    assert_equal(['Total', 'Heating', 'Fans', 'Pumps'], result[:flags].map(&:object_name))
-    assert(result[:flags].all? { |flag| flag.severity == :warning })
-    assert_in_delta(0.1 * OpenStudio.convert(1.0, 'GJ/m^2', 'kBtu/ft^2').get, result[:flags][1].expected_value, 0.001)
-    assert_includes(result[:flags][2].message, 'benchmark 0.0')
-    assert_includes(result[:flags].last.message, 'below')
+    refute(result.status == :skipped)
+    assert_equal(['Total', 'Heating', 'Fans', 'Pumps'], result.flags.map(&:object_name))
+    assert(result.flags.all? { |flag| flag.severity == :warning })
+    assert_in_delta(0.1 * OpenStudio.convert(1.0, 'GJ/m^2', 'kBtu/ft^2').get, result.flags[1].expected_value, 0.001)
+    assert_includes(result.flags[2].message, 'benchmark 0.0')
+    assert_includes(result.flags.last.message, 'below')
   end
 
   def test_missing_and_partial_annual_data_report_errors

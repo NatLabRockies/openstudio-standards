@@ -21,7 +21,7 @@ class TestQAQCGeometry < Minitest::Test
 
   def check(method, **options)
     @runner.run_check(method, 'Geometry', **options)
-    flags = @runner.check_results.last[:flags]
+    flags = @runner.check_results.last.flags
     refute(flags.any? { |flag| flag.message.include?('Error prevented QAQC check') }, flags.map(&:message).join("\n"))
     flags
   end
@@ -220,7 +220,7 @@ class TestQAQCGeometry < Minitest::Test
   def test_space_dimensions_thresholds
     space = box('Small', 0, 0, 0, 2, 2, 3)
     tall = box('Tall', 10, 0, 0, 5, 5, 21)
-    flags = check(:check_space_dimensions)
+    flags = check(:check_space_dimensions, min_floor_area: 10.0)
     assert(flags.any? { |flag| flag.object_name == space.name.to_s && flag.message.include?('floor area') })
     assert(flags.any? { |flag| flag.object_name == tall.name.to_s && flag.message.include?('height') })
   end
@@ -232,7 +232,7 @@ class TestQAQCGeometry < Minitest::Test
 
   def test_invalid_threshold_is_reported_as_error
     @runner.run_check(:check_surface_geometry, 'Geometry', min_width: -1)
-    flags = @runner.check_results.last[:flags]
+    flags = @runner.check_results.last.flags
     assert_equal(:error, flags.first.severity)
     assert_match(/min_width must be a positive finite number/, flags.first.message)
   end

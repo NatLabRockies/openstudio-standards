@@ -1,0 +1,53 @@
+module OpenstudioStandards
+  module QAQC
+    # A check's metadata, structured findings, and execution outcome.
+    # @note Model findings and execution failures are distinct: an error-severity finding
+    #   does not mean that the check itself failed to execute.
+    class CheckResult
+      attr_accessor :name, :category, :description
+      attr_reader :check_method, :flags, :execution_error, :skip_reason
+
+      # @param check_method [String, nil] check method identifier
+      # @param name [String, nil] display name
+      # @param category [String, nil] reporting category
+      # @param description [String, nil] check description
+      # @param flags [Array<QAQCFlag>] findings raised by the check
+      # @param skip_reason [String, nil] why the check was not executed
+      def initialize(check_method: nil, name: nil, category: nil, description: nil, flags: [], skip_reason: nil)
+        @check_method = check_method
+        @name = name
+        @category = category
+        @description = description
+        @flags = flags.dup
+        @skip_reason = skip_reason
+        @execution_error = nil
+      end
+
+      # @return [Symbol] :passed, :findings, :skipped, or :execution_error
+      def status
+        return :execution_error unless @execution_error.nil?
+        return :skipped unless @skip_reason.nil?
+
+        @flags.empty? ? :passed : :findings
+      end
+
+      # Records an execution failure without discarding earlier findings.
+      # @param exception [StandardError] exception raised while checking the model
+      # @return [CheckResult] this result
+      def fail!(exception)
+        @execution_error = "#{exception.class}: #{exception.message}"
+        @flags << QAQCFlag.from_exception(exception, check_method: @check_method)
+        self
+      end
+
+      # @return [Hash] JSON-ready metadata, execution outcome, and findings
+      def to_h
+        {
+          check_method: @check_method, name: @name, category: @category, description: @description,
+          status: status, skip_reason: @skip_reason, execution_error: @execution_error,
+          flags: @flags.map(&:to_h)
+        }
+      end
+    end
+  end
+end

@@ -20,26 +20,26 @@ module OpenstudioStandards
     # @param min_pass_pct [Double] threshold for throwing an error for percent difference
     # @param max_pass_pct [Double] threshold for throwing an error for percent difference
     # @param name_only [Boolean] If true, only return the name of this check
-    # @return [OpenStudio::Attribute] OpenStudio Attribute object containing check results
+    # @return [CheckResult, Array<String>] structured check result or metadata when name_only
     def self.check_internal_loads(category, target_standard, min_pass_pct: 0.2, max_pass_pct: 0.2, name_only: false)
       # summary of the check
-      check_elems = OpenStudio::AttributeVector.new
-      check_elems << OpenStudio::Attribute.new('name', 'Internal Loads')
-      check_elems << OpenStudio::Attribute.new('category', category)
+      result = CheckResult.new(check_method: __method__.to_s)
+      result.name = 'Internal Loads'
+      result.category = category
       if target_standard == 'ICC IECC 2015'
-        check_elems << OpenStudio::Attribute.new('description', 'Check internal loads against Table R405.5.2(1) in ICC IECC 2015 Residential Provisions.')
+        result.description = 'Check internal loads against Table R405.5.2(1) in ICC IECC 2015 Residential Provisions.'
       else
         if target_standard.include?('90.1')
           display_standard = "ASHRAE #{target_standard}"
         else
           display_standard = target_standard
         end
-        check_elems << OpenStudio::Attribute.new('description', "Check LPD, ventilation rates, occupant density, plug loads, and equipment loads against #{display_standard} and DOE Prototype buildings.")
+        result.description = "Check LPD, ventilation rates, occupant density, plug loads, and equipment loads against #{display_standard} and DOE Prototype buildings."
       end
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
-        return check_elems.map(&:valueAsString)
+        return [result.name, result.category, result.description]
       end
 
       std = Standard.build(target_standard)
@@ -79,7 +79,7 @@ module OpenstudioStandards
 
           # check internal loads
           if model_internal_gains_si_kbtu_per_day < target_igain_kbtu_per_day * (1.0 - min_pass_pct)
-            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
               message: "The model average of #{OpenStudio.toNeatString(model_internal_gains_si_kbtu_per_day, 2, true)} (kBtu/day) is more than #{min_pass_pct * 100} % below the expected value of #{OpenStudio.toNeatString(target_igain_kbtu_per_day, 2, true)} (kBtu/day) for #{target_standard}.",
               object_type: 'Building',
@@ -88,9 +88,9 @@ module OpenstudioStandards
               standard: target_standard,
               actual_value: model_internal_gains_si_kbtu_per_day,
               expected_value: target_igain_kbtu_per_day
-            ).to_attribute
+            )
           elsif model_internal_gains_si_kbtu_per_day > target_igain_kbtu_per_day * (1.0 + max_pass_pct)
-            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
               message: "The model average of #{OpenStudio.toNeatString(model_internal_gains_si_kbtu_per_day, 2, true)} (kBtu/day) is more than #{max_pass_pct * 100} % above the expected value of #{OpenStudio.toNeatString(target_igain_kbtu_per_day, 2, true)} k(Btu/day) for #{target_standard}.",
               object_type: 'Building',
@@ -99,7 +99,7 @@ module OpenstudioStandards
               standard: target_standard,
               actual_value: model_internal_gains_si_kbtu_per_day,
               expected_value: target_igain_kbtu_per_day
-            ).to_attribute
+            )
           end
 
           # get target mech vent
@@ -140,14 +140,14 @@ module OpenstudioStandards
               if oa_per_area > 0 then value_count += 1 end
               if oa_flow_rate > 0 then value_count += 1 end
               if (oa_method != 'Sum') && (value_count > 1)
-                check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                   severity: :warning,
                   message: "Outdoor Air Method for #{space_type.name} was #{oa_method}. Expected value was Sum.",
                   object_type: 'SpaceType',
                   object_name: space_type.name.to_s,
                   check_method: check_method,
                   standard: target_standard
-                ).to_attribute
+                )
               end
             else
               oa_space_type_total = 0.0
@@ -159,7 +159,7 @@ module OpenstudioStandards
           # check oa
           model_mech_vent_cfm = OpenStudio.convert(model_mech_vent_si, 'm^3/s', 'cfm').get
           if model_mech_vent_cfm < target_mech_vent_cfm * (1.0 - min_pass_pct)
-            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
               message: "The model mechanical ventilation of  #{OpenStudio.toNeatString(model_mech_vent_cfm, 2, true)} cfm is more than #{min_pass_pct * 100} % below the expected value of #{OpenStudio.toNeatString(target_mech_vent_cfm, 2, true)} cfm for #{target_standard}.",
               object_type: 'Building',
@@ -168,9 +168,9 @@ module OpenstudioStandards
               standard: target_standard,
               actual_value: model_mech_vent_cfm,
               expected_value: target_mech_vent_cfm
-            ).to_attribute
+            )
           elsif model_mech_vent_cfm > target_mech_vent_cfm * (1.0 + max_pass_pct)
-            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
               message: "The model mechanical ventilation of #{OpenStudio.toNeatString(model_mech_vent_cfm, 2, true)} cfm is more than #{max_pass_pct * 100} % above the expected value of #{OpenStudio.toNeatString(target_mech_vent_cfm, 2, true)} cfm for #{target_standard}.",
               object_type: 'Building',
@@ -179,7 +179,7 @@ module OpenstudioStandards
               standard: target_standard,
               actual_value: model_mech_vent_cfm,
               expected_value: target_mech_vent_cfm
-            ).to_attribute
+            )
           end
 
         else
@@ -208,14 +208,14 @@ module OpenstudioStandards
               end
 
               unless all_spaces_plenums
-                check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                   severity: :warning,
                   message: "Unexpected standards type for #{space_type.name}, can't validate internal loads.",
                   object_type: 'SpaceType',
                   object_name: space_type.name.to_s,
                   check_method: check_method,
                   standard: target_standard
-                ).to_attribute
+                )
               end
 
               next
@@ -232,7 +232,7 @@ module OpenstudioStandards
             model_ip_neat = OpenStudio.toNeatString(model_ip, 2, true)
             target_ip_neat = OpenStudio.toNeatString(target_ip, 2, true)
             if model_ip < target_ip * (1.0 - min_pass_pct)
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
                 object_type: 'SpaceType',
@@ -241,9 +241,9 @@ module OpenstudioStandards
                 standard: target_standard,
                 actual_value: model_ip,
                 expected_value: target_ip
-              ).to_attribute
+              )
             elsif model_ip > target_ip * (1.0 + max_pass_pct)
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
                 object_type: 'SpaceType',
@@ -252,7 +252,7 @@ module OpenstudioStandards
                 standard: target_standard,
                 actual_value: model_ip,
                 expected_value: target_ip
-              ).to_attribute
+              )
             end
 
             # check electric equipment
@@ -266,7 +266,7 @@ module OpenstudioStandards
             model_ip_neat = OpenStudio.toNeatString(model_ip, 2, true)
             target_ip_neat = OpenStudio.toNeatString(target_ip, 2, true)
             if model_ip < target_ip * (1.0 - min_pass_pct)
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
                 object_type: 'SpaceType',
@@ -275,9 +275,9 @@ module OpenstudioStandards
                 standard: target_standard,
                 actual_value: model_ip,
                 expected_value: target_ip
-              ).to_attribute
+              )
             elsif model_ip > target_ip * (1.0 + max_pass_pct)
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
                 object_type: 'SpaceType',
@@ -286,7 +286,7 @@ module OpenstudioStandards
                 standard: target_standard,
                 actual_value: model_ip,
                 expected_value: target_ip
-              ).to_attribute
+              )
             end
 
             # check gas equipment
@@ -300,7 +300,7 @@ module OpenstudioStandards
             model_ip_neat = OpenStudio.toNeatString(model_ip, 2, true)
             target_ip_neat = OpenStudio.toNeatString(target_ip, 2, true)
             if model_ip < target_ip * (1.0 - min_pass_pct)
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
                 object_type: 'SpaceType',
@@ -309,9 +309,9 @@ module OpenstudioStandards
                 standard: target_standard,
                 actual_value: model_ip,
                 expected_value: target_ip
-              ).to_attribute
+              )
             elsif model_ip > target_ip * (1.0 + max_pass_pct)
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
                 object_type: 'SpaceType',
@@ -320,7 +320,7 @@ module OpenstudioStandards
                 standard: target_standard,
                 actual_value: model_ip,
                 expected_value: target_ip
-              ).to_attribute
+              )
             end
 
             # check people
@@ -336,7 +336,7 @@ module OpenstudioStandards
             # for people need to update target units just for display. Can't be used for converstion.
             target_units = 'People/1000 ft^2'
             if model_ip < target_ip * (1.0 - min_pass_pct)
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
                 object_type: 'SpaceType',
@@ -345,9 +345,9 @@ module OpenstudioStandards
                 standard: target_standard,
                 actual_value: model_ip,
                 expected_value: target_ip
-              ).to_attribute
+              )
             elsif model_ip > target_ip * (1.0 + max_pass_pct)
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
                 object_type: 'SpaceType',
@@ -356,7 +356,7 @@ module OpenstudioStandards
                 standard: target_standard,
                 actual_value: model_ip,
                 expected_value: target_ip
-              ).to_attribute
+              )
             end
 
             # get volume for space type for use with ventilation and infiltration
@@ -385,14 +385,14 @@ module OpenstudioStandards
               if oa_per_area > 0 then value_count += 1 end
               if oa_flow_rate > 0 then value_count += 1 end
               if (oa_method != 'Sum') && (value_count > 1)
-                check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+                result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                   severity: :warning,
                   message: "Outdoor Air Method for #{space_type.name} was #{oa_method}. Expected value was Sum.",
                   object_type: 'SpaceType',
                   object_name: space_type.name.to_s,
                   check_method: check_method,
                   standard: target_standard
-                ).to_attribute
+                )
               end
             else
               oa_per_person = 0.0
@@ -426,23 +426,23 @@ module OpenstudioStandards
             model_ip_neat = OpenStudio.toNeatString(OpenStudio.convert(oa_per_person, source_units, target_units).get, 2, true)
             target_ip_neat = OpenStudio.toNeatString(target_oa_per_person_ip, 2, true)
             if oa_per_person < target_oa_per_person_si * (1.0 - min_pass_pct)
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
                 standard: target_standard
-              ).to_attribute
+              )
             elsif oa_per_person > target_oa_per_person_si * (1.0 + max_pass_pct)
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
                 standard: target_standard
-              ).to_attribute
+              )
             end
 
             # check other oa
@@ -452,23 +452,23 @@ module OpenstudioStandards
             model_ip_neat = OpenStudio.toNeatString(OpenStudio.convert(oa_total, source_units, target_units).get, 2, true)
             target_ip_neat = OpenStudio.toNeatString(OpenStudio.convert(target_oa_total, source_units, target_units).get, 2, true)
             if oa_total < target_oa_total * (1.0 - min_pass_pct)
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
                 standard: target_standard
-              ).to_attribute
+              )
             elsif oa_total > target_oa_total * (1.0 + max_pass_pct)
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
                 standard: target_standard
-              ).to_attribute
+              )
             end
           end
 
@@ -477,13 +477,13 @@ module OpenstudioStandards
             next if OpenstudioStandards::Space.space_plenum?(space)
 
             if !space.spaceType.is_initialized
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "#{space.name} doesn't have a space type assigned, can't validate internal loads.",
                 object_type: 'Space',
                 object_name: space.name.to_s,
                 check_method: check_method
-              ).to_attribute
+              )
             end
           end
 
@@ -494,22 +494,19 @@ module OpenstudioStandards
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
+        result.fail!(e)
 
         # backtrace of ruby error for diagnostic use
         if @error_backtrace
-          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+          result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :info,
             message: e.backtrace.join("\n").to_s,
             check_method: check_method
-          ).to_attribute
+          )
         end
       end
 
-      # add check_elms to new attribute
-      check_elem = OpenStudio::Attribute.new('check', check_elems)
-
-      return check_elem
+      return result
     end
 
     # Check the internal load schedules against template prototypes
@@ -524,17 +521,17 @@ module OpenstudioStandards
     # @param min_pass_pct [Double] threshold for throwing an error for percent difference
     # @param max_pass_pct [Double] threshold for throwing an error for percent difference
     # @param name_only [Boolean] If true, only return the name of this check
-    # @return [OpenStudio::Attribute] OpenStudio Attribute object containing check results
+    # @return [CheckResult, Array<String>] structured check result or metadata when name_only
     def self.check_internal_loads_schedules(category, target_standard, min_pass_pct: 0.2, max_pass_pct: 0.2, name_only: false)
       # summary of the check
-      check_elems = OpenStudio::AttributeVector.new
-      check_elems << OpenStudio::Attribute.new('name', 'Schedules')
-      check_elems << OpenStudio::Attribute.new('category', category)
-      check_elems << OpenStudio::Attribute.new('description', 'Check schedules for lighting, ventilation, occupant density, plug loads, and equipment based on DOE reference building schedules in terms of full load hours per year.')
+      result = CheckResult.new(check_method: __method__.to_s)
+      result.name = 'Schedules'
+      result.category = category
+      result.description = 'Check schedules for lighting, ventilation, occupant density, plug loads, and equipment based on DOE reference building schedules in terms of full load hours per year.'
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
-        return check_elems.map(&:valueAsString)
+        return [result.name, result.category, result.description]
       end
 
       std = Standard.build(target_standard)
@@ -560,14 +557,14 @@ module OpenstudioStandards
             end
 
             unless all_spaces_plenums
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "Unexpected standards type for #{space_type.name}, can't validate schedules.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
                 standard: target_standard
-              ).to_attribute
+              )
             end
 
             next
@@ -581,30 +578,30 @@ module OpenstudioStandards
           if target_ip.to_f > 0
             schedule_target = std.model_add_schedule(model_temp, data['lighting_schedule'])
             if !schedule_target
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "Didn't find schedule named #{data['lighting_schedule']} in standards json.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
                 standard: target_standard
-              ).to_attribute
+              )
             elsif !schedule_target.to_ScheduleRuleset.is_initialized
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "Schedule named #{schedule_target.name} is a #{schedule_target.class}, not a ScheduleRuleset schedule.",
                 object_type: 'Schedule',
                 object_name: schedule_target.name.to_s,
                 check_method: check_method,
                 standard: target_standard
-              ).to_attribute
+              )
             else
               schedule_target = schedule_target.to_ScheduleRuleset.get
               # loop through and test individual load instances
               expected_hours = OpenstudioStandards::Schedules.schedule_ruleset_get_equivalent_full_load_hours(schedule_target)
               space_type.lights.each do |space_load_instance|
                 inst_sch_check = OpenstudioStandards::QAQC.space_load_instance_schedule_check(space_load_instance, expected_hours, std: std, min_pass_pct: min_pass_pct, max_pass_pct: max_pass_pct)
-                if inst_sch_check then check_elems << inst_sch_check end
+                if inst_sch_check then result.flags << inst_sch_check end
               end
 
             end
@@ -615,30 +612,30 @@ module OpenstudioStandards
           if target_ip.to_f > 0
             schedule_target = std.model_add_schedule(model_temp, data['electric_equipment_schedule'])
             if !schedule_target
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "Didn't find schedule named #{data['electric_equipment_schedule']} in standards json.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
                 standard: target_standard
-              ).to_attribute
+              )
             elsif !schedule_target.to_ScheduleRuleset.is_initialized
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "Schedule named #{schedule_target.name} is a #{schedule_target.class}, not a ScheduleRuleset schedule.",
                 object_type: 'Schedule',
                 object_name: schedule_target.name.to_s,
                 check_method: check_method,
                 standard: target_standard
-              ).to_attribute
+              )
             else
               schedule_target = schedule_target.to_ScheduleRuleset.get
               # loop through and test individual load instances
               expected_hours = OpenstudioStandards::Schedules.schedule_ruleset_get_equivalent_full_load_hours(schedule_target)
               space_type.electricEquipment.each do |space_load_instance|
                 inst_sch_check = OpenstudioStandards::QAQC.space_load_instance_schedule_check(space_load_instance, expected_hours, std: std, min_pass_pct: min_pass_pct, max_pass_pct: max_pass_pct)
-                if inst_sch_check then check_elems << inst_sch_check end
+                if inst_sch_check then result.flags << inst_sch_check end
               end
             end
           end
@@ -649,30 +646,30 @@ module OpenstudioStandards
           if target_ip.to_f > 0
             schedule_target = std.model_add_schedule(model_temp, data['gas_equipment_schedule'])
             if !schedule_target
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "Didn't find schedule named #{data['gas_equipment_schedule']} in standards json.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
                 standard: target_standard
-              ).to_attribute
+              )
             elsif !schedule_target.to_ScheduleRuleset.is_initialized
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "Schedule named #{schedule_target.name} is a #{schedule_target.class}, not a ScheduleRuleset schedule.",
                 object_type: 'Schedule',
                 object_name: schedule_target.name.to_s,
                 check_method: check_method,
                 standard: target_standard
-              ).to_attribute
+              )
             else
               schedule_target = schedule_target.to_ScheduleRuleset.get
               # loop through and test individual load instances
               expected_hours = OpenstudioStandards::Schedules.schedule_ruleset_get_equivalent_full_load_hours(schedule_target)
               space_type.gasEquipment.each do |space_load_instance|
                 inst_sch_check = OpenstudioStandards::QAQC.space_load_instance_schedule_check(space_load_instance, expected_hours, std: std, min_pass_pct: min_pass_pct, max_pass_pct: max_pass_pct)
-                if inst_sch_check then check_elems << inst_sch_check end
+                if inst_sch_check then result.flags << inst_sch_check end
               end
             end
           end
@@ -682,30 +679,30 @@ module OpenstudioStandards
           if target_ip.to_f > 0
             schedule_target = std.model_add_schedule(model_temp, data['occupancy_schedule'])
             if !schedule_target
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "Didn't find schedule named #{data['occupancy_schedule']} in standards json.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
                 standard: target_standard
-              ).to_attribute
+              )
             elsif !schedule_target.to_ScheduleRuleset.is_initialized
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "Schedule named #{schedule_target.name} is a #{schedule_target.class}, not a ScheduleRuleset schedule.",
                 object_type: 'Schedule',
                 object_name: schedule_target.name.to_s,
                 check_method: check_method,
                 standard: target_standard
-              ).to_attribute
+              )
             else
               schedule_target = schedule_target.to_ScheduleRuleset.get
               # loop through and test individual load instances
               expected_hours = OpenstudioStandards::Schedules.schedule_ruleset_get_equivalent_full_load_hours(schedule_target)
               space_type.people.each do |space_load_instance|
                 inst_sch_check = OpenstudioStandards::QAQC.space_load_instance_schedule_check(space_load_instance, expected_hours, std: std, min_pass_pct: min_pass_pct, max_pass_pct: max_pass_pct)
-                if inst_sch_check then check_elems << inst_sch_check end
+                if inst_sch_check then result.flags << inst_sch_check end
               end
 
             end
@@ -720,7 +717,7 @@ module OpenstudioStandards
               # @todo: update measure test to check this
               expected_hours = 8760
               inst_sch_check = OpenstudioStandards::QAQC.space_load_instance_schedule_check(oa, expected_hours, std: std, min_pass_pct: min_pass_pct, max_pass_pct: max_pass_pct)
-              if inst_sch_check then check_elems << inst_sch_check end
+              if inst_sch_check then result.flags << inst_sch_check end
             end
           end
 
@@ -739,37 +736,34 @@ module OpenstudioStandards
           next if OpenstudioStandards::Space.space_plenum?(space)
 
           if !space.spaceType.is_initialized
-            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
               message: "#{space.name} doesn't have a space type assigned, can't validate schedules.",
               object_type: 'Space',
               object_name: space.name.to_s,
               check_method: check_method
-            ).to_attribute
+            )
           end
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
+        result.fail!(e)
 
         # backtrace of ruby error for diagnostic use
         if @error_backtrace
-          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+          result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :info,
             message: e.backtrace.join("\n").to_s,
             check_method: check_method
-          ).to_attribute
+          )
         end
       end
 
-      # add check_elms to new attribute
-      check_elem = OpenStudio::Attribute.new('check', check_elems)
-
-      return check_elem
+      return result
     end
 
     # Check the schedule for a space load instance
-    # will return false or a single attribute
+    # will return false or a single QAQCFlag
     #
     # @note This check raises :warning severity flags, since schedule hour mismatches are a
     #   reasonableness signal to review rather than a direct standards violation.
@@ -778,7 +772,7 @@ module OpenstudioStandards
     # @param std [String] openstudio-standards Standard Class
     # @param min_pass_pct [Double] threshold for throwing an error for percent difference
     # @param max_pass_pct [Double] threshold for throwing an error for percent difference
-    # @return [OpenStudio::Attribute, false] OpenStudio Attribute object containing check results, or false if no error
+    # @return [QAQCFlag, false] finding, or false if no issue
     def self.space_load_instance_schedule_check(space_load_instance, expected_hours, std: nil, min_pass_pct: 0.2, max_pass_pct: 0.2)
       if std.nil?
         std = Standard.build('90.1-2013')
@@ -804,7 +798,7 @@ module OpenstudioStandards
           object_type: space_load_instance.class.to_s,
           object_name: space_load_instance.name.to_s,
           check_method: check_method
-        ).to_attribute
+        )
       end
 
       # get annual equiv for model schedule
@@ -816,7 +810,7 @@ module OpenstudioStandards
           object_type: 'Schedule',
           object_name: schedule_inst.name.to_s,
           check_method: check_method
-        ).to_attribute
+        )
       end
 
       # check instance against target
@@ -829,7 +823,7 @@ module OpenstudioStandards
           check_method: check_method,
           actual_value: inst_hrs,
           expected_value: expected_hours
-        ).to_attribute
+        )
       elsif inst_hrs > expected_hours * (1.0 + max_pass_pct)
         return OpenstudioStandards::QAQC::QAQCFlag.new(
           severity: :warning,
@@ -839,7 +833,7 @@ module OpenstudioStandards
           check_method: check_method,
           actual_value: inst_hrs,
           expected_value: expected_hours
-        ).to_attribute
+        )
       end
 
       # will get to this if no flag was thrown

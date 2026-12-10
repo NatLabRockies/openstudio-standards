@@ -7,7 +7,7 @@ module OpenstudioStandards
     # @note This is a geometry consistency check, not a standards-compliance check.
     # @param category [String] category for this check
     # @param name_only [Boolean] return only check metadata
-    # @return [OpenStudio::Attribute, Array<String>] check results or metadata
+    # @return [CheckResult, Array<String>] check results or metadata
     def self.check_space_enclosure(category, name_only: false)
       geometry_check('check_space_enclosure', 'Space Enclosure', category, 'Check that spaces form enclosed volumes.', name_only) do |flags|
         @model.getSpaces.sort.each do |space|
@@ -23,7 +23,7 @@ module OpenstudioStandards
     # @param category [String] category for this check
     # @param tolerance [Double] geometric tolerance in meters
     # @param name_only [Boolean] return only check metadata
-    # @return [OpenStudio::Attribute, Array<String>] check results or metadata
+    # @return [CheckResult, Array<String>] check results or metadata
     def self.check_surface_matching(category, tolerance: 0.01, name_only: false)
       geometry_check('check_surface_matching', 'Surface Matching', category, 'Check adjacent surfaces for missing or inconsistent matches.', name_only) do |flags|
         geometry_validate_positive!('tolerance', tolerance)
@@ -69,7 +69,7 @@ module OpenstudioStandards
     # @param category [String] category for this check
     # @param tolerance [Double] geometric tolerance in meters
     # @param name_only [Boolean] return only check metadata
-    # @return [OpenStudio::Attribute, Array<String>] check results or metadata
+    # @return [CheckResult, Array<String>] check results or metadata
     def self.check_geometry_boundary_conditions(category, tolerance: 0.01, name_only: false)
       geometry_check('check_geometry_boundary_conditions', 'Geometry Boundary Conditions', category, 'Identify outdoor surfaces that appear to be inside the building.', name_only) do |flags|
         geometry_validate_positive!('tolerance', tolerance)
@@ -112,7 +112,7 @@ module OpenstudioStandards
     # @param category [String] category for this check
     # @param tolerance [Double] geometric tolerance in meters
     # @param name_only [Boolean] return only check metadata
-    # @return [OpenStudio::Attribute, Array<String>] check results or metadata
+    # @return [CheckResult, Array<String>] check results or metadata
     def self.check_upper_floor_boundaries(category, tolerance: 0.01, name_only: false)
       geometry_check('check_upper_floor_boundaries', 'Upper Floor Boundaries', category, 'Check boundary conditions on upper floors extending beyond lower floors.', name_only) do |flags|
         geometry_validate_positive!('tolerance', tolerance)
@@ -150,7 +150,7 @@ module OpenstudioStandards
     # @param min_width [Double] minimum projected bounding width in meters
     # @param tolerance [Double] geometric tolerance in meters
     # @param name_only [Boolean] return only check metadata
-    # @return [OpenStudio::Attribute, Array<String>] check results or metadata
+    # @return [CheckResult, Array<String>] check results or metadata
     def self.check_surface_geometry(category, min_area: 0.1, min_width: 0.1, tolerance: 0.001, name_only: false)
       geometry_check('check_surface_geometry', 'Surface Geometry', category, 'Check surface validity and identify small or narrow surfaces.', name_only) do |flags|
         geometry_validate_positive!('min_area', min_area)
@@ -185,7 +185,7 @@ module OpenstudioStandards
     # @param category [String] category for this check
     # @param tolerance [Double] geometric tolerance in meters
     # @param name_only [Boolean] return only check metadata
-    # @return [OpenStudio::Attribute, Array<String>] check results or metadata
+    # @return [CheckResult, Array<String>] check results or metadata
     def self.check_subsurface_geometry(category, tolerance: 0.01, name_only: false)
       geometry_check('check_subsurface_geometry', 'Window and Door Geometry', category, 'Check subsurface placement, overlap, and boundary conditions.', name_only) do |flags|
         geometry_validate_positive!('tolerance', tolerance)
@@ -235,7 +235,7 @@ module OpenstudioStandards
     # @note Assignments are modeling guidance, not standards-compliance requirements.
     # @param category [String] category for this check
     # @param name_only [Boolean] return only check metadata
-    # @return [OpenStudio::Attribute, Array<String>] check results or metadata
+    # @return [CheckResult, Array<String>] check results or metadata
     def self.check_space_assignments(category, name_only: false)
       geometry_check('check_space_assignments', 'Space Assignments', category, 'Check space thermal zone, story, and space type assignments.', name_only) do |flags|
         @model.getSpaces.sort.each do |space|
@@ -252,7 +252,7 @@ module OpenstudioStandards
     # @param min_floor_area [Double] minimum floor area in square meters
     # @param max_height [Double] maximum average height in meters
     # @param name_only [Boolean] return only check metadata
-    # @return [OpenStudio::Attribute, Array<String>] check results or metadata
+    # @return [CheckResult, Array<String>] check results or metadata
     def self.check_space_dimensions(category, min_floor_area: 2.0, max_height: 20.0, name_only: false)
       geometry_check('check_space_dimensions', 'Space Dimensions', category, 'Check space floor area, volume, and average height.', name_only) do |flags|
         geometry_validate_positive!('min_floor_area', min_floor_area)
@@ -277,23 +277,20 @@ module OpenstudioStandards
     def self.geometry_check(method, name, category, description, name_only)
       return [name, category, description] if name_only
 
-      flags = OpenStudio::AttributeVector.new
-      flags << OpenStudio::Attribute.new('name', name)
-      flags << OpenStudio::Attribute.new('category', category)
-      flags << OpenStudio::Attribute.new('description', description)
+      result = CheckResult.new(check_method: method, name: name, category: category, description: description)
       begin
-        yield flags
+        yield result.flags
       rescue StandardError => e
-        flags << QAQCFlag.from_exception(e, check_method: method).to_attribute
-        flags << QAQCFlag.new(severity: :info, message: e.backtrace.join("\n"), check_method: method).to_attribute if @error_backtrace
+        result.fail!(e)
+        result.flags << QAQCFlag.new(severity: :info, message: e.backtrace.join("\n"), check_method: method) if @error_backtrace
       end
-      OpenStudio::Attribute.new('check', flags)
+      result
     end
     private_class_method :geometry_check
 
     def self.geometry_flag(flags, severity, message, object, object_type, method)
       flags << QAQCFlag.new(severity: severity, message: message, object_type: object_type,
-                            object_name: object.name.to_s, check_method: method).to_attribute
+                            object_name: object.name.to_s, check_method: method)
     end
     private_class_method :geometry_flag
 

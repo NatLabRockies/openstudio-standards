@@ -20,11 +20,7 @@ class TestSite < Minitest::Test
   end
 
   def flags_from(check_elem)
-    flags = []
-    check_elem.valueAsAttributeVector.each do |attr|
-      flags << attr.valueAsString if attr.name == 'flag'
-    end
-    flags
+    check_elem.flags.map(&:to_s)
   end
 
   def test_check_site_location_matches_weather_file_passes_when_consistent

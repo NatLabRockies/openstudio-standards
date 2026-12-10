@@ -10,17 +10,17 @@ module OpenstudioStandards
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param name_only [Boolean] If true, only return the name of this check
-    # @return [OpenStudio::Attribute] OpenStudio Attribute object containing check results
+    # @return [CheckResult, Array<String>] structured check result or metadata when name_only
     def self.check_plenum_loads(category, target_standard, name_only: false)
       # summary of the check
-      check_elems = OpenStudio::AttributeVector.new
-      check_elems << OpenStudio::Attribute.new('name', 'Plenum Loads')
-      check_elems << OpenStudio::Attribute.new('category', category)
-      check_elems << OpenStudio::Attribute.new('description', 'Check that the plenums do not have people or lights.')
+      result = CheckResult.new(check_method: __method__.to_s)
+      result.name = 'Plenum Loads'
+      result.category = category
+      result.description = 'Check that the plenums do not have people or lights.'
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
-        return check_elems.map(&:valueAsString)
+        return [result.name, result.category, result.description]
       end
 
       std = Standard.build(target_standard)
@@ -33,46 +33,43 @@ module OpenstudioStandards
           # people
           num_people = zone.numberOfPeople
           if num_people > 0
-            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :error,
               message: "#{zone.name} is a plenum, but has #{num_people.round(1)} people. Plenums should not contain people.",
               object_type: 'ThermalZone',
               object_name: zone.name.to_s,
               check_method: check_method,
               suggested_fix: 'Remove the people definition from this zone, or confirm it is not actually a plenum.'
-            ).to_attribute
+            )
           end
           # lights
           lights_w = zone.lightingPower
           if lights_w > 0
-            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :error,
               message: "#{zone.name} is a plenum, but has #{lights_w.round(1)} W of lights. Plenums should not contain lights.",
               object_type: 'ThermalZone',
               object_name: zone.name.to_s,
               check_method: check_method,
               suggested_fix: 'Remove the lighting definition from this zone, or confirm it is not actually a plenum.'
-            ).to_attribute
+            )
           end
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
+        result.fail!(e)
 
         # backtrace of ruby error for diagnostic use
         if @error_backtrace
-          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+          result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :info,
             message: e.backtrace.join("\n").to_s,
             check_method: check_method
-          ).to_attribute
+          )
         end
       end
 
-      # add check_elms to new attribute
-      check_elem = OpenStudio::Attribute.new('check', check_elems)
-
-      return check_elem
+      return result
     end
 
     # Check the supply air temperature for each thermal zone against the thermostat setpoints to
@@ -88,24 +85,24 @@ module OpenstudioStandards
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param max_delta [Double] threshold for throwing an error for temperature difference
     # @param name_only [Boolean] If true, only return the name of this check
-    # @return [OpenStudio::Attribute] OpenStudio Attribute object containing check results
+    # @return [CheckResult, Array<String>] structured check result or metadata when name_only
     def self.check_supply_air_and_thermostat_temperature_difference(category, target_standard, max_delta: 2.0, name_only: false)
       # G3.1.2.9 requires a 20 degree F delta between supply air temperature and zone temperature.
       target_clg_delta = 20.0
 
       # summary of the check
-      check_elems = OpenStudio::AttributeVector.new
-      check_elems << OpenStudio::Attribute.new('name', 'Supply and Zone Air Temperature')
-      check_elems << OpenStudio::Attribute.new('category', category)
+      result = CheckResult.new(check_method: __method__.to_s)
+      result.name = 'Supply and Zone Air Temperature'
+      result.category = category
       if @utility_name.nil?
-        check_elems << OpenStudio::Attribute.new('description', "Check if fans modeled to ASHRAE 90.1 2013 Section G3.1.2.9 requirements. Compare the supply air temperature for each thermal zone against the thermostat setpoints. Throw flag if temperature difference excedes threshold of #{target_clg_delta}F plus the selected tolerance.")
+        result.description = "Check if fans modeled to ASHRAE 90.1 2013 Section G3.1.2.9 requirements. Compare the supply air temperature for each thermal zone against the thermostat setpoints. Throw flag if temperature difference excedes threshold of #{target_clg_delta}F plus the selected tolerance."
       else
-        check_elems << OpenStudio::Attribute.new('description', "Check if fans modeled to ASHRAE 90.1 2013 Section G3.1.2.9 requirements. Compare the supply air temperature for each thermal zone against the thermostat setpoints. Throw flag if temperature difference excedes threshold set by #{@utility_name}.")
+        result.description = "Check if fans modeled to ASHRAE 90.1 2013 Section G3.1.2.9 requirements. Compare the supply air temperature for each thermal zone against the thermostat setpoints. Throw flag if temperature difference excedes threshold set by #{@utility_name}."
       end
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
-        return check_elems.map(&:valueAsString)
+        return [result.name, result.category, result.description]
       end
 
       std = Standard.build(target_standard)
@@ -139,13 +136,13 @@ module OpenstudioStandards
 
           # flag if there is setpoint schedule can't be inspected (isn't ruleset)
           if model_clg_min.nil?
-            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
               message: "Can't inspect thermostat schedules for #{thermal_zone.name}",
               object_type: 'ThermalZone',
               object_name: thermal_zone.name.to_s,
               check_method: check_method
-            ).to_attribute
+            )
           else
 
             # get supply air temps from thermal zone sizing
@@ -158,45 +155,42 @@ module OpenstudioStandards
 
             # check supply air against zone temperature (only check against min setpoint, assume max is night setback)
             if model_clg_min_ip - clg_supply_air_temp_ip > target_clg_delta + max_delta
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "For #{thermal_zone.name} the delta temp between the cooling supply air temp of #{clg_supply_air_temp_ip.round(2)} (F) and the minimum thermostat cooling temp of #{model_clg_min_ip.round(2)} (F) is more than #{max_delta} (F) larger than the expected delta of #{target_clg_delta} (F)",
                 object_type: 'ThermalZone',
                 object_name: thermal_zone.name.to_s,
                 check_method: check_method,
                 standard: target_standard
-              ).to_attribute
+              )
             elsif model_clg_min_ip - clg_supply_air_temp_ip < target_clg_delta - max_delta
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "For #{thermal_zone.name} the delta temp between the cooling supply air temp of #{clg_supply_air_temp_ip.round(2)} (F) and the minimum thermostat cooling temp of #{model_clg_min_ip.round(2)} (F) is more than #{max_delta} (F) smaller than the expected delta of #{target_clg_delta} (F)",
                 object_type: 'ThermalZone',
                 object_name: thermal_zone.name.to_s,
                 check_method: check_method,
                 standard: target_standard
-              ).to_attribute
+              )
             end
 
           end
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
+        result.fail!(e)
 
         # backtrace of ruby error for diagnostic use
         if @error_backtrace
-          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+          result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :info,
             message: e.backtrace.join("\n").to_s,
             check_method: check_method
-          ).to_attribute
+          )
         end
       end
 
-      # add check_elms to new attribute
-      check_elem = OpenStudio::Attribute.new('check', check_elems)
-
-      return check_elem
+      return result
     end
 
     # Check that all zones with people are conditioned (have a thermostat with setpoints)
@@ -208,17 +202,17 @@ module OpenstudioStandards
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'
     # @param name_only [Boolean] If true, only return the name of this check
-    # @return [OpenStudio::Attribute] OpenStudio Attribute object containing check results
+    # @return [CheckResult, Array<String>] structured check result or metadata when name_only
     def self.check_occupied_zones_conditioned(category, target_standard, name_only: false)
       # summary of the check
-      check_elems = OpenStudio::AttributeVector.new
-      check_elems << OpenStudio::Attribute.new('name', 'Conditioned Zones')
-      check_elems << OpenStudio::Attribute.new('category', category)
-      check_elems << OpenStudio::Attribute.new('description', 'Check that all zones with people have thermostats.')
+      result = CheckResult.new(check_method: __method__.to_s)
+      result.name = 'Conditioned Zones'
+      result.category = category
+      result.description = 'Check that all zones with people have thermostats.'
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
-        return check_elems.map(&:valueAsString)
+        return [result.name, result.category, result.description]
       end
 
       std = Standard.build(target_standard)
@@ -233,33 +227,30 @@ module OpenstudioStandards
           # Check that the zone is heated (at a minimum) by checking that the heating setpoint is at least 41F.
           # Sometimes people include thermostats but use setpoints such that the system never comes on.
           unless OpenstudioStandards::ThermalZone.thermal_zone_heated?(zone)
-            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+            result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :error,
               message: "#{zone.name} has #{num_ppl} people but is not heated.  Zones containing people are expected to be conditioned, heated-only at a minimum.  Heating setpoint must be at least 41F to be considered heated.",
               object_type: 'ThermalZone',
               object_name: zone.name.to_s,
               check_method: check_method
-            ).to_attribute
+            )
           end
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
+        result.fail!(e)
 
         # backtrace of ruby error for diagnostic use
         if @error_backtrace
-          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+          result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :info,
             message: e.backtrace.join("\n").to_s,
             check_method: check_method
-          ).to_attribute
+          )
         end
       end
 
-      # add check_elms to new attribute
-      check_elem = OpenStudio::Attribute.new('check', check_elems)
-
-      return check_elem
+      return result
     end
 
     # Check unmet hours
@@ -279,21 +270,21 @@ module OpenstudioStandards
     # @param expect_clg_unmet_hrs [Bool] boolean on whether to expect unmet cooling hours for a model without a cooling system
     # @param expect_htg_unmet_hrs [Bool] boolean on whether to expect unmet heating hours for a model without a heating system
     # @param name_only [Boolean] If true, only return the name of this check
-    # @return [OpenStudio::Attribute] OpenStudio Attribute object containing check results
+    # @return [CheckResult, Array<String>] structured check result or metadata when name_only
     def self.check_unmet_hours(category, target_standard,
                                max_unmet_hrs: 550.0,
                                expect_clg_unmet_hrs: false,
                                expect_htg_unmet_hrs: false,
                                name_only: false)
       # summary of the check
-      check_elems = OpenStudio::AttributeVector.new
-      check_elems << OpenStudio::Attribute.new('name', 'Unmet Hours')
-      check_elems << OpenStudio::Attribute.new('category', category)
-      check_elems << OpenStudio::Attribute.new('description', 'Check model unmet hours.')
+      result = CheckResult.new(check_method: __method__.to_s)
+      result.name = 'Unmet Hours'
+      result.category = category
+      result.description = 'Check model unmet hours.'
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
-        return check_elems.map(&:valueAsString)
+        return [result.name, result.category, result.description]
       end
 
       std = Standard.build(target_standard)
@@ -306,16 +297,16 @@ module OpenstudioStandards
         if unmet_hrs
           if unmet_hrs > max_unmet_hrs
             if expect_clg_unmet_hrs && expect_htg_unmet_hrs
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "Unmet heating and cooling hours expected.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
                 object_type: 'Building',
                 object_name: @model.getBuilding.name.to_s,
                 check_method: check_method,
                 standard: target_standard
-              ).to_attribute
+              )
             elsif expect_clg_unmet_hrs && !expect_htg_unmet_hrs && unmet_heating_hrs >= max_unmet_hrs
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :error,
                 message: "Unmet cooling hours expected, but unmet heating hours exceeds limit of #{max_unmet_hrs}.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
                 object_type: 'Building',
@@ -324,18 +315,18 @@ module OpenstudioStandards
                 standard: target_standard,
                 actual_value: unmet_heating_hrs,
                 expected_value: max_unmet_hrs
-              ).to_attribute
+              )
             elsif expect_clg_unmet_hrs && !expect_htg_unmet_hrs && unmet_heating_hrs < max_unmet_hrs
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "Unmet cooling hours expected.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
                 object_type: 'Building',
                 object_name: @model.getBuilding.name.to_s,
                 check_method: check_method,
                 standard: target_standard
-              ).to_attribute
+              )
             elsif expect_htg_unmet_hrs && !expect_clg_unmet_hrs && unmet_cooling_hrs >= max_unmet_hrs
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :error,
                 message: "Unmet heating hours expected, but unmet cooling hours exceeds limit of #{max_unmet_hrs}.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
                 object_type: 'Building',
@@ -344,18 +335,18 @@ module OpenstudioStandards
                 standard: target_standard,
                 actual_value: unmet_cooling_hrs,
                 expected_value: max_unmet_hrs
-              ).to_attribute
+              )
             elsif expect_htg_unmet_hrs && !expect_clg_unmet_hrs && unmet_cooling_hrs < max_unmet_hrs
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "Unmet heating hours expected.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
                 object_type: 'Building',
                 object_name: @model.getBuilding.name.to_s,
                 check_method: check_method,
                 standard: target_standard
-              ).to_attribute
+              )
             else
-              check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :error,
                 message: "There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}), more than the limit of #{max_unmet_hrs}.",
                 object_type: 'Building',
@@ -364,36 +355,33 @@ module OpenstudioStandards
                 standard: target_standard,
                 actual_value: unmet_hrs,
                 expected_value: max_unmet_hrs
-              ).to_attribute
+              )
             end
           end
         else
-          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+          result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :warning,
             message: 'Could not determine unmet hours; simulation may have failed.',
             object_type: 'Building',
             object_name: @model.getBuilding.name.to_s,
             check_method: check_method
-          ).to_attribute
+          )
         end
       rescue StandardError => e
         # brief description of ruby error
-        check_elems << OpenstudioStandards::QAQC::QAQCFlag.from_exception(e, check_method: check_method).to_attribute
+        result.fail!(e)
 
         # backtrace of ruby error for diagnostic use
         if @error_backtrace
-          check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
+          result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :info,
             message: e.backtrace.join("\n").to_s,
             check_method: check_method
-          ).to_attribute
+          )
         end
       end
 
-      # add check_elms to new attribute
-      check_elem = OpenStudio::Attribute.new('check', check_elems)
-
-      return check_elem
+      return result
     end
   end
 end
