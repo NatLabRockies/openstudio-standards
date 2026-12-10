@@ -27,7 +27,6 @@ module OpenstudioStandards
         return [result.name, result.category, result.description]
       end
 
-      std = Standard.build(target_standard)
       check_method = 'check_schedule_coordination'
 
       begin
@@ -78,21 +77,28 @@ module OpenstudioStandards
           next if occ_schs.empty?
 
           # Get start and end occupancy times from the first occupancy schedule
-          times = OpenstudioStandards::Schedules.schedule_ruleset_get_start_and_end_times(occ_schs[0])
+          times = OpenstudioStandards::Schedules.schedule_get_start_and_end_times(occ_schs[0])
           occ_start_time = times['start_time']
           occ_end_time = times['end_time']
 
           # Cannot check a space where the occupancy start time or end time cannot be determined
-          next if occ_start_time.nil? || occ_end_time.nil?
+          if occ_start_time.nil? || occ_end_time.nil?
+            result.flags << QAQCFlag.new(
+              severity: :info,
+              message: "Could not determine occupancy operating times for #{occ_schs[0].name} in #{space.name}; schedule coordination was not checked for this space.",
+              object_type: 'Schedule', object_name: occ_schs[0].name.to_s, check_method: check_method
+            )
+            next
+          end
 
           # Check all schedules against occupancy
 
           # Lights should have a start and end within X hrs of the occupancy start and end
           coord_schs.each do |coord_sch|
             # Get start and end time of load/HVAC schedule
-            times = OpenstudioStandards::Schedules.schedule_ruleset_get_start_and_end_times(coord_sch)
+            times = OpenstudioStandards::Schedules.schedule_get_start_and_end_times(coord_sch)
             start_time = times['start_time']
-            end_time = times['end_time]']
+            end_time = times['end_time']
 
             if start_time.nil?
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(

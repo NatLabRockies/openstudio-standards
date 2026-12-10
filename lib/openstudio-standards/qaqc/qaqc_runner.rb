@@ -71,7 +71,7 @@ module OpenstudioStandards
         :check_simultaneous_heating_and_cooling, :check_hvac_equipment_part_load_ratios,
         :check_unmet_hours, :check_hvac_capacity, :check_calibration
       ].freeze
-      PROTOTYPE_BENCHMARK_CHECKS = [:check_eui, :check_eui_by_end_use].freeze
+      BENCHMARK_EUI_CHECKS = [:check_eui, :check_eui_by_end_use, :check_benchmark_eui_comparison].freeze
       ALIGNMENT_CHECKS = [:check_envelope_conductance, :check_hvac_efficiency].freeze
       MODEL_SQL_CHECKS = [
         :check_air_loop_temperatures, :check_unmet_hours, :check_hvac_capacity,
@@ -197,6 +197,12 @@ module OpenstudioStandards
         end
 
         sync_context!
+        if BENCHMARK_EUI_CHECKS.include?(method_name.to_sym)
+          kwargs[:benchmark_sql] = @benchmark_sql unless kwargs.key?(:benchmark_sql)
+          if kwargs[:benchmark_sql].nil? || !kwargs[:benchmark_sql].connectionOpen
+            return record_skipped_check(method_name, category, 'requires a connected benchmark sql file.')
+          end
+        end
         result =
           begin
             check = OpenstudioStandards::QAQC.public_send(method_name, category, *args, **kwargs)
@@ -367,14 +373,15 @@ module OpenstudioStandards
         specs << { method: :check_pump_power, category: 'HVAC', args: [target_standard] }
         specs << { method: :check_simultaneous_heating_and_cooling, category: 'HVAC', args: [] }
         specs << { method: :check_hvac_equipment_part_load_ratios, category: 'HVAC', args: [] }
-        specs << { method: :check_eui, category: 'Energy Use Intensity', args: [target_standard] }
-        specs << { method: :check_eui_by_end_use, category: 'Energy Use Intensity', args: [target_standard] }
+        specs << { method: :check_eui, category: 'Energy Use Intensity', args: [target_standard],
+                   prerequisites: [:model, :simulation_sql, :benchmark_sql], requires_sql: true }
+        specs << { method: :check_eui_by_end_use, category: 'Energy Use Intensity', args: [target_standard],
+                   prerequisites: [:model, :simulation_sql, :benchmark_sql], requires_sql: true }
         specs
       end
 
       # Selects checks by execution phase and purpose. QC basic excludes calibration and
-      # benchmark comparisons. QC benchmark includes the existing prototype-target EUI
-      # checks and the simulated-benchmark comparison.
+      # benchmark comparisons. QC benchmark adds total and end-use simulated-benchmark EUI checks.
       #
       # @param checklist [String, Symbol] one of {CHECKLISTS}
       # @param target_standard [String, nil] standard template used by checks
@@ -382,8 +389,7 @@ module OpenstudioStandards
       # @raise [ArgumentError] for an unknown checklist or invalid target standard
       # @note ASHRAE 90.1 alignment includes only envelope conductance and HVAC efficiency
       #   reasonableness checks with their existing tolerances. It is not a compliance assessment.
-      # @note The EUI checks use precomputed prototype targets and do not require benchmark SQL.
-      #   The checks themselves report problems finding those targets.
+      # @note The EUI checks require a connected, separately simulated benchmark SQL.
       def self.checklist_specs(checklist, target_standard: nil)
         name = checklist.to_s
         raise ArgumentError, "Unknown QAQC checklist: #{checklist.inspect}." unless CHECKLISTS.include?(name)
@@ -402,15 +408,15 @@ module OpenstudioStandards
           prerequisites << :simulation_sql if post_simulation
           prerequisites << :model_sql if MODEL_SQL_CHECKS.include?(method)
           prerequisites << :utility_bills if method == :check_calibration
-          prerequisites << :prototype_targets if PROTOTYPE_BENCHMARK_CHECKS.include?(method)
+          prerequisites << :benchmark_sql if BENCHMARK_EUI_CHECKS.include?(method)
           purposes = [post_simulation ? :performance : :model_quality]
           purposes << :standards_alignment if ALIGNMENT_CHECKS.include?(method)
-          purposes << :benchmark_comparison if PROTOTYPE_BENCHMARK_CHECKS.include?(method)
+          purposes << :benchmark_comparison if BENCHMARK_EUI_CHECKS.include?(method)
           spec.merge(phase: post_simulation ? :post_simulation : :pre_simulation,
                      purposes: purposes, prerequisites: prerequisites, requires_sql: post_simulation)
         end
 
-        selected = specs.select do |spec|
+        specs.select do |spec|
           case name
           when 'qa'
             spec[:phase] == :pre_simulation
@@ -425,12 +431,6 @@ module OpenstudioStandards
             spec[:method] == :check_calibration
           end
         end
-        if name == 'qc_benchmark'
-          selected << { method: :check_benchmark_eui_comparison, category: 'Energy Use Intensity',
-                        phase: :post_simulation, purposes: [:benchmark_comparison],
-                        prerequisites: [:model, :simulation_sql, :benchmark_sql], requires_sql: true }
-        end
-        selected
       end
 
       private

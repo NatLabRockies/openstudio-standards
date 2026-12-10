@@ -78,10 +78,13 @@ class TestQAQC < Minitest::Test
 
     runner_class = @qaqc::QAQCRunner
     runner = runner_class.new(model: @model, sql: @sql)
+    benchmark = runner.run_benchmark(building_type: 'PrimarySchool', template: target_standard, run_parent: @output_dir)
     specs = runner_class.default_check_specs(target_standard).reject { |spec| spec[:method] == :check_calibration }
     runner.run_checks(specs)
     assert_equal(specs.size, runner.check_results.size)
     refute(runner.check_results.any? { |result| (result.status == :skipped) })
+    failures = runner.check_results.select { |result| result.status == :execution_error }
+    assert_empty(failures, failures.map { |result| "#{result.name}: #{result.execution_error}" }.join("\n"))
 
     sections = @qaqc.create_sections_from_check_results(runner.check_results)
     html_path = @qaqc.create_qaqc_html('', sections, 'Primary School QAQC', output_path: File.join(@output_dir, 'report.html'))
@@ -126,5 +129,7 @@ class TestQAQC < Minitest::Test
     assert_in_delta(electricity['months'].sum { |month| month[:value] }, electricity['year'][:value], 0.001)
     assert_equal(metrics['floor_area'][:value], JSON.parse(File.read(metrics_path)).fetch('floor_area').fetch('value'))
     puts "QAQC review outputs: #{@output_dir}"
+  ensure
+    benchmark[:sql].close if benchmark && benchmark[:sql].connectionOpen
   end
 end

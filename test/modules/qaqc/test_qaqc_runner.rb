@@ -67,7 +67,7 @@ class TestQAQCRunner < Minitest::Test
   end
 
   def test_run_check_requires_sql_override_forces_the_real_check_to_run
-    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model, benchmark_sql: Struct.new(:connectionOpen).new(true))
     # check_eui is sql-required by default; forcing requires_sql: false makes it actually call
     # the check (which will itself rescue the missing sql file and raise its own :error flag,
     # rather than being skipped by QAQCRunner's prerequisite system)
@@ -146,7 +146,7 @@ class TestQAQCRunner < Minitest::Test
     defaults = runner_class.default_check_specs('90.1-2013').map { |spec| spec[:method] }
 
     assert_empty(qa.map { |spec| spec[:method] } & qc.map { |spec| spec[:method] })
-    assert_equal(defaults.sort, (qa + benchmark[0...-1] + calibration).map { |spec| spec[:method] }.sort)
+    assert_equal(defaults.sort, (qa + benchmark + calibration).map { |spec| spec[:method] }.sort)
     assert(qa.all? { |spec| spec[:phase] == :pre_simulation && !spec[:requires_sql] })
     assert(qc.all? { |spec| spec[:phase] == :post_simulation && spec[:prerequisites].include?(:simulation_sql) })
     assert_includes(qa.map { |spec| spec[:method] }, :check_air_loop_fan_power)
@@ -204,7 +204,8 @@ class TestQAQCRunner < Minitest::Test
     assert_equal([:check_eui, :check_eui_by_end_use], eui_specs.map { |spec| spec[:method] })
     assert_empty(basic.map { |spec| spec[:method] } & eui_specs.map { |spec| spec[:method] })
     assert(eui_specs.all? { |spec| spec[:purposes].include?(:benchmark_comparison) })
-    assert(eui_specs.all? { |spec| spec[:prerequisites].include?(:prototype_targets) && !spec[:prerequisites].include?(:benchmark_sql) })
+    assert(eui_specs.all? { |spec| spec[:prerequisites].include?(:benchmark_sql) })
+    assert_equal(basic.size + 2, benchmark.size)
     runner = runner_class.new(model: @model)
     runner.run_checks([benchmark.last])
     assert(runner.check_results.last.status == :skipped)
@@ -223,13 +224,17 @@ class TestQAQCRunner < Minitest::Test
     assert_includes(runner.export_json, 'completed annual simulation')
   end
 
-  def test_prototype_eui_checks_do_not_require_benchmark_sql
+  def test_eui_checks_require_benchmark_sql
     runner_class = OpenstudioStandards::QAQC::QAQCRunner
     specs = runner_class.checklist_specs(:qc_benchmark, target_standard: '90.1-2013').select do |spec|
       [:check_eui, :check_eui_by_end_use].include?(spec[:method])
     end
     sql = Struct.new(:connectionOpen).new(true)
     runner = runner_class.new(model: @model, sql: sql)
+    runner.run_checks(specs)
+    assert(runner.check_results.all? { |result| result.status == :skipped })
+    assert(runner.all_flags.all? { |flag| flag.message.include?('benchmark sql file') })
+    runner = runner_class.new(model: @model, sql: sql, benchmark_sql: sql)
     check = OpenstudioStandards::QAQC::CheckResult.new(check_method: 'check_air_loop_temperatures')
     OpenstudioStandards::QAQC.stub(:check_eui, check) do
       OpenstudioStandards::QAQC.stub(:check_eui_by_end_use, check) do
@@ -238,6 +243,62 @@ class TestQAQCRunner < Minitest::Test
     end
     assert_equal(2, runner.check_results.size)
     refute(runner.check_results.any? { |result| (result.status == :skipped) })
+  end
+
+  def test_efficiency_check_uses_numeric_cooling_coil_cops
+    OpenStudio::Model::CoilCoolingDXSingleSpeed.new(@model)
+    OpenStudio::Model::CoilCoolingDXTwoSpeed.new(@model)
+    standard = Object.new
+    def standard.coil_cooling_dx_single_speed_standard_minimum_cop(_coil)
+      3.0
+    end
+    def standard.coil_cooling_dx_two_speed_standard_minimum_cop(_coil)
+      3.0
+    end
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
+    Standard.stub(:build, standard) { runner.run_check(:check_hvac_efficiency, 'HVAC', '90.1-2013') }
+    assert_equal(:passed, runner.check_results.last.status, runner.check_results.last.execution_error)
+  end
+
+  def test_part_load_check_reaches_qaqc_helpers
+    boiler = OpenStudio::Model::BoilerHotWater.new(@model)
+    optional = Struct.new(:get) do
+      def empty?
+        false
+      end
+      def is_initialized
+        true
+      end
+    end
+    sql = Object.new
+    sql.define_singleton_method(:connectionOpen) { true }
+    sql.define_singleton_method(:availableEnvPeriods) { ['Annual'] }
+    sql.define_singleton_method(:environmentType) { |_| optional.new(OpenStudio::EnvironmentType.new('WeatherRunPeriod')) }
+    sql.define_singleton_method(:timeSeries) { |*_| optional.new(Struct.new(:values).new([0.0, 0.0, 0.0])) }
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model, sql: sql)
+    result = runner.run_check(:check_hvac_equipment_part_load_ratios, 'HVAC')
+    assert_equal(:findings, result.status, result.execution_error)
+    flag = result.flags.find { |item| item.object_name == boiler.name.to_s }
+    refute_nil(flag)
+    assert_includes(flag.message, 'equipment never runs')
+  end
+
+  def test_schedule_coordination_checks_generic_rulesets_and_constant_loads
+    occupancy = OpenstudioStandards::Schedules.create_simple_schedule(@model,
+                                                                     'name' => 'Occupancy',
+                                                                     'default_time_value_pairs' => { 8.0 => 0.0, 18.0 => 1.0, 24.0 => 0.0 })
+    people = @model.getPeoples.first
+    people.setNumberofPeopleSchedule(occupancy)
+    space = people.space.get
+    lights = OpenStudio::Model::Lights.new(OpenStudio::Model::LightsDefinition.new(@model))
+    lights.setSpace(space)
+    lights.setSchedule(@model.alwaysOnDiscreteSchedule)
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
+    result = runner.run_check(:check_schedule_coordination, 'Schedules', '90.1-2013')
+    assert_equal(:findings, result.status, result.execution_error)
+    assert_equal(2, result.flags.size)
+    assert(result.flags.any? { |flag| flag.message.start_with?('The start time') })
+    assert(result.flags.any? { |flag| flag.message.start_with?('The end time') })
   end
 
   def test_checklists_respect_model_sql_connection

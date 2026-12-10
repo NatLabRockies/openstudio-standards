@@ -893,7 +893,7 @@ module OpenstudioStandards
         # check CoilCoolingDXSingleSpeed objects (will also have curve check in different script)
         @model.getCoilCoolingDXSingleSpeeds.each do |component|
           # eff values from model
-          rated_cop = component.ratedCOP.get
+          rated_cop = component.ratedCOP
 
           # get eff values from standards
           standard_minimum_cop = std.coil_cooling_dx_single_speed_standard_minimum_cop(component)
@@ -936,8 +936,8 @@ module OpenstudioStandards
         # check CoilCoolingDXTwoSpeed objects (will also have curve check in different script)
         @model.getCoilCoolingDXTwoSpeeds.sort.each do |component|
           # eff values from model
-          rated_high_speed_cop = component.ratedHighSpeedCOP.get
-          rated_low_speed_cop = component.ratedLowSpeedCOP.get
+          rated_high_speed_cop = component.ratedHighSpeedCOP
+          rated_low_speed_cop = component.ratedLowSpeedCOP
 
           # get eff values from standards
           standard_minimum_cop = std.coil_cooling_dx_two_speed_standard_minimum_cop(component)
@@ -2518,7 +2518,7 @@ module OpenstudioStandards
       end
 
       # Bin part load ratios
-      bins = OpenstudioStandards::HVAC.hourly_part_load_ratio_bins(plrs)
+      bins = hourly_part_load_ratio_bins(plrs)
       frac_hrs_above_90 = bins[10]
       frac_hrs_above_80 = frac_hrs_above_90 + bins[9]
       frac_hrs_above_70 = frac_hrs_above_80 + bins[8]
@@ -2634,14 +2634,14 @@ module OpenstudioStandards
 
         # Boilers
         @model.getBoilerHotWaters.sort.each do |boiler|
-          msg = OpenstudioStandards::HVAC.hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Boiler Part Load Ratio', boiler, 1.0)
+          msg = hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Boiler Part Load Ratio', boiler, 1.0)
           flag = OpenstudioStandards::QAQC.flag_from_legacy_prefixed_message(msg, object_type: 'BoilerHotWater', object_name: boiler.name.to_s, check_method: check_method)
           result.flags << flag unless flag.nil?
         end
 
         # Chillers
         @model.getChillerElectricEIRs.sort.each do |chiller|
-          msg = OpenstudioStandards::HVAC.hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Chiller Part Load Ratio', chiller, 1.0)
+          msg = hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Chiller Part Load Ratio', chiller, 1.0)
           flag = OpenstudioStandards::QAQC.flag_from_legacy_prefixed_message(msg, object_type: 'ChillerElectricEIR', object_name: chiller.name.to_s, check_method: check_method)
           result.flags << flag unless flag.nil?
         end
@@ -2664,7 +2664,7 @@ module OpenstudioStandards
             next
           end
 
-          msg = OpenstudioStandards::HVAC.hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Cooling Tower Fan Electric Power', cooling_tower, design_power, units: 'W')
+          msg = hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Cooling Tower Fan Electric Power', cooling_tower, design_power, units: 'W')
           flag = OpenstudioStandards::QAQC.flag_from_legacy_prefixed_message(msg, object_type: 'CoolingTowerSingleSpeed', object_name: cooling_tower.name.to_s, check_method: check_method)
           result.flags << flag unless flag.nil?
         end
@@ -2687,7 +2687,7 @@ module OpenstudioStandards
             next
           end
 
-          msg = OpenstudioStandards::HVAC.hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Cooling Tower Fan Electric Power', cooling_tower, design_power, units: 'W')
+          msg = hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Cooling Tower Fan Electric Power', cooling_tower, design_power, units: 'W')
           flag = OpenstudioStandards::QAQC.flag_from_legacy_prefixed_message(msg, object_type: 'CoolingTowerTwoSpeed', object_name: cooling_tower.name.to_s, check_method: check_method)
           result.flags << flag unless flag.nil?
         end
@@ -2710,7 +2710,7 @@ module OpenstudioStandards
             next
           end
 
-          msg = OpenstudioStandards::HVAC.hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Cooling Tower Fan Electric Power', cooling_tower, design_power, units: 'W')
+          msg = hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Cooling Tower Fan Electric Power', cooling_tower, design_power, units: 'W')
           flag = OpenstudioStandards::QAQC.flag_from_legacy_prefixed_message(msg, object_type: 'CoolingTowerVariableSpeed', object_name: cooling_tower.name.to_s, check_method: check_method)
           result.flags << flag unless flag.nil?
         end
@@ -2733,7 +2733,7 @@ module OpenstudioStandards
             next
           end
 
-          msg = OpenstudioStandards::HVAC.hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Cooling Coil Total Cooling Rate', dx_coil, design_power, units: 'W')
+          msg = hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Cooling Coil Total Cooling Rate', dx_coil, design_power, units: 'W')
           flag = OpenstudioStandards::QAQC.flag_from_legacy_prefixed_message(msg, object_type: 'CoilCoolingDXSingleSpeed', object_name: dx_coil.name.to_s, check_method: check_method)
           result.flags << flag unless flag.nil?
         end
@@ -2756,7 +2756,7 @@ module OpenstudioStandards
             next
           end
 
-          msg = OpenstudioStandards::HVAC.hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Cooling Coil Total Cooling Rate', dx_coil, design_power, units: 'W')
+          msg = hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Cooling Coil Total Cooling Rate', dx_coil, design_power, units: 'W')
           flag = OpenstudioStandards::QAQC.flag_from_legacy_prefixed_message(msg, object_type: 'CoilCoolingDXTwoSpeed', object_name: dx_coil.name.to_s, check_method: check_method)
           result.flags << flag unless flag.nil?
         end
@@ -2779,7 +2779,7 @@ module OpenstudioStandards
             next
           end
 
-          msg = OpenstudioStandards::HVAC.hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Cooling Coil Total Cooling Rate', dx_coil, design_power, units: 'W')
+          msg = hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Cooling Coil Total Cooling Rate', dx_coil, design_power, units: 'W')
           flag = OpenstudioStandards::QAQC.flag_from_legacy_prefixed_message(msg, object_type: 'CoilCoolingDXVariableSpeed', object_name: dx_coil.name.to_s, check_method: check_method)
           result.flags << flag unless flag.nil?
         end
@@ -2803,9 +2803,9 @@ module OpenstudioStandards
           end
 
           if (gas_coil.name.to_s.include? 'Backup') || (gas_coil.name.to_s.include? 'Supplemental')
-            msg = OpenstudioStandards::HVAC.hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Heating Coil Heating Rate', gas_coil, design_power, units: 'W', expect_low_plr: true)
+            msg = hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Heating Coil Heating Rate', gas_coil, design_power, units: 'W', expect_low_plr: true)
           else
-            msg = OpenstudioStandards::HVAC.hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Heating Coil Heating Rate', gas_coil, design_power, units: 'W')
+            msg = hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Heating Coil Heating Rate', gas_coil, design_power, units: 'W')
           end
           flag = OpenstudioStandards::QAQC.flag_from_legacy_prefixed_message(msg, object_type: 'CoilHeatingGas', object_name: gas_coil.name.to_s, check_method: check_method)
           result.flags << flag unless flag.nil?
@@ -2830,9 +2830,9 @@ module OpenstudioStandards
           end
 
           if (electric_coil.name.to_s.include? 'Backup') || (electric_coil.name.to_s.include? 'Supplemental')
-            msg = OpenstudioStandards::HVAC.hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Heating Coil Heating Rate', electric_coil, design_power, units: 'W', expect_low_plr: true)
+            msg = hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Heating Coil Heating Rate', electric_coil, design_power, units: 'W', expect_low_plr: true)
           else
-            msg = OpenstudioStandards::HVAC.hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Heating Coil Heating Rate', electric_coil, design_power, units: 'W')
+            msg = hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Heating Coil Heating Rate', electric_coil, design_power, units: 'W')
           end
           flag = OpenstudioStandards::QAQC.flag_from_legacy_prefixed_message(msg, object_type: 'CoilHeatingElectric', object_name: electric_coil.name.to_s, check_method: check_method)
           result.flags << flag unless flag.nil?
@@ -2856,7 +2856,7 @@ module OpenstudioStandards
             next
           end
 
-          msg = OpenstudioStandards::HVAC.hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Heating Coil Heating Rate', dx_coil, design_power, units: 'W')
+          msg = hvac_equipment_part_load_ratio_message(@sql, ann_env_pd, 'Hourly', 'Heating Coil Heating Rate', dx_coil, design_power, units: 'W')
           flag = OpenstudioStandards::QAQC.flag_from_legacy_prefixed_message(msg, object_type: 'CoilHeatingDXSingleSpeed', object_name: dx_coil.name.to_s, check_method: check_method)
           result.flags << flag unless flag.nil?
         end

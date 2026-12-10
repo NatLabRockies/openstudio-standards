@@ -128,6 +128,33 @@ module OpenstudioStandards
       return result
     end
 
+    # Returns representative daily operating times for a schedule.
+    # Rulesets use their most frequently used day profile, preserving subhourly times.
+    # Positive constants operate all day; nonpositive constants have no operating window.
+    #
+    # @param schedule [OpenStudio::Model::Schedule] schedule to examine
+    # @return [Hash{String => (OpenStudio::Time, nil)}] 'start_time' and 'end_time';
+    #   each value is nil when its corresponding operating boundary cannot be determined
+    # @note ScheduleCompact, ScheduleYear, and interval/file schedules are not supported;
+    #   a warning is logged and nil times are returned.
+    def self.schedule_get_start_and_end_times(schedule)
+      ruleset = schedule.to_ScheduleRuleset
+      return schedule_ruleset_get_start_and_end_times(ruleset.get) if ruleset.is_initialized
+
+      constant = schedule.to_ScheduleConstant
+      if constant.is_initialized
+        if constant.get.value > 0
+          return { 'start_time' => OpenStudio::Time.new(0, 0, 0, 0),
+                   'end_time' => OpenStudio::Time.new(0, 24, 0, 0) }
+        end
+      else
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Schedules.Information',
+                           "Cannot determine operating times for #{schedule.name}: unsupported schedule type #{schedule.iddObjectType.valueName}.")
+      end
+
+      { 'start_time' => nil, 'end_time' => nil }
+    end
+
     # @!endgroup Information
 
     # @!group Information:ScheduleConstant
@@ -760,14 +787,19 @@ module OpenstudioStandards
     # Determine the hour when the schedule first exceeds the starting value and when
     # it goes back down to the ending value at the end of the day.
     #
-    # @param schedule_ruleset [OpenStudio::Model::ScheduleRuleset] OpenStudio ScheduleRuleset object
-    # @return [Hash<OpenStudio:Time>] returns as hash with 'start_time', 'end time']
+    # @note Uses the most frequently used day profile in the model's assumed year.
+    #   A positive constant profile returns 00:00 and 24:00. Subhourly boundaries are preserved.
+    # @param schedule_ruleset [OpenStudio::Model::Schedule] ruleset or generic schedule wrapping a ruleset
+    # @return [Hash{String => (OpenStudio::Time, nil)}] 'start_time' and 'end_time';
+    #   each value is nil when its corresponding operating boundary cannot be determined.
+    #   Both values are nil if the schedule cannot be converted to a ScheduleRuleset (logged as an error).
     def self.schedule_ruleset_get_start_and_end_times(schedule_ruleset)
       # validate schedule
       unless schedule_ruleset.to_ScheduleRuleset.is_initialized
         OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Information', "#{__method__} failed because object #{schedule_ruleset.name.get} is not a ScheduleRuleset.")
-        return [nil, nil]
+        return { 'start_time' => nil, 'end_time' => nil }
       end
+      schedule_ruleset = schedule_ruleset.to_ScheduleRuleset.get
 
       # Define the start and end date
       if schedule_ruleset.model.yearDescription.is_initialized
@@ -814,6 +846,11 @@ module OpenstudioStandards
       day_sch.times.each_with_index do |time, i|
         times << day_sch.times[i]
         values << day_sch.values[i]
+      end
+
+      if values.uniq.size == 1 && values.first > 0
+        return { 'start_time' => OpenStudio::Time.new(0, 0, 0, 0),
+                 'end_time' => OpenStudio::Time.new(0, 24, 0, 0) }
       end
 
       # Get the minimum value

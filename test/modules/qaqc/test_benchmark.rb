@@ -46,8 +46,7 @@ class TestQAQCBenchmark < Minitest::Test
     benchmark = Sql.new(100.0, 100.0, { 'Heating' => 10.0, 'Cooling' => 20.0, 'Interior Lighting' => 2.0, 'Pumps' => 20.0 }, 8760.0)
     model_sql = Sql.new(100.0, 125.0, { 'Heating' => 14.0, 'Cooling' => 24.0, 'Interior Lighting' => 5.0, 'Fans' => 4.0, 'Pumps' => 10.0 }, 8760.0)
     runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: OpenStudio::Model::Model.new, sql: model_sql, benchmark_sql: benchmark)
-    spec = OpenstudioStandards::QAQC::QAQCRunner.checklist_specs(:qc_benchmark, target_standard: '90.1-2013').last
-    runner.run_checks([spec])
+    runner.run_check(:check_benchmark_eui_comparison, 'Energy Use Intensity')
 
     result = runner.check_results.last
     refute(result.status == :skipped)
@@ -62,11 +61,29 @@ class TestQAQCBenchmark < Minitest::Test
     valid = Sql.new(100.0, 100.0, {}, 8760.0)
     [Sql.new(nil, 100.0, {}, 8760.0), Sql.new(0.0, 100.0, {}, 8760.0), Sql.new(100.0, 100.0, {}, 24.0)].each do |bad_sql|
       runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: OpenStudio::Model::Model.new, sql: bad_sql, benchmark_sql: valid)
-      spec = OpenstudioStandards::QAQC::QAQCRunner.checklist_specs(:qc_benchmark, target_standard: '90.1-2013').last
-      runner.run_checks([spec])
+      runner.run_check(:check_benchmark_eui_comparison, 'Energy Use Intensity')
       assert_equal(:error, runner.all_flags.last.severity)
       assert_includes(runner.all_flags.last.message, 'Error prevented QAQC check')
     end
+  end
+
+  def test_separate_eui_checks_use_benchmark_data_and_retain_tolerances
+    benchmark = Sql.new(100.0, 100.0, { 'Heating' => 10.0, 'Cooling' => 20.0, 'Pumps' => 20.0 }, 8760.0)
+    actual = Sql.new(100.0, 125.0, { 'Heating' => 14.0, 'Cooling' => 24.0, 'Fans' => 4.0, 'Pumps' => 10.0 }, 8760.0)
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: OpenStudio::Model::Model.new, sql: actual, benchmark_sql: benchmark)
+    total = runner.run_check(:check_eui, 'EUI', '90.1-2013')
+    assert_equal(:findings, total.status, total.execution_error)
+    assert_equal(['Total'], total.flags.map(&:object_name))
+    assert_equal('check_eui', total.flags.first.check_method)
+    end_uses = runner.run_check(:check_eui_by_end_use, 'EUI', '90.1-2013')
+    assert_equal(:findings, end_uses.status, end_uses.execution_error)
+    assert_equal(['Heating', 'Fans', 'Pumps'], end_uses.flags.map(&:object_name))
+    assert(end_uses.flags.all? { |flag| flag.check_method == 'check_eui_by_end_use' && flag.standard == '90.1-2013' })
+    relaxed = runner.run_check(:check_eui, 'EUI', '90.1-2013', min_pass_pct: 0.1, max_pass_pct: 0.3)
+    assert_equal(:passed, relaxed.status)
+    invalid = runner.run_check(:check_eui_by_end_use, 'EUI', '90.1-2013', end_use_minimum: -1)
+    assert_equal(:execution_error, invalid.status)
+    assert_includes(invalid.execution_error, 'tolerances')
   end
 
   def test_benchmark_validation_and_failed_build_clears_previous_sql

@@ -404,6 +404,32 @@ class TestSchedulesInformation < Minitest::Test
     assert(result['end_time'].hours == 16)
   end
 
+  def test_schedule_get_start_and_end_times_handles_generic_schedules
+    model = OpenStudio::Model::Model.new
+    schedule = @sch.create_simple_schedule(model, 'name' => 'Office Hours',
+                                                  'default_time_value_pairs' => { 8.5 => 0.0, 17.5 => 1.0, 24.0 => 0.0 })
+    generic = schedule.to_Schedule.get
+    times = @sch.schedule_get_start_and_end_times(generic)
+    assert_in_delta(8.5, times['start_time'].totalHours, 0.001)
+    assert_in_delta(17.5, times['end_time'].totalHours, 0.001)
+    assert_equal(times, @sch.schedule_ruleset_get_start_and_end_times(generic))
+    constant = model.alwaysOnDiscreteSchedule
+    times = @sch.schedule_get_start_and_end_times(constant.to_Schedule.get)
+    assert_equal(0, times['start_time'].totalHours)
+    assert_equal(24, times['end_time'].totalHours)
+    assert_equal({ 'start_time' => nil, 'end_time' => nil }, @sch.schedule_get_start_and_end_times(model.alwaysOffDiscreteSchedule))
+    flat = OpenStudio::Model::ScheduleRuleset.new(model)
+    flat.defaultDaySchedule.addValue(OpenStudio::Time.new(0, 24, 0, 0), 0.5)
+    assert_equal(times, @sch.schedule_get_start_and_end_times(flat))
+  end
+
+  def test_schedule_start_and_end_times_return_consistent_shape_for_unsupported_types
+    model = OpenStudio::Model::Model.new
+    expected = { 'start_time' => nil, 'end_time' => nil }
+    assert_equal(expected, @sch.schedule_get_start_and_end_times(OpenStudio::Model::ScheduleCompact.new(model)))
+    assert_equal(expected, @sch.schedule_ruleset_get_start_and_end_times(model.alwaysOnDiscreteSchedule))
+  end
+
   def test_schedule_ruleset_get_timeseries
     model = OpenStudio::Model::Model.new
     test_options = {

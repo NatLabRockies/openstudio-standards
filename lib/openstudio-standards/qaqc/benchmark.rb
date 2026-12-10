@@ -119,11 +119,23 @@ module OpenstudioStandards
       expected = benchmark_annual_euis(benchmark_sql)
       result = CheckResult.new(check_method: __method__.to_s, name: name, category: category, description: description)
 
-      comparisons = [['Total', actual[:total], expected[:total], total_tolerance, 0.0]]
+      comparisons = [['Total', actual[:total], expected[:total], total_tolerance, total_tolerance, 0.0]]
       actual[:end_uses].each do |name, value|
-        comparisons << [name, value, expected[:end_uses].fetch(name), end_use_tolerance, end_use_minimum]
+        comparisons << [name, value, expected[:end_uses].fetch(name), end_use_tolerance, end_use_tolerance, end_use_minimum]
       end
-      comparisons.each do |name, value, target, tolerance, minimum|
+      result.flags.concat(benchmark_eui_flags(comparisons, result.check_method))
+      result
+    end
+
+    # @api private
+    def self.benchmark_eui_flags(comparisons, check_method, standard: nil)
+      flags = []
+      comparisons.each do |name, value, target, min_tolerance, max_tolerance, minimum|
+        unless [min_tolerance, max_tolerance, minimum].all? { |number| number.is_a?(Numeric) && number.finite? && number >= 0 }
+          raise ArgumentError, 'Benchmark tolerances must be finite nonnegative numbers.'
+        end
+
+        tolerance = value < target ? min_tolerance : max_tolerance
         difference = (value - target).abs
         next unless difference > minimum && difference > target.abs * tolerance
 
@@ -132,11 +144,11 @@ module OpenstudioStandards
         delta += " (#{(100.0 * difference / target.abs).round(1)}%)" unless target.zero?
         message = "#{name} EUI is #{value.round(2)} kBtu/ft^2, #{direction} the benchmark #{target.round(2)} kBtu/ft^2 by #{delta}."
         flag = QAQCFlag.new(severity: :warning, message: message, object_type: name == 'Total' ? 'Building' : 'EndUse',
-                            object_name: name, check_method: 'check_benchmark_eui_comparison',
+                            object_name: name, check_method: check_method, standard: standard,
                             actual_value: value, expected_value: target)
-        result.flags << flag
+        flags << flag
       end
-      result
+      flags
     end
 
     # @api private
