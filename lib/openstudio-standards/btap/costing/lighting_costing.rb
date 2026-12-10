@@ -10,9 +10,9 @@ module BTAP
 
       # Calculate daylighting sensor control and lighting costing.
       dsc_cost_total = cost_audit_daylighting_sensor_control(model: model, prototype_creator: prototype_creator)
-      # LED lighting costs are only reported, not included in the total.
-      led_cost_total = without_costed_items { cost_audit_led_lighting(model: model) }
       totLgtCost    += dsc_cost_total
+      led_cost_total = 0.0
+      num_led_spaces = 0
 
       # Create zonal report.
       @costing_report["lighting"]["fixture_report"] = []
@@ -40,12 +40,14 @@ module BTAP
 
           # Figure out what light_type is used in the building.
           light_type = 'Nil'
+          has_led_lights = false
           if space_has_no_light == false
             space.spaceType.get.lights.sort.each do |light|
               space_lights_definition = light.lightsDefinition
               space_lights_definition_name = space_lights_definition.name
 
-               # NOTE: NECB2020's lights default is LED.
+              # NOTE: NECB2020's lights default is LED.
+              has_led_lights = true if space_lights_definition_name.to_s.include?('LED lighting')
               if space_lights_definition_name.to_s.include?('LED lighting') or template_type == 'NECB2020'
                 light_type = 'LED'
               else
@@ -175,6 +177,17 @@ module BTAP
             end # lighting layer ids check
           end # fixtureType Nil check
 
+          # Report the cost of spaces with LED lighting (LED fixtures are
+          # costed above when the space's lights are LED).
+          if has_led_lights
+            led_cost_total += total_with_region
+            num_led_spaces += 1
+            @costing_report["lighting"]["led_lighting"] << {
+              'space'       => space.name.to_s,
+              'led_costing' => total_with_region.round(2)
+            }
+          end
+
           zName = zone.name.to_s
 
           # Create Lighting space report.
@@ -218,6 +231,10 @@ module BTAP
           end
         end # Spaces loop
       end # thermalzone loop
+
+      if num_led_spaces > 0
+        @costing_report["lighting"]["led_lighting"] << { 'total_cost' => led_cost_total.round(2) }
+      end
 
       @costing_report["lighting"]['total_lighting_cost'] = totLgtCost.round(2)
       puts "\nLighting costing data successfully generated. Total lighting cost is $#{totLgtCost.round(2)}"

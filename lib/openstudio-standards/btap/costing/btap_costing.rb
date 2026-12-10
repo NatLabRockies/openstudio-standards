@@ -279,7 +279,7 @@ module BTAP
         raise("The equip_mult for the item #{material_id} is not a float.  Please search for where the item is being added to the @cost_items hash via the add_costed_item method and correct the entry.")
       end
 
-      return if @cost_items.nil? || @suppress_costed_items
+      return if @cost_items.nil?
 
       # Add the costed item to the output output hash.
       @cost_items['Items'] << {
@@ -364,17 +364,6 @@ module BTAP
     #   blocks, applied to the quantity of every costed item.
     def cost_scale
       return (@cost_scales || []).inject(1.0, :*)
-    end
-
-    # Does not record costed items within the block. Used for costs that are
-    # reported but not included in the costing totals.
-    # @return The block's return value.
-    def without_costed_items
-      previous = @suppress_costed_items
-      @suppress_costed_items = true
-      return yield
-    ensure
-      @suppress_costed_items = previous
     end
 
     # @return [Array<String>] Tags applied to all items recorded in the

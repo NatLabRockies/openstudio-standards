@@ -81,8 +81,7 @@ cost_list_items(btap_items:, custom_costing: nil, custCity: nil, custProvince: n
 
 Every cost included in the costing totals must be recorded as a costed item
 so that the itemized list matches the costing results (checked by the
-BTAP costing tests). Costs that are only reported, not totalled, are wrapped
-in `without_costed_items { ... }`. Apply multipliers with `scaled_cost` (or
+BTAP costing tests). Apply multipliers with `scaled_cost` (or
 the `quantity:` argument) rather than multiplying a returned cost, so each
 multiplier is stated once and applies to both the cost and its items.
 
@@ -127,18 +126,16 @@ multiplier is stated once and applies to both the cost and its items.
 - Regional labor rate variations
 - Commissioning and testing cost inclusions
 
-#### 3. Lighting System Costing (`lighting_costing.rb` & `led_lighting_costing.rb`)
+#### 3. Lighting System Costing (`lighting_costing.rb`)
 
-##### Traditional Lighting (`lighting_costing.rb`)
+##### Traditional Lighting (`cost_audit_lighting`)
 - **Fixture Costs**: All standard commercial fixture types
 - **Control Systems**: Occupancy sensors, daylight dimming, time controls
 - **Installation**: Electrical connections, mounting, commissioning
 
-##### LED Lighting Upgrades (`led_lighting_costing.rb`)  
-- **LED Conversion Costs**: Retrofit and new installation LED systems
-- **Payback Analysis**: Energy savings vs. capital cost analysis
-- **Control Integration**: Advanced LED controls and dimming systems
-- **Maintenance Savings**: LED lifecycle cost advantages
+##### LED Lighting (`cost_audit_lighting`)
+LED fixtures are costed with the other fixtures; spaces with LED lighting are also
+listed in the `led_lighting` report.
 
 #### 4. Ventilation System Costing (`ventilation_costing.rb`)
 **Air handling and ventilation system economics**
