@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= ERB::Util.html_escape(@name) %></title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 2rem auto; max-width: 90rem; padding: 0 1rem; color: #222; }
+    table { border-collapse: collapse; width: 100%; margin-bottom: 2rem; }
+    th, td { border: 1px solid #bbb; padding: 0.6rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+    th { background: #eee; white-space: nowrap; }
+    nav li { margin-bottom: 0.3rem; }
+    @media print { nav { display: none; } thead { display: table-header-group; } }
+  </style>
+</head>
+<body>
+  <h1><%= ERB::Util.html_escape(@name) %></h1>
+  <p>Flag counts are colored by highest severity: red = error, yellow = warning,
+    blue = info, green = no flags. Info flags may describe skipped checks, not passes.
+    Untagged legacy flags are treated as warnings.</p>
+  <nav aria-label="Report sections">
+    <ul>
+      <% @sections.each_with_index do |section, index| %>
+        <li><a href="#section-<%= index %>"><%= ERB::Util.html_escape(section[:title]) %></a></li>
+      <% end %>
+    </ul>
+  </nav>
+  <% @sections.each_with_index do |section, index| %>
+    <section id="section-<%= index %>">
+      <h2><%= ERB::Util.html_escape(section[:title]) %></h2>
+      <% section[:tables].each do |table| %>
+        <table>
+          <caption><%= ERB::Util.html_escape(table[:title]) %></caption>
+          <thead><tr>
+            <% table[:header].each do |heading| %>
+              <th scope="col"><%= ERB::Util.html_escape(heading) %></th>
+            <% end %>
+          </tr></thead>
+          <tbody>
+            <% table[:data].each_with_index do |row, row_index| %>
+              <tr>
+                <% row.each_with_index do |cell, column_index| %>
+                  <% color = table.fetch(:data_color, []).fetch(row_index, [])[column_index] %>
+                  <td<% if ['lightgreen', 'indianred', 'khaki', 'lightblue'].include?(color) %> style="background-color: <%= color %>"<% end %>><%= ERB::Util.html_escape(cell.to_s) %></td>
+                <% end %>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      <% end %>
+    </section>
+  <% end %>
+</body>
+</html>

@@ -4,6 +4,8 @@ class TestQAQC < Minitest::Test
   def setup
     @qaqc = OpenstudioStandards::QAQC
     @create = OpenstudioStandards::CreateTypical
+    @output_dir = File.join(__dir__, 'output')
+    FileUtils.mkdir_p(@output_dir)
 
     # load model and set up weather file
     template = '90.1-2013'
@@ -42,15 +44,20 @@ class TestQAQC < Minitest::Test
       output_var.setReportingFrequency(freq)
     end
 
-    @create.create_typical_building_from_model(model, template, climate_zone: climate_zone)
-    std.model_run_simulation_and_log_errors(model, "#{__dir__}/annual_run")
+    assert(@create.create_typical_building_from_model(model, template, climate_zone: climate_zone,
+                                                                       sizing_run_directory: @output_dir))
+    assert(std.model_run_simulation_and_log_errors(model, File.join(@output_dir, 'annual_run')))
+  end
+
+  def teardown
+    @sql.close if @sql&.connectionOpen
   end
 
   def test_qaqc_checks
     target_standard = '90.1-2013'
     std = Standard.build(target_standard)
-    @model = std.safe_load_model("#{__dir__}/annual_run/run/in.osm")
-    sql_path = OpenStudio::Path.new("#{__dir__}/annual_run/run/eplusout.sql")
+    @model = std.safe_load_model(File.join(@output_dir, 'annual_run', 'run', 'in.osm'))
+    sql_path = OpenStudio::Path.new(File.join(@output_dir, 'annual_run', 'run', 'eplusout.sql'))
     @sql = OpenStudio::SqlFile.new(sql_path)
     assert(@sql.connectionOpen)
     @model.setSqlFile(@sql)
@@ -69,68 +76,33 @@ class TestQAQC < Minitest::Test
     end
     assert(ann_env_pd)
 
-    # collect attributes
-    check_elems = OpenStudio::AttributeVector.new
+    runner_class = @qaqc::QAQCRunner
+    runner = runner_class.new(model: @model, sql: @sql)
+    specs = runner_class.default_check_specs(target_standard).reject { |spec| spec[:method] == :check_calibration }
+    runner.run_checks(specs)
+    assert_equal(specs.size, runner.check_results.size)
+    refute(runner.check_results.any? { |result| result[:skipped] })
 
-    # site checks
-    check_elems << @qaqc.check_site_location_matches_weather_file('Site')
-    check_elems << @qaqc.check_design_day_weather_file_alignment('Site')
-    check_elems << @qaqc.check_climate_zone_matches_weather_file('Site')
-    check_elems << @qaqc.check_weather_file_anomalies('Site')
-    check_elems << @qaqc.check_water_mains_temperature('Site')
-    check_elems << @qaqc.check_ground_temperatures_set('Site')
+    runner.to_report_attribute.saveToXml(OpenStudio::Path.new(File.join(@output_dir, 'report.xml')))
+    sections = @qaqc.create_sections_from_check_attributes(runner.check_attribute_vector)
+    html_path = @qaqc.create_qaqc_html('', sections, 'Primary School QAQC', output_path: File.join(@output_dir, 'report.html'))
+    csv_path = File.join(@output_dir, 'qaqc_flags.csv')
+    json_path = File.join(@output_dir, 'qaqc_flags.json')
+    runner.export_csv(csv_path: csv_path)
+    runner.export_json(json_path: json_path)
 
-    # eui checks
-    check_elems << @qaqc.check_eui('General', target_standard)
-    check_elems << @qaqc.check_eui_by_end_use('General', target_standard)
-
-    # envelope checks
-    check_elems << @qaqc.check_envelope_conductance('Baseline', target_standard)
-
-    # internal load checks
-    check_elems << @qaqc.check_internal_loads('Baseline', target_standard)
-    check_elems << @qaqc.check_internal_loads_schedules('Baseline', target_standard)
-
-    # schedules
-    check_elems << @qaqc.check_schedule_coordination('General', target_standard)
-
-    # zone conditions
-    check_elems << @qaqc.check_plenum_loads('General', target_standard)
-    check_elems << @qaqc.check_supply_air_and_thermostat_temperature_difference('Baseline', target_standard)
-    check_elems << @qaqc.check_occupied_zones_conditioned('General', target_standard)
-
-    # service water heating
-    check_elems << @qaqc.check_service_hot_water('General', target_standard)
-
-    # hvac system checks
-    check_elems << @qaqc.check_air_loop_temperatures('General')
-    check_elems << @qaqc.check_air_loop_fan_power('General', target_standard)
-    check_elems << @qaqc.check_hvac_system_type('General', target_standard)
-    check_elems << @qaqc.check_hvac_capacity('General', target_standard)
-    check_elems << @qaqc.check_hvac_efficiency('Baseline', target_standard)
-    check_elems << @qaqc.check_hvac_part_load_efficiency('General', target_standard)
-    check_elems << @qaqc.check_plant_loop_capacity('General', target_standard)
-    check_elems << @qaqc.check_plant_loop_temperatures('General')
-    check_elems << @qaqc.check_pump_power('General', target_standard)
-    check_elems << @qaqc.check_simultaneous_heating_and_cooling('General')
-    check_elems << @qaqc.check_hvac_equipment_part_load_ratios('General')
-
-    # unmet hours
-    check_elems << @qaqc.check_unmet_hours('General', target_standard)
-
-    # add checks to report_elems
-    report_elems = OpenStudio::AttributeVector.new
-    report_elems << OpenStudio::Attribute.new('checks', check_elems)
-
-    # create an extra layer of report.  the first level gets thrown away.
-    top_level_elems = OpenStudio::AttributeVector.new
-    top_level_elems << OpenStudio::Attribute.new('report', report_elems)
-
-    # create the report
-    result = OpenStudio::Attribute.new('summary_report', top_level_elems)
-    result.saveToXml(OpenStudio::Path.new('report.xml'))
-
-    # closing the sql file
-    @sql.close
+    html = File.read(html_path)
+    assert_includes(html, '<html lang="en">')
+    runner.check_results.each do |result|
+      check_name = result[:attribute].valueAsAttributeVector.first.valueAsString
+      assert_includes(html, ERB::Util.html_escape(check_name))
+    end
+    rows = CSV.read(csv_path, headers: true)
+    data = JSON.parse(File.read(json_path))
+    assert_equal(runner.all_flags.size, rows.size)
+    assert_equal(runner.all_flags.size, data['metadata']['total_flags'])
+    assert_equal(runner.all_flags.map { |flag| flag.severity.to_s }, rows.map { |row| row['severity'] })
+    assert_equal(runner.all_flags.map(&:message), data['flags'].map { |flag| flag['message'] })
+    puts "QAQC review outputs: #{@output_dir}"
   end
 end

@@ -1,6 +1,8 @@
 # Module to apply QAQC checks to a model
 require 'csv'
+require 'erb'
 require 'json'
+require 'time'
 
 module OpenstudioStandards
   module QAQC
@@ -11,15 +13,12 @@ module OpenstudioStandards
     DEFAULT_CSV_FIELDS = [:severity, :message, :object_type, :object_name, :check_method, :standard, :actual_value, :expected_value, :suggested_fix].freeze
 
     # Cleanup and prepare HTML
-    # measures calling this must add the following require calls:
-    # require 'json'
-    # require 'erb'
-    #
     # @param html_in_path [String] HTML input path
     # @param sections [Array] sections from create_sections_from_check_attributes
     # @param name [String] the name that a user will see
+    # @param output_path [String] destination HTML path; its parent directory must exist
     # @return [String] HTML output path
-    def self.create_qaqc_html(html_in_path, sections, name)
+    def self.create_qaqc_html(html_in_path, sections, name, output_path: './report.html')
       # read in template
       unless File.exist?(html_in_path)
         html_in_path = "#{File.dirname(__FILE__)}/report.html.erb"
@@ -37,7 +36,7 @@ module OpenstudioStandards
       html_out = renderer.result(binding)
 
       # write html file
-      html_out_path = './report.html'
+      html_out_path = output_path
       File.open(html_out_path, 'w') do |file|
         file << html_out
         # make sure data is written to the disk one way or the other
@@ -94,25 +93,14 @@ module OpenstudioStandards
         @qaqc_flag_section[:title] = check.valueAsAttributeVector.first.valueAsString.to_s
         @qaqc_flag_section[:tables] = [qaqc_flag_details]
 
-        check_name = nil
-        check_cat = nil
-        check_desc = nil
-        flags = []
-        # loop through attributes (name,category,description,then optionally one or more flag attributes)
-        check.valueAsAttributeVector.each_with_index do |value, index|
-          case index
-          when 0
-            check_name = value.valueAsString
-          when 1
-            check_cat = value.valueAsString
-          when 2
-            check_desc = value.valueAsString
-          else # should be flag
-            flags << value.valueAsString
-            qaqc_flag_details[:data] << [value.valueAsString]
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.QAQC', "#{check_name} - #{value.valueAsString}")
-            num_flags += 1
-          end
+        check_name, check_cat, check_desc, flags = parse_check_attribute(check)
+        severities = flags.map { |text| QAQCFlag.severity_from_text(text) || :warning }
+        qaqc_flag_details[:header] = ['Severity', 'Flag Detail']
+        flags.zip(severities).each do |text, severity|
+          qaqc_flag_details[:data] << [severity.to_s.upcase, text]
+          log_level = { error: OpenStudio::Error, warning: OpenStudio::Warn, info: OpenStudio::Info }.fetch(severity)
+          OpenStudio.logFree(log_level, 'openstudio.standards.QAQC', "#{check_name} - #{text}")
+          num_flags += 1
         end
 
         # add row to table for this check
@@ -128,7 +116,14 @@ module OpenstudioStandards
           qaqc_check_summary[:data_color] << ['', '', 'lightgreen', '']
           OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.QAQC', "#{check_name.downcase.tr(' ', '_')} #{flags.size} flags")
         else
-          qaqc_check_summary[:data_color] << ['', '', 'indianred', '']
+          color = if severities.include?(:error)
+                    'indianred'
+                  elsif severities.include?(:warning)
+                    'khaki'
+                  else
+                    'lightblue'
+                  end
+          qaqc_check_summary[:data_color] << ['', '', color, '']
           OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.QAQC', "#{check_name.downcase.tr(' ', '_')} #{flags.size} flags")
         end
 

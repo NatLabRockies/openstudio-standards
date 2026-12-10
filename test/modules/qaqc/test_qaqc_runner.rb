@@ -390,4 +390,56 @@ class TestQAQCReportingExport < Minitest::Test
     assert_equal(1, parsed['metadata']['total_flags'])
     assert_equal('warning', parsed['checks'].first['flags'].first['severity'])
   end
+
+  def test_html_sections_log_and_color_flags_by_severity
+    checks = [
+      build_check_attribute('Errors', 'General', 'Error check', ['[ERROR] Failed']),
+      build_check_attribute('Warnings', 'General', 'Warning check', ['[WARNING] Review']),
+      build_check_attribute('Info', 'General', 'Info check', ['[INFO] Skipped']),
+      build_check_attribute('Legacy', 'General', 'Legacy check', ['Review this']),
+      build_check_attribute('Passed', 'General', 'Passing check', [])
+    ]
+    messages = []
+    logger = ->(level, _channel, message) { messages << [level, message] }
+    sections = nil
+    OpenStudio.stub(:logFree, logger) do
+      sections = OpenstudioStandards::QAQC.create_sections_from_check_attributes(checks)
+    end
+    assert_includes(messages, [OpenStudio::Error, 'Errors - [ERROR] Failed'])
+    assert_includes(messages, [OpenStudio::Warn, 'Warnings - [WARNING] Review'])
+    assert_includes(messages, [OpenStudio::Info, 'Info - [INFO] Skipped'])
+    assert_includes(messages, [OpenStudio::Warn, 'Legacy - Review this'])
+    colors = sections.first[:tables].first[:data_color].map { |row| row[2] }
+    assert_equal(['indianred', 'khaki', 'lightblue', 'khaki', 'lightgreen'], colors)
+    assert_equal(['INFO', '[INFO] Skipped'], sections[3][:tables].first[:data].first)
+  end
+
+  def test_default_html_template_escapes_content_and_writes_requested_path
+    checks = [build_check_attribute('Check <zone>', 'A&B', 'Description <tag>', ['[WARNING] <script>alert("flag")</script>'])]
+    sections = OpenstudioStandards::QAQC.create_sections_from_check_attributes(checks)
+    Dir.mktmpdir('qaqc-html-') do |dir|
+      path = File.join(dir, 'review.html')
+      result = OpenstudioStandards::QAQC.create_qaqc_html('', sections, 'QAQC <review>', output_path: path)
+      assert_equal(path, result)
+      html = File.read(path)
+      assert_includes(html, '<title>QAQC &lt;review&gt;</title>')
+      assert_includes(html, 'Check &lt;zone&gt;')
+      assert_includes(html, 'A&amp;B')
+      assert_includes(html, '&lt;script&gt;')
+      refute_includes(html, '<script>')
+      assert_includes(html, 'background-color: khaki')
+    end
+  end
+
+  def test_custom_html_template_and_default_output_path_remain_supported
+    Dir.mktmpdir('qaqc-html-') do |dir|
+      template = File.join(dir, 'custom.erb')
+      File.write(template, '<h1><%= ERB::Util.html_escape(@name) %></h1><p><%= @sections.size %></p>')
+      Dir.chdir(dir) do
+        path = OpenstudioStandards::QAQC.create_qaqc_html(template, [], 'Custom')
+        assert_equal('./report.html', path)
+        assert_equal('<h1>Custom</h1><p>0</p>', File.read(path))
+      end
+    end
+  end
 end
