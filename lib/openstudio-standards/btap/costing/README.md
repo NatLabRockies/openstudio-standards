@@ -62,12 +62,24 @@ generate_construction_cost_database_for_all_cities()
 
 ##### Cost Calculation
 ```ruby
-# Add individual cost items to building total
-add_costed_item(category, description, quantity, unit_cost, total_cost)
+# Record a costed item in the itemized cost list (btap_items.json). Items are
+# tagged with the costing category of the audit that records them.
+add_costed_item(material_id:, quantity:, material_mult: 1.0, labour_mult: 1.0, equip_mult: 1.0, tags: [])
 
-# Process list of cost items
-cost_list_items(cost_item_array)
+# Record a costing database row (uses the row's material/labour multipliers).
+add_costed_material(material_hash, quantity, tags: [], material_scale: 1.0, include_equipment: false)
+
+# Return the localized cost of a costing database row and record it.
+cost_material(material_hash, reg_mat, reg_lab, quantity: 1.0, tags: [], material_scale: 1.0)
+
+# Re-cost the itemized list; totals per category match cost_results.json.
+cost_list_items(btap_items:, custom_costing: nil, custCity: nil, custProvince: nil)
 ```
+
+Every cost included in the costing totals must be recorded as a costed item
+so that the itemized list matches the costing results (checked by the
+BTAP costing tests). Costs that are only reported, not totalled, are wrapped
+in `without_costed_items { ... }`.
 
 #### SimpleLinearRegression Class
 **Mathematical utility for cost interpolation calculations**

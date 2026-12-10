@@ -10,7 +10,8 @@ module BTAP
 
       # Calculate daylighting sensor control and lighting costing.
       dsc_cost_total = cost_audit_daylighting_sensor_control(model: model, prototype_creator: prototype_creator)
-      led_cost_total = cost_audit_led_lighting(model: model)
+      # LED lighting costs are only reported, not included in the total.
+      led_cost_total = without_costed_items { cost_audit_led_lighting(model: model) }
       totLgtCost    += dsc_cost_total
 
       # Create zonal report.
@@ -159,9 +160,9 @@ module BTAP
                     tags = ['lighting','necb_default']
                     add_costed_item(material_id:   costing_data['id'],
                                     quantity:      layer_mult.to_f * flrArea * zone.multiplier,
-                                    material_mult: costing_data['material_mult'].to_f,
-                                    labour_mult:   costing_data['labour_mult'].to_f,
-                                    equip_mult:    1.0,
+                                    material_mult: 1.0,
+                                    labour_mult:   1.0,
+                                    equip_mult:    0.0,
                                     tags:          tags)
 
 

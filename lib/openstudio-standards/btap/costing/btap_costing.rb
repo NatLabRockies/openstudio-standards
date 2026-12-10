@@ -71,16 +71,18 @@ module BTAP
         raise("Building information is not complete, please ensure that the standardsBuildingType and standardsNumberOfAboveGroundStories are entered in the model. ")
       end
 
-      envCost             = envelope_costing         ? self.cost_audit_envelope                            : 0.0
-      thermalBridgingCost = thermal_bridging_costing ? self.cost_audit_thermal_bridging                    : 0.0
-      lgtCost             = lighting_costing         ? self.cost_audit_lighting(model, prototype_creator)  : 0.0
-      boilerCost          = boilers_costing          ? self.boiler_costing(model, prototype_creator)       : 0.0
-      chillerCost         = chillers_costing         ? self.chiller_costing(model, prototype_creator)      : 0.0
-      coolingTowerCost    = cooling_towers_costing   ? self.coolingtower_costing(model, prototype_creator) : 0.0
-      shwCost             = shw_costing              ? self.shw_costing(model, prototype_creator)          : 0.0
-      ventCost            = ventilation_costing      ? self.ventilation_costing( model, prototype_creator) : 0.0
-      zonalSystemCost     = zone_system_costing      ? self.zonalsys_costing(model, prototype_creator)     : 0.0
-      pvGroundCost        = renewables_costing       ? self.cost_audit_pv_ground(model)                    : 0.0
+      # Each audit is run within the costing category it is totalled under so
+      # that every item it records in btap_items.json is tagged with it.
+      envCost             = envelope_costing         ? with_cost_tags('envelope')         { self.cost_audit_envelope }                            : 0.0
+      thermalBridgingCost = thermal_bridging_costing ? with_cost_tags('thermal_bridging') { self.cost_audit_thermal_bridging }                    : 0.0
+      lgtCost             = lighting_costing         ? with_cost_tags('lighting')         { self.cost_audit_lighting(model, prototype_creator) }  : 0.0
+      boilerCost          = boilers_costing          ? with_cost_tags('heating_cooling')  { self.boiler_costing(model, prototype_creator) }       : 0.0
+      chillerCost         = chillers_costing         ? with_cost_tags('heating_cooling')  { self.chiller_costing(model, prototype_creator) }      : 0.0
+      coolingTowerCost    = cooling_towers_costing   ? with_cost_tags('heating_cooling')  { self.coolingtower_costing(model, prototype_creator) } : 0.0
+      shwCost             = shw_costing              ? with_cost_tags('shw')              { self.shw_costing(model, prototype_creator) }          : 0.0
+      ventCost            = ventilation_costing      ? with_cost_tags('ventilation')      { self.ventilation_costing(model, prototype_creator) }  : 0.0
+      zonalSystemCost     = zone_system_costing      ? with_cost_tags('heating_cooling')  { self.zonalsys_costing(model, prototype_creator) }     : 0.0
+      pvGroundCost        = renewables_costing       ? with_cost_tags('renewables')       { self.cost_audit_pv_ground(model) }                    : 0.0
 
       @costing_report["totals"] = {
         'envelope'            => envCost.round(0),
@@ -234,14 +236,17 @@ module BTAP
     #
     # @param labour_mult [Float] Similar to material_mult only applied to labour
     #   costs. The labour_mult can be different than the material_mult. This is
-    #   defaulted to 1.0 if it is not provided. equipment_mult: (float) Similar
-    #   to material_mult and labour_mult only for equipment. This will always be
-    #   1.0 until equipment costs are supported.
+    #   defaulted to 1.0 if it is not provided.
+    #
+    # @param equip_mult [Float] Similar to material_mult and labour_mult only
+    #   for equipment. Set to 0.0 if the equipment cost of the item is not
+    #   included in costing.
     #
     # @param tags [Array[String]] This is an array which links the costed
     #   item to a component of the model that is being costed.  For example,
     #   a material_id related to a boiler pump might have tags like ["boiler",
-    #   "pump"].
+    #   "pump"]. Tags of the current costing context (see with_cost_tags) are
+    #   added to these, the first of which is the item's costing category.
     def add_costed_item(material_id:, quantity:, material_mult: 1.0, labour_mult: 1.0, equip_mult: 1.0, tags: [])
 
       # Do some error handling for the tags argument.
@@ -273,6 +278,8 @@ module BTAP
         raise("The equip_mult for the item #{material_id} is not a float.  Please search for where the item is being added to the @cost_items hash via the add_costed_item method and correct the entry.")
       end
 
+      return if @cost_items.nil? || @suppress_costed_items
+
       # Add the costed item to the output output hash.
       @cost_items['Items'] << {
         'id'             => material_id,
@@ -280,8 +287,73 @@ module BTAP
         'material_mult'  => material_mult,
         'labour_mult'    => labour_mult,
         'equipment_mult' => equip_mult,
-        'tags'           => tags_out
+        'tags'           => (cost_context_tags + tags_out).uniq
       }
+    end
+
+    # Records a costing database row (e.g. a row of the materials_hvac sheet)
+    # as a costed item, using the row's material and labour multipliers.
+    # @param material_hash [Hash] Costing database row with an 'id'.
+    # @param quantity [Numeric] Number of units costed (including all
+    #   multipliers applied to the unit cost).
+    # @param tags [Array<String>]
+    # @param material_scale [Float] Additional multiplier applied to the
+    #   material cost on top of the row's material_mult.
+    # @param include_equipment [Boolean] Whether the equipment cost of the item
+    #   was included in the calculated cost.
+    def add_costed_material(material_hash, quantity, tags: [], material_scale: 1.0, include_equipment: false)
+      return if quantity.to_f.zero?
+
+      add_costed_item(material_id:   material_hash['id'].to_s,
+                      quantity:      quantity.to_f,
+                      material_mult: (material_hash['material_mult'] || 1.0).to_f * material_scale.to_f,
+                      labour_mult:   (material_hash['labour_mult'] || 1.0).to_f,
+                      equip_mult:    include_equipment ? 1.0 : 0.0,
+                      tags:          tags)
+    end
+
+    # Returns the localized cost of a quantity of a costing database row and
+    # records it as a costed item. Equipment costs are not included.
+    # @param material_hash [Hash] Costing database row with an 'id'.
+    # @param reg_mat [Float] Regional material cost factor (percent).
+    # @param reg_lab [Float] Regional labour cost factor (percent).
+    # @param quantity [Numeric] Number of units costed.
+    # @param tags [Array<String>]
+    # @param material_scale [Float] Additional multiplier applied to the
+    #   material cost.
+    # @return [Float] The localized total cost.
+    def cost_material(material_hash, reg_mat, reg_lab, quantity: 1.0, tags: [], material_scale: 1.0)
+      mat_cost, lab_cost = get_material_cost_by_id(material_hash['description'], material_hash, quantity.to_f)
+      add_costed_material(material_hash, quantity, tags: tags, material_scale: material_scale)
+      return localize_cost(mat_cost * material_scale, lab_cost, reg_mat, reg_lab)
+    end
+
+    # Tags every costed item recorded within the block (in addition to its own
+    # tags). Used to attribute items to a costing category.
+    # @param tags [Array<String>]
+    # @return The block's return value.
+    def with_cost_tags(*tags)
+      (@cost_context_tags ||= []).push(tags)
+      return yield
+    ensure
+      @cost_context_tags.pop
+    end
+
+    # Does not record costed items within the block. Used for costs that are
+    # reported but not included in the costing totals.
+    # @return The block's return value.
+    def without_costed_items
+      previous = @suppress_costed_items
+      @suppress_costed_items = true
+      return yield
+    ensure
+      @suppress_costed_items = previous
+    end
+
+    # @return [Array<String>] Tags applied to all items recorded in the
+    #   current context.
+    def cost_context_tags
+      return (@cost_context_tags || []).flatten
     end
 
     # This method takes the list of costed items in the building generated with
@@ -310,8 +382,7 @@ module BTAP
     #         (often this will be 1.0 even if material_mult is something else).
     #
     #       equipment_mult: [Float] Same idea as labour_mult only for equipment.
-    #         It will always be 1.0 until equipment costs are implemented in
-    #         costing.
+    #         0.0 if the equipment cost of the item is not included in costing.
     #
     #       tags: [Array[String]] An array of strings used to define what
     #         part of the building is being costed (e.g. an component for
@@ -332,6 +403,7 @@ module BTAP
     # @return [Hash] A hash containing these summary costs:
     #   {
     #     envelope: [Float] Building envelope costs (to 2 decimal places).
+    #     thermal_bridging: [Float] Thermal bridging costs (to 2 decimal places).
     #     lighting: [Float] Ligting costs (to 2 decimal places).
     #     heating_and_cooling: [Float] Heating and cooling costs (not related to
     #       ventilation) (to 2 decimal places).
@@ -339,6 +411,7 @@ module BTAP
     #     shw:         [Float] Service hot water costs (to 2 decimal places).
     #     ventilation: [Float] Ventilation (including ventilation air heating
     #       and cooling) costs (to 2 decimal places).
+    #     renewables:  [Float] Renewable energy costs (to 2 decimal places).
     #
     #     grand_total: [Float] Total costs (to 2 decimal places).
     #   }
@@ -356,6 +429,7 @@ module BTAP
 
       totCost      = 0.0
       envCost      = 0.0
+      tbCost       = 0.0
       lightCost    = 0.0
       heatCoolCost = 0.0
       shwCost      = 0.0
@@ -404,8 +478,8 @@ module BTAP
         # present in the 'materials_hvac' sheet in the costing spreadsheet.
         costing_item['material_mult'].to_f  == 0 ? mat_quant = 1.0 : mat_quant = costing_item['material_mult'].to_f
         costing_item['labour_mult'].to_f    == 0 ? lab_quant = 1.0 : lab_quant = costing_item['labour_mult'].to_f
-        costing_item['equipment_mult'].to_f == 0 || costing_item['equipment_mult'].nil? ? eq_quant = 1.0 :
-          eq_quant = costing_item['equipment_mult'].to_f
+        # An equipment_mult of 0 means equipment costs were not included.
+        eq_quant = costing_item['equipment_mult'].nil? ? 1.0 : costing_item['equipment_mult'].to_f
 
         # Calculate the adjusted material and labour costs.
         mat_cost = mat_base_cost   * (mat_mult / 100.0)  * mat_quant
@@ -417,6 +491,7 @@ module BTAP
 
         # Add cost to sub-type counters.
         envCost      += item_cost unless (costing_item['tags'].select { |data| data.to_s.upcase == "ENVELOPE" }).empty?
+        tbCost       += item_cost unless (costing_item['tags'].select { |data| data.to_s.upcase == "THERMAL_BRIDGING" }).empty?
         lightCost    += item_cost unless (costing_item['tags'].select { |data| data.to_s.upcase == "LIGHTING" }).empty?
         heatCoolCost += item_cost unless (costing_item['tags'].select { |data|
           data.to_s.upcase == "HEATING_COOLING" }).empty?
@@ -430,6 +505,7 @@ module BTAP
       # Create and return hash containing costing results.
       costRetHash = {
         'envelope'            => envCost.round(2),
+        'thermal_bridging'    => tbCost.round(2),
         'lighting'            => lightCost.round(2),
         'heating_and_cooling' => heatCoolCost.round(2),
         'shw'                 => shwCost.round(2),

@@ -19,6 +19,7 @@ module BTAP
       @costing_report["envelope"]["construction_costs"] = {}
 
       total_envelope_cost = 0
+      exterior_wall_items = []
       @attributes.surface_types.each do |surface_type|
         unless @attributes.surface_types_to_construction_tallies[surface_type].empty?
           @attributes.surface_types_to_construction_tallies[surface_type].each_pair do |construction_name, tallies|
@@ -60,6 +61,16 @@ module BTAP
 
             total_area_feet      = (OpenStudio.convert(total_area, "m^2", "ft^2").get).to_f
             total_cost           = (cost + film_cost) * total_area_feet
+
+            # Record the materials of the subsets the cost was interpolated
+            # from, weighted by their contribution to the interpolated cost.
+            items = envelope_construction_items(construction, cost_range_array, rsi, total_area_feet)
+            tags = [surface_type, construction_name]
+            items.each do |material, quantity|
+              add_costed_material(material, quantity, tags: tags, include_equipment: true)
+            end
+            add_costed_material(material_row, total_area_feet, tags: tags + ["solar_film"]) if surface_is_glazing
+            exterior_wall_items.concat(items) if surface_type == "ExteriorWall"
             total_envelope_cost += total_cost
 
             # Bin the cost to tally it up per-construction later.
@@ -114,7 +125,15 @@ module BTAP
       # the exterior walls per m^2 and multiply it buy the total parapet length.
       if @attributes.tbd_enabled
         wall_cost_per_m2 = @costing_report["envelope"]["exterior_wall_cost_per_m2"]
-        parapet_cost = @attributes.tbd_edge_tallies["parapet"].values.first * wall_cost_per_m2
+        parapet_length = @attributes.tbd_edge_tallies["parapet"].values.first
+        parapet_cost = parapet_length * wall_cost_per_m2
+        wall_area_m2 = @costing_report["envelope"]["exterior_wall_area_m2"]
+        if wall_area_m2 > 0.0
+          exterior_wall_items.each do |material, quantity|
+            add_costed_material(material, quantity * parapet_length / wall_area_m2,
+                                tags: ["parapet"], include_equipment: true)
+          end
+        end
         @costing_report["envelope"]["parapet_cost"] = parapet_cost.round(2)
         total_envelope_cost += parapet_cost
       end
@@ -155,6 +174,32 @@ module BTAP
       puts "\nEnvelope costing data successfully generated. Total envelope cost is $#{total_envelope_cost.to_f.round(2)}"
 
       return total_envelope_cost
+    end
+
+    # Material layers costed for a construction, i.e. the layers of the
+    # subsets its cost is interpolated from, with their quantities weighted by
+    # each subset's contribution to the interpolated cost.
+    #
+    # @param construction     [Hash]
+    # @param cost_range_array [Array<Array>] (rsi, cost) of each subset.
+    # @param rsi              [Float]
+    # @param area_ft2         [Float] Construction area.
+    # @return [Array<Array>] [material row, quantity] pairs.
+    def envelope_construction_items(construction, cost_range_array, rsi, area_ft2)
+      material_id        = "materials_#{construction["type"]}_id"
+      materials_database = @costing_database["materials_#{construction["type"]}"]
+      weights = BTAP::LinearRegression.interpolation_weights(x_y_array: cost_range_array, x2: rsi)
+
+      items = []
+      construction["subsets"].each_with_index do |subset, index|
+        next if weights[index].zero?
+
+        subset["id_layers"].each do |material_index|
+          material = materials_database.find { |data| data[material_id] == material_index }
+          items << [material, weights[index] * area_ft2 * material['quantity'].to_f]
+        end
+      end
+      return items
     end
 
     # Append the "cost" key-value pair to a construction hash by calculating

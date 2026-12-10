@@ -92,6 +92,51 @@ module BTAP
       end
     end
 
+    # Weights of each point of `x_y_array` in the value returned by
+    # `interpolate` with the same arguments, i.e. the interpolated value is
+    # the sum of each point's y multiplied by its weight. Used to break down an
+    # interpolated value into the points it is derived from. Duplicate points
+    # are only given weight once. Does not set the extrapolation class
+    # variable.
+    # @param x_y_array           [Array[Array]] 2D array of floats.
+    # @param x2                  [Float]        Dependent variable to be
+    #                                           interpolated.
+    # @param extrapolation_range [Float]
+    # @return [Array[Float]] Weight of each point of `x_y_array`.
+    def self.interpolation_weights(x_y_array: [], x2: nil, extrapolation_range: 0.02)
+      weights = Array.new(x_y_array.size, 0.0)
+      array   = x_y_array.uniq.sort { |a, b| a[0] <=> b[0] }
+      return weights if array.empty? || x2.nil?
+
+      # Assigns a weight to a point of the sorted array.
+      set_weight = lambda { |sorted_index, weight| weights[x_y_array.index(array[sorted_index])] += weight }
+
+      # Assigns the weights of the line through two points of the sorted array.
+      set_line_weights = lambda do |i0, i1|
+        x0 = array[i0][0].to_f
+        x1 = array[i1][0].to_f
+        upper_weight = (x1 - x0) > 0.0 ? (x2 - x0).to_f / (x1 - x0) : 0.0
+        set_weight.call(i0, 1.0 - upper_weight)
+        set_weight.call(i1, upper_weight)
+      end
+
+      if array.size == 1
+        set_weight.call(0, 1.0)
+      elsif x2 < (1.0 - extrapolation_range) * array[0][0]
+        set_weight.call(0, 1.0 - extrapolation_range)
+      elsif x2 > (1.0 + extrapolation_range) * array[-1][0]
+        set_weight.call(-1, 1.0 + extrapolation_range)
+      elsif x2 < array.first[0].to_f
+        set_line_weights.call(0, 1)
+      elsif x2 > array.last[0].to_f
+        set_line_weights.call(-2, -1)
+      else
+        index = (0...(array.size - 1)).find { |i| x2 >= array[i][0] && x2 <= array[i + 1][0] }
+        set_line_weights.call(index, index + 1) unless index.nil?
+      end
+      return weights
+    end
+
     class LinearModel
       def initialize(xs, ys)
         @xs, @ys = xs, ys
