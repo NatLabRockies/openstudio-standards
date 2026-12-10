@@ -235,10 +235,10 @@ module BTAP
         hvac_floors = gen_hvac_info_by_floor(hvac_floors: hvac_floors, model: model, prototype_creator: prototype_creator, airloop: airloop, sys_type: sys_type, hrv_info: hrv_info)
         sys_1_4 = false unless (sys_type == 1 || sys_type == 4)
 
-        reheat_cost, reheat_array = reheat_recool_cost(airloop: airloop, prototype_creator: prototype_creator, model: model, roof_cent: roof_cent, vent_tags: ahu_tags, report_mult: 1.0)
+        reheat_cost, reheat_array = reheat_recool_cost(airloop: airloop, prototype_creator: prototype_creator, model: model, roof_cent: roof_cent, vent_tags: ahu_tags)
 
         if hrv_info[:hrv_present]
-          hrv_rep = hrv_cost(hrv_info: hrv_info, airloop: airloop, vent_tags: ahu_tags, report_mult: 1.0)
+          hrv_rep = hrv_cost(hrv_info: hrv_info, airloop: airloop, vent_tags: ahu_tags)
           hrv_total_cost += hrv_rep[:revised_hrv_cost].to_f
         else
           hrv_rep = {}
@@ -403,26 +403,28 @@ module BTAP
     # is then multiplied by the associated id_quants.  For example, if the ids contains 5 elements the method searches for
     # each one.  In our example, when we get ot the 4th element of the ids we multiply its associated cost by the 4th
     # element of the id_quants array.  The total cost is then summed and multiplied by the 'overall_mult' and returned.
-    def vent_assembly_cost(ids:, id_quants:, overall_mult: 1.0, vent_tags: [], report_mult: 1.0)
+    def vent_assembly_cost(ids:, id_quants:, overall_mult: 1.0, vent_tags: [])
       assembly_tags = vent_tags.clone
-      total_cost = 0
-      # Cycle through each of the ids.  The index is used to select the correct element of the id_quants array.
-      ids.each_with_index do |id, index|
-        # Get the equipment information from the costing spreadsheet's 'material_hvac' sheet whose 'material_id' matches
-        # the id.
-        mat_cost_info = @costing_database['materials_hvac'].select {|data|
-          data['material_id'] == id.to_s
-        }.first
-        # If it cannot find it there is an issue with either the 'materials_hvac' sheet or the 'hvac_vent_ahu' sheet which
-        # the user has to deal with.
-        if mat_cost_info.nil?
-          raise "Error: no assembly information available for material id #{id}!"
-        end
-        # Get the cost for the piece of equipment, multiply it by the associated id_quants element and add to the total
-        total_cost += get_vent_mat_cost(mat_cost_info: mat_cost_info, report_mult: (overall_mult*id_quants[index].to_f*report_mult), vent_tags: assembly_tags)*id_quants[index].to_f
-      end
       # multiply the total by the overal_mult (which is probably always 1.0 now but I'm not sure) and return the cost.
-      return (total_cost*overall_mult)
+      return scaled_cost(overall_mult) do
+        total_cost = 0
+        # Cycle through each of the ids.  The index is used to select the correct element of the id_quants array.
+        ids.each_with_index do |id, index|
+          # Get the equipment information from the costing spreadsheet's 'material_hvac' sheet whose 'material_id' matches
+          # the id.
+          mat_cost_info = @costing_database['materials_hvac'].select {|data|
+            data['material_id'] == id.to_s
+          }.first
+          # If it cannot find it there is an issue with either the 'materials_hvac' sheet or the 'hvac_vent_ahu' sheet which
+          # the user has to deal with.
+          if mat_cost_info.nil?
+            raise "Error: no assembly information available for material id #{id}!"
+          end
+          # Get the cost for the piece of equipment, multiply it by the associated id_quants element and add to the total
+          total_cost += scaled_cost(id_quants[index].to_f) { get_vent_mat_cost(mat_cost_info: mat_cost_info, vent_tags: assembly_tags) }
+        end
+        total_cost
+      end
     end
 
     # This method finds how many pieces of costed equipment are required to meet a given load if no one piece of costed
@@ -573,7 +575,7 @@ module BTAP
     # database.  It then adjusts the material and equipment cost by the regional cost factor for the location the model
     # is supposed to be in.  The resulting adjusted equipment and material costs are then multiplied by any associated
     # multipliers and the total amount is returned.
-    def get_vent_mat_cost(mat_cost_info:, vent_tags: [], report_mult: 1.0)
+    def get_vent_mat_cost(mat_cost_info:, vent_tags: [])
       cost_tags =vent_tags.clone
       if mat_cost_info.nil?
         raise("Error: no assembly information available for material!")
@@ -605,26 +607,26 @@ module BTAP
       # Calculate the adjusted material and labour costs.
       mat_cost = costing_data['materialOpCost']*(mat_mult/100.0)*mat_quant
       lab_cost = costing_data['laborOpCost']*(inst_mult/100.0)*lab_quant
-      # Add information to report output.  The report_mult is the number of units costed (including all multipliers
-      # applied to the returned cost by the calling methods).  Equipment costs are not included in the returned cost.
+      # Add one unit to the costed items (scaled by the multipliers applied to the returned cost with scaled_cost).
+      # Equipment costs are not included in the returned cost.
       cost_tags << mat_cost_info['Material'].to_s
       cost_tags << mat_cost_info['description'].to_s
-      add_costed_material(mat_cost_info, report_mult, tags: cost_tags)
+      add_costed_material(mat_cost_info, 1.0, tags: cost_tags)
       # Return the total.
       return (mat_cost+lab_cost)
     end
 
-    def cost_heat_cool_equip(equipment_info:, vent_tags: [], report_mult: 1.0)
+    def cost_heat_cool_equip(equipment_info:, vent_tags: [])
       equip_tags = vent_tags.clone
       total_cost = 0
       multiplier, heat_cool_cost_info = get_vent_cost_data(equipment_info: equipment_info)
-      total_cost += (get_vent_mat_cost(mat_cost_info: heat_cool_cost_info, vent_tags: equip_tags, report_mult: (report_mult*multiplier)))*multiplier
+      total_cost += scaled_cost(multiplier) { get_vent_mat_cost(mat_cost_info: heat_cool_cost_info, vent_tags: equip_tags) }
       if equipment_info[:cooling_type] == 'DX' || equipment_info[:cooling_type] == 'DX-adv'
         equipment_info[:cooling_type].include?("-adv") ? search_suff = "-adv" : search_suff = ""
         equipment_info[:cat_search] = "CondensingUnit" + search_suff
         equip_tags << equipment_info[:cat_search] unless equip_tags.empty?
         multiplier, heat_cool_cost_info = get_vent_cost_data(equipment_info: equipment_info)
-        total_cost += get_vent_mat_cost(mat_cost_info: heat_cool_cost_info, vent_tags: equip_tags, report_mult: (report_mult*multiplier))*multiplier
+        total_cost += scaled_cost(multiplier) { get_vent_mat_cost(mat_cost_info: heat_cool_cost_info, vent_tags: equip_tags) }
         equip_tags << "piping" unless equip_tags.empty?
         piping_search = []
 
@@ -646,7 +648,7 @@ module BTAP
           size: 1.25,
           mult: 8
         }
-        total_cost += get_comp_cost(cost_info: piping_search, vent_tags: equip_tags, report_mult: (report_mult*multiplier))*multiplier
+        total_cost += scaled_cost(multiplier) { get_comp_cost(cost_info: piping_search, vent_tags: equip_tags) }
         return total_cost
       end
       # This needs to be revised as currently the costing spreadsheet may not inculde heating and cooling coil costs in
@@ -724,9 +726,8 @@ module BTAP
       return multiplier, heat_cool_cost_data
     end
 
-    def gas_burner_cost(sys_type:, airloop_flow_cfm:, costed_ahu_info:, vent_tags: [], report_mult: 1.0)
+    def gas_burner_cost(sys_type:, airloop_flow_cfm:, costed_ahu_info:, vent_tags: [])
       ahu_airflow_lps = costed_ahu_info[:ahu]["Supply_air"]
-      report_mult_mod = report_mult*(-1.0)
       burner_tags = vent_tags.clone
       if (sys_type == 3 || sys_type == 6)
         return 0
@@ -741,16 +742,16 @@ module BTAP
         cooling_kw = coil_sizing_kW['DX_coil_sizing_kW'].to_f
         heat_mech_eq_mult, heat_cost_info = get_vent_cost_data(equipment_info: {cat_search: 'coils', mech_capacity_kw: heating_kw})
         cool_mech_eq_mult, cool_cost_info = get_vent_cost_data(equipment_info: {cat_search: 'coils', mech_capacity_kw: cooling_kw})
-        heating_coil_cost = heat_mech_eq_mult*get_vent_mat_cost(mat_cost_info: heat_cost_info, vent_tags: burner_tags, report_mult: (report_mult_mod*heat_mech_eq_mult))
-        dx_coil_cost = cool_mech_eq_mult*get_vent_mat_cost(mat_cost_info: cool_cost_info, vent_tags: burner_tags, report_mult: (report_mult_mod*cool_mech_eq_mult))
+        heating_coil_cost = scaled_cost(heat_mech_eq_mult) { get_vent_mat_cost(mat_cost_info: heat_cost_info, vent_tags: burner_tags) }
+        dx_coil_cost = scaled_cost(cool_mech_eq_mult) { get_vent_mat_cost(mat_cost_info: cool_cost_info, vent_tags: burner_tags) }
         return heating_coil_cost + dx_coil_cost
       else
         if airloop_flow_cfm >= 1000 && airloop_flow_cfm <= 1500
           mult, mech_info = get_vent_cost_data(equipment_info: {cat_search: 'DuctFurGasExt', mech_capacity_kw: 88})
-          return get_vent_mat_cost(mat_cost_info: mech_info, vent_tags: burner_tags, report_mult: (report_mult_mod*mult))*mult
+          return scaled_cost(mult) { get_vent_mat_cost(mat_cost_info: mech_info, vent_tags: burner_tags) }
         elsif airloop_flow_cfm > 1500
           mult, mech_info = get_vent_cost_data(equipment_info: {cat_search: 'DuctFurGasExt', mech_capacity_kw: 132})
-          return get_vent_mat_cost(mat_cost_info: mech_info, vent_tags: burner_tags, report_mult: (report_mult_mod*mult))*mult
+          return scaled_cost(mult) { get_vent_mat_cost(mat_cost_info: mech_info, vent_tags: burner_tags) }
         end
       end
       return 0.0
@@ -831,25 +832,32 @@ module BTAP
       new_tags << "Total AHU Air Flow with Multipliers(L/s): #{(ahu['Supply_air']*mult).round(2)}"
       new_tags << "AHU Equipment"
 
-      # Cost the ids (multiplied by the number associated id_quants) and maltiply everything by the number of air handlers
-      # (if one was too small).
-      ind_ahu_cost = vent_assembly_cost(ids: ids, id_quants: id_quants, overall_mult: overall_mult, vent_tags: new_tags, report_mult: (ahu_cost_mod*mult))
-      # This is the total ahu cost without adjusting cost with airflow
-      calc_ahu_cost = ind_ahu_cost*mult
-      # Create the start of the return hash (done here because it is used in the 'gas_burner_cost' method)
-      costed_ahu_info = {
-        ahu: ahu,
-        mult: mult,
-        air_loop_flow_lps: airloop_flow_lps,
-        ind_ahu_cost: ind_ahu_cost
-      }
-      new_tags.pop
-      # Remove gas burner cost from ahu cost because it is accounted for in the heating and cooling equipment calculated later.
-      new_tags << "AHU Cost Adjustment"
-      ahu_mech_adj = gas_burner_cost(sys_type: sys_type, airloop_flow_cfm: airloop_flow_cfm, costed_ahu_info: costed_ahu_info, vent_tags: new_tags, report_mult: ahu_cost_mod)
-      base_ahu_cost = calc_ahu_cost - ahu_mech_adj
+      ind_ahu_cost = nil
+      calc_ahu_cost = nil
+      ahu_mech_adj = nil
+      costed_ahu_info = nil
       # Caclculate the adjusted ahu cost
-      adj_ahu_cost = (ind_ahu_cost*mult- ahu_mech_adj)*ahu_cost_mod
+      adj_ahu_cost = scaled_cost(ahu_cost_mod) do
+        # Cost the ids (multiplied by the number associated id_quants) and maltiply everything by the number of air
+        # handlers (if one was too small).  This is the total ahu cost without adjusting cost with airflow.
+        calc_ahu_cost = scaled_cost(mult) do
+          ind_ahu_cost = vent_assembly_cost(ids: ids, id_quants: id_quants, overall_mult: overall_mult, vent_tags: new_tags)
+        end
+        # Create the start of the return hash (done here because it is used in the 'gas_burner_cost' method)
+        costed_ahu_info = {
+          ahu: ahu,
+          mult: mult,
+          air_loop_flow_lps: airloop_flow_lps,
+          ind_ahu_cost: ind_ahu_cost
+        }
+        new_tags.pop
+        # Remove gas burner cost from ahu cost because it is accounted for in the heating and cooling equipment calculated
+        # later (its costed items are removed by scaling them by -1).
+        new_tags << "AHU Cost Adjustment"
+        ahu_mech_adj = -scaled_cost(-1.0) { gas_burner_cost(sys_type: sys_type, airloop_flow_cfm: airloop_flow_cfm, costed_ahu_info: costed_ahu_info, vent_tags: new_tags) }
+        calc_ahu_cost - ahu_mech_adj
+      end
+      base_ahu_cost = calc_ahu_cost - ahu_mech_adj
       # Add costs to costing output
       @airloop_info[:ind_ahu_max_airflow_l_per_s] = ahu['Supply_air'].round(0)
       @airloop_info[:base_ahu_cost] = base_ahu_cost.round(2)
@@ -962,7 +970,7 @@ module BTAP
       return total_comp_cost, mech_to_roof_rep
     end
 
-    def reheat_recool_cost(airloop:, prototype_creator:, model:, roof_cent:, vent_tags: [], report_mult: 1.0)
+    def reheat_recool_cost(airloop:, prototype_creator:, model:, roof_cent:, vent_tags: [])
       reheat_recool_tags = vent_tags.clone
       heat_cost = 0
       out_reheat_array = []
@@ -970,6 +978,7 @@ module BTAP
         tz_mult = thermalzone.multiplier.to_f
         thermalzone.equipment.sort.each do |eq|
           tz_eq_cost = 0
+          box_info = nil
           terminal, box_name = get_airloop_terminal_type(eq: eq)
           next if box_name.nil?
           air_m3_per_s = @attributes.terminal_max_air_m3_per_s(eq: eq, terminal: terminal)/tz_mult
@@ -977,15 +986,20 @@ module BTAP
           reheat_recool_tags << thermalzone.name.to_s
           if box_name == 'CVMixingBoxes'
             reheat_recool_tags << "Contant Volume Mixing Box" unless vent_tags.empty?
-            tz_eq_cost, box_info = reheat_coil_costing(terminal: terminal, tz_centroids: tz_centroids, tz: thermalzone, roof_cent: roof_cent, tz_mult: tz_mult, air_m3_per_s: air_m3_per_s, box_name: box_name, vent_tags: reheat_recool_tags, report_mult: (tz_mult*report_mult))
+            heat_cost += scaled_cost(tz_mult) do
+              tz_eq_cost, box_info = reheat_coil_costing(terminal: terminal, tz_centroids: tz_centroids, tz: thermalzone, roof_cent: roof_cent, tz_mult: tz_mult, air_m3_per_s: air_m3_per_s, box_name: box_name, vent_tags: reheat_recool_tags)
+              tz_eq_cost
+            end
             reheat_recool_tags.pop()
           else
             reheat_recool_tags << "VAV" unless vent_tags.empty?
-            tz_eq_cost, box_info = vav_cost(terminal: terminal, tz_centroids: tz_centroids, tz: thermalzone, roof_cent: roof_cent, air_flow_m3_per_s: air_m3_per_s, box_name: box_name, vent_tags: reheat_recool_tags, report_mult: (tz_mult*report_mult))
+            heat_cost += scaled_cost(tz_mult) do
+              tz_eq_cost, box_info = vav_cost(terminal: terminal, tz_centroids: tz_centroids, tz: thermalzone, roof_cent: roof_cent, air_flow_m3_per_s: air_m3_per_s, box_name: box_name, vent_tags: reheat_recool_tags)
+              tz_eq_cost
+            end
             reheat_recool_tags.pop()
           end
           reheat_recool_tags.pop()
-          heat_cost += tz_mult*tz_eq_cost
           out_reheat_array << {
               terminal: (terminal.iddObjectType.valueName.to_s)[3..-1],
               zone_mult: tz_mult,
@@ -1020,7 +1034,7 @@ module BTAP
       return terminal, box_name
     end
 
-    def reheat_coil_costing(terminal:, tz_centroids:, tz:, roof_cent:, tz_mult:, air_m3_per_s:, box_name:, vent_tags: [], report_mult: 1.0)
+    def reheat_coil_costing(terminal:, tz_centroids:, tz:, roof_cent:, tz_mult:, air_m3_per_s:, box_name:, vent_tags: [])
       coil_tags = vent_tags.clone
       coil_mat = 'none'
       coil_cost = 0
@@ -1052,22 +1066,22 @@ module BTAP
         tz_cent[:spaces].each { |space| story_floor_area += space.floorArea.to_f }
         floor_area_frac = (story_floor_area/tz.floorArea).round(2)
         floor_cap = floor_area_frac*capacity
-        coil_cost += get_mech_costing(mech_name: coil_mat, size: floor_cap, terminal: terminal, vent_tags: coil_tags, report_mult: report_mult)
-        coil_cost += get_mech_costing(mech_name: box_name, size: floor_area_frac*(OpenStudio.convert(air_m3_per_s, 'm^3/s', 'cfm').get), terminal: terminal, vent_tags: coil_tags, report_mult: report_mult)
+        coil_cost += get_mech_costing(mech_name: coil_mat, size: floor_cap, terminal: terminal, vent_tags: coil_tags)
+        coil_cost += get_mech_costing(mech_name: box_name, size: floor_area_frac*(OpenStudio.convert(air_m3_per_s, 'm^3/s', 'cfm').get), terminal: terminal, vent_tags: coil_tags)
         ut_dist = (tz_cent[:centroid][0].to_f - roof_cent[:roof_centroid][0].to_f).abs + (tz_cent[:centroid][1].to_f - roof_cent[:roof_centroid][1].to_f).abs
         if coil_mat == 'Coils'
           pipe_length_m += ut_dist
-          coil_cost += piping_cost(pipe_dist_m: ut_dist, air_m3_per_s: air_m3_per_s, vent_tags: coil_tags, report_mult: report_mult)
+          coil_cost += piping_cost(pipe_dist_m: ut_dist, air_m3_per_s: air_m3_per_s, vent_tags: coil_tags)
         end
         elect_length_m += ut_dist
-        coil_cost += vent_box_elec_cost(cond_dist_m: ut_dist, vent_tags: coil_tags, report_mult: report_mult)
+        coil_cost += vent_box_elec_cost(cond_dist_m: ut_dist, vent_tags: coil_tags)
         coil_tags.pop()
       end
       box_info = {size_kw: capacity.round(3), air_flow_m3_per_s: air_m3_per_s.round(3), pipe_dist_m: pipe_length_m.round(1), elect_dist_m: elect_length_m.round(1), num_units: num_coils}
       return coil_cost, box_info
     end
 
-    def vav_cost(terminal:, tz_centroids:, tz:, roof_cent:, air_flow_m3_per_s:, box_name:, vent_tags: [], report_mult: 1.0)
+    def vav_cost(terminal:, tz_centroids:, tz:, roof_cent:, air_flow_m3_per_s:, box_name:, vent_tags: [])
       cost = 0
       pipe_length_m = 0
       elect_length_m = 0
@@ -1079,14 +1093,14 @@ module BTAP
         story_floor_area = 0
         tz_cent[:spaces].each { |space| story_floor_area += space.floorArea.to_f }
         floor_area_frac = (story_floor_area/tz.floorArea).round(2)
-        cost += get_mech_costing(mech_name: box_name, size: floor_area_frac*(OpenStudio.convert(air_flow_m3_per_s, 'm^3/s', 'cfm').get), terminal: terminal, vent_tags: vav_tags, report_mult: report_mult)
+        cost += get_mech_costing(mech_name: box_name, size: floor_area_frac*(OpenStudio.convert(air_flow_m3_per_s, 'm^3/s', 'cfm').get), terminal: terminal, vent_tags: vav_tags)
         ut_dist = (tz_cent[:centroid][0].to_f - roof_cent[:roof_centroid][0].to_f).abs + (tz_cent[:centroid][1].to_f - roof_cent[:roof_centroid][1].to_f).abs
         if /Htg/.match(box_name)
           pipe_length_m += ut_dist
-          cost += piping_cost(pipe_dist_m: ut_dist, air_m3_per_s: floor_area_frac*air_flow_m3_per_s, vent_tags: vav_tags, report_mult: report_mult)
+          cost += piping_cost(pipe_dist_m: ut_dist, air_m3_per_s: floor_area_frac*air_flow_m3_per_s, vent_tags: vav_tags)
         end
         elect_length_m += ut_dist
-        cost += vent_box_elec_cost(cond_dist_m: ut_dist, vent_tags: vav_tags, report_mult: report_mult)
+        cost += vent_box_elec_cost(cond_dist_m: ut_dist, vent_tags: vav_tags)
       end
       box_info = {size_kw: 0.0, air_flow_m3_per_s: air_flow_m3_per_s.round(3), pipe_dist_m: pipe_length_m.round(1), elect_dist_m: elect_length_m.round(1), num_units: num_coils}
       return cost, box_info
@@ -1100,7 +1114,7 @@ module BTAP
     # mult: A switch which is used to determine if you want to cost multiple pieces of equipment.  If it is set to true
     # (the default) then if a piece of equipment is too large to be costed, then multiple smaller pieces of equipment will
     # be costed.  If it is set to false, then only 1 of the largest piece of equipment will be costed.
-    def get_mech_costing(mech_name:, size:, terminal:, use_mult: true, vent_tags: [], report_mult: 1.0)
+    def get_mech_costing(mech_name:, size:, terminal:, use_mult: true, vent_tags: [])
       mech_cost_tags = vent_tags.clone
       # Turn the input into something that the get_vent_cost_data method can use.
       mech_info = {
@@ -1113,10 +1127,10 @@ module BTAP
       # Use only one piece of equipment if use_mult is set to false
       mech_mult = 1.0 unless use_mult
       # Return the total cost for the piece of equipment.
-      return get_vent_mat_cost(mat_cost_info: cost_info, vent_tags: mech_cost_tags, report_mult: (mech_mult*report_mult))*mech_mult
+      return scaled_cost(mech_mult) { get_vent_mat_cost(mat_cost_info: cost_info, vent_tags: mech_cost_tags) }
     end
 
-    def piping_cost(pipe_dist_m:, air_m3_per_s:, is_cool: false, vent_tags: [], report_mult: 1.0)
+    def piping_cost(pipe_dist_m:, air_m3_per_s:, is_cool: false, vent_tags: [])
       piping_tags = vent_tags.clone
       piping_tags << "piping" unless piping_tags.nil?
       pipe_dist = OpenStudio.convert(pipe_dist_m, 'm', 'ft').get
@@ -1167,10 +1181,10 @@ module BTAP
           size: pipe_dia_union,
           mult: 2
       }
-      return get_comp_cost(cost_info: pipe_cost_search, vent_tags: piping_tags, report_mult: report_mult)
+      return get_comp_cost(cost_info: pipe_cost_search, vent_tags: piping_tags)
     end
 
-    def vent_box_elec_cost(cond_dist_m:, vent_tags: [], report_mult: 1.0)
+    def vent_box_elec_cost(cond_dist_m:, vent_tags: [])
       elec_tags = vent_tags.clone
       elec_tags << "electrical" unless elec_tags.empty?
       cond_dist = OpenStudio.convert(cond_dist_m, 'm', 'ft').get
@@ -1199,10 +1213,10 @@ module BTAP
           size: 1,
           mult: 1
       }
-      return get_comp_cost(cost_info: elec_cost_search, vent_tags: elec_tags, report_mult: report_mult)
+      return get_comp_cost(cost_info: elec_cost_search, vent_tags: elec_tags)
     end
 
-    def get_comp_cost(cost_info:, vent_tags: [], report_mult: 1.0)
+    def get_comp_cost(cost_info:, vent_tags: [])
       vent_comp_tags = vent_tags.clone
       cost = 0
       cost_info.each do |comp|
@@ -1225,8 +1239,7 @@ module BTAP
           puts("No data found for #{comp}!")
           raise
         end
-        # report_mult included for cost list output.
-        cost += get_vent_mat_cost(mat_cost_info: comp_info, vent_tags: vent_comp_tags, report_mult: (comp[:mult].to_f*report_mult))*(comp[:mult].to_f)
+        cost += scaled_cost(comp[:mult].to_f) { get_vent_mat_cost(mat_cost_info: comp_info, vent_tags: vent_comp_tags) }
       end
       return cost
     end
@@ -1426,8 +1439,10 @@ module BTAP
         next if hvac_floor[:tz_num] < 2 && hvac_floor[:floor_tz][0][:sys_type] == 3
         tz_floor_mult = (hvac_floor[:tz_mult].to_f)/(hvac_floor[:tz_num].to_f)
         floor_trunk_line = get_floor_trunk_line(hvac_floor: hvac_floor, roof_cent: roof_cent)
-        current_floor_duct_cost, floor_trunk_info = get_floor_trunk_cost(mech_table: mech_table, hvac_floor: hvac_floor, floor_trunk_dist_m: floor_trunk_line[:end_point][:line][:dist], report_mult: tz_floor_mult)
-        floor_duct_cost += current_floor_duct_cost*tz_floor_mult
+        current_floor_duct_cost, floor_trunk_info = scaled_cost(tz_floor_mult) do
+          get_floor_trunk_cost(mech_table: mech_table, hvac_floor: hvac_floor, floor_trunk_dist_m: floor_trunk_line[:end_point][:line][:dist])
+        end
+        floor_duct_cost += current_floor_duct_cost
         floor_trunk_info[:Floor] = hvac_floor[:story_name]
         floor_trunk_info[:Multiplier] = tz_floor_mult
         build_floor_trunk_info << floor_trunk_info
@@ -1444,7 +1459,7 @@ module BTAP
       hvac_floor[:trunk_line] ||= BTAP::Geometry.get_story_cent_to_edge(building_story: hvac_floor[:story], target_cent: roof_cent[:roof_centroid], full_length: true)
     end
 
-    def get_floor_trunk_cost(mech_table:, hvac_floor:, floor_trunk_dist_m:, fric_allow: 1, report_mult: 1.0)
+    def get_floor_trunk_cost(mech_table:, hvac_floor:, floor_trunk_dist_m:, fric_allow: 1)
       floor_trunk_info = {
           Floor: '',
           Predominant_space_type: 0,
@@ -1478,9 +1493,7 @@ module BTAP
           size: sup_dia_in,
           mult: floor_trunk_dist
       }
-      # The supply duct is costed twice if the return duct is the same as the supply duct.
-      sup_duct_num = hvac_floor[:return_air_m3ps] == hvac_floor[:supply_air_m3ps] ? 2.0 : 1.0
-      duct_cost, comp_info = get_duct_cost(cost_info: duct_cost_search, report_mult: (sup_duct_num*report_mult))
+      duct_cost, comp_info = get_duct_cost(cost_info: duct_cost_search)
       floor_trunk_info[:SupplyDuctSize_in] = sup_dia_in.round(2)
       floor_trunk_info[:SupplyDuctLength_m] = floor_trunk_dist_m.round(1)
       floor_trunk_cost += duct_cost
@@ -1492,7 +1505,8 @@ module BTAP
           mult: sup_area_sqrft
       }
       if hvac_floor[:return_air_m3ps] == hvac_floor[:supply_air_m3ps]
-        floor_trunk_cost += duct_cost
+        # The return duct is the same as the supply duct.
+        floor_trunk_cost += get_duct_cost(cost_info: duct_cost_search)[0]
         duct_comp_search[0][:mult] = sup_area_sqrft*2
         floor_trunk_info[:ReturnDuctSize_in] = floor_trunk_info[:SupplyDuctSize_in]
         floor_trunk_info[:ReturnDuctLength_m] = floor_trunk_info[:SupplyDuctLength_m]
@@ -1506,7 +1520,7 @@ module BTAP
             size: ret_dia_in,
             mult: floor_trunk_dist
         }
-        duct_cost, comp_info = get_duct_cost(cost_info: duct_cost_search, report_mult: report_mult)
+        duct_cost, comp_info = get_duct_cost(cost_info: duct_cost_search)
         floor_trunk_cost += duct_cost
         ret_area_sqrft = (comp_info['Size']/12)*Math::PI*floor_trunk_dist
         duct_comp_search << {
@@ -1518,12 +1532,12 @@ module BTAP
         floor_trunk_info[:ReturnDuctSize_in] = ret_dia_in.round(2)
         floor_trunk_info[:ReturnDuctLength_m] = floor_trunk_dist_m.round(1)
       end
-      floor_trunk_cost += get_comp_cost(cost_info: duct_comp_search, report_mult: report_mult)
+      floor_trunk_cost += get_comp_cost(cost_info: duct_comp_search)
       floor_trunk_info[:TotalDuctCost] = floor_trunk_cost.round(2)
       return floor_trunk_cost, floor_trunk_info
     end
 
-    def get_duct_cost(cost_info:, report_mult: 1.0)
+    def get_duct_cost(cost_info:)
       comp_info = nil
       comp_info_all = @costing_database.materials_hvac_by_material(cost_info[:mat]).select {|data|
             data['Size'].round(1) >= cost_info[:size].to_f.round(1) and
@@ -1541,7 +1555,7 @@ module BTAP
       else
         comp_info = comp_info_all.min_by{|data| data['Size']}
       end
-      cost = get_vent_mat_cost(mat_cost_info: comp_info, report_mult: (cost_info[:mult].to_f*report_mult))*cost_info[:mult].to_f
+      cost = scaled_cost(cost_info[:mult].to_f) { get_vent_mat_cost(mat_cost_info: comp_info) }
       return cost, comp_info
     end
 
@@ -1634,7 +1648,7 @@ module BTAP
                 size: 1.5,
                 mult: tz_dist_sz[0]['duct_insulation_ft2']
             }
-            floor_vent_cost = get_comp_cost(cost_info: duct_cost_search, report_mult: floor_tz[:tz_mult])*floor_tz[:tz_mult]
+            floor_vent_cost = scaled_cost(floor_tz[:tz_mult]) { get_comp_cost(cost_info: duct_cost_search) }
             flex_duct_sz = flexduct_table.select {|flex_duct|
               max_air_m3ps > flex_duct['airflow_m3ps'][0] && max_air_m3ps <= flex_duct['airflow_m3ps'][1]
             }
@@ -1645,8 +1659,8 @@ module BTAP
                 size: flex_duct_sz[0]['diameter_in'],
                 mult: tz_dist_sz[0]['flex_duct_ft']
             }
-            duct_cost, comp_info = get_duct_cost(cost_info: duct_cost_search, report_mult: floor_tz[:tz_mult])
-            floor_vent_cost += duct_cost*floor_tz[:tz_mult]
+            duct_cost, comp_info = scaled_cost(floor_tz[:tz_mult]) { get_duct_cost(cost_info: duct_cost_search) }
+            floor_vent_cost += duct_cost
             vent_dist_cost += floor_vent_cost
             if flow_index == 0
               flow_dir = 'Supply'
@@ -1739,8 +1753,10 @@ module BTAP
           if air_system[:num_tz] > 1
             sys_floor_mult = air_system[:tz_mult]/(air_system[:num_tz])
             floor_trunk_line = get_floor_trunk_line(hvac_floor: hvac_floor, roof_cent: roof_cent)
-            hrv_trunk_cost, floor_air_sys[:hrv_ret_trunk] = get_hrv_floor_trunk_cost(mech_table: mech_table, air_system: air_system, floor_trunk_dist_m: floor_trunk_line[:end_point][:line][:dist], report_mult: sys_floor_mult)
-            hrv_cost_tot += hrv_trunk_cost*sys_floor_mult
+            hrv_trunk_cost, floor_air_sys[:hrv_ret_trunk] = scaled_cost(sys_floor_mult) do
+              get_hrv_floor_trunk_cost(mech_table: mech_table, air_system: air_system, floor_trunk_dist_m: floor_trunk_line[:end_point][:line][:dist])
+            end
+            hrv_cost_tot += hrv_trunk_cost
             floor_air_sys[:floor_mult] = sys_floor_mult
           end
           air_system[:floor_tz].each do |floor_tz|
@@ -1785,8 +1801,8 @@ module BTAP
                   size: duct_dia_in,
                   mult: floor_duct_dist_ft
               }
-              hrv_branch_cost = get_comp_cost(cost_info: duct_comp_search, report_mult: floor_tz[:tz_mult])
-              hrv_cost_tot += hrv_branch_cost*floor_tz[:tz_mult]
+              hrv_branch_cost = nil
+              hrv_cost_tot += scaled_cost(floor_tz[:tz_mult]) { hrv_branch_cost = get_comp_cost(cost_info: duct_comp_search) }
               floor_air_sys[:tz_dist] << {
                   tz: floor_tz[:tz].nameString,
                   tz_mult: floor_tz[:tz_mult],
@@ -1884,7 +1900,7 @@ module BTAP
       return air_system_totals
     end
 
-    def get_hrv_floor_trunk_cost(mech_table:, air_system:, floor_trunk_dist_m:, report_mult: 1.0)
+    def get_hrv_floor_trunk_cost(mech_table:, air_system:, floor_trunk_dist_m:)
       return 0 if air_system[:sys_hrv_flow_m3ps].round(2) == 0.0
       hrv_trunk_cost = 0
       duct_comp_search = []
@@ -1907,7 +1923,7 @@ module BTAP
           size: 1.5,
           mult: trunk_area_sqrft
       }
-      hrv_trunk_cost += get_comp_cost(cost_info: duct_comp_search, report_mult: report_mult)
+      hrv_trunk_cost += get_comp_cost(cost_info: duct_comp_search)
       hrv_trunk_cost_rep = {
           duct_length_m: floor_trunk_dist_m.round(1),
           dia_in: trunk_dia_in.round(2),
@@ -1940,9 +1956,7 @@ module BTAP
     # airloop: (OpenStudio Object)  The OpenStudio air loop object.
     # vent_tags: (array of strings)  Tags used to associate the costing output list with whichever component of the
     #            building is being costed.
-    # report_mult:  (float)  When recreating the cost of items from the costing output list this multiplier is used to
-    #               multiply the total of the localized material and labour costs.
-    def hrv_cost(hrv_info:, airloop:, vent_tags: [], report_mult: 1.0)
+    def hrv_cost(hrv_info:, airloop:, vent_tags: [])
       hrv_tags = vent_tags.clone
       hrv_tags << "ERV duct cost"
       hrv_cost_tot = 0
@@ -1960,7 +1974,7 @@ module BTAP
           size: 8,
           mult: number_zones
       }
-      hrv_cost_tot += get_comp_cost(cost_info: duct_comp_search, vent_tags: hrv_tags, report_mult: report_mult)
+      hrv_cost_tot += get_comp_cost(cost_info: duct_comp_search, vent_tags: hrv_tags)
       hrv_tags.pop
 
       # Get the return air fan cost (if applicable)
@@ -1969,9 +1983,9 @@ module BTAP
       unless hrv_return_flow_m3ps.round(2) == 0
         hrv_return_flow_cfm = (OpenStudio.convert(hrv_return_flow_m3ps, 'm^3/s', 'cfm').get)
         if hrv_return_flow_cfm < 800
-          hrv_cost_tot += get_mech_costing(mech_name: 'FansDD-LP', size: hrv_return_flow_cfm, terminal: hrv_info[:hrv_data], use_mult: true, vent_tags: hrv_tags, report_mult: report_mult)
+          hrv_cost_tot += get_mech_costing(mech_name: 'FansDD-LP', size: hrv_return_flow_cfm, terminal: hrv_info[:hrv_data], use_mult: true, vent_tags: hrv_tags)
         else
-          hrv_cost_tot += get_mech_costing(mech_name: 'FansBelt', size: hrv_return_flow_cfm, terminal: hrv_info[:hrv_data], use_mult: true, vent_tags: hrv_tags, report_mult: report_mult)
+          hrv_cost_tot += get_mech_costing(mech_name: 'FansBelt', size: hrv_return_flow_cfm, terminal: hrv_info[:hrv_data], use_mult: true, vent_tags: hrv_tags)
         end
       end
 
@@ -1990,10 +2004,11 @@ module BTAP
       hrv_mult, hrv_cost_info = get_vent_cost_data(equipment_info: hrv_requirements)
       # Calculate the HRV cost adjustment factor
       hrv_cost_adj = hrv_size_cfm*hrv_mult/(hrv_cost_info['Size'])
-      ind_hrv_cost = get_vent_mat_cost(mat_cost_info: hrv_cost_info, vent_tags: hrv_tags, report_mult: (hrv_cost_adj*report_mult))
+      ind_hrv_cost = nil
+      adj_hrv_cost = scaled_cost(hrv_cost_adj) { ind_hrv_cost = get_vent_mat_cost(mat_cost_info: hrv_cost_info, vent_tags: hrv_tags) }
 
       ind_hrv_cost_rep = hrv_cost_tot + ind_hrv_cost
-      hrv_cost_tot += ind_hrv_cost*hrv_cost_adj
+      hrv_cost_tot += adj_hrv_cost
       hrv_rep = {
         hrv_type: (hrv_info[:hrv_data].iddObjectType.valueName.to_s)[3..-1],
         hrv_name: hrv_info[:hrv_data].nameString,
@@ -2049,7 +2064,7 @@ module BTAP
       # Initialize return data
       ret_heat_cool_cost = 0
       al_eq_reporting_info = []
-      ccashp_cost = 0
+      ccashp = false
       vent_equip_tags = vent_tags.clone
       vent_equip_tags << "air loop equipment"
 
@@ -2062,11 +2077,8 @@ module BTAP
           heat_pumps[0][:cooling_type] = heat_pumps[0][:heating_fuel]
           airloop_equipment.delete_if{|data| data[:cooling_type].to_s.include?("DX")}
         end
-        if heat_pumps[0][:heating_fuel].to_s == "CCASHP"
-          # The additional CCASHP cost is added to the cost of each CCASHP in the air loop.
-          ccashp_num = airloop_equipment.count { |airloop_eq| airloop_eq[:heating_fuel].to_s == "CCASHP" }
-          ccashp_cost = cost_ccashp_additional_components(ahu_mult: ahu_mult, heat_pump: heat_pumps[0], vent_tags: vent_equip_tags, report_mult: ccashp_num.to_f)
-        end
+        ccashp = heat_pumps[0][:heating_fuel].to_s == "CCASHP"
+
         elec_eq = airloop_equipment.select{|airloop_eq| airloop_eq[:heating_fuel] == 'elec'}
         # If a backup electric heating coil is present look for a different item in the 'hvac_materials' costing sheet
         # than if the coil where part of an air loop without a heat pump.
@@ -2078,12 +2090,17 @@ module BTAP
 
       # Cost all of the heating and cooling equipment in the air loop
       airloop_equipment.each do |airloop_eq|
+        # The additional CCASHP components are costed for each CCASHP in the air loop.
+        ccashp_cost = 0
+        if ccashp && airloop_eq[:heating_fuel].to_s == "CCASHP"
+          ccashp_cost = cost_ccashp_additional_components(ahu_mult: ahu_mult, heat_pump: heat_pumps[0], vent_tags: vent_equip_tags)
+        end
         # Costing of air loop equipment should be done on a per air handler basis.  Thus, divide the total capacity of the
         # piece of air loop equipment by the number of air handlers required.
         total_modeled_capacity = airloop_eq[:mech_capacity_kw].to_f
         airloop_eq[:mech_capacity_kw] = total_modeled_capacity / ahu_mult
         # Get ventilation heating and cooling equipment costs.
-        heat_cool_cost = cost_heat_cool_equip(equipment_info: airloop_eq, vent_tags: vent_equip_tags, report_mult: ahu_mult) * ahu_mult
+        heat_cool_cost = scaled_cost(ahu_mult) { cost_heat_cool_equip(equipment_info: airloop_eq, vent_tags: vent_equip_tags) }
         heat_cool_cost += ccashp_cost if airloop_eq[:heating_fuel].to_s == "CCASHP"
         # Add the equipment cost to the total air loop equipment cost
         ret_heat_cool_cost += heat_cool_cost
@@ -2112,7 +2129,7 @@ module BTAP
     # is most appropriate.  Wiring has a material and size but the size should be an exact match so the get_comp_cost
     # method is used.  Finally, a number of other pieces of equipment are costed by their 'materials_hvac' sheet
     # 'Material' and 'Size' using the get_comp_cost method.
-    def cost_ccashp_additional_components(ahu_mult:, heat_pump:, vent_tags: [], report_mult: 1.0)
+    def cost_ccashp_additional_components(ahu_mult:, heat_pump:, vent_tags: [])
       ccashp_tags = vent_tags.clone
       # Initialize the ccashp additional equipment cost.
       ccashp_add_cost = 0
@@ -2140,7 +2157,7 @@ module BTAP
       # Cost the heat pump evaporator valve and condenser.
       ccashp_lrg_equips.each do |ccashp_lrg_equip|
         equip_mult, cost_info = get_vent_cost_data(equipment_info: ccashp_lrg_equip)
-        ccashp_add_cost += get_vent_mat_cost(mat_cost_info: cost_info, vent_tags: ccashp_tags, report_mult: (report_mult*equip_mult*ahu_mult)) * equip_mult * ahu_mult
+        ccashp_add_cost += scaled_cost(ahu_mult) { scaled_cost(equip_mult) { get_vent_mat_cost(mat_cost_info: cost_info, vent_tags: ccashp_tags) } }
         # cond_mult is supposed to be the number of condensors there are.  It is set to be the multiplier if one condensor
         # is not enough.  It should be set to the number of condesors because the condensors should be the last item in
         # this loop to be costed.
@@ -2158,7 +2175,7 @@ module BTAP
       }
       ]
       # Get the Wiring costs.
-      ccashp_add_cost += get_comp_cost(cost_info: ccashp_add_equip, vent_tags: ccashp_tags, report_mult: report_mult)
+      ccashp_add_cost += get_comp_cost(cost_info: ccashp_add_equip, vent_tags: ccashp_tags)
 
       # Equipment found in the 'materials_hvac' sheet by 'Material' and 'Size' (a unit of 'none' matches on size only).
       # The Low Temperature Kit belongs with the air handlers, not the equipment, so it is not costed here.
@@ -2172,7 +2189,7 @@ module BTAP
         # Safety Switch
         { mat: 'Safety_switch',       unit: 'none', size: 60,   mult: cond_mult * ahu_mult }
       ]
-      ccashp_add_cost += get_comp_cost(cost_info: ccashp_misc_equip, vent_tags: ccashp_tags, report_mult: report_mult)
+      ccashp_add_cost += get_comp_cost(cost_info: ccashp_misc_equip, vent_tags: ccashp_tags)
       return ccashp_add_cost
     end
   end

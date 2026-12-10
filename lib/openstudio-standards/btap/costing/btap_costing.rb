@@ -225,7 +225,8 @@ module BTAP
     #   used to determine this cost (e.g. such as thermal_zone multipliers).
     #   As an example, if 32 ft. of wire were required for a piece of equipment
     #   used in a thermal zone with a multiplier of 10, the quantity would be
-    #   3.2 (32 ft. * 10 / 100 since wire is costed per 100 ft.).
+    #   3.2 (32 ft. * 10 / 100 since wire is costed per 100 ft.). The quantity
+    #   is multiplied by the multipliers of enclosing scaled_cost blocks.
     #
     # @param material_mult [Float] The multiplier used to estimate the cost
     #   of an item from the base cost. For example, high efficiency SHW tanks
@@ -283,7 +284,7 @@ module BTAP
       # Add the costed item to the output output hash.
       @cost_items['Items'] << {
         'id'             => material_id,
-        'quantity'       => quantity,
+        'quantity'       => quantity * cost_scale,
         'material_mult'  => material_mult,
         'labour_mult'    => labour_mult,
         'equipment_mult' => equip_mult,
@@ -295,7 +296,8 @@ module BTAP
     # as a costed item, using the row's material and labour multipliers.
     # @param material_hash [Hash] Costing database row with an 'id'.
     # @param quantity [Numeric] Number of units costed (including all
-    #   multipliers applied to the unit cost).
+    #   multipliers applied to the unit cost, other than those applied with
+    #   scaled_cost).
     # @param tags [Array<String>]
     # @param material_scale [Float] Additional multiplier applied to the
     #   material cost on top of the row's material_mult.
@@ -337,6 +339,31 @@ module BTAP
       return yield
     ensure
       @cost_context_tags.pop
+    end
+
+    # Returns the cost returned by the block multiplied by mult, and multiplies
+    # the quantity of every costed item recorded within the block by mult. Use
+    # it wherever a cost is multiplied (e.g. by a zone multiplier or a number
+    # of units) so that the cost and its costed items are scaled by the same
+    # multiplier, in a single place. Scales nest.
+    # @param mult [Numeric]
+    # @return [Numeric, Array] The block's cost multiplied by mult. If the block
+    #   returns an array, its first element is the cost and the other elements
+    #   are returned unchanged.
+    def scaled_cost(mult)
+      (@cost_scales ||= []).push(mult.to_f)
+      result = yield
+      return [result[0] * mult, *result[1..]] if result.is_a?(Array)
+
+      return result * mult
+    ensure
+      @cost_scales.pop
+    end
+
+    # @return [Float] Product of the multipliers of the enclosing scaled_cost
+    #   blocks, applied to the quantity of every costed item.
+    def cost_scale
+      return (@cost_scales || []).inject(1.0, :*)
     end
 
     # Does not record costed items within the block. Used for costs that are

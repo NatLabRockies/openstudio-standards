@@ -72,6 +72,9 @@ add_costed_material(material_hash, quantity, tags: [], material_scale: 1.0, incl
 # Return the localized cost of a costing database row and record it.
 cost_material(material_hash, reg_mat, reg_lab, quantity: 1.0, tags: [], material_scale: 1.0)
 
+# Multiply the block's cost by mult; items recorded within it are scaled too.
+cost = scaled_cost(zone_multiplier) { cost_material(row, reg_mat, reg_lab) }
+
 # Re-cost the itemized list; totals per category match cost_results.json.
 cost_list_items(btap_items:, custom_costing: nil, custCity: nil, custProvince: nil)
 ```
@@ -79,7 +82,9 @@ cost_list_items(btap_items:, custom_costing: nil, custCity: nil, custProvince: n
 Every cost included in the costing totals must be recorded as a costed item
 so that the itemized list matches the costing results (checked by the
 BTAP costing tests). Costs that are only reported, not totalled, are wrapped
-in `without_costed_items { ... }`.
+in `without_costed_items { ... }`. Apply multipliers with `scaled_cost` (or
+the `quantity:` argument) rather than multiplying a returned cost, so each
+multiplier is stated once and applies to both the cost and its items.
 
 #### SimpleLinearRegression Class
 **Mathematical utility for cost interpolation calculations**

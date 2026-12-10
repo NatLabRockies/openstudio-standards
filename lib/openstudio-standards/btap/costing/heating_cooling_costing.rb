@@ -870,21 +870,6 @@ module BTAP
       return localize_cost(matCost * material_scale, labCost, reg_mat, reg_lab) * quantity.to_f
     end
 
-    # Records a quantity of a piece of equipment (see getHVACCost) as a costed
-    # item without returning its cost. Used where the cost is calculated
-    # separately (e.g. with getHVACCost).
-    # @param name [String] Equipment name, used for error reporting.
-    # @param materialLookup [String] 'Material' column of materials_hvac.
-    # @param materialSize [Float] Size of the equipment.
-    # @param exactMatch [true/false] If the size must match exactly.
-    # @param quantity [Numeric] Number of pieces of equipment.
-    # @param tags [Array<String>]
-    # @return [void]
-    def addCostedHVACItem(name, materialLookup, materialSize, exactMatch, quantity, tags: [])
-      info = getCachedHVACCostInfo(name, materialLookup, materialSize, exactMatch)[:info]
-      add_costed_material(info[:hvac_material], quantity.to_f * info[:multiplier], tags: tags)
-    end
-
     # This method was originally part of getHVACCOST but was split out because
     # in some cases the information from the materials_hvac sheet of the costing
     # data was required but not the cost.
@@ -1695,14 +1680,6 @@ module BTAP
         tzFloorCapkW = totalCapkW * tzStoryFloorArea_m2 / zone.floorArea.to_f
         # Get the VRF Ceiling mount information and cost
         vrfCeilMountInfo = getHVACDBInfo(name: "VRF Ceiling Mount", materialLookup: "VRF-CeilingMount", materialSize: tzFloorCapkW, exactMatch: false)
-        # Get VRF Ceiling mount cost.
-        material, labour = get_material_cost_by_id(vrfCeilMountInfo[:name], vrfCeilMountInfo[:hvac_material], vrfCeilMountInfo[:multiplier])
-        # The multiplier (number of units required to meet the demand) is already included in the material and labour cost.
-        vrfCeilMountCost = (material*regMat + labour*regLab) / 100.0
-        # Get the VRF System Controller Cost (for 1 controller)
-        material, labour = getHVACCost("VRF System Controller", 'VRF-Sys-Controller', nil, true)
-        # Since material and labour are for 1 controller the multiplier is added here.
-        vrfSysContCost = (material * regMat + labour * regLab) * vrfCeilMountInfo[:multiplier] / 100.0
 
         # Put the thermal zone information for the floor into a hash.
         tzFloorInfo = {
@@ -1716,9 +1693,7 @@ module BTAP
           tzFloorArea_m2: tzStoryFloorArea_m2,
           tzFloorCapkW: tzFloorCapkW,
           tzCentroid: tzFloor[:centroid],
-          vrfCeilMountInfo: vrfCeilMountInfo,
-          vrfCeilMountCost: vrfCeilMountCost,
-          vrfSysContCost: vrfSysContCost
+          vrfCeilMountInfo: vrfCeilMountInfo
         }
 
         # Add the TZ information for the floor to a hash containing all of the thermal zones.
@@ -1782,52 +1757,35 @@ module BTAP
           zoneWallLengthft = (OpenStudio.convert(zoneWallLengthm, 'm', 'ft').get)
           elecLength = zoneWallLengthft + 10.0 * (floorTZ[:vrfCeilMountInfo][:multiplier] - 1)
 
-          # Get the zone refrigerant tubing cost (tubing running from the ceiling units to the brancd distributers).  A
-          # Size of 50 is used for interior refrigerant tubing while 10 is used for the exterior tubing used between the
-          # branch distributors and the condensers.
-          zoneRefrigTubingMat, zoneRefrigTubingLab = getHVACCost("VRF Zone Refrigerant Tubing", 'Refrig-tubing', 50, true)
-          # Refrigerant tubing comes in 50 ft rolls
-          zoneRefrigTubingCost = ((zoneRefrigTubingMat * regMat + zoneRefrigTubingLab * regLab) / 100) * elecLength / 50.0
+          ceilMult = floorTZ[:vrfCeilMountInfo][:multiplier]
+          zoneRefrigTubingCost = zoneCondLineCost = zoneWiringCost = zoneConduitCost = nil
+          vrfCeilMountCost = vrfSysContCost = nil
+          # All zone costs (and costed items) are multiplied by the thermal zone multiplier.
+          totalZoneCost = scaled_cost(floorTZ[:tzMult]) do
+            # VRF ceiling mounts (the multiplier is the number of units required to meet the demand) and one system
+            # controller per ceiling mount.
+            vrfCeilMountCost = cost_material(floorTZ[:vrfCeilMountInfo][:hvac_material], regMat, regLab, quantity: ceilMult)
+            vrfSysContCost = getLocalizedHVACCost("VRF System Controller", 'VRF-Sys-Controller', nil, true, regMat, regLab, quantity: ceilMult)
 
-          # Include condensate line tubing cost
-          zoneCondTubingMat, zoneCondTubingLab = getHVACCost('VRF Zone Condensate Line Tubing', 'PEX_tubing', 0.5, true)
-          zoneCondTubingCost = ((zoneCondTubingMat * regMat + zoneCondTubingLab * regLab) / 100) * elecLength
+            # Zone refrigerant tubing (tubing running from the ceiling units to the branch distributers).  A size of 50 is
+            # used for interior refrigerant tubing while 10 is used for the exterior tubing used between the branch
+            # distributors and the condensers.  Refrigerant tubing comes in 50 ft rolls.
+            zoneRefrigTubingCost = getLocalizedHVACCost("VRF Zone Refrigerant Tubing", 'Refrig-tubing', 50, true, regMat, regLab, quantity: elecLength / 50.0)
 
-          # Include coupler cost for condensate line
-          zoneCondCouplingMat, zoneCondCouplingLab = getHVACCost('VRF Zone Condensate Line Couplers', 'PVC_coupling', 0.5, true)
-          zoneCondCouplingCost = ((zoneCondCouplingMat * regMat + zoneCondCouplingLab * regLab) / 100) * floorTZ[:vrfCeilMountInfo][:multiplier]
+            # Condensate line tubing, couplers and tees
+            zoneCondTubingCost = getLocalizedHVACCost('VRF Zone Condensate Line Tubing', 'PEX_tubing', 0.5, true, regMat, regLab, quantity: elecLength)
+            zoneCondCouplingCost = getLocalizedHVACCost('VRF Zone Condensate Line Couplers', 'PVC_coupling', 0.5, true, regMat, regLab, quantity: ceilMult)
+            zoneCondTeeCost = getLocalizedHVACCost('VRF Zone Condensate Line Tees', 'PVC_tee', 0.5, true, regMat, regLab, quantity: ceilMult)
+            zoneCondLineCost = zoneCondTubingCost + zoneCondCouplingCost + zoneCondTeeCost
 
-          # Include tee cost for condensate line
-          zoneCondTeeMat, zoneCondTeeLab = getHVACCost('VRF Zone Condensate Line Tees', 'PVC_tee', 0.5, true)
-          zoneCondTeeCost = ((zoneCondTeeMat * regMat + zoneCondTeeLab * regLab) / 100) * floorTZ[:vrfCeilMountInfo][:multiplier]
+            # Wiring (comes in 100 ft lengths) and conduit
+            zoneWiringCost = getLocalizedHVACCost('VRF Wiring', 'wiring', 10, true, regMatElec, regLabElec, quantity: elecLength / 100.0)
+            zoneConduitCost = getLocalizedHVACCost("VRF Zone Conduit", 'Conduit', nil, true, regMatElec, regLabElec, quantity: elecLength)
 
-          # Total condensate line cost
-          zoneCondLineCost = zoneCondTubingCost + zoneCondCouplingCost + zoneCondTeeCost
-
-          # Get the wiring cost
-          zoneWiringMat, zoneWiringLab = get_material_cost_by_id(vrfWireInfo[:name], vrfWireInfo[:hvac_material], vrfWireInfo[:multiplier])
-          zoneWiringCost = ((zoneWiringMat*regMatElec + zoneWiringLab*regLabElec)/100)*elecLength/100
-
-          # Get the conduit cost
-          zoneConduitMat, zoneConduitLab = getHVACCost("VRF Zone Conduit", 'Conduit', nil, true)
-          zoneConduitCost = ((zoneConduitMat*regMatElec + zoneConduitLab*regLabElec)/100)*elecLength
-
-          # Get the total cost
-          totalZoneCost = (zoneRefrigTubingCost + zoneCondLineCost + zoneWiringCost + zoneConduitCost + floorTZ[:vrfCeilMountCost] + floorTZ[:vrfSysContCost])*floorTZ[:tzMult]
+            zoneRefrigTubingCost + zoneCondLineCost + zoneWiringCost + zoneConduitCost + vrfCeilMountCost + vrfSysContCost
+          end
 
           total_cost += totalZoneCost
-
-          # Record the zone VRF items (including the thermal zone multiplier).
-          ceilMult = floorTZ[:vrfCeilMountInfo][:multiplier]
-          tzMult = floorTZ[:tzMult]
-          add_costed_material(floorTZ[:vrfCeilMountInfo][:hvac_material], ceilMult * tzMult)
-          addCostedHVACItem("VRF System Controller", 'VRF-Sys-Controller', nil, true, ceilMult * tzMult)
-          addCostedHVACItem("VRF Zone Refrigerant Tubing", 'Refrig-tubing', 50, true, elecLength / 50.0 * tzMult)
-          addCostedHVACItem('VRF Zone Condensate Line Tubing', 'PEX_tubing', 0.5, true, elecLength * tzMult)
-          addCostedHVACItem('VRF Zone Condensate Line Couplers', 'PVC_coupling', 0.5, true, ceilMult * tzMult)
-          addCostedHVACItem('VRF Zone Condensate Line Tees', 'PVC_tee', 0.5, true, ceilMult * tzMult)
-          add_costed_material(vrfWireInfo[:hvac_material], vrfWireInfo[:multiplier] * elecLength / 100 * tzMult)
-          addCostedHVACItem("VRF Zone Conduit", 'Conduit', nil, true, elecLength * tzMult)
 
           cumulCost += total_cost
           # Add zonal cost to report
@@ -1840,7 +1798,7 @@ module BTAP
             'cool_capacity(kW)' => floorTZ[:tzFloorCapkW].round(1),
             'heat_cost' => 0.00,
             'cool_cost' => 0.00,
-            'heatcool_cost' => ((floorTZ[:vrfCeilMountCost] + floorTZ[:vrfSysContCost]) * floorTZ[:tzMult]).round(0),
+            'heatcool_cost' => ((vrfCeilMountCost + vrfSysContCost) * floorTZ[:tzMult]).round(0),
             'piping_cost' => ((zoneRefrigTubingCost + zoneCondLineCost) * floorTZ[:tzMult]).round(0),
             'wiring_cost' => ((zoneWiringCost + zoneConduitCost) * floorTZ[:tzMult]).round(0),
             'num_units' => floorTZ[:vrfCeilMountInfo][:multiplier],
@@ -1876,9 +1834,6 @@ module BTAP
         # requirements may be met by the (multiplier - 1)*equipment and a much smaller piece of equipment can be used for
         # the remaining requipments.
         vrfBranchDistInfo, vrfBranchDistInfoRed= getHVACMultiSizeDBInfo(name: 'VRF Branch Distributors', materialLookup: 'VRF-Solenoid', materialCap: totalFloorCapkW, materialCon: totalFloorCeilUnits)
-        # Get the branch distributor cost
-        vrfBranchDistMat, vrfBranchDistLab = get_material_cost_by_id(vrfBranchDistInfo[:name], vrfBranchDistInfo[:hvac_material], vrfBranchDistInfo[:multiplier])
-        vrfBranchDistCost = (vrfBranchDistMat*regMat + vrfBranchDistLab*regLab)/100
         # Using the distribution of zone multipliers on the floor find which appears most often.
         initMaxMult = floorMults.max_by{|data| data[:numMults]}
         # If several different zone multipliers appear the same number of times then choose the largest zone multiplier
@@ -1888,9 +1843,10 @@ module BTAP
         else
           maxMult = initMaxMult[:zoneMult]
         end
-        # multiply the branch distributer cost by the floor multiplier
-        totalVRFBranchDistCost = vrfBranchDistCost*maxMult
-        add_costed_material(vrfBranchDistInfo[:hvac_material], vrfBranchDistInfo[:multiplier] * maxMult)
+        # Get the branch distributor cost multiplied by the floor multiplier
+        totalVRFBranchDistCost = scaled_cost(maxMult) do
+          cost_material(vrfBranchDistInfo[:hvac_material], regMat, regLab, quantity: vrfBranchDistInfo[:multiplier])
+        end
 
         # Add branch distributor cost to report
         @costing_report['heating_and_cooling']['floor_systems'] << {
@@ -1910,13 +1866,10 @@ module BTAP
         # Check if a smaller piece of equipment was found to meet the requirements remaining after removing the
         # (multiplier-1) requirements.
         unless vrfBranchDistInfoRed.nil?
-          # Get the branch distributor cost
-          vrfBranchDistRedMat, vrfBranchDistRedLab = get_material_cost_by_id(vrfBranchDistInfo[:name], vrfBranchDistInfoRed[:red_ret_hash], 1.0)
-          vrfBranchDistRedCost = (vrfBranchDistRedMat*regMat + vrfBranchDistRedLab*regLab)/100
-
-          # multiply the branch distributer cost by the floor multiplier
-          totalVRFBranchDistRedCost = vrfBranchDistRedCost*maxMult
-          add_costed_material(vrfBranchDistInfoRed[:red_ret_hash], maxMult)
+          # Get the branch distributor cost multiplied by the floor multiplier
+          totalVRFBranchDistRedCost = scaled_cost(maxMult) do
+            cost_material(vrfBranchDistInfoRed[:red_ret_hash], regMat, regLab)
+          end
 
           # Add branch distributor cost to report
           @costing_report['heating_and_cooling']['floor_systems'] << {
@@ -1973,10 +1926,6 @@ module BTAP
     #         vrfCeilMountInfo(hash): This is a hash containing the costing information, from the costing spreadsheet, for
     #                                 the VRF ceiling mounts serving the thermal zone on the current floor.  It is only
     #                                 for the current floor and does not include tz multipliers.
-    #         vrfCeilMountCost(float): The cost of the VRF ceiling mounts serving the thermal zone on the current floor.
-    #                                  It is only for the current floor and does not include tz multipliers.
-    #         vrfSysContCost: The cost of the VRF system controllers that are associated with each VRF ceiling mount.  It
-    #                         is only for the current floor and does not include tz multipliers.
     #       }
     #
     #       vrfSystemFloors = {
@@ -2120,80 +2069,52 @@ module BTAP
       modVRFCondCapkW = vrfCondCapkW / numVRFheight
       vrfCondInfo = getHVACDBInfo(name: "VRF Condenser Unit", materialLookup: "VRF-HP-HRV-Outdoor", materialSize: modVRFCondCapkW, exactMatch: false)
       vrfSizeMult = vrfCondInfo[:multiplier]
-      vrfMat, vrfLab = get_material_cost_by_id(vrfCondInfo[:name], vrfCondInfo[:hvac_material], vrfCondInfo[:multiplier])
-      vrfCondCost = (vrfMat * regMat + vrfLab * regLab) / 100
-
-      # Cost the refrigerant tubing (assume 20' of 0.5" supply and 1.0833" return tubing)
-      # vrfCondSizeTon = (OpenStudio.convert(modVRFCondCapkW.to_f, 'kW', 'kBtu/hr').get)/12.0
-      refrigPipeMat, refrigPipeLab = getHVACCost("Refrigerant Piping", 'refrig-tubing-large', 20, true)
-      refrigPipingCost = (refrigPipeMat * regMat + refrigPipeLab * regLab) / 100
-
-      # Cost insulation for tubing (assume 20' of 1.25" pipe insulation for both the supply and return refrigerant tubing)
-      refrigInsMat, refrigInsLab = getHVACCost('Refrigerant Insulation', 'pipeinsulation', 1.25, true)
-      refrigInsulationCost = (refrigInsMat * regMat + refrigInsLab * regLab) * 2 * 20 / 100
-
-      # Cost the wiring
-      vrfWireMat, vrfWireLab = getHVACCost('VRF Wiring', 'wiring', 10, true)
       vrfWireLength = 20
-      vrfWiringCost = ((vrfWireMat*regMatElec + vrfWireLab*regLabElec)/100)*vrfWireLength/100
+      maxHeightDiffFt = OpenStudio.convert(maxHeightDiff, 'm', 'ft').get
 
-      # Cost the Conduit
-      vrfConduitMat, vrfConduitLab = getHVACCost('VRF Wiring Conduit', 'Conduit', nil, true)
-      vrfConduitCost = ((vrfConduitMat*regMatElec + vrfConduitLab*regLabElec)/100)*vrfWireLength
+      # Condenser cost (one condenser set every 50m of height).
+      totalVRFCondCost = scaled_cost(numVRFheight) do
+        cost_material(vrfCondInfo[:hvac_material], regMat, regLab, quantity: vrfSizeMult)
+      end
 
-      # Cost the disconnect
-      vrfDiscMat, vrfDiscLab = getHVACCost('VRF Wiring Disconnect', 'Safety_switch', 60, true)
-      vrfDiscCost = (vrfDiscMat*regMatElec + vrfDiscLab*regLabElec)/100
+      # Piping and wiring for each condenser.
+      vrfPipingCost = scaled_cost(vrfSizeMult) do
+        scaled_cost(numVRFheight) do
+          # Refrigerant tubing (assume 20' of 0.5" supply and 1.0833" return tubing)
+          getLocalizedHVACCost("Refrigerant Piping", 'refrig-tubing-large', 20, true, regMat, regLab) +
+            # Insulation for tubing (assume 20' of 1.25" pipe insulation for both the supply and return refrigerant tubing)
+            getLocalizedHVACCost('Refrigerant Insulation', 'pipeinsulation', 1.25, true, regMat, regLab, quantity: 2 * 20)
+        end
+      end
+      vrfWiringCost = scaled_cost(vrfSizeMult) do
+        scaled_cost(numVRFheight) do
+          # Wiring (comes in 100 ft lengths), conduit and disconnect
+          getLocalizedHVACCost('VRF Wiring', 'wiring', 10, true, regMatElec, regLabElec, quantity: vrfWireLength / 100.0) +
+            getLocalizedHVACCost('VRF Wiring Conduit', 'Conduit', nil, true, regMatElec, regLabElec, quantity: vrfWireLength) +
+            getLocalizedHVACCost('VRF Wiring Disconnect', 'Safety_switch', 60, true, regMatElec, regLabElec)
+        end
+      end
 
       # Determine the Tubing and wiring between the branch distributors and the condenser unit on the roof.  This cost is
       # included with the condenser cost since this is for the entire building and only depends on the distance between
       # the height difference between the lowest space served by a VRF system and the roof center height.  It will be the
       # same cost even if there are several condensers because of height restrictions).
       #
-      # Get the refrigerant tubing cost.  Exterior refrigerant tubing is given in 10' lengths of 0.5" supply and 1-1/8"
-      # return tubing.  The tubing is assumed to run inside the building so no insulation or all-weather protection is
-      # provided.
-      buildRefrigTubingMat, buildRefrigTubingLab = getHVACCost("VRF Building Refrigerant Tubing", 'refrig-tubing-large', 10, true)
-      # Get distance between lowest floor served by the VRF system and the roof in feet
-      maxHeightDiffFt = OpenStudio.convert(maxHeightDiff, 'm', 'ft').get
-      # Tubing cost divided by ten because tubing costing is provided in 10 ft rolls
-      buildRefrigCost = ((buildRefrigTubingMat * regMat + buildRefrigTubingLab * regLab) / 100) * maxHeightDiffFt / 10.0
-
-      # Get the cost of condensate tubing for the whole building.  A different height is used than the that for
-      # refrigerant tubing since the condensate line must extend from the height of the roof (where the condenser is) to
-      # the ground floor (if maxHeightDiff does not extend the entire building height) or basement ()if maxHeightDiff
-      # includes a basement).
-      buildCondMat, buildCondLab = getHVACCost('Building Condensate pipe', 'PEX_tubing', 0.5, true)
-      buildCondCost = ((buildCondMat * regMat + buildCondLab * regLab) / 100) * maxHeightDiffFt
-
-      # Get the wiring cost (note wiring comes in 100 ft lengths)
-      buildWiringMat, buildWiringLab = getHVACCost('VRF Wiring', 'wiring', 10, true)
-      buildWiringCost = ((buildWiringMat * regMatElec + buildWiringLab * regLabElec) / 100) * maxHeightDiffFt / 100.0
-
-      # Get the conduit cost
-      buildConduitMat, buildConduitLab = getHVACCost("VRF Building Conduit", 'Conduit', nil, true)
-      buildConduitCost = ((buildConduitMat * regMatElec + buildConduitLab * regLabElec) / 100) * maxHeightDiffFt
+      # Exterior refrigerant tubing is given in 10' lengths of 0.5" supply and 1-1/8" return tubing.  The tubing is
+      # assumed to run inside the building so no insulation or all-weather protection is provided.
+      buildRefrigCost = getLocalizedHVACCost("VRF Building Refrigerant Tubing", 'refrig-tubing-large', 10, true, regMat, regLab, quantity: maxHeightDiffFt / 10.0)
+      # Condensate tubing for the whole building.  The condensate line must extend from the height of the roof (where the
+      # condenser is) to the ground floor (if maxHeightDiff does not extend the entire building height) or basement (if
+      # maxHeightDiff includes a basement).
+      buildCondCost = getLocalizedHVACCost('Building Condensate pipe', 'PEX_tubing', 0.5, true, regMat, regLab, quantity: maxHeightDiffFt)
+      # Wiring (comes in 100 ft lengths) and conduit
+      buildWiringCost = getLocalizedHVACCost('VRF Wiring', 'wiring', 10, true, regMatElec, regLabElec, quantity: maxHeightDiffFt / 100.0)
+      buildConduitCost = getLocalizedHVACCost("VRF Building Conduit", 'Conduit', nil, true, regMatElec, regLabElec, quantity: maxHeightDiffFt)
 
       # Find totals
-      totalVRFCondCost = vrfCondCost * numVRFheight
-      totalVRFPipingCost = (refrigPipingCost + refrigInsulationCost) * numVRFheight * vrfSizeMult + buildRefrigCost + buildCondCost
-      totalVRFWiringCost = (vrfWiringCost + vrfConduitCost + vrfDiscCost) * numVRFheight * vrfSizeMult + buildWiringCost + buildConduitCost
+      totalVRFPipingCost = vrfPipingCost + buildRefrigCost + buildCondCost
+      totalVRFWiringCost = vrfWiringCost + buildWiringCost + buildConduitCost
       totalVRFEquipCost = totalVRFCondCost + totalVRFPipingCost + totalVRFWiringCost
-
-      # Record the condenser, piping and wiring items (including the number of
-      # condensers and the condenser size multiplier).
-      numCond = numVRFheight * vrfSizeMult
-      add_costed_material(vrfCondInfo[:hvac_material], vrfSizeMult * numVRFheight)
-      addCostedHVACItem("Refrigerant Piping", 'refrig-tubing-large', 20, true, numCond)
-      addCostedHVACItem('Refrigerant Insulation', 'pipeinsulation', 1.25, true, 2 * 20 * numCond)
-      addCostedHVACItem('VRF Wiring', 'wiring', 10, true, vrfWireLength / 100.0 * numCond)
-      addCostedHVACItem('VRF Wiring Conduit', 'Conduit', nil, true, vrfWireLength * numCond)
-      addCostedHVACItem('VRF Wiring Disconnect', 'Safety_switch', 60, true, numCond)
-      addCostedHVACItem("VRF Building Refrigerant Tubing", 'refrig-tubing-large', 10, true, maxHeightDiffFt / 10.0)
-      addCostedHVACItem('Building Condensate pipe', 'PEX_tubing', 0.5, true, maxHeightDiffFt)
-      addCostedHVACItem('VRF Wiring', 'wiring', 10, true, maxHeightDiffFt / 100.0)
-      addCostedHVACItem("VRF Building Conduit", 'Conduit', nil, true, maxHeightDiffFt)
-
 
       # Add to VRF Condenser cost report.  I was not sure where to put this since it was really neither a plant unit or a
       # zonal unit.  I guess it supplies several zones so that makes it plant equipment.
