@@ -165,7 +165,7 @@ module OpenstudioStandards
           end
           polygon = projection[:polygon]
           duplicate = points.each_with_index.any? do |point, i|
-            points[(i + 1)..-1].any? { |other| geometry_distance(point, other) < tolerance }
+            points[(i + 1)..].any? { |other| geometry_distance(point, other) < tolerance }
           end
           if duplicate || OpenStudio.selfIntersects(polygon, tolerance)
             geometry_flag(flags, :warning, "Surface #{surface.name} has duplicate vertices or a self-intersecting outline.", surface, 'Surface', 'check_surface_geometry')
@@ -309,7 +309,7 @@ module OpenstudioStandards
               elsif surface.surface.is_initialized
                 surface.surface.get.space
               end
-      space && space.is_initialized ? (space.get.transformation * vertices).to_a : vertices.to_a
+      space&.is_initialized ? (space.get.transformation * vertices).to_a : vertices.to_a
     end
     private_class_method :geometry_world_vertices
 

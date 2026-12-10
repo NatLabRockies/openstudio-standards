@@ -33,11 +33,7 @@ module OpenstudioStandards
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
-        results = []
-        check_elems.each do |elem|
-          results << elem.valueAsString
-        end
-        return results
+        return check_elems.map(&:valueAsString)
       end
 
       std = Standard.build(target_standard)
@@ -114,7 +110,9 @@ module OpenstudioStandards
 
           # building type specific logic for water consumption
           # todo - update test to exercise various building types
-          if !ashrae_hot_water_demand.empty?
+          if ashrae_hot_water_demand.empty?
+            # do nothing
+          else
 
             if building_type == 'FullServiceRestaurant'
               num_people_hours = 0.0
@@ -269,15 +267,6 @@ module OpenstudioStandards
                 check_method: check_method
               ).to_attribute
             end
-
-          else
-            check_elems << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :warning,
-              message: "No rule of thumb values exist for  #{building_type}. Hot water consumption was not checked.",
-              object_type: 'Building',
-              object_name: building_type,
-              check_method: check_method
-            ).to_attribute
           end
         end
 
