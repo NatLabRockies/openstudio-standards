@@ -83,10 +83,11 @@ class TestQAQC < Minitest::Test
     runner.run_checks(specs)
     assert_equal(specs.size, runner.check_results.size)
     refute(runner.check_results.any? { |result| (result.status == :skipped) })
+    assert(runner.check_results.all? { |result| result.elapsed_seconds && result.elapsed_seconds >= 0 })
     failures = runner.check_results.select { |result| result.status == :execution_error }
     assert_empty(failures, failures.map { |result| "#{result.name}: #{result.execution_error}" }.join("\n"))
 
-    sections = @qaqc.create_sections_from_check_results(runner.check_results)
+    sections = @qaqc.create_sections_from_check_results(runner.check_results, model_sql: @sql, benchmark_sql: benchmark[:sql])
     html_path = @qaqc.create_qaqc_html('', sections, 'Primary School QAQC', output_path: File.join(@output_dir, 'report.html'))
     csv_path = File.join(@output_dir, 'qaqc_flags.csv')
     json_path = File.join(@output_dir, 'qaqc_flags.json')
@@ -95,6 +96,8 @@ class TestQAQC < Minitest::Test
 
     html = File.read(html_path)
     assert_includes(html, '<html lang="en">')
+    assert_includes(html, 'Time (s)')
+    assert_includes(html, 'Annual Site EUI Benchmark Comparison')
     runner.check_results.each do |result|
       check_name = result.name
       assert_includes(html, ERB::Util.html_escape(check_name))

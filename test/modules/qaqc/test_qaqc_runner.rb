@@ -93,6 +93,28 @@ class TestQAQCRunner < Minitest::Test
 
     assert_same(result, returned_result)
     assert_equal('check_eui', returned_result.name)
+    assert_nil(returned_result.elapsed_seconds)
+  end
+
+  def test_runner_records_execution_time_for_passes_and_failures
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
+    times = [10.0, 11.25, 20.0, 20.5]
+    Process.stub(:clock_gettime, ->(_clock) { times.shift }) do
+      result = runner.run_check(:check_plenum_loads, 'General', '90.1-2013')
+      assert_equal(1.25, result.elapsed_seconds)
+      failed = runner.run_check(:nonexistent_check, 'General')
+      assert_equal(:execution_error, failed.status)
+      assert_equal(0.5, failed.elapsed_seconds)
+    end
+    skipped = runner.run_check(:check_eui, 'Energy Use Intensity', '90.1-2013')
+    assert_nil(skipped.elapsed_seconds)
+
+    sections = OpenstudioStandards::QAQC.create_sections_from_check_results(runner.check_results)
+    summary = sections.first[:tables].first
+    assert_includes(summary[:header], 'Time (s)')
+    assert_equal(['1.250', '0.500', 'N/A'], summary[:data].map { |row| row[4] })
+    assert_equal([1.25, 0.5, nil], JSON.parse(runner.export_json)['checks'].map { |check| check['elapsed_seconds'] })
+    assert_equal(['1.25', '0.5', nil], CSV.parse(runner.export_csv, headers: true).map { |row| row['elapsed_seconds'] })
   end
 
   def test_run_check_requires_sql_override_forces_the_real_check_to_run
@@ -397,7 +419,7 @@ class TestQAQCRunner < Minitest::Test
 
     csv_text = runner.export_csv
     lines = csv_text.lines
-    assert_includes(lines[0], 'check_name,category,status,description,skip_reason,execution_error,severity')
+    assert_includes(lines[0], 'check_name,category,status,description,skip_reason,execution_error,elapsed_seconds,severity')
     assert_includes(lines[1], 'ThermalZone')
   end
 

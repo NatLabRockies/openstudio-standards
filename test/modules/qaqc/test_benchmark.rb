@@ -211,6 +211,24 @@ class TestQAQCBenchmark < Minitest::Test
     assert_includes(result.flags.last.message, 'below')
   end
 
+  def test_report_includes_all_eui_comparisons_and_handles_zero_benchmark
+    actual = Sql.new(100.0, 120.0, { 'Heating' => 10.0, 'Fans' => 5.0 }, 8760.0)
+    benchmark = Sql.new(100.0, 100.0, { 'Heating' => 10.0 }, 8760.0)
+    qaqc = OpenstudioStandards::QAQC
+    sections = qaqc.create_sections_from_check_results([], model_sql: actual, benchmark_sql: benchmark)
+    table = sections.find { |section| section[:title] == 'Annual Site EUI Benchmark Comparison' }[:tables].first
+    assert_equal(OpenStudio::EndUseCategoryType.getValues.size + 1, table[:data].size)
+    factor = OpenStudio.convert(1.0, 'GJ/m^2', 'kBtu/ft^2').get
+    assert_equal(['Total', format('%.2f', 1.2 * factor), format('%.2f', factor),
+                  format('%+.2f', 0.2 * factor), '20.0%'], table[:data].first)
+    assert_equal('0.0%', table[:data].find { |row| row.first == 'Heating' }.last)
+    assert_equal('N/A', table[:data].find { |row| row.first == 'Fans' }.last)
+    assert_raises(ArgumentError) { qaqc.create_sections_from_check_results([], model_sql: actual) }
+    assert_raises(RuntimeError) do
+      qaqc.create_sections_from_check_results([], model_sql: Sql.new(100.0, 100.0, {}, 24.0), benchmark_sql: benchmark)
+    end
+  end
+
   def test_missing_and_partial_annual_data_report_errors
     valid = Sql.new(100.0, 100.0, {}, 8760.0)
     [Sql.new(nil, 100.0, {}, 8760.0), Sql.new(0.0, 100.0, {}, 8760.0), Sql.new(100.0, 100.0, {}, 24.0)].each do |bad_sql|

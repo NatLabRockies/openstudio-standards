@@ -23,11 +23,15 @@ module OpenstudioStandards
 
     # Builds HTML sections and logs findings at their recorded severity.
     # @param results [Array<CheckResult>] executed or skipped checks
+    # @param model_sql [OpenStudio::SqlFile, nil] annual simulation SQL for an optional EUI comparison
+    # @param benchmark_sql [OpenStudio::SqlFile, nil] annual benchmark SQL for an optional EUI comparison
     # @return [Array<Hash>] summary and per-check flag tables
-    def self.create_sections_from_check_results(results)
+    def self.create_sections_from_check_results(results, model_sql: nil, benchmark_sql: nil)
+      raise ArgumentError, 'Both model and benchmark SQL files are required for an EUI comparison.' if model_sql.nil? != benchmark_sql.nil?
+
       summary = {
         title: 'List of Checks in Measure',
-        header: ['Name', 'Category', 'Status', 'Flags', 'Description'],
+        header: ['Name', 'Category', 'Status', 'Flags', 'Time (s)', 'Description'],
         data: [], data_color: []
       }
       sections = [{ title: 'QAQC Check Summary', tables: [summary] }]
@@ -42,8 +46,9 @@ module OpenstudioStandards
                 else
                   colors.fetch(highest, 'lightgreen')
                 end
-        summary[:data] << [result.name, result.category, result.status.to_s, result.flags.size, result.description]
-        summary[:data_color] << ['', '', color, color, '']
+        elapsed = result.elapsed_seconds.nil? ? 'N/A' : format('%.3f', result.elapsed_seconds)
+        summary[:data] << [result.name, result.category, result.status.to_s, result.flags.size, elapsed, result.description]
+        summary[:data_color] << ['', '', color, color, '', '']
         result.flags.each do |flag|
           OpenStudio.logFree(log_levels.fetch(flag.severity), 'openstudio.standards.QAQC', "#{result.name} - #{flag}")
         end
@@ -59,9 +64,34 @@ module OpenstudioStandards
           }]
         }
       end
+      sections.insert(1, benchmark_eui_report_section(model_sql, benchmark_sql)) unless model_sql.nil?
       OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.QAQC', "total flags: #{results.sum { |result| result.flags.size }}")
       sections
     end
+
+    # @api private
+    def self.benchmark_eui_report_section(model_sql, benchmark_sql)
+      actual = benchmark_annual_euis(model_sql)
+      benchmark = benchmark_annual_euis(benchmark_sql)
+      comparisons = [['Total', actual[:total], benchmark[:total]]]
+      actual[:end_uses].each do |name, value|
+        comparisons << [name, value, benchmark[:end_uses].fetch(name)]
+      end
+      rows = comparisons.map do |name, value, reference|
+        difference = value - reference
+        percentage = reference.zero? ? 'N/A' : format('%.1f%%', 100.0 * difference / reference)
+        [name, format('%.2f', value), format('%.2f', reference), format('%+.2f', difference), percentage]
+      end
+      {
+        title: 'Annual Site EUI Benchmark Comparison',
+        tables: [{
+          title: 'Total and all end uses (kBtu/ft^2); difference is model minus benchmark',
+          header: ['End use', 'Model', 'Benchmark', 'Difference', 'Difference (%)'],
+          data: rows
+        }]
+      }
+    end
+    private_class_method :benchmark_eui_report_section
 
     # Exports structured findings, without check execution metadata.
     # @param flags [Array<QAQCFlag>] findings
@@ -100,9 +130,9 @@ module OpenstudioStandards
     # @return [String] CSV text
     def self.create_csv_from_check_results(results, csv_path: nil)
       text = CSV.generate do |csv|
-        csv << (['check_name', 'category', 'status', 'description', 'skip_reason', 'execution_error'] + DEFAULT_CSV_FIELDS.map(&:to_s))
+        csv << (['check_name', 'category', 'status', 'description', 'skip_reason', 'execution_error', 'elapsed_seconds'] + DEFAULT_CSV_FIELDS.map(&:to_s))
         results.each do |result|
-          prefix = [result.name, result.category, result.status, result.description, result.skip_reason, result.execution_error]
+          prefix = [result.name, result.category, result.status, result.description, result.skip_reason, result.execution_error, result.elapsed_seconds]
           if result.flags.empty?
             csv << (prefix + DEFAULT_CSV_FIELDS.map { |field| field == :check_method ? result.check_method : nil })
           else

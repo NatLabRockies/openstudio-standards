@@ -191,6 +191,7 @@ module OpenstudioStandards
       #   `true`/`false` overrides the default for this call
       # @param kwargs [Hash] keyword arguments to pass to the check method, e.g. `{min_pass_pct: 0.15}`
       # @return [CheckResult] findings and execution outcome, including skipped checks
+      # @note Elapsed time measures the check call, excluding prerequisite checks and reporting.
       def run_check(method_name, category, *args, requires_sql: :auto, **kwargs)
         method_name = method_name.to_s
         needs_sql = requires_sql == :auto ? SQL_REQUIRED_CHECKS.include?(method_name) : requires_sql
@@ -207,6 +208,7 @@ module OpenstudioStandards
             return record_skipped_check(method_name, category, 'requires a connected benchmark sql file.')
           end
         end
+        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         result =
           begin
             check = OpenstudioStandards::QAQC.public_send(method_name, category, *args, **kwargs)
@@ -217,6 +219,7 @@ module OpenstudioStandards
             CheckResult.new(check_method: method_name, name: method_name, category: category,
                             description: "Error invoking #{method_name}.").fail!(e)
           end
+        result.elapsed_seconds = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
         @check_results << result
         result
       end

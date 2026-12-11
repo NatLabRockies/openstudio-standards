@@ -18,6 +18,8 @@
   <p>Flag counts are colored by highest severity: red = error, yellow = warning,
     blue = info or skipped, green = no flags. The status column distinguishes findings,
     skipped checks, and execution errors from passed checks.</p>
+  <p>Time (s) is the elapsed time spent executing each check through the runner. N/A means
+    the check was skipped or was not timed by the runner.</p>
   <nav aria-label="Report sections">
     <ul>
       <% @sections.each_with_index do |section, index| %>
