@@ -55,6 +55,8 @@ module OpenstudioStandards
       SQL_REQUIRED_CHECKS = [
         'check_eui',
         'check_eui_by_end_use',
+        'check_heating_cooling_peak_demand',
+        'check_annual_lighting_use',
         'check_air_loop_temperatures',
         'check_plant_loop_temperatures',
         'check_simultaneous_heating_and_cooling',
@@ -69,9 +71,11 @@ module OpenstudioStandards
       POST_SIMULATION_CHECKS = [
         :check_eui, :check_eui_by_end_use, :check_air_loop_temperatures, :check_plant_loop_temperatures,
         :check_simultaneous_heating_and_cooling, :check_hvac_equipment_part_load_ratios,
-        :check_unmet_hours, :check_hvac_capacity, :check_calibration
+        :check_unmet_hours, :check_hvac_capacity, :check_calibration,
+        :check_heating_cooling_peak_demand, :check_annual_lighting_use
       ].freeze
-      BENCHMARK_EUI_CHECKS = [:check_eui, :check_eui_by_end_use, :check_benchmark_eui_comparison].freeze
+      BENCHMARK_EUI_CHECKS = [:check_eui, :check_eui_by_end_use, :check_benchmark_eui_comparison,
+                              :check_heating_cooling_peak_demand].freeze
       ALIGNMENT_CHECKS = [:check_envelope_conductance, :check_hvac_efficiency].freeze
       MODEL_SQL_CHECKS = [
         :check_air_loop_temperatures, :check_unmet_hours, :check_hvac_capacity,
@@ -388,6 +392,9 @@ module OpenstudioStandards
         specs << { method: :check_pump_power, category: 'HVAC', args: [target_standard] }
         specs << { method: :check_simultaneous_heating_and_cooling, category: 'HVAC', args: [] }
         specs << { method: :check_hvac_equipment_part_load_ratios, category: 'HVAC', args: [] }
+        specs << { method: :check_heating_cooling_peak_demand, category: 'HVAC',
+                   prerequisites: [:model, :simulation_sql, :benchmark_sql], requires_sql: true }
+        specs << { method: :check_annual_lighting_use, category: 'Internal Loads', requires_sql: true }
         specs << { method: :check_eui, category: 'Energy Use Intensity', args: [target_standard],
                    prerequisites: [:model, :simulation_sql, :benchmark_sql], requires_sql: true }
         specs << { method: :check_eui_by_end_use, category: 'Energy Use Intensity', args: [target_standard],
@@ -396,7 +403,8 @@ module OpenstudioStandards
       end
 
       # Selects checks by execution phase and purpose. QC basic excludes calibration and
-      # benchmark comparisons. QC benchmark adds total and end-use simulated-benchmark EUI checks.
+      # benchmark comparisons. QC benchmark adds total/end-use EUI and heating/cooling peak
+      # comparisons with a separately simulated benchmark.
       #
       # @param checklist [String, Symbol] one of {CHECKLISTS}
       # @param target_standard [String, nil] standard template used by checks
@@ -404,7 +412,7 @@ module OpenstudioStandards
       # @raise [ArgumentError] for an unknown checklist or invalid target standard
       # @note ASHRAE 90.1 alignment includes only envelope conductance and HVAC efficiency
       #   reasonableness checks with their existing tolerances. It is not a compliance assessment.
-      # @note The EUI checks require a connected, separately simulated benchmark SQL.
+      # @note The EUI and peak-demand comparisons require a connected, separately simulated benchmark SQL.
       def self.checklist_specs(checklist, target_standard: nil)
         name = checklist.to_s
         raise ArgumentError, "Unknown QAQC checklist: #{checklist.inspect}." unless CHECKLISTS.include?(name)

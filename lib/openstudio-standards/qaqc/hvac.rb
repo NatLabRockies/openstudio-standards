@@ -503,7 +503,7 @@ module OpenstudioStandards
       sizing_benchmarks = {}
       sizing_benchmarks['chiller_max_flow_rate'] = { 'min_error' => 1.5, 'min_warning' => 2.0, 'max_warning' => 3.0, 'max_error' => 3.5, 'units' => 'gal/ton*min' }
       sizing_benchmarks['air_loop_max_flow_rate'] = { 'min_error' => 0.2, 'min_warning' => 0.5, 'max_warning' => 2.0, 'max_error' => 4.0, 'units' => 'cfm/ft^2' }
-      sizing_benchmarks['air_loop_cooling_capacity'] = { 'min_error' => 200.0, 'min_warning' => 300.0, 'max_warning' => 1500.0, 'max_error' => 2000.0, 'units' => 'ft^2/ton' }
+      sizing_benchmarks['air_loop_cooling_capacity'] = { 'min_error' => 200.0, 'min_warning' => 300.0, 'max_warning' => 1200.0, 'max_error' => 2000.0, 'units' => 'ft^2/ton' }
       sizing_benchmarks['zone_heating_capacity'] = { 'min_error' => 4.0, 'min_warning' => 8.0, 'max_warning' => 30.0, 'max_error' => 60.0, 'units' => 'Btu/ft^2*h' }
 
       begin
@@ -704,17 +704,6 @@ module OpenstudioStandards
               actual_value: model_tons_per_area_ip,
               expected_value: air_loop_cooling_capacity_min_warning
             )
-          elsif model_tons_per_area_ip > air_loop_cooling_capacity_max_warning
-            result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :warning,
-              message: "Cooling Capacity of #{model_tons_per_area_ip.round} #{air_loop_cooling_capacity_units_ip} for #{air_loop.name.get} is above #{air_loop_cooling_capacity_max_warning.round} #{air_loop_cooling_capacity_units_ip}.",
-              object_type: 'AirLoopHVAC',
-              object_name: air_loop.name.get,
-              check_method: check_method,
-              standard: target_standard,
-              actual_value: model_tons_per_area_ip,
-              expected_value: air_loop_cooling_capacity_max_warning
-            )
           elsif model_tons_per_area_ip > air_loop_cooling_capacity_max_error
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :error,
@@ -725,6 +714,17 @@ module OpenstudioStandards
               standard: target_standard,
               actual_value: model_tons_per_area_ip,
               expected_value: air_loop_cooling_capacity_max_error
+            )
+          elsif model_tons_per_area_ip > air_loop_cooling_capacity_max_warning
+            result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :warning,
+              message: "Cooling Capacity of #{model_tons_per_area_ip.round} #{air_loop_cooling_capacity_units_ip} for #{air_loop.name.get} is above #{air_loop_cooling_capacity_max_warning.round} #{air_loop_cooling_capacity_units_ip}.",
+              object_type: 'AirLoopHVAC',
+              object_name: air_loop.name.get,
+              check_method: check_method,
+              standard: target_standard,
+              actual_value: model_tons_per_area_ip,
+              expected_value: air_loop_cooling_capacity_max_warning
             )
           end
         end
@@ -2527,6 +2527,7 @@ module OpenstudioStandards
       frac_hrs_zero = bins[0]
 
       pretty_bins = bins.map { |x| (x * 100).round(2) }
+      sizing_context = 'Percentages include all sampled hours, including hours off. Review design capacity, staging, schedules, and operating conditions before concluding equipment is incorrectly sized.'
 
       # Check top-end part load ratio bins
       if expect_low_plr
@@ -2534,17 +2535,17 @@ module OpenstudioStandards
       elsif frac_hrs_zero == 1.0
         msg = "Warning: For #{equipment.name}, all hrs are zero; equipment never runs."
       elsif frac_hrs_above_50 < 0.01
-        msg = "Major Error: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_50 * 100).round(2)}% of hrs are above 50% part load.  This indicates significantly oversized equipment.  Bins of PLR [0%,0%-10%,...]: #{pretty_bins}."
+        msg = "Major Error: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_50 * 100).round(2)}% of hrs are above 50% part load. This may indicate significantly oversized equipment. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}. #{sizing_context}"
       elsif frac_hrs_above_60 < 0.01
-        msg = "Minor Error: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_60 * 100).round(2)}% of hrs are above 60% part load.  This indicates significantly oversized equipment. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}."
+        msg = "Minor Error: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_60 * 100).round(2)}% of hrs are above 60% part load. This may indicate significantly oversized equipment. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}. #{sizing_context}"
       elsif frac_hrs_above_80 < 0.01
-        msg = "Warning: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_80 * 100).round(2)}% of hrs are above 80% part load.  This indicates oversized equipment. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}."
+        msg = "Warning: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_80 * 100).round(2)}% of hrs are above 80% part load. This may indicate oversized equipment. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}. #{sizing_context}"
       elsif frac_hrs_above_90 > 0.05
-        msg = "Warning: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_90 * 100).round(2)}% of hrs are above 90% part load.  This indicates undersized equipment. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}."
+        msg = "Warning: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_90 * 100).round(2)}% of hrs are above 90% part load. This may indicate undersized equipment. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}. #{sizing_context}"
       elsif frac_hrs_above_90 > 0.1
-        msg = "Minor Error: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_90 * 100).round(2)}% of hrs are above 90% part load.  This indicates significantly undersized equipment. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}."
+        msg = "Minor Error: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_90 * 100).round(2)}% of hrs are above 90% part load. This may indicate significantly undersized equipment. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}. #{sizing_context}"
       elsif frac_hrs_above_90 > 0.2
-        msg = "Major Error: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_90 * 100).round(2)}% of hrs are above 90% part load.  This indicates significantly undersized equipment. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}."
+        msg = "Major Error: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_90 * 100).round(2)}% of hrs are above 90% part load. This may indicate significantly undersized equipment. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}. #{sizing_context}"
       end
       return msg
     end

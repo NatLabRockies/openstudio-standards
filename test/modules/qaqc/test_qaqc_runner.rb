@@ -39,6 +39,35 @@ class TestQAQCRunner < Minitest::Test
     refute(runner.sql_available?)
   end
 
+  def test_cooling_capacity_low_capacity_thresholds
+    model = OpenStudio::Model::Model.new
+    air_loop = OpenStudio::Model::AirLoopHVAC.new(model)
+    air_loop.setDesignSupplyAirFlowRate(1.0)
+    coil = OpenStudio::Model::CoilCoolingDXSingleSpeed.new(model)
+    coil.addToNode(air_loop.supplyOutletNode)
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: model)
+    floor_area = 100.0
+    area_ft2 = OpenStudio.convert(floor_area, 'm^2', 'ft^2').get
+
+    OpenstudioStandards::HVAC.stub(:air_loop_hvac_floor_area, floor_area) do
+      { 1199.0 => nil, 1201.0 => :warning, 1999.0 => :warning, 2001.0 => :error }.each do |ratio, severity|
+        capacity = OpenStudio.convert(area_ft2 / ratio * 12_000.0, 'Btu/h', 'W').get
+        coil.setRatedTotalCoolingCapacity(capacity)
+        result = runner.run_check(:check_hvac_capacity, 'HVAC', '90.1-2013', requires_sql: false)
+        refute_equal(:execution_error, result.status, result.execution_error)
+        flags = result.flags.select { |flag| flag.message.include?('Cooling Capacity') }
+        if severity.nil?
+          assert_empty(flags)
+        else
+          assert_equal(1, flags.size)
+          assert_equal(severity, flags.first.severity)
+          assert_equal(severity == :warning ? 1200.0 : 2000.0, flags.first.expected_value)
+          assert_in_delta(ratio, flags.first.actual_value, 0.01)
+        end
+      end
+    end
+  end
+
   def test_run_check_captures_structured_flag_fields
     runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
     runner.run_check(:check_plenum_loads, 'General', '90.1-2013')
@@ -205,7 +234,12 @@ class TestQAQCRunner < Minitest::Test
     assert_empty(basic.map { |spec| spec[:method] } & eui_specs.map { |spec| spec[:method] })
     assert(eui_specs.all? { |spec| spec[:purposes].include?(:benchmark_comparison) })
     assert(eui_specs.all? { |spec| spec[:prerequisites].include?(:benchmark_sql) })
-    assert_equal(basic.size + 2, benchmark.size)
+    peak_spec = benchmark.find { |spec| spec[:method] == :check_heating_cooling_peak_demand }
+    refute_nil(peak_spec)
+    assert_includes(peak_spec[:prerequisites], :benchmark_sql)
+    refute_includes(basic.map { |spec| spec[:method] }, :check_heating_cooling_peak_demand)
+    assert_includes(basic.map { |spec| spec[:method] }, :check_annual_lighting_use)
+    assert_equal(basic.size + 3, benchmark.size)
     runner = runner_class.new(model: @model)
     runner.run_checks([benchmark.last])
     assert(runner.check_results.last.status == :skipped)
@@ -281,6 +315,13 @@ class TestQAQCRunner < Minitest::Test
     flag = result.flags.find { |item| item.object_name == boiler.name.to_s }
     refute_nil(flag)
     assert_includes(flag.message, 'equipment never runs')
+    series = Struct.new(:samples) { alias_method :values, :samples }
+    sql.define_singleton_method(:timeSeries) { |*_| optional.new(series.new([0.0, 0.2])) }
+    result = runner.run_check(:check_hvac_equipment_part_load_ratios, 'HVAC')
+    flag = result.flags.find { |item| item.object_name == boiler.name.to_s }
+    assert_equal(:error, flag.severity)
+    assert_includes(flag.message, 'including hours off')
+    assert_includes(flag.message, 'may indicate')
   end
 
   def test_schedule_coordination_checks_generic_rulesets_and_constant_loads

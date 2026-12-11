@@ -9,6 +9,10 @@ class TestQAQCBenchmark < Minitest::Test
     def get
       value
     end
+
+    def is_initialized
+      !empty?
+    end
   end
 
   EndUses = Struct.new(:values) do
@@ -40,6 +44,156 @@ class TestQAQCBenchmark < Minitest::Test
     def hoursSimulated
       Optional.new(hours)
     end
+  end
+
+  Duration = Struct.new(:hours) do
+    alias_method :totalHours, :hours
+  end
+
+  Hour = Struct.new(:index) do
+    def -(other)
+      Duration.new(index - other.index)
+    end
+  end
+
+  Series = Struct.new(:samples, :dates, :units, :interval) do
+    alias_method :values, :samples
+    alias_method :dateTimes, :dates
+    alias_method :intervalLength, :interval
+  end
+
+  class DiagnosticSql
+    attr_reader :meters, :annual, :dates
+    attr_accessor :hours
+
+    def initialize(meters = {}, annual = {})
+      @meters = meters
+      @annual = annual
+      @hours = 8760.0
+      @dates = Array.new(8760) { |index| Hour.new(index) }
+    end
+
+    def connectionOpen
+      true
+    end
+
+    def hoursSimulated
+      Optional.new(hours)
+    end
+
+    def endUses
+      Optional.new(self)
+    end
+
+    def getEndUse(fuel, category)
+      annual.fetch([category.valueName, fuel.valueName], 0.0)
+    end
+
+    def availableEnvPeriods
+      ['Annual']
+    end
+
+    def environmentType(_period)
+      Optional.new(OpenStudio::EnvironmentType.new('WeatherRunPeriod'))
+    end
+
+    def availableVariableNames(_period, _frequency)
+      meters.keys
+    end
+
+    def timeSeries(_period, _frequency, name, _key)
+      Optional.new(meters[name])
+    end
+  end
+
+  def diagnostic_sql(meter_peaks, lighting_gj: 0.0)
+    meters = {}
+    annual = { ['InteriorLights', 'Electricity'] => lighting_gj }
+    meter_peaks.each do |name, hourly_kw|
+      values = Array.new(8760, 0.0)
+      hourly_kw.each_with_index { |kw, index| values[index] = kw * 3_600_000.0 }
+      resource = name.end_with?('NaturalGas') ? 'Gas' : 'Electricity'
+      annual[[name.split(':').first, resource]] = values.sum / 1.0e9
+      interval = Optional.new(Duration.new(1.0))
+      meters[name] = Series.new(values, nil, 'J', interval)
+    end
+    sql = DiagnosticSql.new(meters, annual)
+    meters.each_value { |series| series.dates = sql.dates }
+    sql
+  end
+
+  def test_peak_demand_sums_coincident_fuels_and_compares_independent_peaks
+    benchmark = diagnostic_sql({ 'Heating:Electricity' => [100.0], 'Cooling:Electricity' => [40.0] })
+    actual = diagnostic_sql({ 'Heating:Electricity' => [90.0, 0.0], 'Heating:NaturalGas' => [0.0, 90.0],
+                              'Cooling:Electricity' => [40.0] })
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: OpenStudio::Model::Model.new, sql: actual, benchmark_sql: benchmark)
+    result = runner.run_check(:check_heating_cooling_peak_demand, 'HVAC')
+    assert_equal(:passed, result.status, result.execution_error)
+
+    actual = diagnostic_sql({ 'Heating:Electricity' => [130.0], 'Cooling:Electricity' => [28.0] })
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: OpenStudio::Model::Model.new, sql: actual, benchmark_sql: benchmark)
+    result = runner.run_check(:check_heating_cooling_peak_demand, 'HVAC')
+    assert_equal(:passed, result.status, result.execution_error)
+
+    actual = diagnostic_sql({ 'Heating:Electricity' => [90.0], 'Heating:NaturalGas' => [50.0],
+                              'Cooling:Electricity' => [20.0] })
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: OpenStudio::Model::Model.new, sql: actual, benchmark_sql: benchmark)
+    result = runner.run_check(:check_heating_cooling_peak_demand, 'HVAC')
+    assert_equal(:findings, result.status, result.execution_error)
+    flag = result.flags.fetch(0)
+    assert_equal(:warning, flag.severity)
+    assert_equal('Heating', flag.object_name)
+    assert_in_delta(140.0, flag.actual_value, 0.001)
+    assert_in_delta(100.0, flag.expected_value, 0.001)
+    assert_includes(flag.message, 'not delivered loads or area-normalized values')
+    assert_equal('Cooling', result.flags.fetch(1).object_name)
+    assert_in_delta(20.0, result.flags.fetch(1).actual_value, 0.001)
+  end
+
+  def test_peak_demand_reports_missing_and_inconsistent_hourly_data
+    benchmark = diagnostic_sql({ 'Heating:Electricity' => [100.0], 'Cooling:Electricity' => [40.0] })
+    actual = diagnostic_sql({ 'Heating:Electricity' => [100.0], 'Cooling:Electricity' => [40.0] })
+    actual.annual[['Heating', 'Gas']] = 1.0
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: OpenStudio::Model::Model.new, sql: actual, benchmark_sql: benchmark)
+    result = runner.run_check(:check_heating_cooling_peak_demand, 'HVAC')
+    assert(result.flags.any? { |flag| flag.severity == :info && flag.message.include?('Heating:NaturalGas') })
+    refute(result.flags.any? { |flag| flag.severity == :warning })
+
+    actual.annual[['Heating', 'Gas']] = 0.0
+    actual.meters['Heating:Electricity'].values.pop
+    result = runner.run_check(:check_heating_cooling_peak_demand, 'HVAC')
+    assert(result.flags.any? { |flag| flag.severity == :info && flag.message.include?('incomplete or inconsistent') })
+  end
+
+  def test_annual_lighting_use_accounts_for_zone_multiplier_and_rounding
+    model = OpenStudio::Model::Model.new
+    zone = OpenStudio::Model::ThermalZone.new(model)
+    zone.setMultiplier(3)
+    space = OpenStudio::Model::Space.new(model)
+    space.setThermalZone(zone)
+    definition = OpenStudio::Model::LightsDefinition.new(model)
+    definition.setLightingLevel(100.0)
+    OpenStudio::Model::Lights.new(definition).setSpace(space)
+    sql = diagnostic_sql({}, lighting_gj: 0.5)
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: model, sql: sql)
+    result = runner.run_check(:check_annual_lighting_use, 'Internal Loads')
+    assert_equal(:findings, result.status, result.execution_error)
+    assert_equal(:warning, result.flags.first.severity)
+    assert_in_delta(0.5 / (300.0 * 8760 * 3600 / 1.0e9), result.flags.first.actual_value, 0.0001)
+
+    sql.annual[['InteriorLights', 'Electricity']] = 1.2
+    assert_equal(:passed, runner.run_check(:check_annual_lighting_use, 'Internal Loads').status)
+    sql.annual[['InteriorLights', 'Electricity']] = 0.95
+    result = runner.run_check(:check_annual_lighting_use, 'Internal Loads')
+    assert_equal(:info, result.flags.first.severity)
+    assert_includes(result.flags.first.message, 'rounded')
+    sql.annual[['InteriorLights', 'Electricity']] = 0.0
+    result = runner.run_check(:check_annual_lighting_use, 'Internal Loads', minimum_fraction: 0.0)
+    assert_equal(:passed, result.status, result.execution_error)
+    sql.hours = 24.0
+    result = runner.run_check(:check_annual_lighting_use, 'Internal Loads')
+    assert_equal(:info, result.flags.first.severity)
+    assert_includes(result.flags.first.message, 'complete annual run')
   end
 
   def test_eui_comparison_thresholds_and_zero_benchmark
