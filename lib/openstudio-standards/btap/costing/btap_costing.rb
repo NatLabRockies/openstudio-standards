@@ -20,6 +20,8 @@ module BTAP
       if (not factors_csv.nil?) and File.exist?(factors_csv)
         Paths.costs_local_factors_path = factors_csv
       end
+
+      @costing_database.load_costs
     end
 
     def cost_audit_all(model:,
@@ -253,12 +255,16 @@ module BTAP
     #   cost (see BTAP::LinearRegression.interpolate), e.g. an envelope
     #   construction costed between the database constructions with the
     #   nearest RSIs. 1.0 if the cost is not interpolated.
+    #
+    # @param localize [Boolean] Whether the regional cost factors are applied
+    #   to the item's cost. False for costs that are national estimates.
     def add_costed_item(material_id:,
                         quantity:,
                         material_mult: 1.0,
                         labour_mult: 1.0,
                         equip_mult: 1.0,
                         interpolation_mult: 1.0,
+                        localize: true,
                         tags: [])
 
       # Do some error handling for the tags argument.
@@ -294,6 +300,10 @@ module BTAP
         raise("The interpolation_mult for the item #{material_id} is not a float.  Please search for where the item is being added to the @cost_items hash via the add_costed_item method and correct the entry.")
       end
 
+      unless [true, false].include?(localize)
+        raise("The localize flag for the item #{material_id} is not a boolean.  Please search for where the item is being added to the @cost_items hash via the add_costed_item method and correct the entry.")
+      end
+
       return if @cost_items.nil?
 
       # Add the costed item to the output output hash.
@@ -304,6 +314,7 @@ module BTAP
         'labour_mult'    => labour_mult,
         'equipment_mult' => equip_mult,
         'interpolation_mult' => interpolation_mult,
+        'localize'       => localize,
         'tags'           => (cost_context_tags + tags_out).uniq
       }
     end
@@ -320,8 +331,9 @@ module BTAP
     # @param include_equipment [Boolean] Whether the equipment cost of the item
     #   was included in the calculated cost.
     # @param interpolation_mult [Float] See add_costed_item.
+    # @param localize [Boolean] See add_costed_item.
     def add_costed_material(material_hash, quantity, tags: [], material_scale: 1.0, include_equipment: false,
-                            interpolation_mult: 1.0)
+                            interpolation_mult: 1.0, localize: true)
       return if quantity.to_f.zero? || interpolation_mult.to_f.zero?
 
       add_costed_item(material_id:   material_hash['id'].to_s,
@@ -330,6 +342,7 @@ module BTAP
                       labour_mult:   (material_hash['labour_mult'] || 1.0).to_f,
                       equip_mult:    include_equipment ? 1.0 : 0.0,
                       interpolation_mult: interpolation_mult.to_f,
+                      localize:      localize,
                       tags:          tags)
     end
 
@@ -419,6 +432,12 @@ module BTAP
     #       equipment_mult: [Float] Same idea as labour_mult only for equipment.
     #         0.0 if the equipment cost of the item is not included in costing.
     #
+    #       interpolation_mult: [Float] Weight of the item in an interpolated
+    #         cost (1.0 if not interpolated).
+    #
+    #       localize: [Boolean] Whether localization factors are applied to the
+    #         item (false for national estimates). Defaults to true.
+    #
     #       tags: [Array[String]] An array of strings used to define what
     #         part of the building is being costed (e.g. an component for
     #         a ccashp might have these tags: "Ventilation", "CCASHP",
@@ -503,7 +522,13 @@ module BTAP
         # to reflect the costs expected in the location of interest. The
         # 'get_regional_cost_factors' method finds the appropriate cost
         # adjustment factors.
-        mat_mult, inst_mult, eq_mult = get_regional_cost_factors(costProvince, costCity, costing_item)
+        # Items that are not localized (e.g. national estimates) are costed at
+        # 100% of their base cost.
+        if costing_item['localize'] == false
+          mat_mult, inst_mult, eq_mult = 100.0, 100.0, 100.0
+        else
+          mat_mult, inst_mult, eq_mult = get_regional_cost_factors(costProvince, costCity, costing_item)
+        end
 
         if mat_mult.nil? || inst_mult.nil?
           raise("Error: no localization information available for material id #{costing_item['material_id']}!")

@@ -677,9 +677,8 @@ module BTAP
         cltowertype = 'ground_loop'
         largest_loop = plant_loop_info[:groundloops].max_by { |groundloop| groundloop[:nominal_capacity] }
         nominal_capacity = largest_loop[:nominal_capacity].to_f
-        # Material cost only (regional factors of 100% and labour excluded).
-        cltowerCost = getLocalizedHVACCost('GSHP ground loop', 'gshp_ground_loop', '', true, 100.0, 0.0,
-                                           quantity: nominal_capacity)
+        cltowerCost = getLocalizedHVACCost('GSHP ground loop', 'gshp_ground_loop', '', true, nil, nil,
+                                           quantity: nominal_capacity, localize: false)
 
         # GSHP piping from building to bore field cost.
         # Not applying localization because costs are currently national
@@ -687,8 +686,8 @@ module BTAP
         gshp_dist = 50
         loop_flow = largest_loop[:plant_loop_flow_rate_m3ps]
         pipe_dia_mm = d = Math.sqrt(1.273*loop_flow/2.0)*1000
-        pipingCost = getLocalizedHVACCost('GSHP outdoor piping cost', 'gshp_buried_pipe', pipe_dia_mm, false, 100.0, 0.0,
-                                          quantity: gshp_dist)
+        pipingCost = getLocalizedHVACCost('GSHP outdoor piping cost', 'gshp_buried_pipe', pipe_dia_mm, false, nil, nil,
+                                          quantity: gshp_dist, localize: false)
 
         # Interior piping cost.
         # Get mechanical room lacotion (assume this is where the GSHP is)
@@ -860,13 +859,16 @@ module BTAP
     # @param tags [Array<String>]
     # @param material_scale [Float] Additional multiplier applied to the
     #   material cost.
+    # @param localize [Boolean] If false, the regional factors are not applied
+    #   (e.g. for costs that are national estimates).
     # @return [Float] The localized total cost.
     def getLocalizedHVACCost(name, materialLookup, materialSize, exactMatch, reg_mat, reg_lab,
-                             quantity: 1.0, tags: [], material_scale: 1.0)
+                             quantity: 1.0, tags: [], material_scale: 1.0, localize: true)
       cost_info = getCachedHVACCostInfo(name, materialLookup, materialSize, exactMatch)
       matCost, labCost = cost_info[:costs]
+      reg_mat, reg_lab = 100.0, 100.0 unless localize
       add_costed_material(cost_info[:info][:hvac_material], quantity.to_f * cost_info[:info][:multiplier],
-                          tags: tags, material_scale: material_scale)
+                          tags: tags, material_scale: material_scale, localize: localize)
       return localize_cost(matCost * material_scale, labCost, reg_mat, reg_lab) * quantity.to_f
     end
 

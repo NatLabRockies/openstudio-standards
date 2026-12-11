@@ -9,21 +9,6 @@ module BTAP
     def initialize
       @db = {} # Stores all database information
 
-      # Load the costing data as a hash of cost rows by id.
-      # NOTE: CSV::Table doesn't work with mutative `map!()`,
-      # resorting to regular `map()`.
-      costs = CSV.read(Paths.costs_path, headers: true)
-      %w[materialOpCost laborOpCost equipmentOpCost].each do |header|
-        costs[header] = costs[header].map(&:to_f)
-      end
-      @db['costs'] = costs.each_with_object({}) { |row, hash| hash[row['id']] = row.to_h }
-
-      # Load the localization factors.
-      @db['localization_factors'] = CSV.read(Paths.costs_local_factors_path, headers: true)
-      %w[material installation total].each do |header|
-        @db['localization_factors'][header] = @db['localization_factors'][header].map(&:to_f)
-      end
-
       # Load the construction data.
       @db['constructions'] = File.open(Paths::CONSTRUCTIONS_PATH) { |file| JSON.load(file) }
 
@@ -72,6 +57,23 @@ module BTAP
           end
         end
       end
+    end
+
+    # Loads the costs and localization factors Custom costing (see
+    # BTAP::Costing.new) changes these paths after the database is first loaded.
+    def load_costs
+      costs = CSV.read(Paths.costs_path, headers: true)
+      %w[materialOpCost laborOpCost equipmentOpCost].each do |header|
+        costs[header] = costs[header].map(&:to_f)
+      end
+      @db['costs'] = costs.each_with_object({}) { |row, hash| hash[row['id']] = row.to_h }
+      @costs_path  = Paths.costs_path.to_s
+
+      @db['localization_factors'] = CSV.read(Paths.costs_local_factors_path, headers: true)
+      %w[material installation total].each do |header|
+        @db['localization_factors'][header] = @db['localization_factors'][header].map(&:to_f)
+      end
+      @factors_path = Paths.costs_local_factors_path.to_s
     end
 
     # Overload the element of operator for database accesses.

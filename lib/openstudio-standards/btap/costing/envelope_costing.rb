@@ -204,15 +204,17 @@ module BTAP
             if costing_data.nil?
               raise("Material ID #{material_index} was not found in the costing database")
             else
-              regional_material, regional_installation = get_regional_cost_factors(province_state, city, material)
+              regional_material, regional_installation, regional_equipment =
+                get_regional_cost_factors(province_state, city, material)
 
               # Get cost information from lookup.
               material_cost  = costing_data['materialOpCost'] * material['material_mult']
               labour_cost    = costing_data['laborOpCost']    * material['labour_mult']
               equipment_cost = costing_data['equipmentOpCost']
               layer_cost     = (((material_cost * regional_material / 100.0) + \
-                               (labour_cost * regional_installation / 100.0) + equipment_cost) * \
-                               material['quantity']).round(2)
+                               (labour_cost * regional_installation / 100.0) + \
+                               (equipment_cost * regional_equipment / 100.0)) * \
+                               material['quantity'])
               total_with_op += layer_cost
               subset["materials"] << material
             end

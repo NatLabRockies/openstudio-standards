@@ -65,13 +65,14 @@ generate_construction_cost_database_for_all_cities()
 # Record a costed item in the itemized cost list (btap_items.json). Items are
 # tagged with the costing category of the audit that records them.
 # interpolation_mult is the item's weight in an interpolated cost (e.g. an
-# envelope construction costed between database constructions).
+# envelope construction costed between database constructions). localize is
+# false for costs that are not localized (e.g. national estimates).
 add_costed_item(material_id:, quantity:, material_mult: 1.0, labour_mult: 1.0, equip_mult: 1.0, tags: [],
-                interpolation_mult: 1.0)
+                interpolation_mult: 1.0, localize: true)
 
 # Record a costing database row (uses the row's material/labour multipliers).
 add_costed_material(material_hash, quantity, tags: [], material_scale: 1.0, include_equipment: false,
-                    interpolation_mult: 1.0)
+                    interpolation_mult: 1.0, localize: true)
 
 # Return the localized cost of a costing database row and record it.
 cost_material(material_hash, reg_mat, reg_lab, quantity: 1.0, tags: [], material_scale: 1.0)

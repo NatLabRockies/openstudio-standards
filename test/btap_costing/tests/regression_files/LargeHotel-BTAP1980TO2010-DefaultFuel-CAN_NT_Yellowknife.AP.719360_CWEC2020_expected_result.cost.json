@@ -2,12 +2,12 @@
   "city": "YELLOWKNIFE",
   "province_state": "NWT",
   "envelope": {
-    "exterior_wall_cost": 2166694.68,
+    "exterior_wall_cost": 2166989.8,
     "exterior_wall_area_m2": 2811.78,
-    "exterior_wall_cost_per_m2": 770.58,
-    "exterior_roof_cost": 1200264.33,
+    "exterior_wall_cost_per_m2": 770.68,
+    "exterior_roof_cost": 1200234.51,
     "exterior_roof_area_m2": 1978.83,
-    "exterior_roof_cost_per_m2": 606.55,
+    "exterior_roof_cost_per_m2": 606.54,
     "exterior_floor_cost": 0.0,
     "exterior_floor_area_m2": 0.0,
     "exterior_floor_cost_per_m2": 0.0,
@@ -20,9 +20,9 @@
     "interzonal_floor_cost": 0.0,
     "interzonal_floor_area_m2": 0.0,
     "interzonal_floor_cost_per_m2": 0.0,
-    "exterior_fixed_window_cost": 1298454.53,
+    "exterior_fixed_window_cost": 1298487.96,
     "exterior_fixed_window_area_m2": 1214.08,
-    "exterior_fixed_window_cost_per_m2": 1069.5,
+    "exterior_fixed_window_cost_per_m2": 1069.53,
     "exterior_operable_window_cost": 0.0,
     "exterior_operable_window_area_m2": 0.0,
     "exterior_operable_window_cost_per_m2": 0.0,
@@ -44,9 +44,9 @@
     "exterior_overhead_door_cost": 0.0,
     "exterior_overhead_door_area_m2": 0.0,
     "exterior_overhead_door_cost_per_m2": 0.0,
-    "ground_contact_wall_cost": 262468.07,
+    "ground_contact_wall_cost": 262503.81,
     "ground_contact_wall_area_m2": 533.77,
-    "ground_contact_wall_cost_per_m2": 491.73,
+    "ground_contact_wall_cost_per_m2": 491.8,
     "ground_contact_roof_cost": 0.0,
     "ground_contact_roof_area_m2": 0.0,
     "ground_contact_roof_cost_per_m2": 0.0,
@@ -59,8 +59,8 @@
         "surface_type": "ExteriorWall",
         "conductance": 3.745,
         "area": 2811.78,
-        "cost": 2166694.68,
-        "cost_per_area": 770.58,
+        "cost": 2166989.8,
+        "cost_per_area": 770.68,
         "notes": "[BTAP::LinearRegression] Warning: Dependent variable 3.745318352059925 precedes the lower bound (3.967611336032389) for the 2.0% range. Returning the lower bound."
       },
       {
@@ -68,8 +68,8 @@
         "surface_type": "ExteriorRoof",
         "conductance": 5.682,
         "area": 1978.83,
-        "cost": 1200264.33,
-        "cost_per_area": 606.55,
+        "cost": 1200234.51,
+        "cost_per_area": 606.54,
         "notes": "OK"
       },
       {
@@ -77,8 +77,8 @@
         "surface_type": "ExteriorFixedWindow",
         "conductance": 0.339,
         "area": 1214.08,
-        "cost": 1298454.53,
-        "cost_per_area": 1069.5,
+        "cost": 1298487.96,
+        "cost_per_area": 1069.53,
         "notes": "[BTAP::LinearRegression] Warning: Dependent variable 0.3389830508474576 precedes the lower bound (0.4083333333333333) for the 2.0% range. Returning the lower bound."
       },
       {
@@ -86,8 +86,8 @@
         "surface_type": "GroundContactWall",
         "conductance": 2.882,
         "area": 533.77,
-        "cost": 262468.07,
-        "cost_per_area": 491.73,
+        "cost": 262503.81,
+        "cost_per_area": 491.8,
         "notes": "OK"
       }
     ],
@@ -95,29 +95,29 @@
       "BTAP-ExteriorWall-SteelFramed-2": {
         "conductance": 3.745,
         "area": 2811.78,
-        "cost": 2166694.68,
-        "cost_per_area": 770.58
+        "cost": 2166989.8,
+        "cost_per_area": 770.68
       },
       "BTAP-ExteriorRoof-IEAD-4": {
         "conductance": 5.682,
         "area": 1978.83,
-        "cost": 1200264.33,
-        "cost_per_area": 606.55
+        "cost": 1200234.51,
+        "cost_per_area": 606.54
       },
       "BTAP-ExteriorWindow-FixedWindow-1": {
         "conductance": 0.339,
         "area": 1214.08,
-        "cost": 1298454.53,
-        "cost_per_area": 1069.5
+        "cost": 1298487.96,
+        "cost_per_area": 1069.53
       },
       "BTAP-GroundContactWall-Mass-2": {
         "conductance": 2.882,
         "area": 533.77,
-        "cost": 262468.07,
-        "cost_per_area": 491.73
+        "cost": 262503.81,
+        "cost_per_area": 491.8
       }
     },
-    "total_envelope_cost": 4927881.61
+    "total_envelope_cost": 4928216.08
   },
   "lighting": {
     "daylighting_sensor_control": [],
@@ -1204,7 +1204,7 @@
         "heatcool_cost": 0,
         "piping_cost": 7712,
         "wiring_cost": 0,
-        "num_units": 4.0,
+        "num_units": 4,
         "cummultive_zonal_cost": 14373
       },
       {
@@ -1264,7 +1264,7 @@
         "heatcool_cost": 0,
         "piping_cost": 38398,
         "wiring_cost": 0,
-        "num_units": 6.0,
+        "num_units": 6,
         "cummultive_zonal_cost": 116483
       },
       {
@@ -1384,7 +1384,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 196640
       },
       {
@@ -1414,7 +1414,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 221943
       },
       {
@@ -1444,7 +1444,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 247247
       },
       {
@@ -1474,7 +1474,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 2315,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 298990
       },
       {
@@ -1504,7 +1504,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 2315,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 367147
       },
       {
@@ -1534,7 +1534,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 408864
       },
       {
@@ -1564,7 +1564,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 434167
       },
       {
@@ -1594,7 +1594,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 459470
       },
       {
@@ -1624,7 +1624,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 484774
       },
       {
@@ -1654,7 +1654,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 2315,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 515048
       },
       {
@@ -1684,7 +1684,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 556764
       },
       {
@@ -1714,7 +1714,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 582068
       },
       {
@@ -1744,7 +1744,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 607372
       },
       {
@@ -1774,7 +1774,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 632676
       },
       {
@@ -1804,7 +1804,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 657979
       },
       {
@@ -1834,7 +1834,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 683284
       },
       {
@@ -1864,7 +1864,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 708588
       },
       {
@@ -1894,7 +1894,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 733892
       },
       {
@@ -1924,7 +1924,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 759196
       },
       {
@@ -1954,7 +1954,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 784501
       },
       {
@@ -1984,7 +1984,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 809806
       },
       {
@@ -2014,7 +2014,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 835110
       },
       {
@@ -2044,7 +2044,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 860414
       },
       {
@@ -2074,7 +2074,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 2315,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 890689
       },
       {
@@ -2104,7 +2104,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 645,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 932404
       },
       {
@@ -2134,7 +2134,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 957701
       },
       {
@@ -2164,7 +2164,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 983006
       },
       {
@@ -2194,7 +2194,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1008310
       },
       {
@@ -2224,7 +2224,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1033615
       },
       {
@@ -2254,7 +2254,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1058920
       },
       {
@@ -2284,7 +2284,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1084224
       },
       {
@@ -2314,7 +2314,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1109528
       },
       {
@@ -2344,7 +2344,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1134832
       },
       {
@@ -2374,7 +2374,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1160136
       },
       {
@@ -2404,7 +2404,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1185440
       },
       {
@@ -2434,7 +2434,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1210744
       },
       {
@@ -2464,7 +2464,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1236048
       },
       {
@@ -2494,7 +2494,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1261353
       },
       {
@@ -2524,7 +2524,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 648,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1286658
       },
       {
@@ -2554,7 +2554,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1311973
       },
       {
@@ -2584,7 +2584,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1337278
       },
       {
@@ -2614,7 +2614,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 646,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1362581
       },
       {
@@ -2644,7 +2644,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 296,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1378330
       },
       {
@@ -2659,7 +2659,7 @@
         "heatcool_cost": 0,
         "piping_cost": 1804,
         "wiring_cost": 0,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1381799
       },
       {
@@ -2674,7 +2674,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 296,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1389062
       },
       {
@@ -2689,7 +2689,7 @@
         "heatcool_cost": 0,
         "piping_cost": 1805,
         "wiring_cost": 0,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1392532
       },
       {
@@ -2704,7 +2704,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 296,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1399795
       },
       {
@@ -2719,7 +2719,7 @@
         "heatcool_cost": 0,
         "piping_cost": 1805,
         "wiring_cost": 0,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1403265
       },
       {
@@ -2734,7 +2734,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 296,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1410527
       },
       {
@@ -2749,7 +2749,7 @@
         "heatcool_cost": 0,
         "piping_cost": 1805,
         "wiring_cost": 0,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1413998
       },
       {
@@ -2764,7 +2764,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 296,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1421260
       },
       {
@@ -2779,7 +2779,7 @@
         "heatcool_cost": 0,
         "piping_cost": 1805,
         "wiring_cost": 0,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1424731
       },
       {
@@ -2794,7 +2794,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 296,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1431993
       },
       {
@@ -2809,7 +2809,7 @@
         "heatcool_cost": 0,
         "piping_cost": 1805,
         "wiring_cost": 0,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1435464
       },
       {
@@ -2824,7 +2824,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 296,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1442726
       },
       {
@@ -2839,7 +2839,7 @@
         "heatcool_cost": 0,
         "piping_cost": 1805,
         "wiring_cost": 0,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1446196
       },
       {
@@ -2854,7 +2854,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 296,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1453459
       },
       {
@@ -2869,7 +2869,7 @@
         "heatcool_cost": 0,
         "piping_cost": 1805,
         "wiring_cost": 0,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1456929
       },
       {
@@ -2884,7 +2884,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 579,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1467744
       },
       {
@@ -2914,7 +2914,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 579,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1485311
       },
       {
@@ -2944,7 +2944,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 296,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1499326
       },
       {
@@ -2959,7 +2959,7 @@
         "heatcool_cost": 0,
         "piping_cost": 1805,
         "wiring_cost": 0,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 1502796
       },
       {
@@ -3065,9 +3065,9 @@
     "num_hphw_tanks": 0,
     "shw_num_reg_eff_gas_tanks": 0,
     "shw_num_high_eff_gas_tanks": 0,
-    "shw_num_reg_eff_oil_tanks": 3.0,
+    "shw_num_reg_eff_oil_tanks": 3,
     "shw_num_high_eff_oil_tanks": 0,
-    "shw_num_of_costed_tanks": 3.0,
+    "shw_num_of_costed_tanks": 3,
     "shw_flues": 21375.6,
     "shw_utilties": 54013.78,
     "shw_pumps": 6607.51,
@@ -4329,13 +4329,13 @@
     "pv": []
   },
   "totals": {
-    "envelope": 4927882,
+    "envelope": 4928216,
     "thermal_bridging": 0,
     "lighting": 2685849,
     "heating_and_cooling": 2448554,
     "shw": 515525,
     "ventilation": 3328419,
     "renewables": 0,
-    "grand_total": 13906229
+    "grand_total": 13906563
   }
 }

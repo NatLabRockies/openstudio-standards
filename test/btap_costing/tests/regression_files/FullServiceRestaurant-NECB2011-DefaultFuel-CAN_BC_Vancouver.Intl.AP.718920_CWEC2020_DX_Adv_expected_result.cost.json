@@ -2,27 +2,27 @@
   "city": "VANCOUVER",
   "province_state": "BRITISH COLUMBIA",
   "envelope": {
-    "exterior_wall_cost": 94045.58,
+    "exterior_wall_cost": 94063.29,
     "exterior_wall_area_m2": 165.43,
-    "exterior_wall_cost_per_m2": 568.49,
+    "exterior_wall_cost_per_m2": 568.6,
     "exterior_roof_cost": 0.0,
     "exterior_roof_area_m2": 0.0,
     "exterior_roof_cost_per_m2": 0.0,
     "exterior_floor_cost": 0.0,
     "exterior_floor_area_m2": 0.0,
     "exterior_floor_cost_per_m2": 0.0,
-    "interzonal_roof_cost": 381234.17,
+    "interzonal_roof_cost": 381198.96,
     "interzonal_roof_area_m2": 511.15,
-    "interzonal_roof_cost_per_m2": 745.83,
+    "interzonal_roof_cost_per_m2": 745.76,
     "interzonal_skylight_walls_cost": 0.0,
     "interzonal_skylight_walls_area_m2": 0.0,
     "interzonal_skylight_walls_cost_per_m2": 0.0,
     "interzonal_floor_cost": 0.0,
     "interzonal_floor_area_m2": 0.0,
     "interzonal_floor_cost_per_m2": 0.0,
-    "exterior_fixed_window_cost": 119459.88,
+    "exterior_fixed_window_cost": 119462.97,
     "exterior_fixed_window_area_m2": 110.29,
-    "exterior_fixed_window_cost_per_m2": 1083.17,
+    "exterior_fixed_window_cost_per_m2": 1083.2,
     "exterior_operable_window_cost": 0.0,
     "exterior_operable_window_area_m2": 0.0,
     "exterior_operable_window_cost_per_m2": 0.0,
@@ -50,17 +50,17 @@
     "ground_contact_roof_cost": 0.0,
     "ground_contact_roof_area_m2": 0.0,
     "ground_contact_roof_cost_per_m2": 0.0,
-    "ground_contact_floor_cost": 71209.07,
+    "ground_contact_floor_cost": 71167.81,
     "ground_contact_floor_area_m2": 613.92,
-    "ground_contact_floor_cost_per_m2": 115.99,
+    "ground_contact_floor_cost_per_m2": 115.92,
     "surface_type_costs": [
       {
         "construction_name": "BTAP-ExteriorWall-SteelFramed-1",
         "surface_type": "ExteriorWall",
         "conductance": 3.175,
         "area": 165.43,
-        "cost": 94045.58,
-        "cost_per_area": 568.49,
+        "cost": 94063.29,
+        "cost_per_area": 568.6,
         "notes": "OK"
       },
       {
@@ -68,8 +68,8 @@
         "surface_type": "InterzonalRoof",
         "conductance": 4.405,
         "area": 511.15,
-        "cost": 381234.17,
-        "cost_per_area": 745.83,
+        "cost": 381198.96,
+        "cost_per_area": 745.76,
         "notes": "OK"
       },
       {
@@ -77,8 +77,8 @@
         "surface_type": "ExteriorFixedWindow",
         "conductance": 0.417,
         "area": 110.29,
-        "cost": 119459.88,
-        "cost_per_area": 1083.17,
+        "cost": 119462.97,
+        "cost_per_area": 1083.2,
         "notes": "OK"
       },
       {
@@ -86,8 +86,8 @@
         "surface_type": "GroundContactFloor",
         "conductance": 1.321,
         "area": 511.15,
-        "cost": 67592.07,
-        "cost_per_area": 132.23,
+        "cost": 67550.8,
+        "cost_per_area": 132.15,
         "notes": "OK"
       },
       {
@@ -104,26 +104,26 @@
       "BTAP-ExteriorWall-SteelFramed-1": {
         "conductance": 3.175,
         "area": 165.43,
-        "cost": 94045.58,
-        "cost_per_area": 568.49
+        "cost": 94063.29,
+        "cost_per_area": 568.6
       },
       "BTAP-ExteriorRoof-IEAD-4": {
         "conductance": 4.405,
         "area": 511.15,
-        "cost": 381234.17,
-        "cost_per_area": 745.83
+        "cost": 381198.96,
+        "cost_per_area": 745.76
       },
       "BTAP-ExteriorWindow-FixedWindow-1": {
         "conductance": 0.417,
         "area": 110.29,
-        "cost": 119459.88,
-        "cost_per_area": 1083.17
+        "cost": 119462.97,
+        "cost_per_area": 1083.2
       },
       "BTAP-GroundContactFloor-Unheated-1": {
         "conductance": 1.321,
         "area": 511.15,
-        "cost": 67592.07,
-        "cost_per_area": 132.23
+        "cost": 67550.8,
+        "cost_per_area": 132.15
       },
       "BTAP-GroundContactFloor-Isoboard": {
         "conductance": 1.321,
@@ -132,7 +132,7 @@
         "cost_per_area": 35.2
       }
     },
-    "total_envelope_cost": 665948.69
+    "total_envelope_cost": 665893.03
   },
   "lighting": {
     "daylighting_sensor_control": [
@@ -305,13 +305,13 @@
     "shw_utility_distance_ft": 52.5,
     "shw_tanks": 33786.56,
     "shw_num_of_modeled_tanks": 1,
-    "num_elec_tanks": 1.0,
+    "num_elec_tanks": 1,
     "num_hphw_tanks": 0,
     "shw_num_reg_eff_gas_tanks": 0,
     "shw_num_high_eff_gas_tanks": 0,
     "shw_num_reg_eff_oil_tanks": 0,
     "shw_num_high_eff_oil_tanks": 0,
-    "shw_num_of_costed_tanks": 1.0,
+    "shw_num_of_costed_tanks": 1,
     "shw_flues": 0.0,
     "shw_utilties": 657.25,
     "shw_pumps": 7305.25,
@@ -482,13 +482,13 @@
     "pv": []
   },
   "totals": {
-    "envelope": 665949,
+    "envelope": 665893,
     "thermal_bridging": 0,
     "lighting": 126969,
     "heating_and_cooling": 10881,
     "shw": 43724,
     "ventilation": 419467,
     "renewables": 0,
-    "grand_total": 1266990
+    "grand_total": 1266935
   }
 }
