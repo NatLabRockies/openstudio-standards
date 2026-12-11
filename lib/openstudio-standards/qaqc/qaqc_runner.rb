@@ -353,6 +353,9 @@ module OpenstudioStandards
         specs << { method: :check_space_assignments, category: 'Geometry', args: [] }
         specs << { method: :check_space_dimensions, category: 'Geometry', args: [] }
         specs << { method: :check_envelope_conductance, category: 'Envelope', args: [target_standard] }
+        specs << { method: :check_exterior_shade_properties, category: 'Envelope' }
+        specs << { method: :check_thermal_mass, category: 'Envelope' }
+        specs << { method: :check_thermal_bridging, category: 'Envelope' }
         specs << { method: :check_internal_loads, category: 'Internal Loads', args: [target_standard], kwargs: { include_ventilation: false } }
         specs << { method: :check_internal_loads_schedules, category: 'Internal Loads', args: [target_standard] }
         specs << { method: :check_schedule_coordination, category: 'Schedules', args: [target_standard] }
