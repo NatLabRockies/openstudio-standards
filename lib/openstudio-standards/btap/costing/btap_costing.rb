@@ -248,7 +248,18 @@ module BTAP
     #   a material_id related to a boiler pump might have tags like ["boiler",
     #   "pump"]. Tags of the current costing context (see with_cost_tags) are
     #   added to these, the first of which is the item's costing category.
-    def add_costed_item(material_id:, quantity:, material_mult: 1.0, labour_mult: 1.0, equip_mult: 1.0, tags: [])
+    #
+    # @param interpolation_mult [Float] Weight of the item in an interpolated
+    #   cost (see BTAP::LinearRegression.interpolate), e.g. an envelope
+    #   construction costed between the database constructions with the
+    #   nearest RSIs. 1.0 if the cost is not interpolated.
+    def add_costed_item(material_id:,
+                        quantity:,
+                        material_mult: 1.0,
+                        labour_mult: 1.0,
+                        equip_mult: 1.0,
+                        interpolation_mult: 1.0,
+                        tags: [])
 
       # Do some error handling for the tags argument.
       tags_out = [tags] if tags.kind_of?(String)
@@ -279,6 +290,10 @@ module BTAP
         raise("The equip_mult for the item #{material_id} is not a float.  Please search for where the item is being added to the @cost_items hash via the add_costed_item method and correct the entry.")
       end
 
+      if (interpolation_mult.kind_of?(Float) == false)
+        raise("The interpolation_mult for the item #{material_id} is not a float.  Please search for where the item is being added to the @cost_items hash via the add_costed_item method and correct the entry.")
+      end
+
       return if @cost_items.nil?
 
       # Add the costed item to the output output hash.
@@ -288,6 +303,7 @@ module BTAP
         'material_mult'  => material_mult,
         'labour_mult'    => labour_mult,
         'equipment_mult' => equip_mult,
+        'interpolation_mult' => interpolation_mult,
         'tags'           => (cost_context_tags + tags_out).uniq
       }
     end
@@ -303,14 +319,17 @@ module BTAP
     #   material cost on top of the row's material_mult.
     # @param include_equipment [Boolean] Whether the equipment cost of the item
     #   was included in the calculated cost.
-    def add_costed_material(material_hash, quantity, tags: [], material_scale: 1.0, include_equipment: false)
-      return if quantity.to_f.zero?
+    # @param interpolation_mult [Float] See add_costed_item.
+    def add_costed_material(material_hash, quantity, tags: [], material_scale: 1.0, include_equipment: false,
+                            interpolation_mult: 1.0)
+      return if quantity.to_f.zero? || interpolation_mult.to_f.zero?
 
       add_costed_item(material_id:   material_hash['id'].to_s,
                       quantity:      quantity.to_f,
                       material_mult: (material_hash['material_mult'] || 1.0).to_f * material_scale.to_f,
                       labour_mult:   (material_hash['labour_mult'] || 1.0).to_f,
                       equip_mult:    include_equipment ? 1.0 : 0.0,
+                      interpolation_mult: interpolation_mult.to_f,
                       tags:          tags)
     end
 
@@ -502,8 +521,11 @@ module BTAP
         lab_cost = lab_base_cost   * (inst_mult / 100.0) * lab_quant
         eq_cost  = equip_base_cost * (eq_mult / 100.0)   * eq_quant
 
+        # Weight of the item in an interpolated cost (1.0 if not interpolated).
+        interp_quant = costing_item['interpolation_mult'].nil? ? 1.0 : costing_item['interpolation_mult'].to_f
+
         # Calculate the total item cost.
-        item_cost = (mat_cost + lab_cost + eq_cost)*(costing_item["quantity"].to_f)
+        item_cost = (mat_cost + lab_cost + eq_cost)*(costing_item["quantity"].to_f)*interp_quant
 
         # Add cost to sub-type counters.
         envCost      += item_cost unless (costing_item['tags'].select { |data| data.to_s.upcase == "ENVELOPE" }).empty?

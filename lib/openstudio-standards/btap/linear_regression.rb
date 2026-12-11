@@ -20,21 +20,44 @@ module BTAP
     # Interpolate a 2D array for the dependent variable `x2` and get the
     # y-intercept. Sets the extrapolation class variable if extrapolation
     # boundaries were exceeded.
+    #
+    # Also returns the weight of each point of `x_y_array` in the interpolated
+    # value, i.e. the interpolated value is the sum of each point's y
+    # multiplied by its weight. Used to break down an interpolated value into
+    # the points it is derived from. Duplicate points are only given weight
+    # once.
     # @param x_y_array           [Array[Array]] 2D array of floats.
     # @param x2                  [Float]        Dependent variable to be
     #                                           interpolated.
     # @param extrapolation_range [Float]
-    # @return [[Float, String]] The interpolated y-intercept and the warning
-    #                           message, "OK" if none.
+    # @return [[Float, String, Array[Float]]] The interpolated y-intercept, the
+    #   warning message ("OK" if none) and the weight of each point of
+    #   `x_y_array`.
     def self.interpolate(x_y_array:, x2:, extrapolation_range: 0.02)
       notes = "OK"
       array = x_y_array.uniq.sort { |a, b| a[0] <=> b[0] }
       extrapolation_percent = extrapolation_range * 100
 
-      if array.empty? 
-        return 0.0, fmt("Empty array given for interpolation, returning zero.")
+      # Weight of each point of x_y_array, set from the sorted array.
+      weights = Array.new(x_y_array.size, 0.0)
+      set_weight = lambda { |sorted_index, weight| weights[x_y_array.index(array[sorted_index])] += weight }
+
+      # Extrapolates along the line through two points of the sorted array.
+      extrapolate_line = lambda do |i0, i1|
+        x_array      = [array[i0][0].to_f, array[i1][0].to_f]
+        y_array      = [array[i0][1].to_f, array[i1][1].to_f]
+        linear_model = LinearModel.new(x_array, y_array)
+        upper_weight = (x_array[1] - x_array[0]) > 0.0 ? (x2 - x_array[0]) / (x_array[1] - x_array[0]) : 0.0
+        set_weight.call(i0, 1.0 - upper_weight)
+        set_weight.call(i1, upper_weight)
+        next linear_model.y_intercept + linear_model.slope * x2
+      end
+
+      if array.empty?
+        return 0.0, fmt("Empty array given for interpolation, returning zero."), weights
       elsif array.size == 1
-        return array.first[1].to_f, notes
+        set_weight.call(0, 1.0)
+        return array.first[1].to_f, notes, weights
       end
 
       x_lower_bound = (1.0 - extrapolation_range) * array[0][0]
@@ -43,32 +66,26 @@ module BTAP
       y_upper_bound = (1.0 + extrapolation_range) * array[-1][1]
 
       if x2 < x_lower_bound
+        set_weight.call(0, 1.0 - extrapolation_range)
         return y_lower_bound, fmt("Warning: Dependent variable #{x2} precedes the lower bound " \
                             "(#{x_lower_bound}) for the #{extrapolation_percent}% range. Returning the lower " \
-                            "bound.")
+                            "bound."), weights
       elsif x2 > x_upper_bound
         @extrapolation_boundaries_exceeded = true
+        set_weight.call(-1, 1.0 + extrapolation_range)
         return y_upper_bound, fmt("Warning: Dependent variable #{x2} exceeds the upper bound " \
                             "(#{x_upper_bound}) for the #{extrapolation_percent}% range. Returning the upper " \
-                            "bound.")
+                            "bound."), weights
       elsif x2 < array.first[0].to_f
 
         # Extrapolate down using first and second cost value to this
         # out-of-range input.
-        x_array      = [array[0][0].to_f, array[1][0].to_f]
-        y_array      = [array[0][1].to_f, array[1][1].to_f]
-        linear_model = LinearModel.new(x_array, y_array)
-        y2           = linear_model.y_intercept + linear_model.slope * x2
-        return y2, notes
+        return extrapolate_line.call(0, 1), notes, weights
       elsif x2 > array.last[0].to_f
 
         # Extrapolate up using second to last and last cost value to this
         # out-of-range input.
-        x_array      = [array[-2][0].to_f, array[-1][0].to_f]
-        y_array      = [array[-2][1].to_f, array[-1][1].to_f]
-        linear_model = LinearModel.new(x_array, y_array)
-        y2           = linear_model.y_intercept + linear_model.slope * x2
-        return y2, notes
+        return extrapolate_line.call(-2, -1), notes, weights
       else
         array.each_index do |counter|
 
@@ -84,57 +101,16 @@ module BTAP
           next if x2 < x0 || x2 > x1
 
           y2 = y0 # Just in-case x0, x1 and x2 are identical.
+          upper_weight = 0.0
           if (x1 - x0) > 0.0
             y2 = y0.to_f + ((y1 - y0).to_f * (x2 - x0).to_f / (x1 - x0).to_f)
+            upper_weight = (x2 - x0).to_f / (x1 - x0).to_f
           end
-          return y2, notes
+          set_weight.call(counter, 1.0 - upper_weight)
+          set_weight.call(counter + 1, upper_weight)
+          return y2, notes, weights
         end
       end
-    end
-
-    # Weights of each point of `x_y_array` in the value returned by
-    # `interpolate` with the same arguments, i.e. the interpolated value is
-    # the sum of each point's y multiplied by its weight. Used to break down an
-    # interpolated value into the points it is derived from. Duplicate points
-    # are only given weight once. Does not set the extrapolation class
-    # variable.
-    # @param x_y_array           [Array[Array]] 2D array of floats.
-    # @param x2                  [Float]        Dependent variable to be
-    #                                           interpolated.
-    # @param extrapolation_range [Float]
-    # @return [Array[Float]] Weight of each point of `x_y_array`.
-    def self.interpolation_weights(x_y_array: [], x2: nil, extrapolation_range: 0.02)
-      weights = Array.new(x_y_array.size, 0.0)
-      array   = x_y_array.uniq.sort { |a, b| a[0] <=> b[0] }
-      return weights if array.empty? || x2.nil?
-
-      # Assigns a weight to a point of the sorted array.
-      set_weight = lambda { |sorted_index, weight| weights[x_y_array.index(array[sorted_index])] += weight }
-
-      # Assigns the weights of the line through two points of the sorted array.
-      set_line_weights = lambda do |i0, i1|
-        x0 = array[i0][0].to_f
-        x1 = array[i1][0].to_f
-        upper_weight = (x1 - x0) > 0.0 ? (x2 - x0).to_f / (x1 - x0) : 0.0
-        set_weight.call(i0, 1.0 - upper_weight)
-        set_weight.call(i1, upper_weight)
-      end
-
-      if array.size == 1
-        set_weight.call(0, 1.0)
-      elsif x2 < (1.0 - extrapolation_range) * array[0][0]
-        set_weight.call(0, 1.0 - extrapolation_range)
-      elsif x2 > (1.0 + extrapolation_range) * array[-1][0]
-        set_weight.call(-1, 1.0 + extrapolation_range)
-      elsif x2 < array.first[0].to_f
-        set_line_weights.call(0, 1)
-      elsif x2 > array.last[0].to_f
-        set_line_weights.call(-2, -1)
-      else
-        index = (0...(array.size - 1)).find { |i| x2 >= array[i][0] && x2 <= array[i + 1][0] }
-        set_line_weights.call(index, index + 1) unless index.nil?
-      end
-      return weights
     end
 
     class LinearModel
