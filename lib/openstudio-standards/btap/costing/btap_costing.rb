@@ -107,6 +107,29 @@ module BTAP
       return @costing_report, @cost_items
     end
 
+    # Get the material and labour cost of a material given a hash from the
+    # costing database.
+    # @param materialType [String]
+    # @param materialHash [Hash]
+    # @param multiplier   [Float]
+    # @return [Array([Float], [Float])] Material cost, labour cost.
+    def get_material_cost_by_id(material_type, material_hash, multiplier)
+      costing_data = @costing_database['costs'].detect do |data|
+        data['id'] == material_hash['id']
+      end
+      unless costing_data.nil?
+
+        # Get cost information from lookup and adjust for material and labour
+        # costs.
+        mat_mult      = material_hash['material_mult'] || 1.0
+        lab_mult      = material_hash['labour_mult']   || 1.0
+        material_cost = costing_data['materialOpCost'] * multiplier * mat_mult
+        labour_cost   = costing_data['laborOpCost']    * multiplier * lab_mult
+        return material_cost, labour_cost
+      end
+      raise("Material #{material_type} with id #{material_hash['id']} could not be found in the costing database.")
+    end
+
     def get_regional_cost_factors(province_state, city, material)
       @costing_database['localization_factors'].select { |code|
         code['province_state'] == province_state && code['city'] == city }.each do |code|
@@ -142,10 +165,10 @@ module BTAP
       dist = 1000000000000000000000.0
       closest_loc = nil
       # province_state	city	latitude	longitude	source
-      @costing_database['raw']['locations'].each do |location|
-        if distance([lat, long], [location['latitude'].to_f, location['longitude'].to_f]) < dist
+      @costing_database['locations'].each do |location|
+        if distance([lat, long], [location['latitude'], location['longitude']]) < dist
           closest_loc = location
-          dist = distance([lat, long], [location['latitude'].to_f, location['longitude'].to_f])
+          dist = distance([lat, long], [location['latitude'], location['longitude']])
         end
       end
       return closest_loc
@@ -155,7 +178,7 @@ module BTAP
       return JSON.parse(File.read(Paths::MECH_SIZING_PATH))
     end
 
-    # This adds costed items to the array of cousted items which end up in
+    # This adds costed items to the array of costed items which end up in
     # btap_items.json. Note that the array this method uses is created in the
     # cost_audit_all method. The array is created with an initial element that
     # contains the city and province whose localiazation factors are used for
@@ -315,7 +338,7 @@ module BTAP
         # If no costing information is found then return an error.
         if costing_data.nil?
           raise "Error: no costing information available for material id #{costing_item['id']}!"
-        elsif costing_data['baseCosts']['materialOpCost'].nil? && costing_data['baseCosts']['laborOpCost'].nil?
+        elsif costing_data['materialOpCost'].nil? && costing_data['laborOpCost'].nil?
 
           # This is a stub for some work that needs to be done to account for
           # equipment costing. For now this is zeroed out. A similar test is
@@ -324,12 +347,12 @@ module BTAP
           raise "Error: costing information for material id #{costing_item['id']} is nil.  Please check costing data."
         end
 
-        costing_data['baseCosts']['equipmentOpCost'].nil? ? equip_base_cost = 0.0 : equip_base_cost =
-          costing_data['baseCosts']['equipmentOpCost'].to_f
-        costing_data['baseCosts']['materialOpCost'].nil? ? mat_base_cost    = 0.0 : mat_base_cost   =
-          costing_data['baseCosts']['materialOpCost'].to_f
-        costing_data['baseCosts']['laborOpCost'].nil? ? lab_base_cost       = 0.0 : lab_base_cost   =
-          costing_data['baseCosts']['laborOpCost'].to_f
+        costing_data['equipmentOpCost'].nil? ? equip_base_cost = 0.0 : equip_base_cost =
+          costing_data['equipmentOpCost'].to_f
+        costing_data['materialOpCost'].nil? ? mat_base_cost    = 0.0 : mat_base_cost   =
+          costing_data['materialOpCost'].to_f
+        costing_data['laborOpCost'].nil? ? lab_base_cost       = 0.0 : lab_base_cost   =
+          costing_data['laborOpCost'].to_f
 
         # The costs from the costing database are US national average costs
         # (for placeholder costs) or whatever is in the 'province_state' and

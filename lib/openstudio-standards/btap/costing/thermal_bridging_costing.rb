@@ -36,8 +36,8 @@ module BTAP
       # Note that no localization facors are used. This is because thermal
       # bridging edge tallies should be costed nationwide.
       material_quantities.each do |id, tbd_quantity|
-        material = @costing_database["raw"]["materials_opaque"].find do |data|
-          data["materials_opaque_id"].to_s == id.to_s
+        material = @costing_database["materials_opaque"].find do |data|
+          data["materials_opaque_id"] == id
         end
 
         if material.nil?
@@ -50,11 +50,11 @@ module BTAP
           puts "Thermal bridging material id #{material['id']} not found in the costing database. Skipping."
           next
         end
-        material_cost     = costing_data["baseCosts"]["materialOpCost"] * material["material_mult"].to_f
-        labour_cost       = costing_data["baseCosts"]["laborOpCost"] * material["labour_mult"].to_f
-        equipment_cost    = costing_data["baseCosts"]["equipmentOpCost"]
+        material_cost     = costing_data["materialOpCost"] * material["material_mult"]
+        labour_cost       = costing_data["laborOpCost"] * material["labour_mult"]
+        equipment_cost    = costing_data["equipmentOpCost"]
         tbd_quantity      = OpenStudio.convert(tbd_quantity, "m", "ft").get # Convert from m to ft
-        material_quantity = Math.sqrt(material["quantity"].to_f) # Convert from ft^2 to ft
+        material_quantity = Math.sqrt(material["quantity"]) # Convert from ft^2 to ft
 
         # Calculate the total cost. Notable units and conversion factors:
         # tbd_quantity:      Converted from meters to feet in bridging.rb

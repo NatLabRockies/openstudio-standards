@@ -26,7 +26,7 @@ module BTAP
     def run_costing(costs_csv: Paths.costs_path, factors_csv: Paths.costs_local_factors_path)
       costing = Costing.new(costs_csv: costs_csv, factors_csv: factors_csv, attributes: @attributes)
 
-      cost_result, _ = costing.cost_audit_all(
+      cost_result, btap_items = costing.cost_audit_all(
         model: @model,
         prototype_creator: @standard,
         template_type: @model.getBuilding.standardsTemplate.get)
@@ -38,7 +38,11 @@ module BTAP
       File.open(File.join(@output_folder, 'cost_results.json'), 'w') do |f|
         f.write(JSON.pretty_generate(cost_result, allow_nan: true))
       end
-      puts "Wrote File cost_results.json in #{@output_folder} "
+
+      File.open(File.join(@output_folder, 'btap_items.json'), 'w') do |f|
+        f.write(JSON.pretty_generate(btap_items, allow_nan: true))
+      end
+      puts "Wrote File cost_results.json and btap_items.json in #{@output_folder} "
 
       return cost_result
     end

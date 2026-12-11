@@ -56,17 +56,17 @@ module BTAP
           # Get standard lighting sets based on collected information
           # (spacetype, no of stories, etc.).
           if space_has_no_light == false
-            lighting_set = @costing_database['raw']['lighting_sets'].detect {|data|
-              data['template'].to_s.gsub(/\s*/, '') == template_type and
-              data['building_type'].to_s.downcase   == building_type.to_s.downcase and
-              data['space_type'].to_s.downcase      == space_type.to_s.downcase and
+            lighting_set = @costing_database['lighting_sets'].detect {|data|
+              data['template'].gsub(/\s*/, '') == template_type and
+              data['building_type'].downcase   == building_type.to_s.downcase and
+              data['space_type'].downcase      == space_type.to_s.downcase and
               data['Type'].to_s.downcase            == light_type.to_s.downcase
             }
           else
-            lighting_set = @costing_database['raw']['lighting_sets'].detect {|data|
-              data['template'].to_s.gsub(/\s*/, '') == template_type and
-              data['building_type'].to_s.downcase   == building_type.to_s.downcase and
-              data['space_type'].to_s.downcase      == space_type.to_s.downcase
+            lighting_set = @costing_database['lighting_sets'].detect {|data|
+              data['template'].gsub(/\s*/, '') == template_type and
+              data['building_type'].downcase   == building_type.to_s.downcase and
+              data['space_type'].downcase      == space_type.to_s.downcase
             }
           end
 
@@ -100,12 +100,12 @@ module BTAP
           if fixtureType != 'Nil'
 
             # Get lighting type sets based on fixtureType.
-            lighting_type = @costing_database['raw']['lighting'].select {|lighting_layer_data|
-              lighting_layer_data['lighting_type_id'].to_s == fixtureType.to_s
+            lighting_type = @costing_database['lighting'].select {|lighting_layer_data|
+              lighting_layer_data['lighting_type_id'] == fixtureType
             }.first
 
             # Scan through layer IDs in id_layers field to get API data from materials_lighting sheet
-            materials_lighting_database = @costing_database["raw"]["materials_lighting"]
+            materials_lighting_database = @costing_database["materials_lighting"]
 
             layer_type_IDs     = []
             layer_type_mult    = []
@@ -125,13 +125,13 @@ module BTAP
                 # "lighting_type_id" is mislabelled and should really be
                 # "lighting_type_layer_id" but left it as-is (below).
                 lighting_material = materials_lighting_database.find do |data|
-                  data["lighting_type_id"].to_s == layer_id.to_s
+                  data["lighting_type_id"] == layer_id
                 end
                 if lighting_material.nil?
                   puts "Lighting material error..could not find lighting material #{layer_id} in #{materials_lighting_database}"
                   raise
                 else
-                  costing_data = @costing_database['costs'].detect {|data| data['id'].to_s.upcase == lighting_material['id'].to_s.upcase}
+                  costing_data = @costing_database['costs'].detect {|data| data['id'] == lighting_material['id']}
                   if costing_data.nil?
                     puts "Lighting material id #{lighting_material['id']} not found in costing data. Skipping."
                     raise
@@ -139,10 +139,10 @@ module BTAP
 
                     # Get cost information from lookup.
                     material_cost =
-                      costing_data['baseCosts']['materialOpCost'].to_f * layer_mult.to_f * flrArea * zone.multiplier
+                      costing_data['materialOpCost'] * layer_mult.to_f * flrArea * zone.multiplier
 
                     labour_cost =
-                      costing_data['baseCosts']['laborOpCost'].to_f * layer_mult.to_f * flrArea * zone.multiplier
+                      costing_data['laborOpCost'] * layer_mult.to_f * flrArea * zone.multiplier
 
                     layer_MaterialCost += material_cost
                     layer_LabourCost   += labour_cost

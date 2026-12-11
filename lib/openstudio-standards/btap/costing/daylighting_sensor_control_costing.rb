@@ -20,7 +20,7 @@ module BTAP
         if tz.primaryDaylightingControl.is_initialized
           tz_cost_primary_sidelighted = 0.0
           tz_cost_skylight = 0.0
-          tz_multiplier = tz.multiplier()
+          tz_mult = tz.multiplier()
           daylight_spaces = []
           primary_sidelighted_area_hash = {}
           daylighted_area_under_skylights_hash = {}
@@ -34,6 +34,7 @@ module BTAP
           tz_skylights_ratio_daylight_area = 0.0
           tz_skylights_number_fixtures = 0.0
           tz_skylights_number_sensors = 0.0
+
           if !tz.primaryDaylightingControl.get.name().empty? &&
              tz.fractionofZoneControlledbyPrimaryDaylightingControl() > 0.00
 
@@ -68,11 +69,7 @@ module BTAP
               end
             end
 
-            if (led_lights > 0) or (standards_template == 'NECB 2020')
-              lights_type = 'LED'
-            else
-              lights_type = 'CFL'
-            end
+            lights_type = (led_lights > 0 or standards_template == "NECB 2020") ? "LED" : "CFL"
 
             # Find height of daylight_space.
             max_space_height_m = 0.0
@@ -120,14 +117,13 @@ module BTAP
 
             # COSTING-related step: Find number_fixtures_per_1000_ft2 that
             # should be considered in the daylight_space based on fixture_type
-            search_fixtures_per_1000_ft2 = @costing_database['raw']['lighting'].select { |data|
-              data['lighting_type_id'].to_f.round(1) == fixture_type.to_f.round(1)
+            search_fixtures_per_1000_ft2 = @costing_database['lighting'].select { |data|
+              data['lighting_type_id'] == fixture_type
             }.first
             if search_fixtures_per_1000_ft2.nil?
-              puts("No data found for #{search_fixtures_per_1000_ft2}!")
-              raise
+              raise("Error: No data found for #{search_fixtures_per_1000_ft2}")
             end
-            number_fixtures_per_1000_ft2 = search_fixtures_per_1000_ft2['Fix_1000ft'].to_i
+            number_fixtures_per_1000_ft2 = search_fixtures_per_1000_ft2['Fix_1000ft']
 
             # Costing-related step: Calculate number_fixtures_space that should
             # be considered in the daylight_space based on
@@ -173,76 +169,11 @@ module BTAP
           tz_primary_sidelighted_number_fixtures = (
             tz_number_fixtures * tz_primary_sidelighted_ratio_daylight_area).ceil
           tz_primary_sidelighted_number_sensors = (tz_primary_sidelighted_number_fixtures / 4.0).ceil
-          all_tz_primary_sidelighted_quatity += tz_primary_sidelighted_number_sensors * tz_multiplier
+          all_tz_primary_sidelighted_quatity += tz_primary_sidelighted_number_sensors * tz_mult
 
           if tz_primary_sidelighted_number_sensors > 0.0
-            tags = ['lighting', 'daylighting_sensor_control']
-            # cost of daylighting sensor
-            quantity_tz_primary_sidelighted_daylighting_sensor = 1.0 * tz_primary_sidelighted_number_sensors * tz_multiplier
-            search_tz_primary_sidelighted_daylighting_sensor = {
-                row_id_1: 'Ea',
-                row_id_2: 407
-            }
-            sheet_name = 'materials_lighting'
-            column_1 = 'unit'
-            column_2 = 'lighting_type_id'
-            cost_tz_primary_sidelighted_daylighting_sensor = assembly_cost(
-              cost_info:  search_tz_primary_sidelighted_daylighting_sensor,
-              sheet_name: sheet_name,
-              column_1:   column_1,
-              column_2:   column_2,
-              quantity:   quantity_tz_primary_sidelighted_daylighting_sensor,
-              tags:        tags)
-
-            # Cost of wiring:
-            quantity_tz_primary_sidelighted_wiring = (30.0 / 100.0) * tz_primary_sidelighted_number_sensors *
-              tz_multiplier
-            search_tz_primary_sidelighted_wiring = { row_id_1: 'CLF', row_id_2: 10 }
-            sheet_name = 'materials_lighting'
-            column_1   = 'unit'
-            column_2   = 'lighting_type_id'
-            cost_tz_primary_sidelighted_wiring = assembly_cost(
-              cost_info:  search_tz_primary_sidelighted_wiring,
-              sheet_name: sheet_name,
-              column_1:   column_1,
-              column_2:   column_2,
-              quantity:   quantity_tz_primary_sidelighted_wiring,
-              tags:       tags)
-
-            # Cost of PVC conduit:
-            quantity_tz_primary_sidelighted_pvc_conduit = 30.0 * tz_primary_sidelighted_number_sensors * tz_multiplier
-            search_tz_primary_sidelighted_pvc_conduit = { row_id_1: 'LF', row_id_2: 17 }
-            sheet_name = 'materials_lighting'
-            column_1   = 'unit'
-            column_2   = 'lighting_type_id'
-            cost_tz_primary_sidelighted_pvc_conduit = assembly_cost(
-              cost_info:  search_tz_primary_sidelighted_pvc_conduit,
-              sheet_name: sheet_name,
-              column_1:   column_1,
-              column_2:   column_2,
-              quantity:   quantity_tz_primary_sidelighted_pvc_conduit,
-              tags:       tags)
-
-            # Cost of box:
-            quantity_tz_primary_sidelighted_box = 1.0 * tz_primary_sidelighted_number_sensors * tz_multiplier
-            search_tz_primary_sidelighted_box = { row_id_1: 'Ea', row_id_2: 14 }
-            sheet_name = 'materials_lighting'
-            column_1   = 'unit'
-            column_2   = 'lighting_type_id'
-            cost_tz_primary_sidelighted_box = assembly_cost(
-              cost_info:  search_tz_primary_sidelighted_box,
-              sheet_name: sheet_name,
-              column_1:   column_1,
-              column_2:   column_2,
-              quantity:   quantity_tz_primary_sidelighted_box,
-              tags:       tags)
-
-            # Total cost for this zone:
-            tz_cost_primary_sidelighted = cost_tz_primary_sidelighted_daylighting_sensor +
-                                          cost_tz_primary_sidelighted_wiring +
-                                          cost_tz_primary_sidelighted_pvc_conduit +
-                                          cost_tz_primary_sidelighted_box
-
+            tz_cost_primary_sidelighted = cost_daylighting_sensors(num_sensors: tz_primary_sidelighted_number_sensors,
+                                                                   tz_mult: tz_mult)
             dsc_cost_total += tz_cost_primary_sidelighted
           end
 
@@ -250,92 +181,27 @@ module BTAP
           tz_skylights_ratio_daylight_area = daylighted_under_skylight_area / tz_area
           tz_skylights_number_fixtures     = (tz_number_fixtures * tz_skylights_ratio_daylight_area).ceil
           tz_skylights_number_sensors      = (tz_skylights_number_fixtures / 4.0).ceil
-          all_tz_skylight_quatity         += tz_skylights_number_sensors * tz_multiplier
+          all_tz_skylight_quatity         += tz_skylights_number_sensors * tz_mult
 
           if tz_skylights_number_sensors > 0.0
-            tags = ['lighting', 'daylighting_sensor_control']
-
-            # Cost of daylighting sensor(s):
-            quantity_tz_skylights_daylighting_sensor = 1.0 * tz_skylights_number_sensors * tz_multiplier
-            search_tz_skylights_daylighting_sensor = { row_id_1: 'Ea', row_id_2: 407 }
-            sheet_name = 'materials_lighting'
-            column_1   = 'unit'
-            column_2   = 'lighting_type_id'
-            cost_tz_skylights_daylighting_sensor = assembly_cost(
-              cost_info:  search_tz_skylights_daylighting_sensor,
-              sheet_name: sheet_name,
-              column_1:   column_1,
-              column_2:   column_2,
-              quantity:   quantity_tz_skylights_daylighting_sensor,
-              tags:       tags)
-
-            # Cost of wiring:
-            quantity_tz_skylights_wiring = (30.0 / 100.0) * tz_skylights_number_sensors * tz_multiplier
-            search_tz_skylights_wiring = { row_id_1: 'CLF', row_id_2: 10 }
-            sheet_name = 'materials_lighting'
-            column_1 = 'unit'
-            column_2 = 'lighting_type_id'
-            cost_tz_skylights_wiring = assembly_cost(
-              cost_info:  search_tz_skylights_wiring,
-              sheet_name: sheet_name,
-              column_1:   column_1,
-              column_2:   column_2,
-              quantity:   quantity_tz_skylights_wiring,
-              tags:       tags)
-
-            # Cost of PVC conduit:
-            quantity_tz_skylights_pvc_conduit = 30.0 * tz_skylights_number_sensors * tz_multiplier
-            search_tz_skylights_pvc_conduit = { row_id_1: 'LF', row_id_2: 17 }
-            sheet_name = 'materials_lighting'
-            column_1   = 'unit'
-            column_2   = 'lighting_type_id'
-            cost_tz_skylights_pvc_conduit = assembly_cost(
-              cost_info:  search_tz_skylights_pvc_conduit,
-              sheet_name: sheet_name,
-              column_1:   column_1,
-              column_2:   column_2,
-              quantity:   quantity_tz_skylights_pvc_conduit,
-              tags:       tags)
-
-            # Cost of box:
-            quantity_tz_skylights_box = 1.0 * tz_skylights_number_sensors * tz_multiplier
-            search_tz_skylights_box = {
-                row_id_1: 'Ea',
-                row_id_2: 14
-            }
-            sheet_name = 'materials_lighting'
-            column_1   = 'unit'
-            column_2   = 'lighting_type_id'
-            cost_tz_skylights_box = assembly_cost(
-              cost_info:  search_tz_skylights_box,
-              sheet_name: sheet_name,
-              column_1:   column_1,
-              column_2:   column_2,
-              quantity:   quantity_tz_skylights_box,
-              tags:       tags)
-
-            # Total cost for this zone:
-            tz_cost_skylight = cost_tz_skylights_daylighting_sensor +
-                               cost_tz_skylights_wiring +
-                               cost_tz_skylights_pvc_conduit +
-                               cost_tz_skylights_box
-
+            tz_cost_skylight = cost_daylighting_sensors(num_sensors: tz_skylights_number_sensors,
+                                                        tz_mult: tz_mult)
             dsc_cost_total += tz_cost_skylight
           end
 
           # Gather information for reporting:
           @costing_report["lighting"]["daylighting_sensor_control"] << {
-              'zone' => tz.name.to_s,
-              'zone_area' => tz_area,
-              'zone_multiplier' => tz_multiplier,
+              'zone'            => tz.name.to_s,
+              'zone_area'       => tz_area,
+              'zone_multiplier' => tz_mult,
               'number_of_fixtures_required_without_considering_daylighted_area_under_sidelighting_and_skylights' =>
                 tz_number_fixtures,
-              'primary_sidelighted_area' => primary_sidelighted_area,
-              'primary_sidelighted_number_fixtures' => tz_primary_sidelighted_number_fixtures,
-              'primary_sidelighted_number_sensors' => tz_primary_sidelighted_number_sensors,
-              'skylights_daylighted_area' => daylighted_under_skylight_area,
-              'skylights_number_fixtures' => tz_skylights_number_fixtures,
-              'skylights_number_sensors' => tz_skylights_number_sensors,
+              'primary_sidelighted_area'                      => primary_sidelighted_area,
+              'primary_sidelighted_number_fixtures'           => tz_primary_sidelighted_number_fixtures,
+              'primary_sidelighted_number_sensors'            => tz_primary_sidelighted_number_sensors,
+              'skylights_daylighted_area'                     => daylighted_under_skylight_area,
+              'skylights_number_fixtures'                     => tz_skylights_number_fixtures,
+              'skylights_number_sensors'                      => tz_skylights_number_sensors,
               'daylighting_sensor_control_cost_for_this_zone' => tz_cost_primary_sidelighted + tz_cost_skylight
           }
 
@@ -347,18 +213,30 @@ module BTAP
       return dsc_cost_total
     end # cost_audit_daylighting_sensor_control(model, prototype_creator)
 
+    # Costs daylighting sensors along with their wiring, PVC conduit and
+    # junction boxes.
+    #
+    # @param num_sensors [Integer] number of daylighting sensors
+    #                                 in one thermal zone
+    # @param tz_mult [Integer] thermal zone multiplier
+    # @return [Float] total cost of the sensors and their installation
+    def cost_daylighting_sensors(num_sensors:, tz_mult:)
+      tags = ['lighting', 'daylighting_sensor_control']
+      return item_cost(*ELECTRICAL_ITEMS[:daylight_sensor], quantity: 1.0  * num_sensors * tz_mult, tags: tags) +
+        item_cost(*ELECTRICAL_ITEMS[:wire_clf], quantity: (30.0 / 100.0)   * num_sensors * tz_mult, tags: tags) +
+        item_cost(*ELECTRICAL_ITEMS[:pvc_conduit_lf], quantity: 30.0       * num_sensors * tz_mult, tags: tags) +
+        item_cost(*ELECTRICAL_ITEMS[:junction_box],   quantity: 1.0        * num_sensors * tz_mult, tags: tags)
+    end
 
     def get_fixture_type_id(fixture_info:, sheet_name:, row_name_1:, row_name_2:, row_name_3:, column_search:)
-      fixture_type = nil
-      fixture_type = @costing_database['raw'][sheet_name].select { |data|
-        data[row_name_1].to_s.upcase == fixture_info[:row_id_1].to_s.upcase and
-        data[row_name_2].to_s.upcase == fixture_info[:row_id_2].to_s.upcase and
-        data[row_name_3].to_s.upcase == fixture_info[:row_id_3].to_s.upcase
+      fixture_type = @costing_database[sheet_name].select { |data|
+        data[row_name_1].to_s.downcase == fixture_info[:row_id_1].to_s.downcase and
+        data[row_name_2].to_s.downcase == fixture_info[:row_id_2].to_s.downcase and
+        data[row_name_3].to_s.downcase == fixture_info[:row_id_3].to_s.downcase
       }.first
 
       if fixture_type.nil?
-        puts("No data found for #{fixture_type}!")
-        raise
+        raise("Error: No data found for fixture with #{[row_name_1, row_name_2, row_name_3]}")
       end
       return fixture_type[column_search]
     end

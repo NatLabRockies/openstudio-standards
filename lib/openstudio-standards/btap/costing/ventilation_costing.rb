@@ -469,8 +469,8 @@ module BTAP
       ids.each_with_index do |id, index|
         # Get the equipment information from the costing spreadsheet's 'material_hvac' sheet whose 'material_id' matches
         # the id.
-        mat_cost_info = @costing_database['raw']['materials_hvac'].select {|data|
-          data['material_id'].to_f.round(0) == id.to_f.round(0)
+        mat_cost_info = @costing_database['materials_hvac'].select {|data|
+          data['material_id'] == id.to_s
         }.first
         # If it cannot find it there is an issue with either the 'materials_hvac' sheet or the 'hvac_vent_ahu' sheet which
         # the user has to deal with.
@@ -507,7 +507,7 @@ module BTAP
     def get_vent_system_mult(loop_equip:, mult_floor: nil)
       # Look for all of the equipment in the materials_hvac sheet that has a 'Material' that matches the cat_search
       # criteria.
-      heat_cool_cost = @costing_database['raw']['materials_hvac'].select {|data|
+      heat_cool_cost = @costing_database['materials_hvac'].select {|data|
         data['Material'].to_s.upcase == loop_equip[:cat_search].to_s.upcase
       }
 
@@ -523,23 +523,23 @@ module BTAP
       # Set the maximum size to be a really large number if it is not defined.
       mult_floor.nil? ? max_eq_size = 99999999999999999999.0 : max_eq_size = mult_floor.to_f
       # Find the largest piece of equipment that is smaller than the size ceiling.
-      max_size = heat_cool_cost.select {|element| element['Size'].to_f <= max_eq_size}.max_by{|data| data['Size'].to_f}
+      max_size = heat_cool_cost.select {|element| element['Size'] <= max_eq_size}.max_by{|data| data['Size']}
       # If you cannot find any then the size ceiling is too small.  Raise an error telling the user
       if max_size.nil? || max_size.empty?
         raise "Error no equipment of the type #{loop_equip[:cat_search]} could be found with a size less than #{max_eq_size} for the #{equip_name} air loop supply component!"
       end
       # Make sure the piece of equipment has a capacity larger than 0.
-      if max_size['Size'].to_f <= 0
+      if max_size['Size'] <= 0
         raise "Error: #{loop_equip[:cat_search]} has a size of 0 or less.  Please check that the correct costing_database.json file is being used or check the costing spreadsheet!"
       end
       # Find the revised number of pieces of equipment and round to the next largest whole number.
-      mult = (loop_equip[:mech_capacity_kw].to_f) / (max_size['Size'].to_f)
+      mult = (loop_equip[:mech_capacity_kw].to_f) / (max_size['Size'])
       # This is to handle the small possibility that the revised capacity is a whole number.
       mult > (mult.to_i).to_f.round(0) ? multiplier = (mult.to_i).to_f.round(0) + 1 : multiplier = mult.round(0)
       # Find the new capacity of the pieces of equipment
       new_cap = loop_equip[:mech_capacity_kw].to_f/multiplier.to_f
       # Find the smallest piece of costed equimpent that meets the new size requirement.
-      return_equip = heat_cool_cost.select{|data| data['Size'].to_f >= new_cap}.min_by{|element| element['Size'].to_f}
+      return_equip = heat_cool_cost.select{|data| data['Size'] >= new_cap}.min_by{|element| element['Size']}
       # If no costed equipment can be found that matches this new size then something is wrong and use the largest piece
       # you found before.
       return_equip = max_size if (return_equip.nil? || return_equip.empty?)
@@ -568,34 +568,34 @@ module BTAP
     # and the maximum number (which will be an integer).
     def get_ahu_mult(loop_equip:)
       # Look for the largest air handler that matches the system type, heating fuel, and cooling type requirements
-      ahu = @costing_database['raw']['hvac_vent_ahu'].select {|data|
-        data['Sys_type'].to_f.round(0) == loop_equip[:sys_type].to_f.round(0) and
-            data['Htg'].to_s.upcase == loop_equip[:heating_fuel].to_s.upcase and
-            data['Clg'].to_s.upcase == loop_equip[:cooling_type].to_s.upcase
-      }.max_by {|element| element['Supply_air'].to_f}
+      ahu = @costing_database['hvac_vent_ahu'].select {|data|
+        data['Sys_type'] == loop_equip[:sys_type].to_f.round(0) and
+            data['Htg'].upcase == loop_equip[:heating_fuel].to_s.upcase and
+            data['Clg'].upcase == loop_equip[:cooling_type].to_s.upcase
+      }.max_by {|element| element['Supply_air']}
       # If none are found something has gone wrong.  Tell the user.
       if ahu.nil? || ahu.empty?
         raise "Error: no ahu information available for equipment #{loop_equip[:airloop_name]}!"
       end
       # I probably don't need to check this but make sure that the air handler has a size larger than 0.
-      if ahu['Supply_air'].to_f <= 0
+      if ahu['Supply_air'] <= 0
         raise "Error: #{loop_equip[:airloop_name]} has a size of 0 or less.  Please check that the correct costing_database.json file is being used or check the costing spreadsheet!"
       end
       # Determine the number of air handlers to be the air loop flow rate divided by the maximum air handler size.  This
       # will likely not be a whole number.
-      mult = (loop_equip[:airloop_flow_lps].to_f) / (ahu['Supply_air'].to_f)
+      mult = (loop_equip[:airloop_flow_lps].to_f) / (ahu['Supply_air'])
       # Since air handlers only come in integer numbers (half and air handler would not be too useful) round up to the
       # next whole number (the if statement is for the off chance that the required number ended up being an integer).
       mult > (mult.to_i).to_f.round(0) ? multiplier = (mult.to_i).to_f.round(0) + 1 : multiplier = mult.round(0)
       # Get the revised required air flow rate by dividing the air loop air flow by the number of air handlers
       rev_air_flow = loop_equip[:airloop_flow_lps].to_f / multiplier
       # Find air handlers that can meet that air flow and choose the smallest one that meets the requirement.
-      rev_ahu = @costing_database['raw']['hvac_vent_ahu'].select {|data|
-        data['Sys_type'].to_f.round(0) == loop_equip[:sys_type].to_f.round(0) and
-          data['Htg'].to_s.upcase == loop_equip[:heating_fuel].to_s.upcase and
-          data['Clg'].to_s.upcase == loop_equip[:cooling_type].to_s.upcase and
-          data['Supply_air'].to_f >= rev_air_flow
-      }.min_by{|info| info['Supply_air'].to_f}
+      rev_ahu = @costing_database['hvac_vent_ahu'].select {|data|
+        data['Sys_type'] == loop_equip[:sys_type].to_f.round(0) and
+          data['Htg'].upcase == loop_equip[:heating_fuel].to_s.upcase and
+          data['Clg'].upcase == loop_equip[:cooling_type].to_s.upcase and
+          data['Supply_air'] >= rev_air_flow
+      }.min_by{|info| info['Supply_air']}
       # If none are found something weird is happening so keep the one you already found.
       if rev_ahu.nil? || rev_ahu.empty?
         # Something weird happened, keep the ahu you found before.
@@ -641,11 +641,11 @@ module BTAP
         raise("Error: no assembly information available for material!")
       end
       # Look for the costing information for the piece of equipment in the costing database.
-      costing_data = @costing_database['costs'].detect {|data| data['id'].to_s.upcase == mat_cost_info['id'].to_s.upcase}
+      costing_data = @costing_database['costs'].detect {|data| data['id'] == mat_cost_info['id']}
       # If no costing information is found then return an error.
       if costing_data.nil?
         raise "Error: no costing information available for material id #{mat_cost_info['id']}!"
-      elsif costing_data['baseCosts']['materialOpCost'].nil? || costing_data['baseCosts']['laborOpCost'].nil?
+      elsif costing_data['materialOpCost'].nil? || costing_data['laborOpCost'].nil?
         #This is a stub for some work that needs to be done to account for equipment costing. For now this is zeroed out.
         # A similar test is done on reading the data from the database and collected in the error file when the
         # costing database is generated.
@@ -662,11 +662,11 @@ module BTAP
       end
       # Get any associated material or labour multiplier for the equipment present in the 'materials_hvac' sheet in the
       # costing spreadsheet.
-      mat_cost_info['material_mult'].to_f == 0 ? mat_quant = 1.0 : mat_quant = mat_cost_info['material_mult'].to_f
-      mat_cost_info['labour_mult'].to_f == 0 ? lab_quant = 1.0 : lab_quant = mat_cost_info['labour_mult'].to_f
+      mat_quant = mat_cost_info['material_mult']&.nonzero? || 1.0
+      lab_quant = mat_cost_info['labour_mult']&.nonzero?   || 1.0
       # Calculate the adjusted material and labour costs.
-      mat_cost = costing_data['baseCosts']['materialOpCost']*(mat_mult/100.0)*mat_quant
-      lab_cost = costing_data['baseCosts']['laborOpCost']*(inst_mult/100.0)*lab_quant
+      mat_cost = costing_data['materialOpCost']*(mat_mult/100.0)*mat_quant
+      lab_cost = costing_data['laborOpCost']*(inst_mult/100.0)*lab_quant
       # Add information to report output if tags provided.
       unless cost_tags.empty?
         cost_tags << mat_cost_info['Material'].to_s
@@ -720,9 +720,9 @@ module BTAP
       if equipment_info[:heating_fuel] == 'HP'
         if sys_type == 3 || sys_type == 6
           # Remove the DX cooling unit for ashp in type 3 and 6 systems
-          heat_cool_cost = @costing_database['raw']['materials_hvac'].select {|data|
+          heat_cool_cost = @costing_database['materials_hvac'].select {|data|
             data['Material'].to_s.upcase == 'DX' and
-                data['Size'].to_f.round(8) >= equipment_info[:mech_capacity_kw].to_f
+                data['Size'].round(8) >= equipment_info[:mech_capacity_kw].to_f
           }.first
           if heat_cool_cost.nil?
             heat_cool_cost, multiplier = get_vent_system_mult(loop_equip: equipment_info)
@@ -730,9 +730,9 @@ module BTAP
           total_cost -= (get_vent_mat_cost(mat_cost_info: heat_cool_cost))*multiplier
 
           # Remove the heating coil for ashp in type 3 and 6 systems
-          heat_cool_cost = @costing_database['raw']['materials_hvac'].select {|data|
+          heat_cool_cost = @costing_database['materials_hvac'].select {|data|
             data['Material'].to_s.upcase == 'COILS' and
-                data['Size'].to_f.round(8) >= equipment_info[:mech_capacity_kw].to_f
+                data['Size'].round(8) >= equipment_info[:mech_capacity_kw].to_f
           }.first
           if heat_cool_cost.nil?
             heat_cool_cost, multiplier = get_vent_system_mult(loop_equip: equipment_info)
@@ -744,9 +744,9 @@ module BTAP
         # This needs to be refined as well.  Only add the cost of an electric heat if a heater (presumably of any type) if
         # one is not already explicitly modeled in the air loop (and thus costed already as part of this method).  This is
         # also part of btap_tasks issue 156.
-        heat_cool_cost = @costing_database['raw']['materials_hvac'].select {|data|
+        heat_cool_cost = @costing_database['materials_hvac'].select {|data|
           data['Material'].to_s.upcase == 'ELECHEAT' and
-              data['Size'].to_f.round(8) >= equipment_info[:mech_capacity_kw].to_f
+              data['Size'].round(8) >= equipment_info[:mech_capacity_kw].to_f
         }.first
         if heat_cool_cost.nil?
           heat_cool_cost, multiplier = get_vent_system_mult(loop_equip: equipment_info)
@@ -779,10 +779,10 @@ module BTAP
       multiplier = 1.0
       # Find the smallest piece of equipment in 'materials_hvac' sheet that matches the equipment type and meets the
       # capacity requirement.
-      heat_cool_cost_data = @costing_database['raw']['materials_hvac'].select {|data|
+      heat_cool_cost_data = @costing_database['materials_hvac'].select {|data|
         data['Material'].to_s.upcase == equipment_info[:cat_search].to_s.upcase and
-          data['Size'].to_f.round(8) >= equipment_info[:mech_capacity_kw].to_f
-      }.min_by{|heat_cool| heat_cool['Size'].to_f}
+          data['Size'].round(8) >= equipment_info[:mech_capacity_kw].to_f
+      }.min_by{|heat_cool| heat_cool['Size']}
       # If it cannot find any then assume the largest piece of equipment in the costing spreadsheet is too small and
       # figure out how many of a smaller piece of equipment are required and what the smaller piece of equipment would be.
       if heat_cool_cost_data.nil? || heat_cool_cost_data.empty?
@@ -794,7 +794,7 @@ module BTAP
     end
 
     def gas_burner_cost(heating_fuel:, sys_type:, airloop_flow_cfm:, mech_sizing_info:, costed_ahu_info:, vent_tags: [], report_mult: 1.0)
-      ahu_airflow_lps = costed_ahu_info[:ahu]["Supply_air"].to_f
+      ahu_airflow_lps = costed_ahu_info[:ahu]["Supply_air"]
       report_mult_mod = report_mult*(-1.0)
       burner_tags = vent_tags.clone
       if (sys_type == 3 || sys_type == 6)
@@ -851,12 +851,12 @@ module BTAP
       mult = 1.0
       # Find an air handler in the 'hvac_vent_ahu' sheet that matches the system_type, air flow rate, heating type and
       # cooling type.
-      ahu = @costing_database['raw']['hvac_vent_ahu'].select {|data|
-        data['Sys_type'].to_f.round(0) == sys_type.to_f.round(0) and
-            data['Supply_air'].to_f >= airloop_flow_lps and
-            data['Htg'].to_s == heating_fuel and
-            data['Clg'].to_s == cooling_type
-      }.min_by{|info| info['Supply_air'].to_f}
+      ahu = @costing_database['hvac_vent_ahu'].select {|data|
+        data['Sys_type'] == sys_type.to_f.round(0) and
+            data['Supply_air'] >= airloop_flow_lps and
+            data['Htg'] == heating_fuel and
+            data['Clg'] == cooling_type
+      }.min_by{|info| info['Supply_air']}
       # If none are there assume that none had a big enough air flow rate.  Create a data structure with the pertinent
       # air handler information.
       if ahu.nil? || ahu.empty?
@@ -878,12 +878,12 @@ module BTAP
       @airloop_info[:num_rooftop_units] = mult.to_i
       # Calculate the ahu cost modifier for systems other than the largest (recreation of modifier originally applied in
       # the 'ahu_costing' method).
-      ahu['Supply_air'].to_f.round(0) == 15000 ? ahu_cost_mod = 1.0 : ahu_cost_mod = (rev_airloop_flow_lps/(ahu['Supply_air'].to_f))
+      ahu['Supply_air'].round(0) == 15000 ? ahu_cost_mod = 1.0 : ahu_cost_mod = (rev_airloop_flow_lps/(ahu['Supply_air']))
       # Get the 'id_layers' from the 'hvac_vent_ahu' sheet and put them into an array
-      ids = ahu['id_layers'].to_s.split(',')
+      ids = ahu['id_layers'].split(',')
       # Get the quantity of each of the preceding 'id_layers'.  To do this, get the 'id_layers_quantity_multipliers'
       # numbers from the 'hvac_vent_ahu' and convert them into an array
-      id_quants = ahu['Id_layers_quantity_multipliers'].to_s.split(',')
+      id_quants = ahu['Id_layers_quantity_multipliers'].split(',')
       # Check that the number of ids is the same as the number of id_quants.  If it isn't something is wrong and raise an
       # error.
       raise "The number of id_layers does not match the number of id_layer_quantity_multipliers in the hvac_vent_auh sheet of the costing spreadsheet.  Please look for the air handler in the costing spreadsheet and check the appropriate columns.  The air handler characteristics are: #{ahu}" if ids.size != id_quants.size
@@ -897,7 +897,7 @@ module BTAP
       new_tags << heating_fuel
       new_tags << cooling_type
       new_tags << "Required Air Flow (L/s): #{airloop_flow_lps.to_f.round(2)}"
-      new_tags << "Total AHU Air Flow with Multipliers(L/s): #{(ahu['Supply_air'].to_f*mult).to_f.round(2)}"
+      new_tags << "Total AHU Air Flow with Multipliers(L/s): #{(ahu['Supply_air']*mult).round(2)}"
       new_tags << "AHU Equipment"
 
       # Cost the ids (multiplied by the number associated id_quants) and maltiply everything by the number of air handlers
@@ -920,7 +920,7 @@ module BTAP
       # Caclculate the adjusted ahu cost
       adj_ahu_cost = (ind_ahu_cost*mult- ahu_mech_adj)*ahu_cost_mod
       # Add costs to costing output
-      @airloop_info[:ind_ahu_max_airflow_l_per_s] = ahu['Supply_air'].to_f.round(0)
+      @airloop_info[:ind_ahu_max_airflow_l_per_s] = ahu['Supply_air'].round(0)
       @airloop_info[:base_ahu_cost] = base_ahu_cost.round(2)
       @airloop_info[:revised_base_ahu_cost] = adj_ahu_cost.round(2)
 
@@ -1286,19 +1286,19 @@ module BTAP
       cost_info.each do |comp|
         comp_info = nil
         if comp[:unit].to_s == 'none'
-          comp_info = @costing_database['raw']['materials_hvac'].select {|data|
+          comp_info = @costing_database['materials_hvac'].select {|data|
             data['Material'].to_s.upcase == comp[:mat].to_s.upcase and
-                data['Size'].to_f.round(2) == comp[:size].to_f.round(2)
+                data['Size'].round(2) == comp[:size].to_f.round(2)
           }.first
         elsif comp[:size].to_f == 0
-          comp_info = @costing_database['raw']['materials_hvac'].select {|data|
+          comp_info = @costing_database['materials_hvac'].select {|data|
             data['Material'].to_s.upcase == comp[:mat].to_s.upcase and
                 data['unit'].to_s.upcase == comp[:unit].to_s.upcase
           }.first
         else
-          comp_info = @costing_database['raw']['materials_hvac'].select {|data|
+          comp_info = @costing_database['materials_hvac'].select {|data|
             data['Material'].to_s.upcase == comp[:mat].to_s.upcase and
-                data['Size'].to_f.round(2) == comp[:size].to_f.round(2) and
+                data['Size'].round(2) == comp[:size].to_f.round(2) and
                 data['unit'].to_s.upcase == comp[:unit].to_s.upcase
           }.first
         end
@@ -1863,7 +1863,7 @@ module BTAP
       floor_trunk_info[:SupplyDuctSize_in] = sup_dia_in.round(2)
       floor_trunk_info[:SupplyDuctLength_m] = floor_trunk_dist_m.round(1)
       floor_trunk_cost += duct_cost
-      sup_area_sqrft = (comp_info['Size'].to_f/12)*Math::PI*floor_trunk_dist
+      sup_area_sqrft = (comp_info['Size']/12)*Math::PI*floor_trunk_dist
       duct_comp_search << {
           mat: 'Ductinsulation',
           unit: 'ft2',
@@ -1887,7 +1887,7 @@ module BTAP
         }
         duct_cost, comp_info = get_duct_cost(cost_info: duct_cost_search)
         floor_trunk_cost += duct_cost
-        ret_area_sqrft = (comp_info['Size'].to_f/12)*Math::PI*floor_trunk_dist
+        ret_area_sqrft = (comp_info['Size']/12)*Math::PI*floor_trunk_dist
         duct_comp_search << {
             mat: 'Ductinsulation',
             unit: 'ft2',
@@ -1904,24 +1904,24 @@ module BTAP
 
     def get_duct_cost(cost_info:)
       comp_info = nil
-      comp_info_all = @costing_database['raw']['materials_hvac'].select {|data|
+      comp_info_all = @costing_database['materials_hvac'].select {|data|
         data['Material'].to_s.upcase == cost_info[:mat].to_s.upcase and
-            data['Size'].to_f.round(1) >= cost_info[:size].to_f.round(1) and
+            data['Size'].round(1) >= cost_info[:size].to_f.round(1) and
             data['unit'].to_s.upcase == cost_info[:unit].to_s.upcase
       }
       if comp_info_all.nil? || comp_info_all.empty?
-        max_size_info = @costing_database['raw']['materials_hvac'].select {|data|
+        max_size_info = @costing_database['materials_hvac'].select {|data|
           data['Material'].to_s.upcase == cost_info[:mat].to_s.upcase
         }
         if max_size_info.nil?
           puts("No data found for #{cost_info}!")
           raise
         end
-        comp_info = max_size_info.max_by {|element| element['Size'].to_f}
+        comp_info = max_size_info.max_by {|element| element['Size']}
       elsif comp_info_all.size == 1
         comp_info = comp_info_all[0]
       else
-        comp_info = comp_info_all.min_by{|data| data['Size'].to_f}
+        comp_info = comp_info_all.min_by{|data| data['Size']}
       end
       cost = get_vent_mat_cost(mat_cost_info: comp_info)*cost_info[:mult].to_f
       return cost, comp_info
@@ -2421,7 +2421,7 @@ module BTAP
       # Get the HRV costing information
       hrv_mult, hrv_cost_info = get_vent_cost_data(equipment_info: hrv_requirements)
       # Calculate the HRV cost adjustment factor
-      hrv_cost_adj = hrv_size_cfm*hrv_mult/(hrv_cost_info['Size'].to_f)
+      hrv_cost_adj = hrv_size_cfm*hrv_mult/(hrv_cost_info['Size'])
       ind_hrv_cost = get_vent_mat_cost(mat_cost_info: hrv_cost_info, vent_tags: hrv_tags, report_mult: hrv_cost_adj)
 
       ind_hrv_cost_rep = hrv_cost_tot + ind_hrv_cost
@@ -2540,9 +2540,8 @@ module BTAP
     # The method uses a number of different costing methods to get equipment costs.  The methods used depend on what best
     # suits the costing.  For example evaporator costing is found by size and material so the get_vent_cost_data method
     # is most appropriate.  Wiring has a material and size but the size should be an exact match so the get_comp_cost
-    # method is used.  Finally, a number of pieces of equipment with no size are costed.  The esiest way to cost these
-    # items was to refer to their 'materials_hvac' sheet 'material_id' column numbers and associated quantities and use
-    # the vent_assembly_cost method.
+    # method is used.  Finally, a number of other pieces of equipment are costed by their 'materials_hvac' sheet
+    # 'Material' and 'Size' using the get_comp_cost method.
     def cost_ccashp_additional_components(ahu_mult:, heat_pump:, vent_tags: [], report_mult: 1.0)
       ccashp_tags = vent_tags.clone
       # Initialize the ccashp additional equipment cost.
@@ -2591,27 +2590,19 @@ module BTAP
       # Get the Wiring costs.
       ccashp_add_cost += get_comp_cost(cost_info: ccashp_add_equip, vent_tags: ccashp_tags)
 
-      # Set an array containing the equipment 'material_id' references to search in the costing spreadsheet
-      # 'materials_hvac' sheet.
-      ids = [
-        #1307, #Low Temperature Kit this belongs with the air handlers not the equipment
-        1295, # Remote Condensor Controller
-        1662, # Refrigerant tubing-large, 20' of 0.5" supply and 1-1/8" return
-        30, # 1.25" pipe insulation for refrigerant tubing
-        1415 # Safety Switch
+      # Equipment found in the 'materials_hvac' sheet by 'Material' and 'Size' (a unit of 'none' matches on size only).
+      # The Low Temperature Kit belongs with the air handlers, not the equipment, so it is not costed here.
+      ccashp_misc_equip = [
+        # Remote Condensor Controller
+        { mat: 'remotecondensor',     unit: 'none', size: 0,    mult: cond_mult * ahu_mult },
+        # Refrigerant tubing-large, 20' of 0.5" supply and 1-1/8" return
+        { mat: 'Refrig-tubing-large', unit: 'none', size: 10,   mult: cond_mult * ahu_mult },
+        # 1.25" pipe insulation for 20' of supply and return refrigerant tubing
+        { mat: 'PipeInsulation',      unit: 'none', size: 1.25, mult: cond_mult * 20 * 2 * ahu_mult },
+        # Safety Switch
+        { mat: 'Safety_switch',       unit: 'none', size: 60,   mult: cond_mult * ahu_mult }
       ]
-
-      # Set the quantities associated with the above ids.  Note that ahu_mult is included when getting the cost.
-      id_quants = [
-        #1.0,
-        cond_mult,
-        cond_mult,
-        cond_mult * 20 * 2, # 20' of supply and return pipe insulation for refrigerant tubing
-        cond_mult
-      ]
-
-      # Get the costs for equipment in the ids with id_quants quantities above.
-      ccashp_add_cost += vent_assembly_cost(ids: ids, id_quants: id_quants, overall_mult: ahu_mult, vent_tags: ccashp_tags)
+      ccashp_add_cost += get_comp_cost(cost_info: ccashp_misc_equip, vent_tags: ccashp_tags)
       return ccashp_add_cost
     end
   end

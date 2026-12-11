@@ -132,7 +132,7 @@ class BTAP::Results_PV_Test < Minitest::Test
         standard: standard,
         qaqc: nil)
     else
-      post_analysis = helper.get_analysis(output_folder: run_dir, template: template)
+      post_analysis = helper.get_analysis(output_folder: run_dir)
     end
 
     cost_result = post_analysis.run_costing

@@ -11,9 +11,9 @@ module BTAP
       totalCost = 0.0
 
       # Get regional cost factors for this province and city
-      materials_hvac = @costing_database["raw"]["materials_hvac"]
+      materials_hvac = @costing_database["materials_hvac"]
       hvac_material = materials_hvac.select {|data|
-        data['Material'].to_s == "WaterGas"}.first  # Get any row from spreadsheet in case of region error
+        data['Material'] == "WaterGas"}.first  # Get any row from spreadsheet in case of region error
       regional_material, regional_installation =
           get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], hvac_material)
       # Use wiring to get regional cost factors for electrical equipment such as conduit and VFDs
@@ -187,14 +187,14 @@ module BTAP
           if shwTankCostInfo[:Cap_kW] < 200
             # 1/8 hp power vent
             materialHash = materials_hvac.find {|data|
-              data['Material'].to_s == 'Waterheater_power_vent' && data['Size'].to_s == '0.125'}
-            matCost, labCost = getCost('1/8 hp power vent', materialHash, multiplier)
+              data['Material'] == 'Waterheater_power_vent' && data['Size'] == 0.125}
+            matCost, labCost = get_material_cost_by_id('1/8 hp power vent', materialHash, multiplier)
             flueCost += (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0) * tank[:tank_mult]
           else
             # 1/2 hp power vent
             materialHash = materials_hvac.find {|data|
-              data['Material'].to_s == 'Waterheater_power_vent' && data['Size'].to_s == '0.5'}
-            matCost, labCost = getCost('1/2 hp power vent', materialHash, multiplier)
+              data['Material'] == 'Waterheater_power_vent' && data['Size'] == 0.5}
+            matCost, labCost = get_material_cost_by_id('1/2 hp power vent', materialHash, multiplier)
             flueCost += (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0) * tank[:tank_mult]
           end
         end
@@ -208,12 +208,12 @@ module BTAP
 
         # elec 600V #14 wire /100 ft (#848)
         materialHash = get_cost_info(mat: 'Wiring', size: 14)
-        matCost, labCost = getCost('electrical wire - 600V #14', materialHash, multiplier)
+        matCost, labCost = get_material_cost_by_id('electrical wire - 600V #14', materialHash, multiplier)
         elecWireCost = matCost * regional_material_elec / 100.0 + labCost * regional_installation_elec / 100.0
 
         # 1 inch metal conduit (#851)
         materialHash = get_cost_info(mat: 'Conduit', unit: 'L.F.')
-        matCost, labCost = getCost('1 inch metal conduit', materialHash, multiplier)
+        matCost, labCost = get_material_cost_by_id('1 inch metal conduit', materialHash, multiplier)
         metalConduitCost = matCost * regional_material_elec / 100.0 + labCost * regional_installation_elec / 100.0
 
         # Electric utility wire and conduit cost used by all tanks except HPHW
@@ -226,12 +226,12 @@ module BTAP
 
           # Gas/Oil line piping cost per ft (#1)
           materialHash = get_cost_info(mat: 'GasLine', unit: 'L.F.')
-          matCost, labCost = getCost('fuel line', materialHash, multiplier)
+          matCost, labCost = get_material_cost_by_id('fuel line', materialHash, multiplier)
           fuelLineCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
 
           # Gas/Oil line fitting connection per tank (#2)
           materialHash = get_cost_info(mat: 'GasLine', unit: 'each')
-          matCost, labCost = getCost('fuel line fitting connection', materialHash, multiplier)
+          matCost, labCost = get_material_cost_by_id('fuel line fitting connection', materialHash, multiplier)
           fuelFittingCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
 
           if numRegFuelTanks > 0
@@ -239,17 +239,17 @@ module BTAP
             # Calculate flue costs once for all tanks since flues combined by header when multiple tanks
             # 6 inch diameter flue (#384)
             materialHash = get_cost_info(mat: 'Venting', size: 6)
-            matCost, labCost = getCost('flue', materialHash, multiplier)
+            matCost, labCost = get_material_cost_by_id('flue', materialHash, multiplier)
             flueVentCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
 
             #6 inch elbow fitting (#386)
             materialHash = get_cost_info(mat: 'VentingElbow', size: 6)
-            matCost, labCost = getCost('flue elbow', materialHash, multiplier)
+            matCost, labCost = get_material_cost_by_id('flue elbow', materialHash, multiplier)
             flueElbowCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
 
             # 6 inch top (#392)
             materialHash = get_cost_info(mat: 'VentingTop', size: 6)
-            matCost, labCost = getCost('flue top', materialHash, multiplier)
+            matCost, labCost = get_material_cost_by_id('flue top', materialHash, multiplier)
             flueTopCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
 
             # Adding one regular flue if any regular efficiency shw tanks are present
@@ -260,12 +260,12 @@ module BTAP
               # Check if need a flue header (i.e., there are both primary and secondary/backup tanks)
               # 6 inch diameter header (#384)
               materialHash = get_cost_info(mat: 'Venting', size: 6)
-              matCost, labCost = getCost('flue header', materialHash, multiplier)
+              matCost, labCost = get_material_cost_by_id('flue header', materialHash, multiplier)
               headerVentCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
 
               #6 inch elbow fitting for header (#386)
               materialHash = get_cost_info(mat: 'VentingElbow', size: 6)
-              matCost, labCost = getCost('flue header elbow', materialHash, multiplier)
+              matCost, labCost = get_material_cost_by_id('flue header elbow', materialHash, multiplier)
               headerElbowCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
 
               # Adding a regular tank header for every additional regular efficiency SHW tank present
@@ -278,17 +278,17 @@ module BTAP
           if numHighEffFuelTanks > 0
             #6 inch PVC pipe (#1327)
             materialHash = get_cost_info(mat: 'Vent_pvc', size: 6)
-            matCost, labCost = getCost('flue', materialHash, multiplier)
+            matCost, labCost = get_material_cost_by_id('flue', materialHash, multiplier)
             pvcFluePipe = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
 
             #6 inch PVC Coupling (#1319)
             materialHash = get_cost_info(mat: 'Vent_pvc_coupling', size: 6)
-            matCost, labCost = getCost('flue elbow', materialHash, multiplier)
+            matCost, labCost = get_material_cost_by_id('flue elbow', materialHash, multiplier)
             pvcFlueCoupling = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
 
             # 6 inch PVC elbow (#1329)
             materialHash = get_cost_info(mat: 'Vent_pvc_elbow', size: 6)
-            matCost, labCost = getCost('flue top', materialHash, multiplier)
+            matCost, labCost = get_material_cost_by_id('flue top', materialHash, multiplier)
             pvcFlueElbow = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
 
             # Adding PVC flue costs for all high efficiency fuel fired SHW tanks
@@ -305,12 +305,12 @@ module BTAP
 
             # Oil filtering system (#4)
             materialHash = get_cost_info(mat: 'OilLine', unit: 'each')
-            matCost, labCost = getCost('Oil filtering system', materialHash, multiplier)
+            matCost, labCost = get_material_cost_by_id('Oil filtering system', materialHash, multiplier)
             oilFilterCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
 
             # 2000 USG above ground tank (#5)
             materialHash = get_cost_info(mat: 'OilTanks', size: 2000)
-            matCost, labCost = getCost('Oil tank (2000 USG)', materialHash, multiplier)
+            matCost, labCost = get_material_cost_by_id('Oil tank (2000 USG)', materialHash, multiplier)
             oilTankCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
 
             utilCost += (fuelLineCost * util_dist + fuelFittingCost) * (num_reg_oil_tanks + num_high_eff_oil_tanks) + oilFilterCost + oilTankCost
@@ -536,13 +536,13 @@ module BTAP
     # to the cost in the main shw_costing method.
     def getSHWTankCost(name:, materialLookup:, materialSize:, tankVol:)
       multiplier = 1.0
-      materials_hvac = @costing_database['raw']['materials_hvac']
+      materials_hvac = @costing_database['materials_hvac']
       # Get costing spreadsheet data for gas and oil fired mixed shw tanks
       if tankVol.nil?
         # If no tank volume is provided then only look at capacity.
         # Get all capacities hor that type of tank.
         hvac_materials = materials_hvac.select {|data|
-          data['Material'].to_s == materialLookup.to_s && data['Size'].to_f >= materialSize.to_f
+          data['Material'] == materialLookup.to_s && data['Size'] >= materialSize.to_f
         }
         if hvac_materials.empty?
           # If no tanks have a big enough capacity then something is amiss and return an error (this should never happen
@@ -551,27 +551,27 @@ module BTAP
           raise
         elsif hvac_materials.size == 1
           # Only one tank has an appropriate capacity find it's cost and return it.
-          matCost, labCost = getCost(name, hvac_materials[0], 1.0)
+          matCost, labCost = get_material_cost_by_id(name, hvac_materials[0], 1.0)
           ret_hash = {
               matCost: matCost,
               labCost: labCost,
               multiplier: multiplier,
               Vol_USGal: tankVol,
-              Cap_kW: hvac_materials[0]['Size'].to_f
+              Cap_kW: hvac_materials[0]['Size']
 
           }
           return ret_hash
         else
           # More than one tank has a big enough capacity.  Find the cost of the one with teh smallest capacity and return
           # it.
-          hvac_material = hvac_materials.min_by {|data| data['Size'].to_f}
-          matCost, labCost = getCost(name, hvac_material, 1.0)
+          hvac_material = hvac_materials.min_by {|data| data['Size']}
+          matCost, labCost = get_material_cost_by_id(name, hvac_material, 1.0)
           ret_hash = {
               matCost: matCost,
               labCost: labCost,
               multiplier: multiplier,
               Vol_USGal: tankVol,
-              Cap_kW: hvac_material['Size'].to_f
+              Cap_kW: hvac_material['Size']
           }
           return ret_hash
         end
@@ -579,7 +579,7 @@ module BTAP
         # We need to find a tank with a big enough capacity and volume.
         # First see if a unique tank with a large enough capacity and volume exists
         hvac_materials = materials_hvac.select {|data|
-          data['Material'].to_s == materialLookup.to_s && data['Size'].to_f >= materialSize.to_f && data['Fuel'].to_f >= tankVol
+          data['Material'] == materialLookup.to_s && data['Size'] >= materialSize.to_f && data['Fuel'].to_f >= tankVol
         }
         if hvac_materials.empty?
           # If none exists see if the tank volume is big enough.  Note that tank capacity was checked earlier so capacity
@@ -593,31 +593,31 @@ module BTAP
           tankVol = revVol
           # Try again to get tanks with a large enough size and capacity
           hvac_materials = materials_hvac.select {|data|
-            data['Material'].to_s == materialLookup.to_s && data['Size'].to_f >= materialSize.to_f && data['Fuel'].to_f >= tankVol
+            data['Material'] == materialLookup.to_s && data['Size'] >= materialSize.to_f && data['Fuel'].to_f >= tankVol
           }
           # You may notice that there is no handling for cases where there is more than one tank with a large enough
           # capacity and volume.  There actually is, it is just a little further below.
           if hvac_materials.empty?
             puts "HVAC material error! Could not find a #{name} tank with a capacity >= #{materialSize} kW and a volume >= #{tankVol} US Gal in #{materials_hvac}"
           elsif hvac_materials.size == 1
-            matCost, labCost = getCost(name, hvac_materials[0], 1.0)
+            matCost, labCost = get_material_cost_by_id(name, hvac_materials[0], 1.0)
             ret_hash = {
                 matCost: matCost,
                 labCost: labCost,
                 multiplier: multiplier,
                 Vol_USGal: hvac_materials[0]['Fuel'].to_f,
-                Cap_kW: hvac_materials[0]['Size'].to_f
+                Cap_kW: hvac_materials[0]['Size']
             }
             return ret_hash
           end
         elsif hvac_materials.size == 1
-          matCost, labCost = getCost(name, hvac_materials[0], 1.0)
+          matCost, labCost = get_material_cost_by_id(name, hvac_materials[0], 1.0)
           ret_hash = {
               matCost: matCost,
               labCost: labCost,
               multiplier: multiplier,
               Vol_USGal: hvac_materials[0]['Fuel'].to_f,
-              Cap_kW: hvac_materials[0]['Size'].to_f
+              Cap_kW: hvac_materials[0]['Size']
           }
           return ret_hash
         end
@@ -636,15 +636,15 @@ module BTAP
             hvac_material = hvac_materials_vol[0]
           else
             # If more than one tank as a small enough volume choose the one with the smallest capacity.
-            hvac_material = hvac_materials_vol.min_by {|data| data['Size'].to_f}
+            hvac_material = hvac_materials_vol.min_by {|data| data['Size']}
           end
-          matCost, labCost = getCost(name, hvac_material, 1.0)
+          matCost, labCost = get_material_cost_by_id(name, hvac_material, 1.0)
           ret_hash = {
               matCost: matCost,
               labCost: labCost,
               multiplier: multiplier,
               Vol_USGal: hvac_material['Fuel'].to_f,
-              Cap_kW: hvac_material['Size'].to_f
+              Cap_kW: hvac_material['Size']
           }
           return ret_hash
         end
@@ -655,8 +655,8 @@ module BTAP
     # sheet.  The 'Fuel' column is where tank volume information is kept for electric and oil SHW tanks.
     def get_SHW_vol_multiplier(materialLookup:, materialSize:, materialVol:)
       multiplier = 1.0
-      materials_hvac = @costing_database['raw']['materials_hvac'].select {|data|
-        data['Material'].to_s.upcase == materialLookup.to_s.upcase && data['Size'].to_f >= materialSize
+      materials_hvac = @costing_database['materials_hvac'].select {|data|
+        data['Material'].to_s.upcase == materialLookup.to_s.upcase && data['Size'] >= materialSize
       }
       if materials_hvac.nil? || materials_hvac.empty?
         puts("Error: no hvac information available for equipment #{materialLookup}!")
@@ -676,23 +676,23 @@ module BTAP
     def get_cost_info(mat:, size: nil, unit: nil)
       comp_info = nil
       if unit.nil?
-        comp_info = @costing_database['raw']['materials_hvac'].select {|data|
+        comp_info = @costing_database['materials_hvac'].select {|data|
           data['Material'].to_s.upcase == mat.to_s.upcase and
-            data['Size'].to_f.round(2) == size.to_f.round(2)
+            data['Size'].round(2) == size.to_f.round(2)
         }.first
       elsif size.nil?
-        comp_info = @costing_database['raw']['materials_hvac'].select {|data|
+        comp_info = @costing_database['materials_hvac'].select {|data|
           data['Material'].to_s.upcase == mat.to_s.upcase and
             data['unit'].to_s.upcase == unit.to_s.upcase
         }.first
       elsif size.nil? && unit.nil?
-        comp_info = @costing_database['raw']['materials_hvac'].select {|data|
+        comp_info = @costing_database['materials_hvac'].select {|data|
           data['Material'].to_s.upcase == mat.to_s.upcase
         }.first
       else
-        comp_info = @costing_database['raw']['materials_hvac'].select {|data|
+        comp_info = @costing_database['materials_hvac'].select {|data|
           data['Material'].to_s.upcase == mat.to_s.upcase and
-            data['Size'].to_f.round(2) == size.to_f.round(2) and
+            data['Size'].round(2) == size.to_f.round(2) and
             data['unit'].to_s.upcase == unit.to_s.upcase
         }.first
       end

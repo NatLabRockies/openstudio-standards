@@ -124,7 +124,7 @@ class BTAP::Results_Daylighting_Sensor_Control_Test < Minitest::Test
     else
       puts "Using cached results from #{run_dir}"
       puts "Template: #{template}"
-      post_analysis = helper.get_analysis(output_folder: run_dir, template: template)
+      post_analysis = helper.get_analysis(output_folder: run_dir)
     end
 
     cost_result = post_analysis.run_costing
