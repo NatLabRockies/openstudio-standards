@@ -2,12 +2,12 @@
   "city": "CALGARY",
   "province_state": "ALBERTA",
   "envelope": {
-    "exterior_wall_cost": 6078300.14,
+    "exterior_wall_cost": 6079128.06,
     "exterior_wall_area_m2": 7730.22,
-    "exterior_wall_cost_per_m2": 786.3,
-    "exterior_roof_cost": 2260906.64,
+    "exterior_wall_cost_per_m2": 786.41,
+    "exterior_roof_cost": 2260852.95,
     "exterior_roof_area_m2": 3563.11,
-    "exterior_roof_cost_per_m2": 634.53,
+    "exterior_roof_cost_per_m2": 634.52,
     "exterior_floor_cost": 0.0,
     "exterior_floor_area_m2": 0.0,
     "exterior_floor_cost_per_m2": 0.0,
@@ -20,9 +20,9 @@
     "interzonal_floor_cost": 0.0,
     "interzonal_floor_area_m2": 0.0,
     "interzonal_floor_cost_per_m2": 0.0,
-    "exterior_fixed_window_cost": 3966780.91,
+    "exterior_fixed_window_cost": 3966773.01,
     "exterior_fixed_window_area_m2": 3859.32,
-    "exterior_fixed_window_cost_per_m2": 1027.85,
+    "exterior_fixed_window_cost_per_m2": 1027.84,
     "exterior_operable_window_cost": 0.0,
     "exterior_operable_window_area_m2": 0.0,
     "exterior_operable_window_cost_per_m2": 0.0,
@@ -44,9 +44,9 @@
     "exterior_overhead_door_cost": 0.0,
     "exterior_overhead_door_area_m2": 0.0,
     "exterior_overhead_door_cost_per_m2": 0.0,
-    "ground_contact_wall_cost": 272987.16,
+    "ground_contact_wall_cost": 273026.96,
     "ground_contact_wall_area_m2": 594.36,
-    "ground_contact_wall_cost_per_m2": 459.3,
+    "ground_contact_wall_cost_per_m2": 459.36,
     "ground_contact_roof_cost": 0.0,
     "ground_contact_roof_area_m2": 0.0,
     "ground_contact_roof_cost_per_m2": 0.0,
@@ -59,8 +59,8 @@
         "surface_type": "ExteriorWall",
         "conductance": 4.762,
         "area": 7730.22,
-        "cost": 6078300.14,
-        "cost_per_area": 786.3,
+        "cost": 6079128.06,
+        "cost_per_area": 786.41,
         "notes": "OK"
       },
       {
@@ -68,8 +68,8 @@
         "surface_type": "ExteriorRoof",
         "conductance": 6.173,
         "area": 3563.11,
-        "cost": 2260906.64,
-        "cost_per_area": 634.53,
+        "cost": 2260852.95,
+        "cost_per_area": 634.52,
         "notes": "OK"
       },
       {
@@ -77,8 +77,8 @@
         "surface_type": "ExteriorFixedWindow",
         "conductance": 0.455,
         "area": 3859.32,
-        "cost": 3966780.91,
-        "cost_per_area": 1027.85,
+        "cost": 3966773.01,
+        "cost_per_area": 1027.84,
         "notes": "OK"
       },
       {
@@ -86,8 +86,8 @@
         "surface_type": "GroundContactWall",
         "conductance": 3.521,
         "area": 594.36,
-        "cost": 272987.16,
-        "cost_per_area": 459.3,
+        "cost": 273026.96,
+        "cost_per_area": 459.36,
         "notes": "OK"
       }
     ],
@@ -95,29 +95,29 @@
       "BTAP-ExteriorWall-SteelFramed-2": {
         "conductance": 4.762,
         "area": 7730.22,
-        "cost": 6078300.14,
-        "cost_per_area": 786.3
+        "cost": 6079128.06,
+        "cost_per_area": 786.41
       },
       "BTAP-ExteriorRoof-IEAD-4": {
         "conductance": 6.173,
         "area": 3563.11,
-        "cost": 2260906.64,
-        "cost_per_area": 634.53
+        "cost": 2260852.95,
+        "cost_per_area": 634.52
       },
       "BTAP-ExteriorWindow-FixedWindow-1": {
         "conductance": 0.455,
         "area": 3859.32,
-        "cost": 3966780.91,
-        "cost_per_area": 1027.85
+        "cost": 3966773.01,
+        "cost_per_area": 1027.84
       },
       "BTAP-GroundContactWall-Mass-2": {
         "conductance": 3.521,
         "area": 594.36,
-        "cost": 272987.16,
-        "cost_per_area": 459.3
+        "cost": 273026.96,
+        "cost_per_area": 459.36
       }
     },
-    "total_envelope_cost": 12578974.85
+    "total_envelope_cost": 12579780.97
   },
   "lighting": {
     "daylighting_sensor_control": [
@@ -791,7 +791,7 @@
         "heatcool_cost": 0,
         "piping_cost": 14286,
         "wiring_cost": 0,
-        "num_units": 4.0,
+        "num_units": 4,
         "cummultive_zonal_cost": 62966
       },
       {
@@ -806,7 +806,7 @@
         "heatcool_cost": 0,
         "piping_cost": 14286,
         "wiring_cost": 0,
-        "num_units": 4.0,
+        "num_units": 4,
         "cummultive_zonal_cost": 83913
       },
       {
@@ -911,7 +911,7 @@
         "heatcool_cost": 0,
         "piping_cost": 9524,
         "wiring_cost": 0,
-        "num_units": 5.0,
+        "num_units": 5,
         "cummultive_zonal_cost": 812957
       },
       {
@@ -941,7 +941,7 @@
         "heatcool_cost": 0,
         "piping_cost": 9524,
         "wiring_cost": 0,
-        "num_units": 5.0,
+        "num_units": 5,
         "cummultive_zonal_cost": 858098
       },
       {
@@ -956,7 +956,7 @@
         "heatcool_cost": 0,
         "piping_cost": 0,
         "wiring_cost": 0,
-        "num_units": 1.0,
+        "num_units": 1,
         "cummultive_zonal_cost": 859763
       },
       {
@@ -1017,9 +1017,9 @@
     "num_hphw_tanks": 0,
     "shw_num_reg_eff_gas_tanks": 0,
     "shw_num_high_eff_gas_tanks": 0,
-    "shw_num_reg_eff_oil_tanks": 5.0,
+    "shw_num_reg_eff_oil_tanks": 5,
     "shw_num_high_eff_oil_tanks": 0,
-    "shw_num_of_costed_tanks": 5.0,
+    "shw_num_of_costed_tanks": 5,
     "shw_flues": 50750.11,
     "shw_utilties": 68738.55,
     "shw_pumps": 9052.27,
@@ -2019,13 +2019,13 @@
     "pv": []
   },
   "totals": {
-    "envelope": 12578975,
+    "envelope": 12579781,
     "thermal_bridging": 0,
     "lighting": 10794885,
     "heating_and_cooling": 3056660,
     "shw": 849771,
     "ventilation": 18452631,
     "renewables": 0,
-    "grand_total": 45732923
+    "grand_total": 45733729
   }
 }

@@ -163,7 +163,6 @@ module OpenstudioStandards
   require_relative 'openstudio-standards/btap/costing/shw_costing'
   require_relative 'openstudio-standards/btap/costing/dcv_costing'
   require_relative 'openstudio-standards/btap/costing/daylighting_sensor_control_costing'
-  require_relative 'openstudio-standards/btap/costing/led_lighting_costing'
   require_relative 'openstudio-standards/btap/costing/pv_ground_costing'
   require_relative 'openstudio-standards/btap/costing/nv_costing'
 

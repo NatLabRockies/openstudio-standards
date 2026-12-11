@@ -44,7 +44,7 @@ module BTAP
           next
         end
 
-        costing_data      = @costing_database.cost_by_id(material["id"])
+        costing_data      = @costing_database['costs'][material["id"]]
         if costing_data.nil?
           puts "Thermal bridging material id #{material['id']} not found in the costing database. Skipping."
           next
@@ -62,6 +62,7 @@ module BTAP
         #                    reference to RSMeans.
         total_tbd_cost += ((material_cost + labour_cost + equipment_cost) * \
                           (tbd_quantity / material_quantity)).round(2)
+        add_costed_material(material, tbd_quantity / material_quantity, include_equipment: true)
       end
 
       puts "\nThermal bridging costing data successfully generated. Total TBD costs: $#{total_tbd_cost.to_f.round(2)}"

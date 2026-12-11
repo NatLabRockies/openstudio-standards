@@ -19,6 +19,7 @@ module BTAP
       @costing_report["envelope"]["construction_costs"] = {}
 
       total_envelope_cost = 0
+      exterior_wall_items = []
       @attributes.surface_types.each do |surface_type|
         unless @attributes.surface_types_to_construction_tallies[surface_type].empty?
           @attributes.surface_types_to_construction_tallies[surface_type].each_pair do |construction_name, tallies|
@@ -34,7 +35,7 @@ module BTAP
             # Use the cost_range_array to interpolate the estimated cost for the
             # RSI of the current surface.
             cost_range_array = construction["subsets"].map { |subset| [subset["rsi"], subset["cost"]] }
-            cost, notes = BTAP::LinearRegression.interpolate(x_y_array: cost_range_array, x2: rsi)
+            cost, notes, weights = BTAP::LinearRegression.interpolate(x_y_array: cost_range_array, x2: rsi)
 
             # Calculate SHGC/film cost.
             film_cost = 0.0
@@ -60,6 +61,18 @@ module BTAP
 
             total_area_feet      = (OpenStudio.convert(total_area, "m^2", "ft^2").get).to_f
             total_cost           = (cost + film_cost) * total_area_feet
+
+            # Record the materials of the subsets the cost was interpolated
+            # from, weighted by their contribution to the interpolated cost.
+            tags = [surface_type, construction_name]
+            construction["subsets"].zip(weights).each do |subset, weight|
+              subset["materials"].each do |material|
+                quantity = total_area_feet * material['quantity'].to_f
+                add_costed_material(material, quantity, tags: tags, include_equipment: true, interpolation_mult: weight)
+                exterior_wall_items << [material, quantity, weight] if surface_type == "ExteriorWall"
+              end
+            end
+            add_costed_material(material_row, total_area_feet, tags: tags + ["solar_film"]) if surface_is_glazing
             total_envelope_cost += total_cost
 
             # Bin the cost to tally it up per-construction later.
@@ -114,7 +127,15 @@ module BTAP
       # the exterior walls per m^2 and multiply it buy the total parapet length.
       if @attributes.tbd_enabled
         wall_cost_per_m2 = @costing_report["envelope"]["exterior_wall_cost_per_m2"]
-        parapet_cost = @attributes.tbd_edge_tallies["parapet"].values.first * wall_cost_per_m2
+        parapet_length = @attributes.tbd_edge_tallies["parapet"].values.first
+        parapet_cost = parapet_length * wall_cost_per_m2
+        wall_area_m2 = @costing_report["envelope"]["exterior_wall_area_m2"]
+        if wall_area_m2 > 0.0
+          exterior_wall_items.each do |material, quantity, weight|
+            add_costed_material(material, quantity * parapet_length / wall_area_m2,
+                                tags: ["parapet"], include_equipment: true, interpolation_mult: weight)
+          end
+        end
         @costing_report["envelope"]["parapet_cost"] = parapet_cost.round(2)
         total_envelope_cost += parapet_cost
       end
@@ -160,7 +181,8 @@ module BTAP
     # Append the "cost" key-value pair to a construction hash by calculating
     # the cost from each layer from either the opaque (materials_opaque.csv)
     # or glazing (materials_glazing.csv) while also accounting for regional and
-    # installation factors.
+    # installation factors. The material rows of each subset's layers are
+    # added to the subset as "materials".
     #
     # @param construction   [Hash]
     # @param province_state [String]
@@ -172,25 +194,29 @@ module BTAP
 
       construction["subsets"].each do |subset|
         total_with_op = 0
+        subset["materials"] = []
         subset["id_layers"].each do |material_index|
           material = materials_database.find { |data| data[material_id] == material_index }
           if material.nil?
             raise("Material ID #{material_index} was not found in the materials_#{construction["type"]} database.")
           else
-            costing_data = @costing_database.cost_by_id(material['id'])
+            costing_data = @costing_database['costs'][material['id']]
             if costing_data.nil?
               raise("Material ID #{material_index} was not found in the costing database")
             else
-              regional_material, regional_installation = get_regional_cost_factors(province_state, city, material)
+              regional_material, regional_installation, regional_equipment =
+                get_regional_cost_factors(province_state, city, material)
 
               # Get cost information from lookup.
               material_cost  = costing_data['materialOpCost'] * material['material_mult']
               labour_cost    = costing_data['laborOpCost']    * material['labour_mult']
               equipment_cost = costing_data['equipmentOpCost']
               layer_cost     = (((material_cost * regional_material / 100.0) + \
-                               (labour_cost * regional_installation / 100.0) + equipment_cost) * \
-                               material['quantity']).round(2)
+                               (labour_cost * regional_installation / 100.0) + \
+                               (equipment_cost * regional_equipment / 100.0)) * \
+                               material['quantity'])
               total_with_op += layer_cost
+              subset["materials"] << material
             end
           end
         end

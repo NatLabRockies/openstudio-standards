@@ -68,31 +68,28 @@ module BTAP
       end
       puts "Regression test for #{@model_name} passed."
 
-      # TODO: BTAP items needs fixing, its output currently not reflective.
-      # Do a comparison of btap_costing results and those derived from the
-      # itemized cost list. Check if an itemized cost list file exists. If it
-      # exists, do the comparison. If not, ignore the comparison.
-      # if File.exist?(cost_list_json_path)
-      #   cost_list        = JSON.parse(File.read(cost_list_json_path))
-      #   cost_list_output = BTAP::Costing.new.cost_list_items(btap_items: cost_list)
-      #   cost_result      = JSON.parse(File.read(cost_result_json_path))
-      #   cost_sum         = cost_result['totals']
+      # Check that the itemized cost list (btap_items.json) re-costs to the same
+      # totals as the costing results. Totals in cost_results.json are rounded
+      # to the dollar, and some costs (e.g. envelope layers) are rounded to the
+      # cent per unit before being multiplied by large quantities, so allow a
+      # small tolerance.
+      if File.exist?(cost_list_json_path)
+        cost_list        = JSON.parse(File.read(cost_list_json_path))
+        cost_list_output = BTAP::Costing.new(attributes: nil).cost_list_items(btap_items: cost_list)
+        cost_sum         = test_result_json['totals']
 
-      #   # Compare the results and let the user know if there are differences.  Do not fail test if there are.
-      #   puts("\nComparing BTAP_Costing results and itemized costing list cost results:")
-      #   puts("Envelope Cost Difference: #{cost_sum['envelope'].to_f - cost_list_output['envelope'].to_f}")
-      #   puts("Lighting Cost Difference: #{cost_sum['lighting'].to_f - cost_list_output['lighting'].to_f}")
-      #   puts("Heating and Cooling Cost Difference: #{cost_sum['heating_and_cooling'].to_f - cost_list_output['heating_and_cooling'].to_f}")
-      #   puts("SHW Cost Difference: #{cost_sum['shw'].to_f - cost_list_output['shw'].to_f}")
-      #   puts("Ventilation Cost Difference: #{cost_sum['ventilation'].to_f - cost_list_output['ventilation'].to_f}")
-      #   cost_sum['renewables'].nil? ? sum_renew = 0.00 : sum_renew = cost_sum['renewables'].to_f
-      #   puts("Renewables Cost Difference: #{sum_renew - cost_list_output['renewables'].to_f}")
-      #   if cost_sum['grand_total'] == cost_list_output['grand_total']
-      #     puts("No difference in costing between BTAP_Costing results and itemized cost list results.")
-      #   else
-      #     puts("Total Cost Difference: #{cost_sum['grand_total'].to_f - cost_list_output['grand_total'].to_f}")
-      #   end
-      # end
+        differences = cost_sum.keys.filter_map do |category|
+          result_cost = cost_sum[category].to_f
+          list_cost   = cost_list_output[category].to_f
+          tolerance   = [1.0, 1.0e-4 * result_cost.abs].max
+          next if (result_cost - list_cost).abs <= tolerance
+
+          "#{category}: cost results #{result_cost}, itemized cost list #{list_cost.round(2)}"
+        end
+        test_instance.assert(
+          differences.empty?,
+          "Itemized cost list for #{@model_name} does not match the costing results:\n#{differences.join("\n")}")
+      end
     end
   end
 end

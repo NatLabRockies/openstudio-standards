@@ -2,18 +2,18 @@
   "city": "YELLOWKNIFE",
   "province_state": "NWT",
   "envelope": {
-    "exterior_wall_cost": 188372.19,
+    "exterior_wall_cost": 188395.81,
     "exterior_wall_area_m2": 220.57,
-    "exterior_wall_cost_per_m2": 854.01,
+    "exterior_wall_cost_per_m2": 854.12,
     "exterior_roof_cost": 0.0,
     "exterior_roof_area_m2": 0.0,
     "exterior_roof_cost_per_m2": 0.0,
     "exterior_floor_cost": 0.0,
     "exterior_floor_area_m2": 0.0,
     "exterior_floor_cost_per_m2": 0.0,
-    "interzonal_roof_cost": 372651.04,
+    "interzonal_roof_cost": 372643.33,
     "interzonal_roof_area_m2": 511.15,
-    "interzonal_roof_cost_per_m2": 729.04,
+    "interzonal_roof_cost_per_m2": 729.02,
     "interzonal_skylight_walls_cost": 0.0,
     "interzonal_skylight_walls_area_m2": 0.0,
     "interzonal_skylight_walls_cost_per_m2": 0.0,
@@ -50,17 +50,17 @@
     "ground_contact_roof_cost": 0.0,
     "ground_contact_roof_area_m2": 0.0,
     "ground_contact_roof_cost_per_m2": 0.0,
-    "ground_contact_floor_cost": 129902.42,
+    "ground_contact_floor_cost": 129861.16,
     "ground_contact_floor_area_m2": 511.15,
-    "ground_contact_floor_cost_per_m2": 254.14,
+    "ground_contact_floor_cost_per_m2": 254.06,
     "surface_type_costs": [
       {
         "construction_name": "BTAP-ExteriorWall-SteelFramed-2",
         "surface_type": "ExteriorWall",
         "conductance": 5.464,
         "area": 220.57,
-        "cost": 188372.19,
-        "cost_per_area": 854.01,
+        "cost": 188395.81,
+        "cost_per_area": 854.12,
         "notes": "OK"
       },
       {
@@ -68,8 +68,8 @@
         "surface_type": "InterzonalRoof",
         "conductance": 8.264,
         "area": 511.15,
-        "cost": 372651.04,
-        "cost_per_area": 729.04,
+        "cost": 372643.33,
+        "cost_per_area": 729.02,
         "notes": "OK"
       },
       {
@@ -86,8 +86,8 @@
         "surface_type": "GroundContactFloor",
         "conductance": 2.639,
         "area": 511.15,
-        "cost": 129902.42,
-        "cost_per_area": 254.14,
+        "cost": 129861.16,
+        "cost_per_area": 254.06,
         "notes": "OK"
       }
     ],
@@ -95,14 +95,14 @@
       "BTAP-ExteriorWall-SteelFramed-2": {
         "conductance": 5.464,
         "area": 220.57,
-        "cost": 188372.19,
-        "cost_per_area": 854.01
+        "cost": 188395.81,
+        "cost_per_area": 854.12
       },
       "BTAP-ExteriorRoof-IEAD-4": {
         "conductance": 8.264,
         "area": 511.15,
-        "cost": 372651.04,
-        "cost_per_area": 729.04
+        "cost": 372643.33,
+        "cost_per_area": 729.02
       },
       "BTAP-ExteriorWindow-FixedWindow-1": {
         "conductance": 0.714,
@@ -113,25 +113,25 @@
       "BTAP-GroundContactFloor-Unheated-1": {
         "conductance": 2.639,
         "area": 511.15,
-        "cost": 129902.42,
-        "cost_per_area": 254.14
+        "cost": 129861.16,
+        "cost_per_area": 254.06
       }
     },
-    "total_envelope_cost": 1030424.13
+    "total_envelope_cost": 1030398.78
   },
   "lighting": {
     "daylighting_sensor_control": [],
     "led_lighting": [
       {
         "space": "Dining",
-        "led_costing": 72020.89091425613
+        "led_costing": 72020.89
       },
       {
         "space": "Kitchen",
-        "led_costing": 39244.03813380656
+        "led_costing": 39244.04
       },
       {
-        "total_cost": 111264.9290480627
+        "total_cost": 111264.93
       }
     ],
     "fixture_report": [
@@ -302,9 +302,9 @@
     "num_hphw_tanks": 0,
     "shw_num_reg_eff_gas_tanks": 0,
     "shw_num_high_eff_gas_tanks": 0,
-    "shw_num_reg_eff_oil_tanks": 1.0,
+    "shw_num_reg_eff_oil_tanks": 1,
     "shw_num_high_eff_oil_tanks": 0,
-    "shw_num_of_costed_tanks": 1.0,
+    "shw_num_of_costed_tanks": 1,
     "shw_flues": 3587.99,
     "shw_utilties": 16091.58,
     "shw_pumps": 7305.25,
@@ -489,13 +489,13 @@
     "pv": []
   },
   "totals": {
-    "envelope": 1030424,
+    "envelope": 1030399,
     "thermal_bridging": 0,
     "lighting": 111265,
     "heating_and_cooling": 67402,
     "shw": 147343,
     "ventilation": 467847,
     "renewables": 0,
-    "grand_total": 1824281
+    "grand_total": 1824256
   }
 }
