@@ -22,10 +22,6 @@ module BTAP
       end
     end
 
-    def validate_database()
-      @costing_database.validate_ahu_items_and_quantities
-    end
-
     def cost_audit_all(model:,
                        prototype_creator:,
                        envelope_costing: true,
@@ -75,21 +71,16 @@ module BTAP
         raise("Building information is not complete, please ensure that the standardsBuildingType and standardsNumberOfAboveGroundStories are entered in the model. ")
       end
 
-      # Find the mechanical room.
-      mech_room, cond_spaces = prototype_creator.find_mech_room(model)
-
-      envCost             = envelope_costing         ? self.cost_audit_envelope(prototype_creator)         : 0.0
-      thermalBridgingCost = thermal_bridging_costing ? self.cost_audit_thermal_bridging(prototype_creator) : 0.0
+      envCost             = envelope_costing         ? self.cost_audit_envelope                            : 0.0
+      thermalBridgingCost = thermal_bridging_costing ? self.cost_audit_thermal_bridging                    : 0.0
       lgtCost             = lighting_costing         ? self.cost_audit_lighting(model, prototype_creator)  : 0.0
       boilerCost          = boilers_costing          ? self.boiler_costing(model, prototype_creator)       : 0.0
       chillerCost         = chillers_costing         ? self.chiller_costing(model, prototype_creator)      : 0.0
       coolingTowerCost    = cooling_towers_costing   ? self.coolingtower_costing(model, prototype_creator) : 0.0
       shwCost             = shw_costing              ? self.shw_costing(model, prototype_creator)          : 0.0
-      ventCost            = ventilation_costing      ? self.ventilation_costing(
-        model, prototype_creator,template_type, mech_room, cond_spaces) : 0.0
-      zonalSystemCost     = zone_system_costing      ? self.zonalsys_costing(
-        model, prototype_creator, mech_room, cond_spaces) : 0.0
-      pvGroundCost        = renewables_costing       ? self.cost_audit_pv_ground(model, prototype_creator) : 0.0
+      ventCost            = ventilation_costing      ? self.ventilation_costing( model, prototype_creator) : 0.0
+      zonalSystemCost     = zone_system_costing      ? self.zonalsys_costing(model, prototype_creator)     : 0.0
+      pvGroundCost        = renewables_costing       ? self.cost_audit_pv_ground(model)                    : 0.0
 
       @costing_report["totals"] = {
         'envelope'            => envCost.round(0),
@@ -107,6 +98,31 @@ module BTAP
       return @costing_report, @cost_items
     end
 
+    # Applies regional cost factors to a material and labour cost.
+    # @param mat_cost [Float] Material cost.
+    # @param lab_cost [Float] Labour cost.
+    # @param reg_mat [Float] Regional material cost factor (percent).
+    # @param reg_lab [Float] Regional labour cost factor (percent).
+    # @return [Float] The localized total cost.
+    def localize_cost(mat_cost, lab_cost, reg_mat, reg_lab)
+      return mat_cost * reg_mat / 100.0 + lab_cost * reg_lab / 100.0
+    end
+
+    # Returns the autosized value of a field of a model object if the field
+    # is autosized, otherwise the hard sized value.
+    # @param object [OpenStudio::Model::ModelObject]
+    # @param field [String] Field name as used in the OpenStudio getters,
+    #   e.g. 'NominalCapacity' for isNominalCapacityAutosized,
+    #   autosizedNominalCapacity and nominalCapacity.
+    # @return [Float]
+    def get_sized_value(object, field)
+      if object.send("is#{field}Autosized")
+        return object.send("autosized#{field}").to_f
+      end
+
+      return object.send(field[0].downcase + field[1..]).to_f
+    end
+
     # Get the material and labour cost of a material given a hash from the
     # costing database.
     # @param materialType [String]
@@ -114,9 +130,7 @@ module BTAP
     # @param multiplier   [Float]
     # @return [Array([Float], [Float])] Material cost, labour cost.
     def get_material_cost_by_id(material_type, material_hash, multiplier)
-      costing_data = @costing_database['costs'].detect do |data|
-        data['id'] == material_hash['id']
-      end
+      costing_data = @costing_database.cost_by_id(material_hash['id'])
       unless costing_data.nil?
 
         # Get cost information from lookup and adjust for material and labour
@@ -130,18 +144,42 @@ module BTAP
       raise("Material #{material_type} with id #{material_hash['id']} could not be found in the costing database.")
     end
 
+    # Get the regional material, installation and total cost factors for a
+    # material. Factors depend only on the location and the first two
+    # characters of the material id, so results are cached on those.
+    # @param province_state [String]
+    # @param city [String]
+    # @param material [Hash] Costing database row with an 'id'.
+    # @return [Array] material, installation and total factors (percent).
     def get_regional_cost_factors(province_state, city, material)
-      @costing_database['localization_factors'].select { |code|
-        code['province_state'] == province_state && code['city'] == city }.each do |code|
-        prefix_id = material['id'][0..1]
-        prefix_stored = code['code_prefix']
-        if prefix_id == prefix_stored
-          return code['material'], code['installation'], code['total']
+      prefix_id = material['id'][0..1]
+      @regional_cost_factors ||= {}
+      cache_key = [province_state, city, prefix_id]
+      cached = @regional_cost_factors[cache_key]
+      return cached.dup unless cached.nil?
+
+      @costing_database['localization_factors'].each do |code|
+        if code['province_state'] == province_state && code['city'] == city && code['code_prefix'] == prefix_id
+          factors = [code['material'], code['installation'], code['total']]
+          @regional_cost_factors[cache_key] = factors
+          return factors.dup
         end
       end
       error = [material, "Could not find regional adjustment factor for material used in #{city}, #{province_state}."]
       @costing_database['db_errors'] << error unless @costing_database['db_errors'].include?(error)
       return 100.0, 100.0, 100.0
+    end
+
+    # Get the regional factors used for HVAC equipment: mechanical factors
+    # (from a GasBoilers row) and electrical factors (from a BOX row).
+    # @return [Array] regional_material, regional_installation, reg_mat_elec, reg_lab_elec
+    def get_hvac_regional_factors
+      materials_hvac = @costing_database['materials_hvac']
+      mech_material = materials_hvac.find { |data| data['Material'] == 'GasBoilers' }
+      elec_material = materials_hvac.find { |data| data['Material'].to_s.upcase == 'BOX' && data['Size'] == 1 }
+      regional_material, regional_installation = get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], mech_material)
+      reg_mat_elec, reg_lab_elec = get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], elec_material)
+      return regional_material, regional_installation, reg_mat_elec, reg_lab_elec
     end
 
     # Enter in [latitude, longitude] for each loc and this method will return the distance.
@@ -162,7 +200,7 @@ module BTAP
     end
 
     def get_closest_cost_location(lat, long)
-      dist = 1000000000000000000000.0
+      dist = Float::INFINITY
       closest_loc = nil
       # province_state	city	latitude	longitude	source
       @costing_database['locations'].each do |location|
@@ -172,10 +210,6 @@ module BTAP
         end
       end
       return closest_loc
-    end
-
-    def read_mech_sizing()
-      return JSON.parse(File.read(Paths::MECH_SIZING_PATH))
     end
 
     # This adds costed items to the array of costed items which end up in

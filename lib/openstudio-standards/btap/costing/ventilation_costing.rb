@@ -1,19 +1,16 @@
 module BTAP
   class Costing
-    def ventilation_costing(model, prototype_creator, template_type, mech_room, cond_spaces)
+    def ventilation_costing(model, prototype_creator)
       # Set up reporting hash
       @costing_report['ventilation'] = {system_1: [], system_2: [], system_3: [], system_4: [], system_5: [], system_6: [], system_7: [], mech_to_roof: [], trunk_duct: [], floor_trunk_ducts: [], tz_distribution: [], hrv_return_ducting: [], natural_ventilation: [], demand_controlled_ventilation: []}
       # Get mechanical sizing for costing information from mech_sizing.json
-      mech_sizing_info = read_mech_sizing()
-      # Find the mechanical room in the model and conditioned spaces - moved to btap_costing.rb
-      # mech_room, cond_spaces = prototype_creator.find_mech_room(model)
       # Find the center of the highest roof in the model (this will be surrounded by roof top mechancial equipment and is where utility lines will be sent)
       roof_cent = prototype_creator.find_highest_roof_centre(model)
       # Find the lowest space in the building (trunk duct runs from here to the highest space).
-      min_space = get_lowest_space(spaces: cond_spaces)
+      min_space = get_lowest_space(spaces: @attributes.cond_spaces)
       vent_cost = 0
       # Start ventilation costing
-      vent_cost += ahu_costing(model: model, prototype_creator: prototype_creator, template_type: template_type, mech_room: mech_room, roof_cent: roof_cent, mech_sizing_info: mech_sizing_info, min_space: min_space)
+      vent_cost += ahu_costing(model: model, prototype_creator: prototype_creator, mech_room: @attributes.mech_room, roof_cent: roof_cent, min_space: min_space)
       #  natural ventilation costing
       nv_total_cost = cost_audit_nv(model: model, prototype_creator: prototype_creator)
       # demand-controlled ventilation costing
@@ -23,7 +20,7 @@ module BTAP
       return vent_cost
     end
 
-    def ahu_costing(model:, prototype_creator:, template_type:, mech_room:, roof_cent:, mech_sizing_info:, min_space:)
+    def ahu_costing(model:, prototype_creator:, mech_room:, roof_cent:, min_space:)
       ahu_cost = 0
       hrv_total_cost = 0
       heat_type = {
@@ -69,11 +66,7 @@ module BTAP
         @airloop_info[:name] = airloop_name
 
         # Get the air loop supply airflow rate (used for sizing the ahu for costing)
-        if airloop.isDesignSupplyAirFlowRateAutosized
-          airloop_flow_m3_per_s = airloop.autosizedDesignSupplyAirFlowRate.to_f
-        else
-          airloop_flow_m3_per_s = airloop.designSupplyAirFlowRate.to_f
-        end
+        airloop_flow_m3_per_s = get_sized_value(airloop, 'DesignSupplyAirFlowRate')
         airloop_flow_cfm = (OpenStudio.convert(airloop_flow_m3_per_s, 'm^3/s', 'cfm').get)
         airloop_flow_lps = (OpenStudio.convert(airloop_flow_m3_per_s, 'm^3/s', 'L/s').get)
         total_vent_flow_m3_per_s += airloop_flow_m3_per_s
@@ -94,7 +87,7 @@ module BTAP
         airloop_equipment = []
         #@airloop_info[:equipment_info] = []
         # Find HRVs in the air loop so they can be costed if present
-        hrv_info = get_hrv_info(airloop: airloop, model: model)
+        hrv_info = get_hrv_info(airloop: airloop)
         # Sort through all of the supply components in the air loop and collect heating and cooling equipment
         airloop.supplyComponents.sort.each do |supplycomp|
           # Get the OS object type of the supply component
@@ -111,11 +104,7 @@ module BTAP
             # Get the object and make sure it is cast correctly
             suppcomp = supplycomp.to_CoilHeatingDXVariableSpeed.get
             # Determine the size of the object if either autosized or manualy sized
-            if suppcomp.isRatedHeatingCapacityAtSelectedNominalSpeedLevelAutosized
-              mech_capacity = suppcomp.autosizedRatedHeatingCapacityAtSelectedNominalSpeedLevel.to_f/1000.0
-            else
-              mech_capacity = suppcomp.ratedHeatingCapacityAtSelectedNominalSpeedLevel.to_f/1000.0
-            end
+            mech_capacity = get_sized_value(suppcomp, 'RatedHeatingCapacityAtSelectedNominalSpeedLevel')/1000.0
             # Determine from the name if it is a CCASHP
             if suppcomp.name.to_s.upcase.include?("CCASHP")
               # Set the heating equipment type (used to determine how to cost the equipment)
@@ -131,11 +120,7 @@ module BTAP
             end
           when /OS_Coil_Heating_DX_SingleSpeed/
             suppcomp = supplycomp.to_CoilHeatingDXSingleSpeed.get
-            if suppcomp.isRatedTotalHeatingCapacityAutosized
-              mech_capacity = suppcomp.autosizedRatedTotalHeatingCapacity.to_f/1000.0
-            else
-              mech_capacity = suppcomp.ratedTotalHeatingCapacity.to_f/1000.0
-            end
+            mech_capacity = get_sized_value(suppcomp, 'RatedTotalHeatingCapacity')/1000.0
             if suppcomp.name.to_s.upcase.include?("CCASHP")
               heating_fuel = 'CCASHP'
               # There is a separate method which costs additional CCASHP cost information.  The 'coils' category is only
@@ -150,65 +135,33 @@ module BTAP
           when 'OS_Coil_Heating_Electric'
             heating_fuel = 'elec'
             suppcomp = supplycomp.to_CoilHeatingElectric.get
-            if suppcomp.isNominalCapacityAutosized
-              mech_capacity = suppcomp.autosizedNominalCapacity.to_f/1000.0
-            else
-              mech_capacity = suppcomp.nominalCapacity.to_f/1000.0
-            end
+            mech_capacity = get_sized_value(suppcomp, 'NominalCapacity')/1000.0
             cat_search = 'elecheat'
             heat_cap['elec'] += mech_capacity
           when /OS_Coil_Heating_Gas/
             heating_fuel = 'Gas'
             suppcomp = supplycomp.to_CoilHeatingGas.get
-            if suppcomp.isNominalCapacityAutosized
-              mech_capacity = suppcomp.autosizedNominalCapacity.to_f/1000.0
-            else
-              mech_capacity = suppcomp.nominalCapacity.to_f/1000.0
-            end
+            mech_capacity = get_sized_value(suppcomp, 'NominalCapacity')/1000.0
             cat_search = 'FurnaceGas'
             heat_cap['Gas'] += mech_capacity
           when /OS_Coil_Heating_Water/
             heating_fuel = 'HW'
             suppcomp = supplycomp.to_CoilHeatingWater.get
-            if suppcomp.isRatedCapacityAutosized
-              mech_capacity = suppcomp.autosizedRatedCapacity.to_f/1000.0
-            else
-              mech_capacity = suppcomp.ratedCapacity.to_f/1000.0
-            end
+            mech_capacity = get_sized_value(suppcomp, 'RatedCapacity')/1000.0
             cat_search = 'coils'
             heat_cap['HW'] += mech_capacity
           when /OS_Coil_Cooling_DX_SingleSpeed/
             suppcomp = supplycomp.to_CoilCoolingDXSingleSpeed.get
-            if suppcomp.isRatedTotalCoolingCapacityAutosized
-              mech_capacity = suppcomp.autosizedRatedTotalCoolingCapacity.to_f/1000.0
-            else
-              mech_capacity = suppcomp.ratedTotalCoolingCapacity.to_f/1000.0
-            end
-            if suppcomp.name.to_s.upcase.include?('DX-ADV')
-              cooling_type = 'DX-adv'
-              cat_search = 'coils'
-              cool_cap['DX'] += mech_capacity
-            else
-              cooling_type = 'DX'
-              cat_search = 'coils'
-              cool_cap['DX'] += mech_capacity
-            end
+            mech_capacity = get_sized_value(suppcomp, 'RatedTotalCoolingCapacity')/1000.0
+            cooling_type = suppcomp.name.to_s.upcase.include?('DX-ADV') ? 'DX-adv' : 'DX'
+            cat_search = 'coils'
+            cool_cap['DX'] += mech_capacity
           when /OS_Coil_Cooling_DX_VariableSpeed/
             suppcomp = supplycomp.to_CoilCoolingDXVariableSpeed.get
-            if suppcomp.isGrossRatedTotalCoolingCapacityAtSelectedNominalSpeedLevelAutosized
-              mech_capacity = suppcomp.autosizedGrossRatedTotalCoolingCapacityAtSelectedNominalSpeedLevel.to_f/1000.0
-            else
-              mech_capacity = suppcomp.grossRatedTotalCoolingCapacityAtSelectedNominalSpeedLevel.to_f/1000.0
-            end
-            if suppcomp.name.to_s.upcase.include?('DX-ADV')
-              cooling_type = 'DX-adv'
-              cat_search = 'coils'
-              cool_cap['DX'] += mech_capacity
-            else
-              cooling_type = 'DX'
-              cat_search = 'coils'
-              cool_cap['DX'] += mech_capacity
-            end
+            mech_capacity = get_sized_value(suppcomp, 'GrossRatedTotalCoolingCapacityAtSelectedNominalSpeedLevel')/1000.0
+            cooling_type = suppcomp.name.to_s.upcase.include?('DX-ADV') ? 'DX-adv' : 'DX'
+            cat_search = 'coils'
+            cool_cap['DX'] += mech_capacity
           when /Coil_Cooling_Water/
             cooling_type = 'CHW'
             suppcomp = supplycomp.to_CoilCoolingWater.get
@@ -220,11 +173,7 @@ module BTAP
             htg_coil = suppcomp.heatingCoil
             if htg_coil.to_CoilHeatingDXSingleSpeed.is_initialized
               htg_coil = htg_coil.to_CoilHeatingDXSingleSpeed.get
-              if htg_coil.isRatedTotalHeatingCapacityAutosized
-                mech_capacity = htg_coil.autosizedRatedTotalHeatingCapacity.to_f/1000.0
-              else
-                mech_capacity = htg_coil.ratedTotalHeatingCapacity.to_f/1000.0
-              end
+              mech_capacity = get_sized_value(htg_coil, 'RatedTotalHeatingCapacity')/1000.0
               heating_fuel = 'HP'
               cat_search = 'ashp'
               heat_cap['HP'] += mech_capacity
@@ -232,11 +181,7 @@ module BTAP
             clg_coil = suppcomp.coolingCoil
             if clg_coil.to_CoilCoolingDXSingleSpeed.is_initialized
               clg_coil = clg_coil.to_CoilCoolingDXSingleSpeed.get
-              if clg_coil.isRatedTotalCoolingCapacityAutosized
-                mech_capacity = clg_coil.autosizedRatedTotalCoolingCapacity.to_f/1000.0
-              else
-                mech_capacity = clg_coil.ratedTotalCoolingCapacity.to_f/1000.0
-              end
+              mech_capacity = get_sized_value(clg_coil, 'RatedTotalCoolingCapacity')/1000.0
               cooling_type = 'DX'
               cat_search = 'coils'
               cool_cap['DX'] += mech_capacity
@@ -247,11 +192,7 @@ module BTAP
             elsif supp_htg_coil.to_CoilHeatingGas.is_initialized
               supp_htg_coil = supp_htg_coil.to_CoilHeatingGas.get
             end
-            if supp_htg_coil.isNominalCapacityAutosized
-              mech_capacity = supp_htg_coil.autosizedNominalCapacity.to_f/1000.0
-            else
-              mech_capacity = supp_htg_coil.nominalCapacity.to_f/1000.0
-            end
+            mech_capacity = get_sized_value(supp_htg_coil, 'NominalCapacity')/1000.0
             if supp_htg_coil.class.name.include? 'CoilHeatingElectric'
               cat_search = 'elecheat'
               heat_cap['elec'] += mech_capacity
@@ -282,7 +223,7 @@ module BTAP
         heat_type = ahu_heat_cool_info[:heat_type]
         cool_type = ahu_heat_cool_info[:cool_type]
         # Cost rooftop ventilation unit.
-        costed_ahu_info = cost_ahu(sys_type: sys_type, airloop_flow_lps: airloop_flow_lps, airloop_flow_cfm: airloop_flow_cfm, mech_sizing_info: mech_sizing_info, heating_fuel: ahu_heat_cool_info[:heating_fuel], cooling_type: ahu_heat_cool_info[:cooling_type], airloop_name: airloop_name, vent_tags: ahu_tags)
+        costed_ahu_info = cost_ahu(sys_type: sys_type, airloop_flow_lps: airloop_flow_lps, airloop_flow_cfm: airloop_flow_cfm, heating_fuel: ahu_heat_cool_info[:heating_fuel], cooling_type: ahu_heat_cool_info[:cooling_type], airloop_name: airloop_name, vent_tags: ahu_tags)
         # Get ventilation heating and cooling equipment costs.
         air_loop_equip_return_info = airloop_equipment_costing(airloop_equipment: airloop_equipment, ahu_mult: costed_ahu_info[:mult].to_f, vent_tags: ahu_tags)
         # Get the air loop equipment reporting information from the air loop equipment costing method return hash
@@ -294,7 +235,7 @@ module BTAP
         hvac_floors = gen_hvac_info_by_floor(hvac_floors: hvac_floors, model: model, prototype_creator: prototype_creator, airloop: airloop, sys_type: sys_type, hrv_info: hrv_info)
         sys_1_4 = false unless (sys_type == 1 || sys_type == 4)
 
-        reheat_cost, reheat_array = reheat_recool_cost(airloop: airloop, prototype_creator: prototype_creator, model: model, roof_cent: roof_cent, mech_sizing_info: mech_sizing_info, vent_tags: ahu_tags, report_mult: 1.0)
+        reheat_cost, reheat_array = reheat_recool_cost(airloop: airloop, prototype_creator: prototype_creator, model: model, roof_cent: roof_cent, vent_tags: ahu_tags, report_mult: 1.0)
 
         if hrv_info[:hrv_present]
           hrv_rep = hrv_cost(hrv_info: hrv_info, airloop: airloop, vent_tags: ahu_tags, report_mult: 1.0)
@@ -319,13 +260,13 @@ module BTAP
       @costing_report['ventilation'][:hrv_total_cost] = hrv_total_cost.round(2)
       mech_roof_cost, mech_roof_rep = mech_to_roof_cost(heat_type: heat_type, cool_type: cool_type, mech_room: mech_room, roof_cent: roof_cent, rt_unit_num: rt_unit_num)
       @costing_report['ventilation'][:mech_to_roof] = mech_roof_rep
-      trunk_duct_cost, trunk_duct_info = vent_trunk_duct_cost(tot_air_m3pers: total_vent_flow_m3_per_s, min_space: min_space, roof_cent: roof_cent, mech_sizing_info: mech_sizing_info, sys_1_4: sys_1_4)
+      trunk_duct_cost, trunk_duct_info = vent_trunk_duct_cost(tot_air_m3pers: total_vent_flow_m3_per_s, min_space: min_space, roof_cent: roof_cent, sys_1_4: sys_1_4)
       @costing_report['ventilation'][:trunk_duct] << trunk_duct_info
-      floor_dist_cost, build_floor_trunk_info = floor_vent_dist_cost(hvac_floors: hvac_floors, prototype_creator: prototype_creator, roof_cent: roof_cent, mech_sizing_info: mech_sizing_info)
+      floor_dist_cost, build_floor_trunk_info = floor_vent_dist_cost(hvac_floors: hvac_floors, roof_cent: roof_cent)
       @costing_report['ventilation'][:floor_trunk_ducts] << build_floor_trunk_info
-      tz_dist_cost, duct_dist_rep = tz_vent_dist_cost(hvac_floors: hvac_floors, mech_sizing_info: mech_sizing_info)
+      tz_dist_cost, duct_dist_rep = tz_vent_dist_cost(hvac_floors: hvac_floors)
       @costing_report['ventilation'][:tz_distribution] << duct_dist_rep
-      hrv_ducting_cost, hrv_ret_duct_report = hrv_duct_cost(prototype_creator: prototype_creator, roof_cent: roof_cent, mech_sizing_info: mech_sizing_info, hvac_floors: hvac_floors)
+      hrv_ducting_cost, hrv_ret_duct_report = hrv_duct_cost(roof_cent: roof_cent, hvac_floors: hvac_floors)
       @costing_report['ventilation'][:hrv_return_ducting] = hrv_ret_duct_report
       ahu_cost += tz_dist_cost  + trunk_duct_cost + floor_dist_cost  + hrv_ducting_cost + hrv_total_cost + mech_roof_cost
       return ahu_cost.round(2)
@@ -507,9 +448,7 @@ module BTAP
     def get_vent_system_mult(loop_equip:, mult_floor: nil)
       # Look for all of the equipment in the materials_hvac sheet that has a 'Material' that matches the cat_search
       # criteria.
-      heat_cool_cost = @costing_database['materials_hvac'].select {|data|
-        data['Material'].to_s.upcase == loop_equip[:cat_search].to_s.upcase
-      }
+      heat_cool_cost = @costing_database.materials_hvac_by_material(loop_equip[:cat_search])
 
       # In some cases loop_equip[:supply_comp] may not be an object but a string.  If this is the case then the string
       # should be given rather than a message that nameString does not exist.
@@ -521,7 +460,7 @@ module BTAP
         raise "Error: no equipment could be found whose type matches the name #{loop_equip[:cat_search]} for the #{equip_name} air loop supply component!"
       end
       # Set the maximum size to be a really large number if it is not defined.
-      mult_floor.nil? ? max_eq_size = 99999999999999999999.0 : max_eq_size = mult_floor.to_f
+      max_eq_size = mult_floor.nil? ? Float::INFINITY : mult_floor
       # Find the largest piece of equipment that is smaller than the size ceiling.
       max_size = heat_cool_cost.select {|element| element['Size'] <= max_eq_size}.max_by{|data| data['Size']}
       # If you cannot find any then the size ceiling is too small.  Raise an error telling the user
@@ -534,8 +473,7 @@ module BTAP
       end
       # Find the revised number of pieces of equipment and round to the next largest whole number.
       mult = (loop_equip[:mech_capacity_kw].to_f) / (max_size['Size'])
-      # This is to handle the small possibility that the revised capacity is a whole number.
-      mult > (mult.to_i).to_f.round(0) ? multiplier = (mult.to_i).to_f.round(0) + 1 : multiplier = mult.round(0)
+      multiplier = mult.ceil
       # Find the new capacity of the pieces of equipment
       new_cap = loop_equip[:mech_capacity_kw].to_f/multiplier.to_f
       # Find the smallest piece of costed equimpent that meets the new size requirement.
@@ -585,8 +523,8 @@ module BTAP
       # will likely not be a whole number.
       mult = (loop_equip[:airloop_flow_lps].to_f) / (ahu['Supply_air'])
       # Since air handlers only come in integer numbers (half and air handler would not be too useful) round up to the
-      # next whole number (the if statement is for the off chance that the required number ended up being an integer).
-      mult > (mult.to_i).to_f.round(0) ? multiplier = (mult.to_i).to_f.round(0) + 1 : multiplier = mult.round(0)
+      # next whole number.
+      multiplier = mult.ceil
       # Get the revised required air flow rate by dividing the air loop air flow by the number of air handlers
       rev_air_flow = loop_equip[:airloop_flow_lps].to_f / multiplier
       # Find air handlers that can meet that air flow and choose the smallest one that meets the requirement.
@@ -641,7 +579,7 @@ module BTAP
         raise("Error: no assembly information available for material!")
       end
       # Look for the costing information for the piece of equipment in the costing database.
-      costing_data = @costing_database['costs'].detect {|data| data['id'] == mat_cost_info['id']}
+      costing_data = @costing_database.cost_by_id(mat_cost_info['id'])
       # If no costing information is found then return an error.
       if costing_data.nil?
         raise "Error: no costing information available for material id #{mat_cost_info['id']}!"
@@ -658,7 +596,7 @@ module BTAP
       # adjustment factors.
       mat_mult, inst_mult = get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], mat_cost_info)
       if mat_mult.nil? || inst_mult.nil?
-        raise("Error: no localization information available for material id #{id}!")
+        raise("Error: no localization information available for material id #{mat_cost_info['id']}!")
       end
       # Get any associated material or labour multiplier for the equipment present in the 'materials_hvac' sheet in the
       # costing spreadsheet.
@@ -720,9 +658,8 @@ module BTAP
       if equipment_info[:heating_fuel] == 'HP'
         if sys_type == 3 || sys_type == 6
           # Remove the DX cooling unit for ashp in type 3 and 6 systems
-          heat_cool_cost = @costing_database['materials_hvac'].select {|data|
-            data['Material'].to_s.upcase == 'DX' and
-                data['Size'].round(8) >= equipment_info[:mech_capacity_kw].to_f
+          heat_cool_cost = @costing_database.materials_hvac_by_material('DX').select {|data|
+            data['Size'].round(8) >= equipment_info[:mech_capacity_kw].to_f
           }.first
           if heat_cool_cost.nil?
             heat_cool_cost, multiplier = get_vent_system_mult(loop_equip: equipment_info)
@@ -730,9 +667,8 @@ module BTAP
           total_cost -= (get_vent_mat_cost(mat_cost_info: heat_cool_cost))*multiplier
 
           # Remove the heating coil for ashp in type 3 and 6 systems
-          heat_cool_cost = @costing_database['materials_hvac'].select {|data|
-            data['Material'].to_s.upcase == 'COILS' and
-                data['Size'].round(8) >= equipment_info[:mech_capacity_kw].to_f
+          heat_cool_cost = @costing_database.materials_hvac_by_material('COILS').select {|data|
+            data['Size'].round(8) >= equipment_info[:mech_capacity_kw].to_f
           }.first
           if heat_cool_cost.nil?
             heat_cool_cost, multiplier = get_vent_system_mult(loop_equip: equipment_info)
@@ -744,9 +680,8 @@ module BTAP
         # This needs to be refined as well.  Only add the cost of an electric heat if a heater (presumably of any type) if
         # one is not already explicitly modeled in the air loop (and thus costed already as part of this method).  This is
         # also part of btap_tasks issue 156.
-        heat_cool_cost = @costing_database['materials_hvac'].select {|data|
-          data['Material'].to_s.upcase == 'ELECHEAT' and
-              data['Size'].round(8) >= equipment_info[:mech_capacity_kw].to_f
+        heat_cool_cost = @costing_database.materials_hvac_by_material('ELECHEAT').select {|data|
+          data['Size'].round(8) >= equipment_info[:mech_capacity_kw].to_f
         }.first
         if heat_cool_cost.nil?
           heat_cool_cost, multiplier = get_vent_system_mult(loop_equip: equipment_info)
@@ -779,8 +714,7 @@ module BTAP
       multiplier = 1.0
       # Find the smallest piece of equipment in 'materials_hvac' sheet that matches the equipment type and meets the
       # capacity requirement.
-      heat_cool_cost_data = @costing_database['materials_hvac'].select {|data|
-        data['Material'].to_s.upcase == equipment_info[:cat_search].to_s.upcase and
+      heat_cool_cost_data = @costing_database.materials_hvac_by_material(equipment_info[:cat_search]).select {|data|
           data['Size'].round(8) >= equipment_info[:mech_capacity_kw].to_f
       }.min_by{|heat_cool| heat_cool['Size']}
       # If it cannot find any then assume the largest piece of equipment in the costing spreadsheet is too small and
@@ -793,13 +727,13 @@ module BTAP
       return multiplier, heat_cool_cost_data
     end
 
-    def gas_burner_cost(heating_fuel:, sys_type:, airloop_flow_cfm:, mech_sizing_info:, costed_ahu_info:, vent_tags: [], report_mult: 1.0)
+    def gas_burner_cost(sys_type:, airloop_flow_cfm:, costed_ahu_info:, vent_tags: [], report_mult: 1.0)
       ahu_airflow_lps = costed_ahu_info[:ahu]["Supply_air"]
       report_mult_mod = report_mult*(-1.0)
       burner_tags = vent_tags.clone
       if (sys_type == 3 || sys_type == 6)
         return 0
-        mech_table = get_mech_table(mech_size_info: mech_sizing_info, table_name: 'ahu_airflow')
+        mech_table = get_mech_table(mech_size_info: @costing_database["mech_sizing"], table_name: 'ahu_airflow')
         coil_sizing_info = mech_table.select{|data| (data['ahu_airflow_range_lps'][0].to_f <= ahu_airflow_lps) && (data['ahu_airflow_range_lps'][1].to_f > ahu_airflow_lps) }
         if coil_sizing_info.empty?
           coil_sizing_kW = mech_table.max_by{|data| data['ahu_airflow_range_lps'][1]}
@@ -846,7 +780,7 @@ module BTAP
     #
     # The method now also also includes the call to the 'gas_burner_cost' method to adjust for burner costs.  It also
     # includes the ahu size adjustement previously done in the main 'ahu_costing' method.
-    def cost_ahu(sys_type:, airloop_flow_lps:, airloop_flow_cfm:, mech_sizing_info:, heating_fuel:, cooling_type:, airloop_name:, vent_tags: [])
+    def cost_ahu(sys_type:, airloop_flow_lps:, airloop_flow_cfm:, heating_fuel:, cooling_type:, airloop_name:, vent_tags: [])
       # Assmue one air handler to start
       mult = 1.0
       # Find an air handler in the 'hvac_vent_ahu' sheet that matches the system_type, air flow rate, heating type and
@@ -915,7 +849,7 @@ module BTAP
       new_tags.pop
       # Remove gas burner cost from ahu cost because it is accounted for in the heating and cooling equipment calculated later.
       new_tags << "AHU Cost Adjustment"
-      ahu_mech_adj = gas_burner_cost(heating_fuel: heating_fuel, sys_type: sys_type, airloop_flow_cfm: airloop_flow_cfm, mech_sizing_info: mech_sizing_info, costed_ahu_info: costed_ahu_info, vent_tags: new_tags, report_mult: ahu_cost_mod)
+      ahu_mech_adj = gas_burner_cost(sys_type: sys_type, airloop_flow_cfm: airloop_flow_cfm, costed_ahu_info: costed_ahu_info, vent_tags: new_tags, report_mult: ahu_cost_mod)
       base_ahu_cost = calc_ahu_cost - ahu_mech_adj
       # Caclculate the adjusted ahu cost
       adj_ahu_cost = (ind_ahu_cost*mult- ahu_mech_adj)*ahu_cost_mod
@@ -1031,7 +965,7 @@ module BTAP
       return total_comp_cost, mech_to_roof_rep
     end
 
-    def reheat_recool_cost(airloop:, prototype_creator:, model:, roof_cent:, mech_sizing_info:, vent_tags: [], report_mult: 1.0)
+    def reheat_recool_cost(airloop:, prototype_creator:, model:, roof_cent:, vent_tags: [], report_mult: 1.0)
       reheat_recool_tags = vent_tags.clone
       heat_cost = 0
       out_reheat_array = []
@@ -1041,21 +975,16 @@ module BTAP
           tz_eq_cost = 0
           terminal, box_name = get_airloop_terminal_type(eq: eq)
           next if box_name.nil?
-          if terminal.isMaximumAirFlowRateAutosized.to_bool
-            query = "SELECT Value FROM ComponentSizes WHERE CompName='#{eq.name.to_s.upcase}' AND Description='Design Size Maximum Air Flow Rate'"
-            air_m3_per_s = model.sqlFile().get().execAndReturnFirstDouble(query).to_f/tz_mult
-          else
-            air_m3_per_s = terminal.maximumAirFlowRate.to_f/tz_mult
-          end
-          tz_centroids = prototype_creator.thermal_zone_get_centroid_per_floor(thermalzone)
+          air_m3_per_s = @attributes.terminal_max_air_m3_per_s(eq: eq, terminal: terminal)/tz_mult
+          tz_centroids = @attributes.zone_centroids_per_floor(thermalzone)
           reheat_recool_tags << thermalzone.name.to_s
           if box_name == 'CVMixingBoxes'
             reheat_recool_tags << "Contant Volume Mixing Box" unless vent_tags.empty?
-            tz_eq_cost, box_info = reheat_coil_costing(terminal: terminal, tz_centroids: tz_centroids, model: model, tz: thermalzone, roof_cent: roof_cent, tz_mult: tz_mult, mech_sizing_info: mech_sizing_info, air_m3_per_s: air_m3_per_s, box_name: box_name, vent_tags: reheat_recool_tags, report_mult: (tz_mult*report_mult))
+            tz_eq_cost, box_info = reheat_coil_costing(terminal: terminal, tz_centroids: tz_centroids, tz: thermalzone, roof_cent: roof_cent, tz_mult: tz_mult, air_m3_per_s: air_m3_per_s, box_name: box_name, vent_tags: reheat_recool_tags, report_mult: (tz_mult*report_mult))
             reheat_recool_tags.pop()
           else
             reheat_recool_tags << "VAV" unless vent_tags.empty?
-            tz_eq_cost, box_info = vav_cost(terminal: terminal, tz_centroids: tz_centroids, tz: thermalzone, roof_cent: roof_cent, mech_sizing_info: mech_sizing_info, air_flow_m3_per_s: air_m3_per_s, box_name: box_name, vent_tags: reheat_recool_tags, report_mult: (tz_mult*report_mult))
+            tz_eq_cost, box_info = vav_cost(terminal: terminal, tz_centroids: tz_centroids, tz: thermalzone, roof_cent: roof_cent, air_flow_m3_per_s: air_m3_per_s, box_name: box_name, vent_tags: reheat_recool_tags, report_mult: (tz_mult*report_mult))
             reheat_recool_tags.pop()
           end
           reheat_recool_tags.pop()
@@ -1094,7 +1023,7 @@ module BTAP
       return terminal, box_name
     end
 
-    def reheat_coil_costing(terminal:, tz_centroids:, model:, tz:, roof_cent:, tz_mult:, mech_sizing_info:, air_m3_per_s:, box_name:, vent_tags: [], report_mult: 1.0)
+    def reheat_coil_costing(terminal:, tz_centroids:, tz:, roof_cent:, tz_mult:, air_m3_per_s:, box_name:, vent_tags: [], report_mult: 1.0)
       coil_tags = vent_tags.clone
       coil_mat = 'none'
       coil_cost = 0
@@ -1102,11 +1031,7 @@ module BTAP
       case coil.iddObject.name
       when /Water/
         coil = coil.to_CoilHeatingWater.get
-        if coil.isRatedCapacityAutosized
-          capacity = coil.autosizedRatedCapacity.to_f/(1000.0*tz_mult)
-        else
-          capacity = coil.ratedCapacity.to_f/(1000.0*tz_mult)
-        end
+        capacity = get_sized_value(coil, 'RatedCapacity')/(1000.0*tz_mult)
         coil_mat = 'Coils'
         coil_tags << "water coil" unless coil_tags.empty?
       when /Electric/
@@ -1135,7 +1060,7 @@ module BTAP
         ut_dist = (tz_cent[:centroid][0].to_f - roof_cent[:roof_centroid][0].to_f).abs + (tz_cent[:centroid][1].to_f - roof_cent[:roof_centroid][1].to_f).abs
         if coil_mat == 'Coils'
           pipe_length_m += ut_dist
-          coil_cost += piping_cost(pipe_dist_m: ut_dist, mech_sizing_info: mech_sizing_info, air_m3_per_s: air_m3_per_s, vent_tags: coil_tags, report_mult: report_mult)
+          coil_cost += piping_cost(pipe_dist_m: ut_dist, air_m3_per_s: air_m3_per_s, vent_tags: coil_tags, report_mult: report_mult)
         end
         elect_length_m += ut_dist
         coil_cost += vent_box_elec_cost(cond_dist_m: ut_dist, vent_tags: coil_tags, report_mult: report_mult)
@@ -1145,7 +1070,7 @@ module BTAP
       return coil_cost, box_info
     end
 
-    def vav_cost(terminal:, tz_centroids:, tz:, roof_cent:, mech_sizing_info:, air_flow_m3_per_s:, box_name:, vent_tags: [], report_mult: 1.0)
+    def vav_cost(terminal:, tz_centroids:, tz:, roof_cent:, air_flow_m3_per_s:, box_name:, vent_tags: [], report_mult: 1.0)
       cost = 0
       pipe_length_m = 0
       elect_length_m = 0
@@ -1161,7 +1086,7 @@ module BTAP
         ut_dist = (tz_cent[:centroid][0].to_f - roof_cent[:roof_centroid][0].to_f).abs + (tz_cent[:centroid][1].to_f - roof_cent[:roof_centroid][1].to_f).abs
         if /Htg/.match(box_name)
           pipe_length_m += ut_dist
-          cost += piping_cost(pipe_dist_m: ut_dist, mech_sizing_info: mech_sizing_info, air_m3_per_s: floor_area_frac*air_flow_m3_per_s, vent_tags: vav_tags, report_mult: report_mult)
+          cost += piping_cost(pipe_dist_m: ut_dist, air_m3_per_s: floor_area_frac*air_flow_m3_per_s, vent_tags: vav_tags, report_mult: report_mult)
         end
         elect_length_m += ut_dist
         cost += vent_box_elec_cost(cond_dist_m: ut_dist, vent_tags: vav_tags, report_mult: report_mult)
@@ -1194,13 +1119,13 @@ module BTAP
       return get_vent_mat_cost(mat_cost_info: cost_info, vent_tags: mech_cost_tags, report_mult: (mech_mult*report_mult))*mech_mult
     end
 
-    def piping_cost(pipe_dist_m:, mech_sizing_info:, air_m3_per_s:, is_cool: false, vent_tags: [], report_mult: 1.0)
+    def piping_cost(pipe_dist_m:, air_m3_per_s:, is_cool: false, vent_tags: [], report_mult: 1.0)
       piping_tags = vent_tags.clone
       piping_tags << "piping" unless piping_tags.nil?
       pipe_dist = OpenStudio.convert(pipe_dist_m, 'm', 'ft').get
       air_flow = (OpenStudio.convert(air_m3_per_s, 'm^3/s', 'L/s').get)
       air_flow = 15000 if air_flow > 15000
-      mech_table = get_mech_table(mech_size_info: mech_sizing_info, table_name: 'piping')
+      mech_table = get_mech_table(mech_size_info: @costing_database["mech_sizing"], table_name: 'piping')
       pipe_sz_info = mech_table.select {|pipe_choice|
         pipe_choice['ahu_airflow_range_Literpers'][0].to_f.round(0) < air_flow.round(0) and
             pipe_choice['ahu_airflow_range_Literpers'][1].to_f.round(0) >= air_flow.round(0)
@@ -1286,18 +1211,15 @@ module BTAP
       cost_info.each do |comp|
         comp_info = nil
         if comp[:unit].to_s == 'none'
-          comp_info = @costing_database['materials_hvac'].select {|data|
-            data['Material'].to_s.upcase == comp[:mat].to_s.upcase and
+          comp_info = @costing_database.materials_hvac_by_material(comp[:mat]).select {|data|
                 data['Size'].round(2) == comp[:size].to_f.round(2)
           }.first
         elsif comp[:size].to_f == 0
-          comp_info = @costing_database['materials_hvac'].select {|data|
-            data['Material'].to_s.upcase == comp[:mat].to_s.upcase and
+          comp_info = @costing_database.materials_hvac_by_material(comp[:mat]).select {|data|
                 data['unit'].to_s.upcase == comp[:unit].to_s.upcase
           }.first
         else
-          comp_info = @costing_database['materials_hvac'].select {|data|
-            data['Material'].to_s.upcase == comp[:mat].to_s.upcase and
+          comp_info = @costing_database.materials_hvac_by_material(comp[:mat]).select {|data|
                 data['Size'].round(2) == comp[:size].to_f.round(2) and
                 data['unit'].to_s.upcase == comp[:unit].to_s.upcase
           }.first
@@ -1317,295 +1239,6 @@ module BTAP
         hash['component'].to_s.upcase == table_name.to_s.upcase
       }.first
       return table['table']
-    end
-
-    # This method finds the centroid of the ceiling line on a given story furthest from the specified point.  It only
-    # takes into account ceilings that above conditioned spaces that are not plenums.  A line can be defined between the
-    # supplied point (we'll call it point O) and the ceiling line centroid furthest from that point(we'll call it point A).
-    # We will call this line AO.  If the full_length input argument is set to true the method will also return the point
-    # where line AO intercepts the ceiling line on the other side of the building.  Note that the method only looks at x
-    # and y coordinates and ignores the z coordinate of the point you pass it.  The method assumes that the ceilings of
-    # all of the spaces on the floor you pass it are flat so generally ignores their z components as well.  This was done
-    # to avoid further complicating things with 3D geometry.  If the ceilings of all of the spaces in the building story
-    # you pass the method are not flat it will still work but pretend as though the ceilings are flat by ignoring the z
-    # coordinate.
-    #
-    # The method works by going through each space in the supplied building story and finding the ones which are
-    # conditioned (either heated or cooled) and which are not considered plenums.  It then goes through the surfaces of
-    # the conditioned spaces and finds the ones which have an OpenStudio SurfaceType of 'RoofCeiling'.  It then goes
-    # through each point on that surface and makes lines going from the current point (CP) to the previous point (PP).  It
-    # calculates the centroid (LC) of the line formed between PP and CP by averaging each coordinate of PP and CP.  It then
-    # determines which LC is furthest from the supplied point (point O) and this becomes point A.  Note that point A is not
-    # necessarily on the outside of a building since no checks are made on where line P lies in the building (only that it
-    # is on a RoofCeiling above a conditioned space that is not a plenum).  For example in the LargeOffice building
-    # archetype point P generally lies on one of the short edges of the trapezoids forming the perimeter spaces.  This is
-    # if this reference point (O) is the center of the building.
-    #
-    # The inputs arguments are are:
-    # building_story:  OpenStudio BuildingStory object.  A building story defined in OpenStudio.
-    # prototype_creator:  The Openstudio-standards object, containing all of the methods etc. in the nrcan branch of
-    #                     Openstudio-standards.
-    # target_cent:  Array.  The point you supply from which you want to find the furthest ceiling line centroid (point O
-    #               in the description above).  This point should be a one dimensional array containing at least two
-    #               elements target_cent[0] = x, target_cent[1] = y.  The array can have more points but they will be
-    #               ignored.  This point should be inside the building.
-    # tol:  Float.  The tolerence used by the method when rounding geometry (default is 8 digits after decimal).
-    # full_length:  Boolean true/false
-    #               The switch which tells the method whether or not it should find, and supply, the point where line AO (
-    #               as defined above) intercepts the other side of the building.  It is defaulted to false, meaning it
-    #               will only return points A and O.  If it set to 'true' it will return the point where line AO
-    #               intercepts the other side of the building.  It does this by going through all of the ceiling lines
-    #               in the specified building story and determining if any intercept line AO (let us call each intercepts
-    #               point C).  It then runs through each intercept (point C) and determines which C makes line AOC the
-    #               longest.
-    #
-    # The output is the following hash.
-    #
-    # {
-    #   start_point:  Hash.  A hash which defines point A and provides a bunch of other information (see below),
-    #   mid_point:  Hash.  This is a hash containing the array defining the point you passed the method in the first
-    #               place.,
-    #   end_point:  Hash.  If full_length was set to true then this defines point C and provides a bunch of other
-    #               information (see below).  If full_length was not set to false or undefined then this is set to nil.
-    #
-    # The structure of the hashes start_point and end_point are identical.  I will only define the hash start_point below
-    # noting differences for end_point.
-    #
-    # start_point: {
-    #   space:  OpenStudio Space object.  The space that contains point A (or point C if in the end_point hash).,
-    #   surface:  OpenStudio Surface object.  The surface in space that contains point A (should have a RoofCeiling
-    #             SpaceType).  In the case of the end_point hash this is the surface that contains point C.,
-    #   verts:  Two dimmensional array.  The points defining ':surface'.  These points are in the building coordinate
-    #           system (rather than the space coordinate system).  These points are ordered clockwise when viewed with the
-    #           surface normal pointed towards the viewer.  The array would be structured as follows:
-    #           [1st point, 2nd point, ..., last point].  Each point is an array as follows:  [x coord, y coord, z coord].
-    #           The points are in meters.,
-    #   line:  Hash.  A hash defining the line containing point A (point C if this is in the 'end_point' hash).  See
-    #          definition below.
-    # }
-    #
-    # 'line' has the identical structure in the start_point and end_point hashes.  I will define it once but note any
-    # differences for when it is containing in the start_point and end_point hashes.
-    #
-    # line: {
-    #   verta:  Array.  The end point of the line containing point A (when in the start_point hash) or point C (when in
-    #           the end_point hash).  It is formed as [x, y, z].  It is in the building coordinate system, in meters.
-    #   ventb:  Array.  The start point of the line containing point A (when in the start_point hash) or point C (when in
-    #           the end_point hash).  It is formed as [x, y, z].  It is in the building coordinate system, in meters.
-    #   int:  Array.  If this is in the start_point hash then this is the centre of the line from vertb to verta.  If this
-    #         is in the end_point hash then this is the intercept of the line AO with the line starting with vertb and
-    #         ending with verta.  It is formed as [x, y, z].  It is in the building coordinate system, in meters.  If in
-    #         the start_point hash then the z coordinate is the average of the z coordinates of verta and vertb.  If in
-    #         the end_point hash then the z coordinate is calculated by first determining of the distance of the line
-    #         between vertb and verta when only using their x and y coordinates (we will call it the xy_dist).  Then the
-    #         distance from just the x and y coordinates of ventb to the x and y coordinates (the only ones provided) of
-    #         point C is determined (we will call it the c_dist).  The fraction c_dist/xy_dist is then found and added to
-    #         the z coordinate of ventb thus providing the z coordinate of point C.
-    #   i:    Integer.  The index of verta in the verts array.
-    #   ip:   Integer.  The index of vertb in the verts array.
-    #   dist:  If in the start_point hash this is the distance between point A and point O using only the x and y
-    #          coordinates of the respective points.  If in the end_point hash this is the distance between point A and
-    #          point C using only the x and y coordinates of the respective points.  In meters.
-    # }
-    #
-    def get_story_cent_to_edge(building_story:, prototype_creator:, target_cent:, tol: 8, full_length: false)
-      ceiling_start = []
-      space_mod = OpenstudioStandards::Space
-      building_story.spaces.sort.each do |space|
-        if (space_mod.space_heated?(space) || space_mod.space_cooled?(space)) && !space_mod.space_plenum?(space)
-          origin = [space.xOrigin.to_f, space.yOrigin.to_f, space.zOrigin.to_f]
-          space.surfaces.each do |surface|
-            if surface.surfaceType.to_s.upcase == 'ROOFCEILING'
-              verts = surface.vertices
-              dists = []
-              surf_verts = []
-              for index in 1..verts.length
-                index == verts.length ? i = 0 : i = index
-                i == 0 ? ip = verts.length - 1 : ip = i - 1
-                verta = [verts[i].x.to_f + origin[0], verts[i].y.to_f + origin[1], verts[i].z.to_f + origin[2]]
-                vertb = [verts[ip].x.to_f + origin[0], verts[ip].y.to_f + origin[1], verts[ip].z.to_f + origin[2]]
-                cent = [(verta[0] + vertb[0])/2.0 , (verta[1] + vertb[1])/2.0, (verta[2] + vertb[2])/2.0]
-                dist = Math.sqrt((target_cent[0].to_f - cent[0])**2 + (target_cent[1].to_f - cent[1])**2)
-                dists << {
-                    verta: verta,
-                    vertb: vertb,
-                    int: cent,
-                    i: i,
-                    ip: ip,
-                    dist: dist
-                }
-                surf_verts << vertb
-              end
-              max_dist = dists.max_by{|dist_el| dist_el[:dist].to_f}
-              ceiling_start << {
-                  space: space,
-                  surface: surface,
-                  verts: surf_verts,
-                  line: max_dist
-              }
-            end
-          end
-        end
-      end
-
-      return nil if ceiling_start.empty?
-
-      furthest_line = ceiling_start.max_by{|wall| wall[:line][:dist].to_f}
-
-      return {start_point: furthest_line, mid_point: target_cent, end_point: nil} unless full_length
-
-      x_dist_ref = (furthest_line[:line][:int][0].round(tol) - target_cent[0].round(tol))
-      x_dist_ref = 1 if x_dist_ref == 0
-      y_dist_ref = (furthest_line[:line][:int][1].round(tol) - target_cent[1].round(tol))
-      y_dist_ref = 1 if y_dist_ref == 0
-      x_side_ref = x_dist_ref/x_dist_ref.abs
-      y_side_ref = y_dist_ref/y_dist_ref.abs
-      linea_eq = get_line_eq(a: target_cent, b: furthest_line[:line][:int], tol: tol)
-      ints = []
-      ceiling_start.each do |side|
-        verts = side[:verts]
-        for index in 1..(verts.length)
-          index == verts.length ? i = 0 : i = index
-          i == 0 ? ip = verts.length-1 : ip = i - 1
-          lineb = [verts[i], verts[ip]]
-          int = line_int(line_seg: lineb, line: linea_eq, tol: tol)
-          next if int.nil?
-          x_dist = (int[0].round(tol) - target_cent[0].round(tol))
-          x_dist = 1 if x_dist == 0
-          y_dist = (int[1].round(tol) - target_cent[1].round(tol))
-          y_dist = 1 if y_dist == 0
-          x_side = x_dist/x_dist.abs
-          y_side = y_dist/y_dist.abs
-          next if x_side == x_side_ref && y_side == y_side_ref
-          ceil_dist = Math.sqrt((furthest_line[:line][:int][0] - int[0])**2 + (furthest_line[:line][:int][1] - int[1])**2)
-          int_dist = Math.sqrt((int[0] - verts[ip][0])**2 + (int[1] - verts[ip][1])**2)
-          line_dist = Math.sqrt((verts[i][0] - verts[ip][0])**2 + (verts[i][1] - verts[ip][1])**2)
-          z_coord = verts[ip][2] + ((verts[i][2] - verts[ip][2])*int_dist/line_dist)
-          ints << {
-              ceiling_info: side,
-              line: lineb,
-              int: [int[0], int[1], z_coord],
-              i: i,
-              ip: ip,
-              dist: ceil_dist
-          }
-        end
-      end
-
-      return nil if ints.empty?
-      end_wall = ints.max_by{|wall| wall[:dist].to_f}
-      return {
-          start_point: furthest_line,
-          mid_point: target_cent,
-          end_point: {
-              space: end_wall[:ceiling_info][:space],
-              surface: end_wall[:ceiling_info][:surface],
-              verts: end_wall[:ceiling_info][:verts],
-              line: {
-                  verta: end_wall[:line][0],
-                  vertb: end_wall[:line][1],
-                  int: end_wall[:int],
-                  i: end_wall[:i],
-                  ip: end_wall[:ip],
-                  dist: end_wall[:dist]
-              },
-          }
-      }
-    end
-
-    def get_line_eq(a:, b:, tol: 8)
-      if a[0].round(tol) == b[0].round(tol) and a[1].round(tol) == b[1].round(tol)
-        return {
-            slope: 0,
-            int: 0,
-            inf: true
-        }
-      elsif a[0].round(tol) == b[0].round(tol)
-        return {
-            slope: a[0].round(tol),
-            int: 1,
-            inf: true
-        }
-      else
-        slope = (b[1].round(tol) - a[1].round(tol))/(b[0].round(tol) - a[0].round(tol))
-        int = a[1].round(tol) - (slope*a[0].round(tol))
-      end
-      return {
-          slope: slope,
-          int: int,
-          inf: false
-      }
-    end
-
-    def line_int(line_seg:, line:, tol: 8)
-      line[:inf] == true && line[:int] == 1 ? x_cross = line[:slope] : x_cross = nil
-      if line_seg[0][0].round(tol) == line_seg[1][0].round(tol) && line_seg[0][1].round(tol) == line_seg[1][1].round(tol)
-        if x_cross.nil?
-          y_val = line[:slope]*line_seg[0][0] + line[:int]
-          y_val.round(tol) == line_seg[0][1].round(tol) ? (return line_seg[0]) : (return nil)
-        else
-          x_cross.round(tol) == line_seg[0][0].round(tol) ? (return line_seg[0]) : (return nil)
-        end
-      elsif line_seg[0][0].round(tol) == line_seg[1][0]
-        if x_cross.nil?
-          y_val = line[:slope]*line_seg[0][0] + line[:int]
-          if (line_seg[0][1].round(tol) >= y_val.round(tol) && y_val.round(tol) >= line_seg[1][1].round(tol)) ||
-              (line_seg[0][1].round(tol) <= y_val.round(tol) && y_val.round(tol) <= line_seg[1][1].round(tol))
-            return [line_seg[0][0] , y_val, line_seg[0][2]]
-          else
-            return nil
-          end
-        else
-          if x_cross.round(tol) == line_seg[0][0]
-            y_val = (line_seg[0][1] + line_seg[1][1])/2
-            return [line_seg[0][0] , y_val, line_seg[0][2]]
-          else
-            return nil
-          end
-        end
-      end
-      lineb = get_line_eq(a: line_seg[0], b: line_seg[1], tol: tol)
-      if lineb[:slope].round(tol) == 0 && line[:slope].round(tol) == 0
-        if x_cross.nil?
-          if lineb[:int].round(tol) == line[:int].round(tol)
-            x_val = (line_seg[0][0] + line_seg[1][0])/2
-            return [x_val, lineb[:slope], line_seg[0][2]]
-          else
-            return nil
-          end
-        else
-          if (line_seg[0][0].round(tol) <= x_cross.round(tol) && x_cross.round(tol) <= line_seg[1][0].round(tol)) ||
-              (line_seg[0][0].round(tol) >= x_cross.round(tol) && x_cross.round(tol) >= line_seg[1][0].round(tol))
-            [x_cross, lineb[:slope]]
-          else
-            return nil
-          end
-        end
-      end
-      unless x_cross.nil?
-        if (line_seg[0][0].round(tol) <= x_cross.round(tol) && x_cross.round(tol) <= line_seg[1][0].round(tol)) ||
-            (line_seg[0][0].round(tol) >= x_cross.round(tol) && x_cross.round(tol) >= line_seg[1][0].round(tol))
-          y_val = lineb[:slope]*x_cross + lineb[:int]
-          return [x_cross , y_val, line_seg[0][2]]
-        else
-          return nil
-        end
-      end
-      if lineb[:inf] == true && lineb[:int] == 1
-        x_int = lineb[:slope]
-        y_int = line[:slope].to_f*x_int + line[:int].to_f
-      else
-        x_int = (lineb[:int].to_f - line[:int].to_f)/(line[:slope].to_f - lineb[:slope].to_f)
-        y_int = lineb[:slope].to_f*x_int + lineb[:int].to_f
-      end
-      if (line_seg[0][0].round(tol) <= x_int.round(tol) && x_int.round(tol) <= line_seg[1][0].round(tol)) ||
-          (line_seg[0][0].round(tol) >= x_int.round(tol) && x_int.round(tol) >= line_seg[1][0].round(tol))
-        if (line_seg[0][1].round(tol) >= y_int.round(tol) && y_int.round(tol) >= line_seg[1][1].round(tol)) ||
-            (line_seg[0][1].round(tol) <= y_int.round(tol) && y_int.round(tol) <= line_seg[1][1].round(tol))
-          return [x_int, y_int, line_seg[0][2]]
-        end
-      end
-      return nil
     end
 
     def line_seg_int(linea:, lineb:, tol: 8)
@@ -1632,8 +1265,8 @@ module BTAP
 
       return nil if int_sect == 0
 
-      eq_linea = get_line_eq(a: linea[0], b: linea[1], tol: tol)
-      eq_lineb = get_line_eq(a: lineb[0], b: lineb[1], tol: tol)
+      eq_linea = BTAP::Geometry.get_line_eq(a: linea[0], b: linea[1], tol: tol)
+      eq_lineb = BTAP::Geometry.get_line_eq(a: lineb[0], b: lineb[1], tol: tol)
       if eq_linea[:inf] == true && eq_linea[:slope].to_f == 1
         x_int = linea[0][0]
         y_int = eq_lineb[:slope].to_f*x_int + eq_lineb[:int].to_f
@@ -1682,10 +1315,10 @@ module BTAP
       return min_space
     end
 
-    def vent_trunk_duct_cost(tot_air_m3pers:, min_space:, roof_cent:, mech_sizing_info:, sys_1_4:)
+    def vent_trunk_duct_cost(tot_air_m3pers:, min_space:, roof_cent:, sys_1_4:)
       sys_1_4 ? overall_mult = 1 : overall_mult = 2
       duct_cost_search = []
-      mech_table = get_mech_table(mech_size_info: mech_sizing_info, table_name: 'trunk')
+      mech_table = get_mech_table(mech_size_info: @costing_database["mech_sizing"], table_name: 'trunk')
       max_trunk_line = mech_table.max_by {|entry| entry['max_flow_range_m3pers'][0]}
       tot_air_m3pers = max_trunk_line['max_flow_range_m3pers'][0].to_f.round(2) if tot_air_m3pers.round(2) > max_trunk_line['max_flow_range_m3pers'][1].to_f.round(2)
       trunk_sz_info = mech_table.select {|trunk_choice|
@@ -1724,13 +1357,8 @@ module BTAP
           tz_mult = tz.multiplier.to_f
           terminal, box_name = get_airloop_terminal_type(eq: eq)
           next if terminal.nil?
-          if terminal.isMaximumAirFlowRateAutosized.to_bool
-            query = "SELECT Value FROM ComponentSizes WHERE CompName='#{eq.name.to_s.upcase}' AND Description='Design Size Maximum Air Flow Rate'"
-            tz_air = model.sqlFile().get().execAndReturnFirstDouble(query).to_f/tz_mult
-          else
-            tz_air = terminal.maximumAirFlowRate.to_f/tz_mult
-          end
-          tz_cents = prototype_creator.thermal_zone_get_centroid_per_floor(tz)
+          tz_air = @attributes.terminal_max_air_m3_per_s(eq: eq, terminal: terminal)/tz_mult
+          tz_cents = @attributes.zone_centroids_per_floor(tz)
           tz_cents.each do |tz_cent|
             story_floor_area = 0
             tz_outdoor_air_m3ps = 0
@@ -1771,7 +1399,9 @@ module BTAP
     end
 
     def add_floor_sys(hvac_floors:, tz_floor_sys:)
-      if hvac_floors.empty?
+      story_name = tz_floor_sys[:story_name].to_s.upcase
+      hvac_floor = hvac_floors.find { |floor| floor[:story_name].to_s.upcase == story_name }
+      if hvac_floor.nil?
         hvac_floors << {
             story_name: tz_floor_sys[:story_name],
             story: tz_floor_sys[:story],
@@ -1782,41 +1412,24 @@ module BTAP
             floor_tz: [tz_floor_sys]
         }
       else
-        found_story = false
-        hvac_floors.each do |hvac_floor|
-          if hvac_floor[:story_name].to_s.upcase == tz_floor_sys[:story_name].to_s.upcase
-            hvac_floor[:supply_air_m3ps] += tz_floor_sys[:tz_floor_supp_air_m3ps]
-            hvac_floor[:return_air_m3ps] += tz_floor_sys[:tz_floor_ret_air_m3ps]
-            hvac_floor[:tz_mult] += tz_floor_sys[:tz_mult]
-            hvac_floor[:tz_num] += 1
-            hvac_floor[:floor_tz] << tz_floor_sys
-            found_story = true
-          end
-        end
-        if found_story == false
-          hvac_floors << {
-              story_name: tz_floor_sys[:story_name],
-              story: tz_floor_sys[:story],
-              supply_air_m3ps: tz_floor_sys[:tz_floor_supp_air_m3ps],
-              return_air_m3ps: tz_floor_sys[:tz_floor_ret_air_m3ps],
-              tz_mult: tz_floor_sys[:tz_mult],
-              tz_num: 1,
-              floor_tz: [tz_floor_sys]
-          }
-        end
+        hvac_floor[:supply_air_m3ps] += tz_floor_sys[:tz_floor_supp_air_m3ps]
+        hvac_floor[:return_air_m3ps] += tz_floor_sys[:tz_floor_ret_air_m3ps]
+        hvac_floor[:tz_mult] += tz_floor_sys[:tz_mult]
+        hvac_floor[:tz_num] += 1
+        hvac_floor[:floor_tz] << tz_floor_sys
       end
       return hvac_floors
     end
 
-    def floor_vent_dist_cost(hvac_floors:, prototype_creator:, roof_cent:, mech_sizing_info:)
+    def floor_vent_dist_cost(hvac_floors:, roof_cent:)
       floor_duct_cost = 0
       build_floor_trunk_info = []
-      mech_table = get_mech_table(mech_size_info: mech_sizing_info, table_name: 'vel_prof')
+      mech_table = get_mech_table(mech_size_info: @costing_database["mech_sizing"], table_name: 'vel_prof')
       hvac_floors.each do |hvac_floor|
         next if hvac_floor[:tz_num] < 2 && hvac_floor[:floor_tz][0][:sys_type] == 3
         tz_floor_mult = (hvac_floor[:tz_mult].to_f)/(hvac_floor[:tz_num].to_f)
-        floor_trunk_line = get_story_cent_to_edge(building_story: hvac_floor[:story], prototype_creator: prototype_creator, target_cent: roof_cent[:roof_centroid], full_length: true)
-        current_floor_duct_cost, floor_trunk_info = get_floor_trunk_cost(mech_table: mech_table, hvac_floor: hvac_floor, prototype_creator: prototype_creator, floor_trunk_dist_m: floor_trunk_line[:end_point][:line][:dist])
+        floor_trunk_line = get_floor_trunk_line(hvac_floor: hvac_floor, roof_cent: roof_cent)
+        current_floor_duct_cost, floor_trunk_info = get_floor_trunk_cost(mech_table: mech_table, hvac_floor: hvac_floor, floor_trunk_dist_m: floor_trunk_line[:end_point][:line][:dist])
         floor_duct_cost += current_floor_duct_cost*tz_floor_mult
         floor_trunk_info[:Floor] = hvac_floor[:story_name]
         floor_trunk_info[:Multiplier] = tz_floor_mult
@@ -1825,7 +1438,16 @@ module BTAP
       return floor_duct_cost, build_floor_trunk_info
     end
 
-    def get_floor_trunk_cost(mech_table:, hvac_floor:, prototype_creator:, floor_trunk_dist_m:, fric_allow: 1)
+    # Returns the trunk line for an hvac floor (see get_story_cent_to_edge),
+    # computing it only once per floor.
+    # @param hvac_floor [Hash] Floor information from gen_hvac_info_by_floor.
+    # @param roof_cent [Hash] Roof centroid information.
+    # @return [Hash]
+    def get_floor_trunk_line(hvac_floor:, roof_cent:)
+      hvac_floor[:trunk_line] ||= BTAP::Geometry.get_story_cent_to_edge(building_story: hvac_floor[:story], target_cent: roof_cent[:roof_centroid], full_length: true)
+    end
+
+    def get_floor_trunk_cost(mech_table:, hvac_floor:, floor_trunk_dist_m:, fric_allow: 1)
       floor_trunk_info = {
           Floor: '',
           Predominant_space_type: 0,
@@ -1839,9 +1461,9 @@ module BTAP
       floor_trunk_cost = 0
       duct_comp_search = []
       floor_trunk_dist = (OpenStudio.convert(floor_trunk_dist_m, 'm', 'ft').get)
-      space_type = get_predominant_floor_space_type_area(hvac_floor: hvac_floor, prototype_creator: prototype_creator)
+      space_type = get_predominant_floor_space_type_area(hvac_floor: hvac_floor)
       floor_trunk_info[:Predominant_space_type] = space_type[:space_type]
-      loor_vel_fpm = nil
+      floor_vel_fpm = nil
       mech_table.each do |vel_prof|
         spc_type_name = nil
         spc_type_name = vel_prof['space_types'].select {|spc_type|
@@ -1904,15 +1526,12 @@ module BTAP
 
     def get_duct_cost(cost_info:)
       comp_info = nil
-      comp_info_all = @costing_database['materials_hvac'].select {|data|
-        data['Material'].to_s.upcase == cost_info[:mat].to_s.upcase and
+      comp_info_all = @costing_database.materials_hvac_by_material(cost_info[:mat]).select {|data|
             data['Size'].round(1) >= cost_info[:size].to_f.round(1) and
             data['unit'].to_s.upcase == cost_info[:unit].to_s.upcase
       }
       if comp_info_all.nil? || comp_info_all.empty?
-        max_size_info = @costing_database['materials_hvac'].select {|data|
-          data['Material'].to_s.upcase == cost_info[:mat].to_s.upcase
-        }
+        max_size_info = @costing_database.materials_hvac_by_material(cost_info[:mat])
         if max_size_info.nil?
           puts("No data found for #{cost_info}!")
           raise
@@ -1927,45 +1546,29 @@ module BTAP
       return cost, comp_info
     end
 
-    def get_predominant_floor_space_type_area(hvac_floor:, prototype_creator:)
-      spaces = hvac_floor[:story].spaces
-      space_list = []
+    def get_predominant_floor_space_type_area(hvac_floor:)
       space_mod = OpenstudioStandards::Space
-      spaces.sort.each do |space|
-        if (space_mod.space_cooled?(space) || space_mod.space_heated?(space)) && !space_mod.space_plenum?(space)
-          space_type = space.spaceType.get.nameString[15..-1]
-          if space_list.empty?
-            space_list << {
-                space_type: space_type,
-                floor_area: space.floorArea
-            }
-          else
-            new_space = nil
-            space_list.each do |spc_lst|
-              if space_type.upcase == spc_lst[:space_type]
-                spc_lst[:floor_area] += space.floorArea
-              else
-                new_space = {
-                    space_type: space_type,
-                    floor_area: space.floorArea
-                }
-              end
-            end
-            unless new_space.nil?
-              space_list << new_space
-            end
-          end
-        end
+      area_by_space_type = Hash.new(0.0)
+      hvac_floor[:story].spaces.sort.each do |space|
+        next unless (space_mod.space_cooled?(space)  ||
+                     space_mod.space_heated?(space)) &&
+                     !space_mod.space_plenum?(space)
+
+        # Strip the 'Space Function ' prefix from the space type name.
+        space_type = space.spaceType.get.nameString[15..-1]
+        area_by_space_type[space_type] += space.floorArea
       end
-      max_space_type = space_list.max_by {|spc_lst| spc_lst[:floor_area]}
-      return max_space_type
+      return nil if area_by_space_type.empty?
+
+      space_type, floor_area = area_by_space_type.max_by { |type, area| area }
+      return { space_type: space_type, floor_area: floor_area }
     end
 
-    def tz_vent_dist_cost(hvac_floors:, mech_sizing_info:)
+    def tz_vent_dist_cost(hvac_floors:)
       dist_reporting = []
       vent_dist_cost = 0
-      mech_table = get_mech_table(mech_size_info: mech_sizing_info, table_name: 'tz_dist_info')
-      flexduct_table = get_mech_table(mech_size_info: mech_sizing_info, table_name: 'flex_duct')
+      mech_table = get_mech_table(mech_size_info: @costing_database["mech_sizing"], table_name: 'tz_dist_info')
+      flexduct_table = get_mech_table(mech_size_info: @costing_database["mech_sizing"], table_name: 'flex_duct')
       hvac_floors.each_with_index do |hvac_floor, index|
         dist_reporting << {
             Story: hvac_floor[:story_name],
@@ -2069,7 +1672,7 @@ module BTAP
       return vent_dist_cost, dist_reporting
     end
 
-    def get_hrv_info(airloop:, model:)
+    def get_hrv_info(airloop:)
       hrv_present = false
       hrv_data = nil
       hrv_design_flow_m3ps = 0
@@ -2077,11 +1680,7 @@ module BTAP
         if oaComp.iddObjectType.valueName.to_s == 'OS_HeatExchanger_AirToAir_SensibleAndLatent'
           hrv_present = true
           hrv_data = oaComp.to_HeatExchangerAirToAirSensibleAndLatent.get
-          if hrv_data.isNominalSupplyAirFlowRateAutosized
-            hrv_design_flow_m3ps = hrv_data.autosizedNominalSupplyAirFlowRate.to_f
-          else
-            hrv_design_flow_m3ps = hrv_data.nominalSupplyAirFlowRate.to_f
-          end
+          hrv_design_flow_m3ps = get_sized_value(hrv_data, 'NominalSupplyAirFlowRate')
         end
       end
       return {
@@ -2091,8 +1690,8 @@ module BTAP
         supply_cap_m3ps: 0,
         return_cap_m3ps: 0
       } unless hrv_present
-      airloop.supplyFan.is_initialized ? supply_fan_cap = get_fan_cap(fan: airloop.supplyFan.get, model: model) : supply_fan_cap = 0
-      airloop.returnFan.is_initialized ? return_fan_cap = get_fan_cap(fan: airloop.returnFan.get, model: model) : return_fan_cap = 0
+      airloop.supplyFan.is_initialized ? supply_fan_cap = get_fan_cap(fan: airloop.supplyFan.get) : supply_fan_cap = 0
+      airloop.returnFan.is_initialized ? return_fan_cap = get_fan_cap(fan: airloop.returnFan.get) : return_fan_cap = 0
       return {
         hrv_present: hrv_present,
         hrv_data: hrv_data,
@@ -2102,32 +1701,24 @@ module BTAP
       }
     end
 
-    def get_fan_cap(fan:, model:)
+    def get_fan_cap(fan:)
       fan_type = fan.iddObjectType.valueName.to_s
       case fan_type
       when /OS_Fan_VariableVolume/
         fan_obj = fan.to_FanVariableVolume.get
-        if fan_obj.isMaximumFlowRateAutosized
-          fan_cap_m3ps = fan_obj.autosizedMaximumFlowRate.to_f
-        else
-          fan_cap_m3ps = fan_obj.maximumFlowRate.to_f
-        end
+        fan_cap_m3ps = get_sized_value(fan_obj, 'MaximumFlowRate')
       when /OS_Fan_ConstantVolume/
         fan_obj = fan.to_FanConstantVolume.get
-        if fan_obj.isMaximumFlowRateAutosized
-          fan_cap_m3ps = fan_obj.autosizedMaximumFlowRate.to_f
-        else
-          fan_cap_m3ps = fan_obj.maximumFlowRate.to_f
-        end
+        fan_cap_m3ps = get_sized_value(fan_obj, 'MaximumFlowRate')
       else
         fan_cap_m3ps = 0
       end
       return fan_cap_m3ps
     end
 
-    def hrv_duct_cost(prototype_creator:, roof_cent:, mech_sizing_info:, hvac_floors:)
+    def hrv_duct_cost(roof_cent:, hvac_floors:)
       hrv_cost_tot = 0
-      mech_table = get_mech_table(mech_size_info: mech_sizing_info, table_name: 'trunk')
+      mech_table = get_mech_table(mech_size_info: @costing_database["mech_sizing"], table_name: 'trunk')
       air_system_totals = []
       hrv_dist_rep = []
       hvac_floors.each_with_index do |hvac_floor, floor_index|
@@ -2148,7 +1739,7 @@ module BTAP
           }
           if air_system[:num_tz] > 1
             sys_floor_mult = air_system[:tz_mult]/(air_system[:num_tz])
-            floor_trunk_line = get_story_cent_to_edge(building_story: hvac_floor[:story], prototype_creator: prototype_creator, target_cent: roof_cent[:roof_centroid], full_length: true)
+            floor_trunk_line = get_floor_trunk_line(hvac_floor: hvac_floor, roof_cent: roof_cent)
             hrv_trunk_cost, floor_air_sys[:hrv_ret_trunk] = get_hrv_floor_trunk_cost(mech_table: mech_table, air_system: air_system, floor_trunk_dist_m: floor_trunk_line[:end_point][:line][:dist])
             hrv_cost_tot += hrv_trunk_cost*sys_floor_mult
             floor_air_sys[:floor_mult] = sys_floor_mult
@@ -2254,7 +1845,8 @@ module BTAP
         air_sys = floor_tz[:sys_info]
         next if floor_tz[:hrv_info][:hrv_present] == false
         floor_tz[:tz_floor_ret_air_m3ps] >= floor_tz[:tz_floor_outdoor_air_m3ps] ? hrv_ret_air_m3ps = 0 : hrv_ret_air_m3ps = (floor_tz[:tz_floor_outdoor_air_m3ps] - floor_tz[:tz_floor_ret_air_m3ps]).abs
-        if floor_systems.empty?
+        current_sys = floor_systems.find { |floor_sys| floor_sys[:air_sys] == air_sys }
+        if current_sys.nil?
           floor_systems << {
               air_sys: air_sys,
               sys_hrv_flow_m3ps: hrv_ret_air_m3ps,
@@ -2264,29 +1856,18 @@ module BTAP
               floor_tz: [floor_tz]
           }
         else
-          current_sys = floor_systems.select {|floor_sys| floor_sys[:air_sys] == air_sys}
-          if current_sys.empty?
-            floor_systems << {
-                air_sys: air_sys,
-                sys_hrv_flow_m3ps: hrv_ret_air_m3ps,
-                num_tz: 1,
-                tz_mult: floor_tz[:tz_mult],
-                hrv_info: floor_tz[:hrv_info],
-                floor_tz: [floor_tz]
-            }
-          else
-            current_sys[0][:sys_hrv_flow_m3ps] += hrv_ret_air_m3ps
-            current_sys[0][:num_tz] += 1
-            current_sys[0][:tz_mult] += floor_tz[:tz_mult]
-            current_sys[0][:floor_tz] << floor_tz
-          end
+          current_sys[:sys_hrv_flow_m3ps] += hrv_ret_air_m3ps
+          current_sys[:num_tz] += 1
+          current_sys[:tz_mult] += floor_tz[:tz_mult]
+          current_sys[:floor_tz] << floor_tz
         end
       end
       return floor_systems
     end
 
     def add_tz_to_air_sys(air_system:, air_system_total:, air_system_totals:, floor_tz:)
-      if air_system_totals.empty?
+      curr_air_sys = air_system_totals.find { |air_sys| air_sys[:air_system] == air_system[:air_sys] }
+      if curr_air_sys.nil?
         air_system_totals << {
             air_system: air_system[:air_sys],
             hrv_air_m3ps: air_system_total[:hrv_air_m3ps],
@@ -2296,22 +1877,10 @@ module BTAP
             floor_tz: [floor_tz]
         }
       else
-        curr_air_sys = air_system_totals.select {|air_sys| air_sys[:air_system] == air_system[:air_sys]}
-        if curr_air_sys.empty?
-          air_system_totals << {
-              air_system: air_system[:air_sys],
-              hrv_air_m3ps: air_system_total[:hrv_air_m3ps],
-              dist_to_roof_m: air_system_total[:dist_to_roof_m],
-              num_systems: air_system_total[:num_systems],
-              hrv_info: air_system[:hrv_info],
-              floor_tz: [floor_tz]
-          }
-        else
-          curr_air_sys[0][:hrv_air_m3ps] += air_system_total[:hrv_air_m3ps]
-          curr_air_sys[0][:dist_to_roof_m] = [curr_air_sys[0][:dist_to_roof_m], air_system_total[:dist_to_roof_m]].max
-          curr_air_sys[0][:num_systems] += air_system_total[:num_systems]
-          curr_air_sys[0][:floor_tz] << floor_tz
-        end
+        curr_air_sys[:hrv_air_m3ps] += air_system_total[:hrv_air_m3ps]
+        curr_air_sys[:dist_to_roof_m] = [curr_air_sys[:dist_to_roof_m], air_system_total[:dist_to_roof_m]].max
+        curr_air_sys[:num_systems] += air_system_total[:num_systems]
+        curr_air_sys[:floor_tz] << floor_tz
       end
       return air_system_totals
     end
@@ -2349,7 +1918,7 @@ module BTAP
     end
 
     def short_dist_point_and_line(point:, line:)
-      line_eq = get_line_eq(a: line[:start], b: line[:end])
+      line_eq = BTAP::Geometry.get_line_eq(a: line[:start], b: line[:end])
       if line_eq[:int] == 1 and line_eq[:inf] == true
         dist = point[0] - line_eq[:slope]
       elsif line_eq[:int] == 0 and line_eq[:inf] == true

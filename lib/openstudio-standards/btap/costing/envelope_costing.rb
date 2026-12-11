@@ -1,7 +1,6 @@
 module BTAP
   class Costing
-    # @param prototype_creator [Standard]
-    def cost_audit_envelope(prototype_creator)
+    def cost_audit_envelope
 
       # Populate the `costing_report` hash to report costing details per surface
       # type.
@@ -178,7 +177,7 @@ module BTAP
           if material.nil?
             raise("Material ID #{material_index} was not found in the materials_#{construction["type"]} database.")
           else
-            costing_data = @costing_database['costs'].detect { |data| data['id'] == material['id'] }
+            costing_data = @costing_database.cost_by_id(material['id'])
             if costing_data.nil?
               raise("Material ID #{material_index} was not found in the costing database")
             else

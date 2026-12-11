@@ -23,8 +23,11 @@ module BTAP
         @db["localization_factors"][header] = @db["localization_factors"][header].map(&:to_f)
       end
 
-      # Load the construction data
+      # Load the construction data.
       @db["constructions"] = File.open(Paths::CONSTRUCTIONS_PATH) { |file| JSON.load(file) }
+
+      # Load the mechanical sizing table.
+      @db["mech_sizing"] = File.open(Paths::MECH_SIZING_PATH) { |file| JSON.load(file) }
 
       # Load the raw data
       costing_file_names = Paths::COSTING_DATA_PATHS.map { |path| path.basename(".*").to_s }
@@ -71,29 +74,6 @@ module BTAP
       end
     end
 
-    # This method verifies that, for a given row the number of items listed
-    # in the 'id_layers' column is the same as the number of quantities listed
-    # in the 'Id_layers_quantity_multipliers' column in the 'hvac_vent_ahu'
-    # sheet in the costing spreadsheet. If there is a difference in the number
-    # of items and number of quantities in a row then that row needs to be
-    # investigated and fixed.
-    def validate_ahu_items_and_quantities()
-
-      # Find out if there are a different number of items and number oof
-      # quantities in any row of the 'hvac_vent_ahu' sheet.
-      diff_id_quantities = @db['hvac_vent_ahu'].select{ |data|
-        data['id_layers'].to_s.split(',').size != data['Id_layers_quantity_multipliers'].to_s.split(',').size}
-
-      # If there is a difference (that is the diff_id_quantities has something
-      # in it) then raise an error.
-      unless diff_id_quantities.empty?
-        puts "Errors in the hvac_vent_ahu Costing Table.  The number of id_layers does not match the number of"
-        puts "Id_layers_quantity_multipliers for the following item(s):"
-        puts JSON.pretty_generate(diff_id_quantities)
-        raise("costing spreadsheet validation failed")
-      end
-    end
-
     # Overload the element of operator for database accesses.
     def [](element)
       @db[element]
@@ -101,7 +81,27 @@ module BTAP
 
     # Overload the element assignment operator for inputting additional data.
     def []=(element, value)
+      @indexes = nil
       @db[element] = value
+    end
+
+    # Returns the first row of the 'costs' table with the given id.
+    # @param id [String]
+    # @return [CSV::Row, nil]
+    def cost_by_id(id)
+      index = (@indexes ||= {})[:costs_by_id] ||= @db['costs'].each_with_object({}) { |row, hash| hash[row['id']] ||= row }
+      return index[id]
+    end
+
+    # Returns the rows of the 'materials_hvac' table whose 'Material' matches
+    # the given material (case insensitive), in table order. The returned
+    # array is shared and frozen; use select/dup before modifying it.
+    # @param material [String]
+    # @return [Array<CSV::Row>]
+    def materials_hvac_by_material(material)
+      index = (@indexes ||= {})[:materials_hvac_by_material] ||=
+        @db['materials_hvac'].group_by { |row| row['Material'].to_s.upcase }.each_value(&:freeze)
+      return index.fetch(material.to_s.upcase, [].freeze)
     end
   end
 end

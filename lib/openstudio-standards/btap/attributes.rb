@@ -40,6 +40,9 @@ module BTAP
     attr_reader :surface_types_to_snake # [Hash]
     attr_reader :constructions          # [Hash]
     attr_reader :surface_types_to_construction_tallies # [Hash]
+    attr_reader :mech_room              # [Hash] see Standard#find_mech_room
+    attr_reader :cond_spaces            # [Array<OpenStudio::Model::Space>]
+    attr_reader :geometry_data          # [Hash] see BTAP::Geometry.compute_geometry_data
 
     class << self
       attr_reader :surface_types_to_construction_names   # [Hash]
@@ -131,9 +134,34 @@ module BTAP
       @zones         = []
       @spaces        = []
       @constructions = {}
+      @terminal_max_air_m3_per_s = {}
+      @zone_centroids_per_floor  = {}
 
       self.compile_model
       self.compile_constructions
+      @mech_room, @cond_spaces = @standard.find_mech_room(@model)
+      @geometry_data = BTAP::Geometry.compute_geometry_data(@model, @mech_room)
+    end
+
+    # Returns the maximum air flow rate (m3/s) of an air terminal, without any
+    # thermal zone multiplier applied, reading autosized values from the
+    # sizing results. Computed once per terminal.
+    # @param eq [OpenStudio::Model::ModelObject] The zone equipment (air terminal).
+    # @param terminal [OpenStudio::Model::ModelObject] The cast air terminal.
+    # @return [Float]
+    def terminal_max_air_m3_per_s(eq:, terminal:)
+      return @terminal_max_air_m3_per_s[eq.handle.to_s] ||= terminal.isMaximumAirFlowRateAutosized.to_bool ?
+             @model.sqlFile().get().execAndReturnFirstDouble("SELECT Value FROM ComponentSizes WHERE CompName='" \
+               "#{eq.name.to_s.upcase}' AND Description='Design Size Maximum Air Flow Rate'").to_f :
+             terminal.maximumAirFlowRate.to_f
+    end
+
+    # Returns Standard#thermal_zone_get_centroid_per_floor for a thermal zone.
+    # Computed once per zone; the result is shared so it must not be modified.
+    # @param zone [OpenStudio::Model::ThermalZone]
+    # @return [Array<Hash>]
+    def zone_centroids_per_floor(zone)
+      return @zone_centroids_per_floor[zone.handle.to_s] ||= @standard.thermal_zone_get_centroid_per_floor(zone)
     end
 
     # Fetch the additional properties in each default construction set which

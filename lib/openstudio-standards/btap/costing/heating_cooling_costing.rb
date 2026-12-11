@@ -14,21 +14,8 @@ module BTAP
 
       totalCost = 0.0
 
-      # Get regional cost factors for this province and city.
-      materials_hvac = @costing_database["materials_hvac"]
-      hvac_material = materials_hvac.select {|data|
-        data['Material'] == "GasBoilers"}.first  # Get any row from spreadsheet in case of region error.
-      regional_material, regional_installation =
-          get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], hvac_material)
-
-      # Get regional electric cost factors for this province and city.
-      hvac_material = materials_hvac.select {|data|
-        data['Material'].to_s.upcase == "BOX" && data['Size'] == 1}.first
-      reg_mat_elec, reg_lab_elec =
-        get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], hvac_material)
-
-      # Store some geometry data for use below.
-      util_dist, ht_roof, nom_flr_hght, horz_dist, numAGFlrs, mechRmInBsmt = getGeometryData(model, prototype_creator)
+      # Get regional mechanical and electrical cost factors for this province and city.
+      regional_material, regional_installation, reg_mat_elec, reg_lab_elec = get_hvac_regional_factors
 
       template_type = prototype_creator.template
 
@@ -66,47 +53,15 @@ module BTAP
             end
             boiler_info[:nominal_capacity] = boiler.nominalCapacity.to_f / 1000 # kW
           elsif supply_comp.to_PumpConstantSpeed.is_initialized
-            csPump = supply_comp.to_PumpConstantSpeed.get
-            csPump_info = {}
-            plant_loop_info[:boilerpumps] << csPump_info
-            csPump_info[:name] = csPump.name.get
-            if csPump.isRatedPowerConsumptionAutosized.to_bool
-              csPumpSize = csPump.autosizedRatedPowerConsumption.to_f
-            else
-              csPumpSize = csPump.ratedPowerConsumption.to_f
-            end
-            csPump_info[:size] = csPumpSize.to_f # Watts
-            if csPump.isRatedFlowRateAutosized.to_bool
-              csPump_info[:water_flow_m3_per_s] = csPump.autosizedRatedFlowRate.to_f
-            else
-              csPump_info[:water_flow_m3_per_s] = csPump.ratedFlowRate.to_f
-            end
+            plant_loop_info[:boilerpumps] << get_pump_info(supply_comp.to_PumpConstantSpeed.get)
           elsif supply_comp.to_PumpVariableSpeed.is_initialized
-            vsPump = supply_comp.to_PumpVariableSpeed.get
-            vsPump_info = {}
-            plant_loop_info[:boilerpumps] << vsPump_info
-            vsPump_info[:name] = vsPump.name.get
-            if vsPump.isRatedPowerConsumptionAutosized.to_bool
-              vsPumpSize = vsPump.autosizedRatedPowerConsumption.to_f
-            else
-              vsPumpSize = vsPump.ratedPowerConsumption.to_f
-            end
-            vsPump_info[:size] = vsPumpSize.to_f # Watts
-            if vsPump.isRatedFlowRateAutosized.to_bool
-              vsPump_info[:water_flow_m3_per_s] = vsPump.autosizedRatedFlowRate.to_f
-            else
-              vsPump_info[:water_flow_m3_per_s] = vsPump.ratedFlowRate.to_f
-            end
+            plant_loop_info[:boilerpumps] << get_pump_info(supply_comp.to_PumpVariableSpeed.get)
           elsif supply_comp.to_HeatPumpWaterToWaterEquationFitHeating.is_initialized
             gshp = supply_comp.to_HeatPumpWaterToWaterEquationFitHeating.get
             gshp_info = {}
             gshp_info[:fueltype] = 'wshp'
             gshp_info[:name] = gshp.name.to_s
-            if gshp.isRatedHeatingCapacityAutosized.to_bool
-              gshp_info[:nominal_capacity] = gshp.autosizedRatedHeatingCapacity.to_f/1000.0
-            else
-              gshp_info[:nominal_capacity] = gshp.ratedHeatingCapacity.to_f/1000.0
-            end
+            gshp_info[:nominal_capacity] = get_sized_value(gshp, 'RatedHeatingCapacity')/1000.0
             plant_loop_info[:boilers] << gshp_info
             @gshp_flag = true
           elsif supply_comp.to_HeatPumpPlantLoopEIRHeating.is_initialized
@@ -114,11 +69,7 @@ module BTAP
             awhp_info = {}
             awhp_info[:fueltype] = 'Airtowaterhp'
             awhp_info[:name] = awhp.name.to_s
-            if awhp.isReferenceCapacityAutosized.to_bool
-              awhp_info[:nominal_capacity] = awhp.autosizedReferenceCapacity.to_f/1000.0
-            else
-              awhp_info[:nominal_capacity] = awhp.referenceCapacity.to_f/1000.0
-            end
+            awhp_info[:nominal_capacity] = get_sized_value(awhp, 'ReferenceCapacity')/1000.0
             plant_loop_info[:boilers] << awhp_info
             @awhp_flag = true
           end
@@ -149,9 +100,9 @@ module BTAP
 
           # 2020-09-02 CK: Assume condensing oil boilers cost twice as much as non-condensing oil boilers.
           if boiler[:fueltype] == 'OilBoilers' && boiler[:efficiency] >= 0.9
-            thisBoilerCost = matCost * 2 * regional_material / 100.0 + labCost * regional_installation / 100.0
+            thisBoilerCost = localize_cost(matCost * 2, labCost, regional_material, regional_installation)
           else
-            thisBoilerCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+            thisBoilerCost = localize_cost(matCost, labCost, regional_material, regional_installation)
           end
 
           # Flue and utility component costs (for gas and oil boilers only)
@@ -162,32 +113,10 @@ module BTAP
              boiler[:fueltype] == 'CondensingBoilers' ||
              boiler[:fueltype] == 'PulseBoilers'
 
-            # Calculate flue costs once for all boilers since flues combined by
-            # header when multiple boilers.
-            # 6 inch diameter flue (#384)
-            materialHash = get_cost_info(mat: 'Venting', size: '6')
-            matCost, labCost = get_material_cost_by_id('flue', materialHash, multiplier)
-            flueVentCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
-
-            # 6 inch elbow fitting (#386)
-            materialHash = get_cost_info(mat: 'VentingElbow', size: '6')
-            matCost, labCost = get_material_cost_by_id('flue elbow', materialHash, multiplier)
-            flueElbowCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
-
-            # 6 inch top (#392)
-            materialHash = get_cost_info(mat: 'VentingTop', size: '6')
-            matCost, labCost = get_material_cost_by_id('flue top', materialHash, multiplier)
-            flueTopCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
-
-            # Gas/Oil line piping cost per ft (#1)
-            materialHash = get_cost_info(mat: 'GasLine', unit: 'L.F.')
-            matCost, labCost = get_material_cost_by_id('fuel line', materialHash, multiplier)
-            fuelLineCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
-
-            # Gas/Oil line fitting connection per boiler (#2)
-            materialHash = get_cost_info(mat: 'GasLine', unit: 'each')
-            matCost, labCost = get_material_cost_by_id('fuel line fitting connection', materialHash, multiplier)
-            fuelFittingCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+            # Calculate flue costs once since flues are combined by header when
+            # there are multiple units.
+            flueVentCost, flueElbowCost, flueTopCost, fuelLineCost, fuelFittingCost =
+              get_flue_and_fuel_line_costs(regional_material, regional_installation)
 
             # Header cost is only non-zero if there is a secondary/backup
             # gas/oil boiler.
@@ -200,15 +129,7 @@ module BTAP
           # Calculate utility cost for primary boiler only since multiple
           # boilers use common utilities.
 
-          # elec 600V #14 wire /100 ft (#848)
-          materialHash = get_cost_info(mat: 'Wiring', size: 14)
-          matCost, labCost = get_material_cost_by_id('electrical wire - 600V #14', materialHash, multiplier)
-          elecWireCost = matCost * reg_mat_elec / 100.0 + labCost * reg_lab_elec / 100.0
-
-          # 1 inch metal conduit (#851)
-          materialHash = get_cost_info(mat: 'Conduit', unit: 'L.F.')
-          matCost, labCost = get_material_cost_by_id('1 inch metal conduit', materialHash, multiplier)
-          metalConduitCost = matCost * reg_mat_elec / 100.0 + labCost * reg_lab_elec / 100.0
+          elecWireCost, metalConduitCost = get_elec_utility_costs(reg_mat_elec, reg_lab_elec)
 
           # 2020-09-02 CK Adding Condensing and Pulse boilers to those that need
           #   additional connections
@@ -218,8 +139,8 @@ module BTAP
 
             # Gas boilers require fuel line + valves + connectors and electrical
             # conduit.
-            utilCost += (fuelLineCost + metalConduitCost) * util_dist + fuelFittingCost +
-                elecWireCost * util_dist / 100
+            utilCost += (fuelLineCost   + metalConduitCost) * @attributes.geometry_data["util_dist"] +
+                        fuelFittingCost + elecWireCost      * @attributes.geometry_data["util_dist"] / 100
 
           elsif boiler[:fueltype] == 'OilBoilers'
 
@@ -228,26 +149,29 @@ module BTAP
             # Oil filtering system (#4)
             materialHash = get_cost_info(mat: 'OilLine', unit: 'each')
             matCost, labCost = get_material_cost_by_id('Oil filtering system', materialHash, multiplier)
-            oilFilterCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+            oilFilterCost = localize_cost(matCost, labCost, regional_material, regional_installation)
 
             # 2000 USG above ground tank (#5)
             materialHash = get_cost_info(mat: 'OilTanks', size: 2000)
             matCost, labCost = get_material_cost_by_id('Oil tank (2000 USG)', materialHash, multiplier)
-            oilTankCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+            oilTankCost = localize_cost(matCost, labCost, regional_material, regional_installation)
 
-            utilCost += (fuelLineCost + metalConduitCost) * util_dist + fuelFittingCost +
-                elecWireCost * util_dist / 100 + oilFilterCost + oilTankCost
+            utilCost += (fuelLineCost   + metalConduitCost) * @attributes.geometry_data["util_dist"] +
+                        fuelFittingCost + elecWireCost      * @attributes.geometry_data["util_dist"] / 100 +
+                        oilFilterCost   + oilTankCost
 
           elsif boiler[:fueltype].to_s.downcase == 'elecboilers' || boiler[:fueltype].to_s.downcase == 'wshp'
 
             # Electric boilers require only conduit
-            utilCost += metalConduitCost * util_dist + elecWireCost * util_dist / 100
+            utilCost += metalConduitCost * @attributes.geometry_data["util_dist"] + elecWireCost *
+                        @attributes.geometry_data["util_dist"] / 100
+
           elsif boiler[:fueltype].to_s.downcase == 'airtowaterhp'
 
             # Add heating buffer tank for awhp
             materialHash = get_cost_info(mat: 'solartank', size: 450)
             matCost, labCost = get_material_cost_by_id('solartank', materialHash, multiplier)
-            utilCost += matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+            utilCost += localize_cost(matCost, labCost, regional_material, regional_installation)
           end
 
         elsif boiler[:name] =~ /secondary/i || numBoilers > 1
@@ -259,9 +183,9 @@ module BTAP
             # 2020-09-02 CK: Assume condensing oil boilers cost twice as much as
             #   non-condensing oil boilers
             if boiler[:fueltype] == 'OilBoilers' && boiler[:efficiency] >= 0.9
-              thisBoilerCost = matCost * 2 * regional_material / 100.0 + labCost * regional_installation / 100.0
+              thisBoilerCost = localize_cost(matCost * 2, labCost, regional_material, regional_installation)
             else
-              thisBoilerCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+              thisBoilerCost = localize_cost(matCost, labCost, regional_material, regional_installation)
             end
           else
 
@@ -283,25 +207,13 @@ module BTAP
           if thisBoilerCost > 0.0 && ((backupBoiler && primaryFuel != 'ElecBoilers') ||
              (boiler[:fueltype] != 'ElecBoilers' && boiler[:fueltype] != 'wshp' && boiler[:fueltype] != 'Airtowaterhp'))
 
-            # 6 inch diameter header (#384)
-            materialHash = get_cost_info(mat: 'Venting', size: 6)
-            matCost, labCost = get_material_cost_by_id('flue header', materialHash, multiplier)
-            headerVentCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
-
-            # 6 inch elbow fitting for header (#386)
-            materialHash = get_cost_info(mat: 'VentingElbow', size: 6)
-            matCost, labCost = get_material_cost_by_id('flue header elbow', materialHash, multiplier)
-            headerElbowCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
-
-            # Assume a header length of 20 ft and an elbow fitting for each
-            # boiler connected to the header.
-            headerCost = (headerVentCost * 20  + headerElbowCost) * numBoilers
+            headerCost = get_flue_header_cost(numBoilers, regional_material, regional_installation)
           else
             headerCost = 0.0
           end
         end
         boilerCost += thisBoilerCost
-        flueCost += flueVentCost * ht_roof + flueElbowCost + flueTopCost + headerCost
+        flueCost   += flueVentCost * @attributes.geometry_data["ht_roof"] + flueElbowCost + flueTopCost + headerCost
         if numBoilers > 1
 
           # Adjust utility cost for extra fuel line fitting cost.
@@ -318,13 +230,11 @@ module BTAP
         # extra cost for VFD controller)
         pumpSize = pump[:size]; pumpName = pump[:name]
         pumpFlow += pump[:water_flow_m3_per_s].to_f
-        matCost, labCost = getHVACCost(pumpName, 'Pumps', pumpSize, false)
-        pumpCost += matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+        pumpCost += getLocalizedHVACCost(pumpName, 'Pumps', pumpSize, false, regional_material, regional_installation)
         if pump[:name] =~ /variable/i
 
           # Cost the VFD controller for the variable pump.
-          matCost, labCost = getHVACCost(pumpName, 'VFD', pumpSize, false)
-          pumpCost += matCost * reg_mat_elec / 100.0 + labCost * reg_lab_elec / 100.0
+          pumpCost += getLocalizedHVACCost(pumpName, 'VFD', pumpSize, false, reg_mat_elec, reg_lab_elec)
         end
       end
       if numBoilers > 1 && numPumps < 2
@@ -344,21 +254,7 @@ module BTAP
 
       if numBoilers > 0
 
-        # 1 inch Steel pipe.
-        matCost, labCost = getHVACCost('1 inch steel pipe', 'SteelPipe', 1)
-        pipingToPumpCost += 10.0 * numPumps * (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
-
-        # 1 inch Steel pipe insulation.
-        matCost, labCost = getHVACCost('1 inch pipe insulation', 'PipeInsulation', 1)
-        pipingToPumpCost += 10.0 * numPumps * (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
-
-        # 1 inch Steel pipe elbow.
-        matCost, labCost = getHVACCost('1 inch steel pipe elbow', 'SteelPipeElbow', 1)
-        pipingToPumpCost += 2.0 * numPumps * (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
-
-        # 1 inch gate valves.
-        matCost, labCost = getHVACCost('1 inch gate valves', 'ValvesGate', 1)
-        pipingToPumpCost += 1.0 * numPumps * (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+        pipingToPumpCost = get_piping_to_pump_cost(numPumps, regional_material, regional_installation)
       end
 
       if numBoilers > 0
@@ -367,15 +263,7 @@ module BTAP
         pipingToPumpCost *= numBoilers
 
         hdrDistributionCost = getHeaderPipingDistributionCost(
-          numAGFlrs,
-          mechRmInBsmt,
-          regional_material,
-          regional_installation,
-          reg_mat_elec,
-          reg_lab_elec,
-          pumpFlow,
-          horz_dist,
-          nom_flr_hght)
+          regional_material, regional_installation, reg_mat_elec, reg_lab_elec, pumpFlow)
 
       else
         pipingToPumpCost = 0
@@ -386,10 +274,10 @@ module BTAP
 
           @costing_report['heating_and_cooling']['plant_equipment']  << {
           'type'                                   => 'boilers',
-          'nom_flr2flr_hght_ft'                    => nom_flr_hght.round(1),
-          'ht_roof_ft'                             => ht_roof.round(1),
-          'longest_distance_to_ext_ft'             => horz_dist.round(1),
-          'wiring_and_gas_connections_distance_ft' => util_dist.round(1),
+          'nom_flr2flr_hght_ft'                    => @attributes.geometry_data["nominal_flr2flr_height"].round(1),
+          'ht_roof_ft'                             => @attributes.geometry_data["ht_roof"].round(1),
+          'longest_distance_to_ext_ft'             => @attributes.geometry_data["horizontal_dist"].round(1),
+          'wiring_and_gas_connections_distance_ft' => @attributes.geometry_data["util_dist"].round(1),
           'equipment_cost'                         => boilerCost.round(0),
           'flue_cost'                              => flueCost.round(0),
           'wiring_and_gas_connections_cost'        => utilCost.round(0),
@@ -410,21 +298,8 @@ module BTAP
 
       totalCost = 0.0
 
-      # Get regional cost factors for this province and city.
-      materials_hvac = @costing_database["materials_hvac"]
-      hvac_material = materials_hvac.select {|data|
-        data['Material'] == "GasBoilers"}.first  # Get any row from spreadsheet in case of region error
-      regional_material, regional_installation =
-          get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], hvac_material)
-
-      # Get regional electric cost factors for this province and city.
-      hvac_material = materials_hvac.select {|data|
-        data['Material'].to_s.upcase == "BOX" && data['Size'] == 1}.first
-      reg_mat_elec, reg_lab_elec =
-        get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], hvac_material)
-
-      # Store some geometry data for use below.
-      util_dist, ht_roof, nom_flr_hght, horz_dist, numAGFlrs, mechRmInBsmt = getGeometryData(model, prototype_creator)
+      # Get regional mechanical and electrical cost factors for this province and city.
+      regional_material, regional_installation, reg_mat_elec, reg_lab_elec = get_hvac_regional_factors
 
       template_type = prototype_creator.template
 
@@ -485,45 +360,13 @@ module BTAP
             chiller_info[:name] = chiller.name.get
             chiller_info[:type] = 'Airtowaterhp'
             chiller_info[:fuel] = 'Electric'
-            if chiller.isReferenceCapacityAutosized
-              chiller_info[:reference_capacity] = chiller.autosizedReferenceCapacity.to_f / 1000 # kW
-            else
-              chiller_info[:reference_capacity] = chiller.referenceCapacity.to_f / 1000 # kW
-            end
+            chiller_info[:reference_capacity] = get_sized_value(chiller, 'ReferenceCapacity') / 1000 # kW
             awhp_chiller = true
             plant_loop_info[:chillers] << chiller_info
           elsif supply_comp.to_PumpConstantSpeed.is_initialized
-            csPump = supply_comp.to_PumpConstantSpeed.get
-            csPump_info = {}
-            plant_loop_info[:chillerpumps] << csPump_info
-            csPump_info[:name] = csPump.name.get
-            if csPump.isRatedPowerConsumptionAutosized.to_bool
-              csPumpSize = csPump.autosizedRatedPowerConsumption.to_f
-            else
-              csPumpSize = csPump.ratedPowerConsumption.to_f
-            end
-            csPump_info[:size] = csPumpSize.to_f # Watts
-            if csPump.isRatedFlowRateAutosized.to_bool
-              csPump_info[:water_flow_m3_per_s] = csPump.autosizedRatedFlowRate.to_f
-            else
-              csPump_info[:water_flow_m3_per_s] = csPump.ratedFlowRate.to_f
-            end
+            plant_loop_info[:chillerpumps] << get_pump_info(supply_comp.to_PumpConstantSpeed.get)
           elsif supply_comp.to_PumpVariableSpeed.is_initialized
-            vsPump = supply_comp.to_PumpVariableSpeed.get
-            vsPump_info = {}
-            plant_loop_info[:chillerpumps] << vsPump_info
-            vsPump_info[:name] = vsPump.name.get
-            if vsPump.isRatedPowerConsumptionAutosized.to_bool
-              vsPumpSize = vsPump.autosizedRatedPowerConsumption.to_f
-            else
-              vsPumpSize = vsPump.ratedPowerConsumption.to_f
-            end
-            vsPump_info[:size] = vsPumpSize.to_f # Watts
-            if vsPump.isRatedFlowRateAutosized.to_bool
-              vsPump_info[:water_flow_m3_per_s] = vsPump.autosizedRatedFlowRate.to_f
-            else
-              vsPump_info[:water_flow_m3_per_s] = vsPump.ratedFlowRate.to_f
-            end
+            plant_loop_info[:chillerpumps] << get_pump_info(supply_comp.to_PumpVariableSpeed.get)
           end
         end
       end
@@ -549,29 +392,28 @@ module BTAP
 
           # Costing for AWHP only buffer tank, AWHP included in boiler cost.
           matCost, labCost = get_material_cost_by_id('solartank', materialHash, multiplier)
-          thisChillerCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+          thisChillerCost = localize_cost(matCost, labCost, regional_material, regional_installation)
 
           # Include 2 expansion tanks for AWHP.
           materialHash = get_cost_info(mat: 'ExpansionTanks', size: 60)
 
           # Costing for AWHP only buffer tank, AWHP included in boiler cost.
           matCost, labCost = get_material_cost_by_id('ExpansionTanks', materialHash, multiplier)
-          thisChillerCost += (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0) * 2
+          thisChillerCost += localize_cost(matCost, labCost, regional_material, regional_installation) * 2
 
           # Include glycol cost.
-          materalHash = get_cost_info(mat: 'glycol')
+          materialHash = get_cost_info(mat: 'glycol')
 
           # Costing for AWHP only buffer tank, AWHP included in boiler cost.
           matCost, labCost = get_material_cost_by_id('solartank', materialHash, multiplier)
-          thisChillerCost += (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0) * 2
+          thisChillerCost += localize_cost(matCost, labCost, regional_material, regional_installation) * 2
 
           flueVentCost = 0.0 ; flueElbowCost = 0.0 ; flueTopCost = 0.0 ; headerCost = 0.0
         elsif ((chiller[:name].to_s.downcase =~ /primary/i || (chiller[:name] !~ /primary/i && chiller[:name] !~ /secondary/i && numChillers == 1)) || (@gshp_flag))
           primaryFuel = chiller[:fuel]
           primaryCap = chiller[:reference_capacity] #kW
           if not chiller[:name].include?("ChillerElectricEIR_VSDCentrifugalWaterChiller")
-            matCost, labCost = getHVACCost(chiller[:name], chiller[:type], chiller[:reference_capacity], false)
-            thisChillerCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+            thisChillerCost = getLocalizedHVACCost(chiller[:name], chiller[:type], chiller[:reference_capacity], false, regional_material, regional_installation)
           elsif chiller[:name].include?("ChillerElectricEIR_VSDCentrifugalWaterChiller")
             thisChillerCost = vsd_chiller_cost(primaryCap: primaryCap)
           end
@@ -579,33 +421,10 @@ module BTAP
           # Flue cost for gas (absorption) chillers!
           if chiller[:fuel] == 'NaturalGas'
 
-            # Calculate flue costs once for all chillets since flues combined by
-            # header when multiple chillers.
-            # 6 inch diameter flue (#384)
-            materialHash = get_cost_info(mat: 'Venting', size: 6)
-            matCost, labCost = get_material_cost_by_id('flue', materialHash, multiplier)
-            flueVentCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
-
-            # 6 inch elbow fitting (#386)
-            materialHash = get_cost_info(mat: 'VentingElbow', size: 6)
-            matCost, labCost = get_material_cost_by_id('flue elbow', materialHash, multiplier)
-            flueElbowCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
-
-            # 6 inch top (#392)
-            materialHash = get_cost_info(mat: 'VentingTop', size: 6)
-            matCost, labCost = get_material_cost_by_id('flue top', materialHash, multiplier)
-            flueTopCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
-
-            # Gas line piping cost per ft (#1)
-            materialHash = get_cost_info(mat: 'GasLine', unit: 'L.F.')
-            matCost, labCost = get_material_cost_by_id('fuel line', materialHash, multiplier)
-            fuelLineCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
-
-            # Gas line fitting connection per boiler (#2)
-            materialHash = get_cost_info(mat: 'GasLine', unit: 'each')
-            matCost, labCost = get_material_cost_by_id('fuel line fitting connection', materialHash, multiplier)
-            fuelFittingCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
-
+            # Calculate flue costs once since flues are combined by header when
+            # there are multiple units.
+            flueVentCost, flueElbowCost, flueTopCost, fuelLineCost, fuelFittingCost =
+              get_flue_and_fuel_line_costs(regional_material, regional_installation)
 
             # Header cost only non-zero if there is a secondary/backup gas/oil boiler
             headerCost = 0.0
@@ -617,26 +436,20 @@ module BTAP
           # Calculate utility cost components for primary chiller only since
           # multiple chillers use common utilities.
 
-          # elec 600V #14 wire /100 ft (#848)
-          materialHash = get_cost_info(mat: 'Wiring', size: 14)
-          matCost, labCost = get_material_cost_by_id('electrical wire - 600V #14', materialHash, multiplier)
-          elecWireCost = matCost * reg_mat_elec / 100.0 + labCost * reg_lab_elec / 100.0
-
-          # 1 inch metal conduit (#851)
-          materialHash = get_cost_info(mat: 'Conduit', unit: 'L.F.')
-          matCost, labCost = get_material_cost_by_id('1 inch metal conduit', materialHash, multiplier)
-          metalConduitCost = matCost * reg_mat_elec / 100.0 + labCost * reg_lab_elec / 100.0
+          elecWireCost, metalConduitCost = get_elec_utility_costs(reg_mat_elec, reg_lab_elec)
 
           if chiller[:fuel] == 'NaturalGas'
 
             # Gas chillers require fuel line + valves + connectors and
             # electrical conduit.
-            utilCost += (fuelLineCost + metalConduitCost) * util_dist + fuelFittingCost + elecWireCost * util_dist / 100
+            utilCost += (fuelLineCost + metalConduitCost) * @attributes.geometry_data["util_dist"] +
+                        fuelFittingCost + elecWireCost * @attributes.geometry_data["util_dist"] / 100
 
           else # Electric
 
             # Electric chillers require only conduit.
-            utilCost += metalConduitCost * util_dist + elecWireCost * util_dist / 100
+            utilCost += metalConduitCost * @attributes.geometry_data["util_dist"] + elecWireCost *
+                        @attributes.geometry_data["util_dist"] / 100
           end
 
         elsif (chiller[:name].to_s.downcase =~ /secondary/i || numChillers > 1)
@@ -649,8 +462,7 @@ module BTAP
 
             # A secondary chiller exists so use it for costing.
             if not chiller[:name].include?("ChillerElectricEIR_VSDCentrifugalWaterChiller")
-              matCost, labCost = getHVACCost(chiller[:name], chiller[:type], chiller[:reference_capacity], false)
-              thisChillerCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+              thisChillerCost = getLocalizedHVACCost(chiller[:name], chiller[:type], chiller[:reference_capacity], false, regional_material, regional_installation)
             elsif chiller[:name].include?("ChillerElectricEIR_VSDCentrifugalWaterChiller")
               thisChillerCost = vsd_chiller_cost(primaryCap: primaryCap)
             end
@@ -664,25 +476,13 @@ module BTAP
           # chillers are gas absorption).
           if thisChillerCost > 0.0 && primaryFuel == 'NaturalGas' && chiller[:fuel] == 'NaturalGas'
 
-            # 6 inch diameter header (#384)
-            materialHash = get_cost_info(mat: 'Venting', size: 6)
-            matCost, labCost = get_material_cost_by_id('flue header', materialHash, multiplier)
-            headerVentCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
-
-            # 6 inch elbow fitting for header (#386)
-            materialHash = get_cost_info(mat: 'VentingElbow', size: 6)
-            matCost, labCost = get_material_cost_by_id('flue header elbow', materialHash, multiplier)
-            headerElbowCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
-
-            # Assume a header length of 20 ft and an elbow fitting for each
-            # boiler connected to the header.
-            headerCost = (headerVentCost * 20 + headerElbowCost) * numChillers
+            headerCost = get_flue_header_cost(numChillers, regional_material, regional_installation)
           else
             headerCost = 0.0
           end
         end
         chillerCost += thisChillerCost
-        flueCost += flueVentCost * ht_roof + flueElbowCost + flueTopCost + headerCost
+        flueCost    += flueVentCost * @attributes.geometry_data["ht_roof"] + flueElbowCost + flueTopCost + headerCost
         if numChillers > 1 && primaryFuel == 'NaturalGas'
           # Adjust utility cost for extra fuel line fitting cost
           utilCost += fuelFittingCost * (numChillers - 1)
@@ -705,13 +505,11 @@ module BTAP
         # extra cost for VFD controller).
         pumpSize = pump[:size]; pumpName = pump[:name]
         pumpFlow += pump[:water_flow_m3_per_s].to_f
-        matCost, labCost = getHVACCost(pumpName, 'Pumps', pumpSize, false)
-        indpumpCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+        indpumpCost = getLocalizedHVACCost(pumpName, 'Pumps', pumpSize, false, regional_material, regional_installation)
         if pump[:name] =~ /variable/i
 
           # Cost the VFD controller for the variable pump costed above.
-          matCost, labCost = getHVACCost(pumpName, 'VFD', pumpSize, false)
-          indpumpCost += matCost * reg_mat_elec / 100.0 + labCost * reg_lab_elec / 100.0
+          indpumpCost += getLocalizedHVACCost(pumpName, 'VFD', pumpSize, false, reg_mat_elec, reg_lab_elec)
         end
         if awhp_chiller
           pumpCost += indpumpCost * 2
@@ -736,25 +534,7 @@ module BTAP
       # distance of 10 ft per pump.
       if numChillers > 0
 
-        # 1 inch Steel pipe.
-        matCost, labCost = getHVACCost('1 inch steel pipe', 'SteelPipe', 1)
-        pipingToPumpCost = 10.0 * numPumps * (matCost * regional_material / 100.0 + labCost *
-          regional_installation / 100.0)
-
-        # 1 inch Steel pipe insulation.
-        matCost, labCost = getHVACCost('1 inch pipe insulation', 'PipeInsulation', 1)
-        pipingToPumpCost += 10.0 * numPumps * (matCost * regional_material / 100.0 + labCost *
-          regional_installation / 100.0)
-
-        # 1 inch Steel pipe elbow.
-        matCost, labCost = getHVACCost('1 inch steel pipe elbow', 'SteelPipeElbow', 1)
-        pipingToPumpCost += 2.0 * numPumps * (matCost * regional_material / 100.0 + labCost *
-          regional_installation / 100.0)
-
-        # 1 inch gate valves.
-        matCost, labCost = getHVACCost('1 inch gate valves', 'ValvesGate', 1)
-        pipingToPumpCost += 1.0 * numPumps * (matCost * regional_material / 100.0 + labCost *
-          regional_installation / 100.0)
+        pipingToPumpCost = get_piping_to_pump_cost(numPumps, regional_material, regional_installation)
       end
 
       if numChillers > 0
@@ -764,15 +544,7 @@ module BTAP
         pipingToPumpCost *= numChillers
 
         hdrDistributionCost = getHeaderPipingDistributionCost(
-          numAGFlrs,
-          mechRmInBsmt,
-          regional_material,
-          regional_installation,
-          reg_mat_elec,
-          reg_lab_elec,
-          pumpFlow,
-          horz_dist,
-          nom_flr_hght)
+          regional_material, regional_installation, reg_mat_elec, reg_lab_elec, pumpFlow)
 
       else
         pipingToPumpCost = 0
@@ -783,10 +555,10 @@ module BTAP
 
       @costing_report['heating_and_cooling']['plant_equipment']  << {
           'type'                                   => 'chillers',
-          'nom_flr2flr_hght_ft'                    => nom_flr_hght.round(1),
-          'ht_roof_ft'                             => ht_roof.round(1),
-          'longest_distance_to_ext_ft'             => horz_dist.round(1),
-          'wiring_and_gas_connections_distance_ft' => util_dist.round(1),
+          'nom_flr2flr_hght_ft'                    => @attributes.geometry_data["nominal_flr2flr_height"].round(1),
+          'ht_roof_ft'                             => @attributes.geometry_data["ht_roof"].round(1),
+          'longest_distance_to_ext_ft'             => @attributes.geometry_data["horizontal_dist"].round(1),
+          'wiring_and_gas_connections_distance_ft' => @attributes.geometry_data["util_dist"].round(1),
           'equipment_cost'                         => chillerCost.round(0),
           'flue_cost'                              => flueCost.round(0),
           'wiring_and_gas_connections_cost'        => utilCost.round(0),
@@ -808,21 +580,8 @@ module BTAP
 
       totalCost = 0.0
 
-      # Get regional cost factors for this province and city.
-      materials_hvac = @costing_database["materials_hvac"]
-      hvac_material = materials_hvac.select {|data|
-        data['Material'] == "GasBoilers"}.first  # Get any row from spreadsheet in case of region error.
-      regional_material, regional_installation =
-          get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], hvac_material)
-
-      # Get regional electric cost factors for this province and city.
-      hvac_material = materials_hvac.select {|data|
-        data['Material'].to_s.upcase == "BOX" && data['Size'] == 1}.first
-      reg_mat_elec, reg_lab_elec =
-        get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], hvac_material)
-
-      # Store some geometry data for use below.
-      util_dist, ht_roof, nom_flr_hght, horz_dist, numAGFlrs, mechRmInBsmt = getGeometryData(model, prototype_creator)
+      # Get regional mechanical and electrical cost factors for this province and city.
+      regional_material, regional_installation, reg_mat_elec, reg_lab_elec = get_hvac_regional_factors
 
       template_type = prototype_creator.template
 
@@ -851,58 +610,24 @@ module BTAP
               "TableName='Central Plant' AND ColumnName='Nominal Capacity' AND " +
               "RowName='#{cltower_info[:name].upcase}' ").to_f / 1000 # kW
           elsif supply_comp.to_PumpConstantSpeed.is_initialized
-            csPump = supply_comp.to_PumpConstantSpeed.get
-            csPump_info = {}
-            plant_loop_info[:coolingtowerpumps] << csPump_info
-            csPump_info[:name] = csPump.name.get
-            if csPump.isRatedPowerConsumptionAutosized.to_bool
-              csPumpSize = csPump.autosizedRatedPowerConsumption.to_f
-            else
-              csPumpSize = csPump.ratedPowerConsumption.to_f
-            end
-            csPump_info[:size] = csPumpSize.to_f # Watts
+            plant_loop_info[:coolingtowerpumps] << get_pump_info(supply_comp.to_PumpConstantSpeed.get)
           elsif supply_comp.to_PumpVariableSpeed.is_initialized
-            vsPump = supply_comp.to_PumpVariableSpeed.get
-            vsPump_info = {}
-            plant_loop_info[:coolingtowerpumps] << vsPump_info
-            vsPump_info[:name] = vsPump.name.get
-            if vsPump.isRatedPowerConsumptionAutosized.to_bool
-              vsPumpSize = vsPump.autosizedRatedPowerConsumption.to_f
-            else
-              vsPumpSize = vsPump.ratedPowerConsumption.to_f
-            end
-            vsPump_info[:size] = vsPumpSize.to_f # Watts
+            plant_loop_info[:coolingtowerpumps] << get_pump_info(supply_comp.to_PumpVariableSpeed.get)
           elsif supply_comp.to_DistrictHeating.is_initialized
             groundLoop = supply_comp.to_DistrictHeating.get
             groundLoop_info = {}
             groundLoop_info[:name] = groundLoop.name.to_s
-            if groundLoop.isNominalCapacityAutosized.to_bool
-              groundLoop_info[:nominal_capacity] = groundLoop.autosizedNominalCapacity.to_f/1000.0
-            else
-              groundLoop_info[:nominal_capacity] = groundLoop.nominalCapacity.to_f/1000.0
-            end
+            groundLoop_info[:nominal_capacity] = get_sized_value(groundLoop, 'NominalCapacity')/1000.0
             # Get flow rate to ground loop
-            if plant_loop.isMaximumLoopFlowRateAutosized.to_bool
-              groundLoop_info[:plant_loop_flow_rate_m3ps] = plant_loop.autosizedMaximumLoopFlowRate.to_f
-            else
-              groundLoop_info[:plant_loop_flow_rate_m3ps] = plant_loop.maximumLoopFlowRate.to_f
-            end
+            groundLoop_info[:plant_loop_flow_rate_m3ps] = get_sized_value(plant_loop, 'MaximumLoopFlowRate')
             plant_loop_info[:groundloops] << groundLoop_info
           elsif supply_comp.to_DistrictCooling.is_initialized
             groundLoop = supply_comp.to_DistrictCooling.get
             groundLoop_info = {}
             groundLoop_info[:name] = groundLoop.name.to_s
-            if groundLoop.isNominalCapacityAutosized.to_bool
-              groundLoop_info[:nominal_capacity] = groundLoop.autosizedNominalCapacity.to_f/1000.0
-            else
-              groundLoop_info[:nominal_capacity] = groundLoop.nominalCapacity.to_f/1000.0
-            end
+            groundLoop_info[:nominal_capacity] = get_sized_value(groundLoop, 'NominalCapacity')/1000.0
             # Get flow rate to ground loop
-            if plant_loop.isMaximumLoopFlowRateAutosized.to_bool
-              groundLoop_info[:plant_loop_flow_rate_m3ps] = plant_loop.autosizedMaximumLoopFlowRate.to_f
-            else
-              groundLoop_info[:plant_loop_flow_rate_m3ps] = plant_loop.maximumLoopFlowRate.to_f
-            end
+            groundLoop_info[:plant_loop_flow_rate_m3ps] = get_sized_value(plant_loop, 'MaximumLoopFlowRate')
             plant_loop_info[:groundloops] << groundLoop_info
           end
         end
@@ -916,8 +641,7 @@ module BTAP
         # Get cooling tower cost based on capacity.
         numTowers += 1
         if numTowers == 1
-          matCost, labCost = getHVACCost(cltower[:name], cltower[:type], cltower[:capacity], false)
-          thisClTowerCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+          thisClTowerCost = getLocalizedHVACCost(cltower[:name], cltower[:type], cltower[:capacity], false, regional_material, regional_installation)
         else  # Multiple cooling towers
           if cltower[:capacity] <= 0.1
 
@@ -926,25 +650,17 @@ module BTAP
           else
 
             # A second cooling tower exists so use it for costing.
-            matCost, labCost = getHVACCost(cltower[:name], cltower[:type], cltower[:capacity], false)
-            thisClTowerCost = matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+            thisClTowerCost = getLocalizedHVACCost(cltower[:name], cltower[:type], cltower[:capacity], false, regional_material, regional_installation)
           end
         end
         cltowerCost += thisClTowerCost
 
         # Electric utility costs (i.e., power lines) for cooling tower(s).
 
-        # elec 600V #14 wire /100 ft (#848)
-        materialHash = get_cost_info(mat: 'Wiring', size: 14)
-        matCost, labCost = get_material_cost_by_id('electrical wire - 600V #14', materialHash, multiplier)
-        elecWireCost = matCost * reg_mat_elec / 100.0 + labCost * reg_lab_elec / 100.0
+        elecWireCost, metalConduitCost = get_elec_utility_costs(reg_mat_elec, reg_lab_elec)
 
-        # 1 inch metal conduit (#851)
-        materialHash = get_cost_info(mat: 'Conduit', unit: 'L.F.')
-        matCost, labCost = get_material_cost_by_id('1 inch metal conduit', materialHash, multiplier)
-        metalConduitCost = matCost * reg_mat_elec / 100.0 + labCost * reg_lab_elec / 100.0
-
-        utilCost += metalConduitCost * (ht_roof + 20) + elecWireCost * (ht_roof + 20) / 100
+        utilCost += metalConduitCost * (@attributes.geometry_data["ht_roof"] + 20) +
+                    elecWireCost     * (@attributes.geometry_data["ht_roof"] + 20) / 100
       end
 
       # Cooling Tower (condensor) pump costs.
@@ -955,14 +671,12 @@ module BTAP
         # Cost variable and constant volume pumps the same (VFD controller added
         # if variable)
         pumpSize = pump[:size]; pumpName = pump[:name]
-        matCost, labCost = getHVACCost(pumpName, 'Pumps', pumpSize, false)
-        pumpCost += matCost * regional_material / 100.0 + labCost * regional_installation / 100.0
+        pumpCost += getLocalizedHVACCost(pumpName, 'Pumps', pumpSize, false, regional_material, regional_installation)
         if pump[:name] =~ /variable/i
 
           # Cost the VFD controller for the variable pump costed above.
           pumpSize = pump[:size]; pumpName = pump[:name]
-          matCost, labCost = getHVACCost(pumpName, 'VFD', pumpSize, false)
-          pumpCost += matCost * reg_mat_elec / 100.0 + labCost * reg_lab_elec / 100.0
+          pumpCost += getLocalizedHVACCost(pumpName, 'VFD', pumpSize, false, reg_mat_elec, reg_lab_elec)
         end
       end
 
@@ -972,20 +686,20 @@ module BTAP
       if numTowers > 0
 
         # 4 inch Steel pipe (vertical + horizontal)
-        matCost, labCost = getHVACCost('4 inch steel pipe', 'SteelPipe', 4)
-        pipingCost += (ht_roof * 2 + 10 * numPumps) * (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+        pipingCost += (@attributes.geometry_data["ht_roof"] * 2 + 10 * numPumps) *
+          getLocalizedHVACCost('4 inch steel pipe', 'SteelPipe', 4, true, regional_material, regional_installation)
 
         # 4 inch Steel pipe insulation (vertical + horizontal)
-        matCost, labCost = getHVACCost('1 inch pipe insulation', 'PipeInsulation', 4)
-        pipingCost += (ht_roof * 2 + 10 * numPumps) * (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+        pipingCost += (@attributes.geometry_data["ht_roof"] * 2 + 10 * numPumps) * getLocalizedHVACCost(
+          '1 inch pipe insulation', 'PipeInsulation', 4, true, regional_material, regional_installation)
 
         # 4 inch Steel pipe elbow.
-        matCost, labCost = getHVACCost('4 inch steel pipe tee', 'SteelPipeTee', 4)
-        pipingCost += 1.0 * numPumps * (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+        pipingCost += 1.0 * numPumps * getLocalizedHVACCost('4 inch steel pipe tee', 'SteelPipeTee', 4, true,
+          regional_material, regional_installation)
 
         # 4 inch valves.
-        matCost, labCost = getHVACCost('4 inch BFly valves', 'ValvesBFly', 4)
-        pipingCost += 1.0 * numPumps * (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+        pipingCost += 1.0 * numPumps * getLocalizedHVACCost('4 inch BFly valves', 'ValvesBFly', 4, true,
+          regional_material, regional_installation)
       end
 
       # NOTE: No extra costs for piping for backup condenser pump or multiple
@@ -1014,8 +728,7 @@ module BTAP
 
         # Interior piping cost.
         # Get mechanical room lacotion (assume this is where the GSHP is)
-        mech_room, cond_spaces = prototype_creator.find_mech_room(model)
-        mech_centroid = mech_room["space_centroid"]
+        mech_centroid = @attributes.mech_room["space_centroid"]
 
         # Determine the length to the largest exterior wall.
         ground_spaces = []
@@ -1090,10 +803,10 @@ module BTAP
 
       @costing_report['heating_and_cooling']['plant_equipment']  << {
           'type'                                   => cltowertype,
-          'nom_flr2flr_hght_ft'                    => nom_flr_hght.round(1),
-          'ht_roof_ft'                             => ht_roof.round(1),
-          'longest_distance_to_ext_ft'             => horz_dist.round(1),
-          'wiring_and_gas_connections_distance_ft' => util_dist.round(1),
+          'nom_flr2flr_hght_ft'                    => @attributes.geometry_data["nominal_flr2flr_height"].round(1),
+          'ht_roof_ft'                             => @attributes.geometry_data["ht_roof"].round(1),
+          'longest_distance_to_ext_ft'             => @attributes.geometry_data["horizontal_dist"].round(1),
+          'wiring_and_gas_connections_distance_ft' => @attributes.geometry_data["util_dist"].round(1),
           'equipment_cost'                         => cltowerCost.round(0),
           'wiring_and_gas_connections_cost'        => utilCost.round(0),
           'pump_cost'                              => pumpCost.round(0),
@@ -1110,32 +823,25 @@ module BTAP
     # This method determines how many pieces of equipment are required to
     # satisfy the required size if 1 piece is not enough.
     #
-    # @param materialLookup [String] The name to search for in the 'Material'
-    #   column of the materials_hvac sheet of the costing spreadsheet.
-    #
-    # @param materialSize [Float] The size to search for in the 'Size' column of
-    #   the materials_hvac sheet of the costing spreadsheet.
-    #
-    # @return [Float] Number of materialLookup with the largest size required to meet the materialSize.
-    def get_HVAC_multiplier(materialLookup, materialSize)
-      multiplier = 1.0
-      materials_hvac = @costing_database['materials_hvac'].select {|data|
-        data['Material'].to_s.upcase == materialLookup.to_s.upcase
+    # @param type     [String] The name to search for in the "Material" column.
+    # @param quantity [Float]  The quantity to search for in the chosen column.
+    # @param column   [String] The column to search for the chosen quantity
+    #   (e.g. "Size", or "Fuel" for SHW tank volumes).
+    # @param min_size [Float]  Optional. Only consider equipment whose "Size"
+    #   is at least this value.
+    # @return [Integer]
+    def get_hvac_multiplier(type, quantity, column, min_size = nil)
+      materials_hvac = @costing_database.materials_hvac_by_material(type).select {|data|
+        min_size.nil? || data["Size"] >= min_size.to_f
       }
-      if materials_hvac.nil?
-        raise("Error: No HVAC information available for equipment #{materialLookup}!")
-      elsif materials_hvac.empty?
-        raise("Error: No HVAC information available for equipment #{materialLookup}!")
+      if materials_hvac.empty?
+        raise("Error: No HVAC information available for equipment type #{type}")
       end
-      materials_hvac.length == 1 ? max_size = materials_hvac[0] : max_size = materials_hvac.max_by {|d| d['Size']}
-      if max_size['Size'] <= 0
-        raise("Error: #{materialLookup} has a size of 0 or less.")
+      max_size = materials_hvac.max_by {|material| material[column].to_f}
+      if max_size[column].to_f <= 0
+        raise("Error: No results for equipment type \"#{type}\"")
       end
-      mult = materialSize.to_f / (max_size['Size'])
-
-      # Use next largest integer for multiplier.
-      multiplier = (mult.to_i).to_f.round(0) + 1
-      return multiplier.to_f
+      return (quantity.to_f / max_size[column].to_f).ceil
     end
 
     # This method provides the material and labour cost for a required piece
@@ -1157,8 +863,31 @@ module BTAP
     # @return [Float] The material cost and labor cost for the equipment
     #   including any multipliers.
     def getHVACCost(name, materialLookup, materialSize, exactMatch=true)
+      # Costs only depend on the lookup arguments (not name) so they are
+      # cached; many fixed-size items are costed once per zone.
+      @hvac_cost_cache ||= {}
+      cache_key = [materialLookup.to_s.upcase, materialSize, exactMatch]
+      cached = @hvac_cost_cache[cache_key]
+      return cached.dup unless cached.nil?
+
       eqCostInfo = getHVACDBInfo(name: name, materialLookup: materialLookup, materialSize: materialSize, exactMatch: exactMatch)
-      return get_material_cost_by_id(eqCostInfo[:name], eqCostInfo[:hvac_material], eqCostInfo[:multiplier])
+      costs = get_material_cost_by_id(eqCostInfo[:name], eqCostInfo[:hvac_material], eqCostInfo[:multiplier])
+      @hvac_cost_cache[cache_key] = costs
+      return costs.dup
+    end
+
+    # Returns the material and labour cost of a piece of equipment (see
+    # getHVACCost) adjusted with the given regional cost factors.
+    # @param name [String] Equipment name, used for error reporting.
+    # @param materialLookup [String] 'Material' column of materials_hvac.
+    # @param materialSize [Float] Size of the equipment.
+    # @param exactMatch [true/false] If the size must match exactly.
+    # @param reg_mat [Float] Regional material cost factor (percent).
+    # @param reg_lab [Float] Regional labour cost factor (percent).
+    # @return [Float] The localized total cost.
+    def getLocalizedHVACCost(name, materialLookup, materialSize, exactMatch, reg_mat, reg_lab)
+      matCost, labCost = getHVACCost(name, materialLookup, materialSize, exactMatch)
+      return localize_cost(matCost, labCost, reg_mat, reg_lab)
     end
 
     # This method was originally part of getHVACCOST but was split out because
@@ -1192,60 +921,34 @@ module BTAP
     # }
     def getHVACDBInfo(name:, materialLookup:, materialSize:, exactMatch: true)
       multiplier = 1.0
-      materials_hvac = @costing_database["materials_hvac"]
-      if materialSize == 'nil' || materialSize == '' || materialSize == nil
+      materials_hvac = @costing_database.materials_hvac_by_material(materialLookup)
+      if materialSize == 'nil' || materialSize == '' || materialSize.nil?
 
         # When materialSize is blank because there is only one row in the data
         # sheet, the value is nil.
-        hvac_material = materials_hvac.select { |data|
-          data['Material'].to_s.upcase == materialLookup.to_s.upcase }.first
+        hvac_material = materials_hvac.first
+      elsif exactMatch
+        hvac_material = materials_hvac.find { |data| data['Size'] == materialSize }
       else
-        if exactMatch
-          hvac_material = materials_hvac.select {|data|
-            data['Material'].to_s.upcase == materialLookup.to_s.upcase && data['Size'] == materialSize
-          }.first
-        else
-          hvac_material_info = materials_hvac.select {|data|
-            data['Material'].to_s.upcase == materialLookup.to_s.upcase && data['Size'] >= materialSize
-          }
-          if hvac_material_info.empty?
-            hvac_material = nil
-          elsif hvac_material_info.size == 1
-            hvac_material = hvac_material_info[0]
-          else
-            hvac_material = hvac_material_info.min_by{|data| data['Size']}
-          end
-        end
+        # Find the next largest size.
+        hvac_material = materials_hvac.select { |data| data['Size'] >= materialSize }.min_by { |data| data['Size'] }
       end
       if hvac_material.nil?
         if exactMatch
           puts "HVAC material error! Could not find #{name} in materials_hvac!"
           raise
-        else
+        end
 
-          # There is no exact match in the costing spreadsheet so redo search
-          # for next largest size.
-          hvac_material = materials_hvac.select {|data|
-            data['Material'].to_s.upcase == materialLookup.to_s.upcase && data['Size'] >= materialSize.to_f
-          }.min_by{|mat_info| mat_info['Size']}
-          if hvac_material.nil?
-
-            # The nominal capacity is greater than the maximum value in the API
-            # data for this boiler! Lookup cost for a capacity divided by the
-            # multiple of req'd size/max size.
-            multiplier = get_HVAC_multiplier( materialLookup, materialSize )
-            hvac_materials = materials_hvac.select {|data|
-              data['Material'].to_s.upcase == materialLookup.to_s.upcase && data['Size'] >= materialSize.to_f / multiplier.to_f
-            }
-            if hvac_materials.size == 0
-              puts "HVAC material error! Could not find next largest size for #{name} in #{materials_hvac}"
-              raise
-            elsif hvac_materials.size == 1
-              hvac_material = hvac_materials[0]
-            else
-              hvac_material = hvac_materials.min_by{|data| data['Size']}
-            end
-          end
+        # The required size is greater than the largest size in the costing
+        # data. Lookup cost for the required size divided by the multiple of
+        # required size/max size.
+        multiplier = get_hvac_multiplier(materialLookup, materialSize, 'Size')
+        hvac_material = materials_hvac.select { |data|
+          data['Size'] >= materialSize.to_f / multiplier.to_f
+        }.min_by { |data| data['Size'] }
+        if hvac_material.nil?
+          puts "HVAC material error! Could not find next largest size for #{name} in materials_hvac!"
+          raise
         end
       end
 
@@ -1258,111 +961,107 @@ module BTAP
       return costDBInfo
     end
 
-    # @param model [OpenStudio::Model::Model]
-    # @param prototype_creator [Standard]
-    # @return [Array]
-    def getGeometryData(model, prototype_creator)
-      num_of_above_ground_stories = model.getBuilding.standardsNumberOfAboveGroundStories.to_i
-      space_mod = OpenstudioStandards::Space
-      if model.building.get.nominalFloortoFloorHeight().empty?
-        volume = model.building.get.airVolume()
-        flrArea = 0.0
-        if model.building.get.conditionedFloorArea.empty?
-          model.getThermalZonesSorted.each do |tz|
-            tz.spaces.sort.each do |tz_space|
-              flrArea += tz_space.floorArea.to_f if ((space_mod.space_cooled?(tz_space)) ||
-                                                     (space_mod.space_heated?(tz_space)))
-            end
-          end
-        else
-          flrArea = model.building.get.conditionedFloorArea().get
-        end
-        nominal_flr2flr_height = 0.0
-        nominal_flr2flr_height = volume / flrArea unless flrArea <= 0.01
-      else
-        nominal_flr2flr_height = model.building.get.nominalFloortoFloorHeight.get
-      end
+    # Returns the localized cost of a costing database material.
+    # @param name [String] Name used for error reporting.
+    # @param material_hash [Hash] Row from the costing database.
+    # @param reg_mat [Float] Regional material cost factor (percent).
+    # @param reg_lab [Float] Regional labour cost factor (percent).
+    # @return [Float]
+    def get_localized_material_cost(name, material_hash, reg_mat, reg_lab)
+      matCost, labCost = get_material_cost_by_id(name, material_hash, 1.0)
+      return localize_cost(matCost, labCost, reg_mat, reg_lab)
+    end
 
-      # Location of mechanical room and utility distances for use below
-      # (space_centroid is an array in mech_room hash containing the x,y and z
-      # coordinates of space centroid). Utility distance uses the distance from
-      # the mech room centroid to the perimeter of the building.
-      mech_room, cond_spaces = prototype_creator.find_mech_room(model)
-      mech_room_story = nil
-      target_cent = [mech_room['space_centroid'][0], mech_room['space_centroid'][1]]
-      found = false
-      model.getBuildingStorys.sort.each do |story|
-        story.spaces.sort.each do |space|
-          if space.nameString == mech_room['space_name']
-            mech_room_story = story
-            found = true
-            break
-          end
-        end
-        break if found
-      end
-      distance_info_hash = get_story_cent_to_edge(
-        building_story:    mech_room_story,
-        prototype_creator: prototype_creator,
-        target_cent:       target_cent,
-        full_length:       false)
+    # Returns the localized costs of a 6 inch flue (per ft, elbow and top) and
+    # of a gas/oil fuel line (per ft and fitting connection) used by fuel
+    # fired plant equipment.
+    # @param reg_mat [Float] Regional material cost factor (percent).
+    # @param reg_lab [Float] Regional labour cost factor (percent).
+    # @return [Array<Float>] flue vent, flue elbow, flue top, fuel line and fuel fitting costs.
+    def get_flue_and_fuel_line_costs(reg_mat, reg_lab)
+      flueVentCost    = get_localized_material_cost('flue', get_cost_info(mat: 'Venting', size: 6), reg_mat, reg_lab) # 384
+      flueElbowCost   = get_localized_material_cost('flue elbow', get_cost_info(mat: 'VentingElbow', size: 6), reg_mat, reg_lab) # 386
+      flueTopCost     = get_localized_material_cost('flue top', get_cost_info(mat: 'VentingTop', size: 6), reg_mat, reg_lab) # 392
+      fuelLineCost    = get_localized_material_cost('fuel line', get_cost_info(mat: 'GasLine', unit: 'L.F.'), reg_mat, reg_lab) # 1
+      fuelFittingCost = get_localized_material_cost('fuel line fitting connection', get_cost_info(mat: 'GasLine', unit: 'each'), reg_mat, reg_lab) # 2
+      return flueVentCost, flueElbowCost, flueTopCost, fuelLineCost, fuelFittingCost
+    end
 
-      horizontal_dist = distance_info_hash[:start_point][:line][:dist]  # in metres
+    # Returns the localized costs of the electrical utility components
+    # (600V #14 wire per 100 ft and 1 inch metal conduit per ft).
+    # @param reg_mat_elec [Float] Regional electrical material cost factor (percent).
+    # @param reg_lab_elec [Float] Regional electrical labour cost factor (percent).
+    # @return [Array<Float>] wire cost, conduit cost.
+    def get_elec_utility_costs(reg_mat_elec, reg_lab_elec)
+      elecWireCost     = get_localized_material_cost('electrical wire - 600V #14', get_cost_info(mat: 'Wiring', size: 14), reg_mat_elec, reg_lab_elec) # 848
+      metalConduitCost = get_localized_material_cost('1 inch metal conduit', get_cost_info(mat: 'Conduit', unit: 'L.F.'), reg_mat_elec, reg_lab_elec) # 851
+      return elecWireCost, metalConduitCost
+    end
 
-      ht_roof = 0.0
-      util_dist = 0.0
-      mechRmInBsmt = false
-      if mech_room['space_centroid'][2] < 0
+    # Returns the cost of a 6 inch flue header connecting multiple units,
+    # assuming a 20 ft header and an elbow fitting for each unit.
+    # @param num_units [Integer] Number of units connected to the header.
+    # @param reg_mat [Float] Regional material cost factor (percent).
+    # @param reg_lab [Float] Regional labour cost factor (percent).
+    # @return [Float]
+    def get_flue_header_cost(num_units, reg_mat, reg_lab)
+      headerVentCost  = get_localized_material_cost('flue header', get_cost_info(mat: 'Venting', size: 6), reg_mat, reg_lab) # 384
+      headerElbowCost = get_localized_material_cost('flue header elbow', get_cost_info(mat: 'VentingElbow', size: 6), reg_mat, reg_lab) # 386
+      return (headerVentCost * 20 + headerElbowCost) * num_units
+    end
 
-        # Mechanical room is in the basement (z dimension is negative).
-        mechRmInBsmt = true
-        ht_roof = (num_of_above_ground_stories + 1) * nominal_flr2flr_height
-        util_dist = nominal_flr2flr_height + horizontal_dist
-      elsif mech_room['space_centroid'][2] == 0
+    # Returns the cost of 1 inch piping from plant equipment to its pumps,
+    # assuming 10 ft of insulated pipe, 2 elbows and a gate valve per pump.
+    # @param num_pumps [Integer]
+    # @param reg_mat [Float] Regional material cost factor (percent).
+    # @param reg_lab [Float] Regional labour cost factor (percent).
+    # @return [Float]
+    def get_piping_to_pump_cost(num_pumps, reg_mat, reg_lab)
+      cost = 10.0 * num_pumps * getLocalizedHVACCost('1 inch steel pipe', 'SteelPipe', 1, true, reg_mat, reg_lab)
+      cost += 10.0 * num_pumps * getLocalizedHVACCost('1 inch pipe insulation', 'PipeInsulation', 1, true, reg_mat, reg_lab)
+      cost += 2.0 * num_pumps * getLocalizedHVACCost('1 inch steel pipe elbow', 'SteelPipeElbow', 1, true, reg_mat, reg_lab)
+      cost += 1.0 * num_pumps * getLocalizedHVACCost('1 inch gate valves', 'ValvesGate', 1, true, reg_mat, reg_lab)
+      return cost
+    end
 
-        # Mech room on ground floor
-        ht_roof = num_of_above_ground_stories * nominal_flr2flr_height
-        util_dist = horizontal_dist
-      else
+    # Returns the localized costs of the 1.25 inch gate valves, copper tees and copper elbows used to connect
+    # zonal terminal units (convectors, fan coils, unit heaters) to their hydronic piping.
+    # @param valves_per_unit [Integer] number of gate valves per unit
+    # @param fittings_per_unit [Integer] number of tees (and of elbows) per unit
+    # @param num_units [Numeric] number of units
+    # @param reg_mat [Float] regional material cost factor
+    # @param reg_lab [Float] regional installation cost factor
+    # @return [Array<Float>] valves cost, tees cost and elbows cost
+    def get_unit_fittings_costs(valves_per_unit, fittings_per_unit, num_units, reg_mat, reg_lab)
+      valves = getLocalizedHVACCost('1.25 inch gate valve', 'ValvesGate', 1.25, true, reg_mat, reg_lab) * valves_per_unit * num_units
+      tees = getLocalizedHVACCost('1.25 inch copper tees', 'CopperPipeTee', 1.25, true, reg_mat, reg_lab) * fittings_per_unit * num_units
+      elbows = getLocalizedHVACCost('1.25 inch copper elbows', 'CopperPipeElbow', 1.25, true, reg_mat, reg_lab) * fittings_per_unit * num_units
+      return valves, tees, elbows
+    end
 
-        # Mech room on some other floor
-        ht_roof = (num_of_above_ground_stories -
-          (mech_room['space_centroid'][2]/nominal_flr2flr_height).round(0)) * nominal_flr2flr_height
-
-        util_dist = ht_roof + horizontal_dist
-      end
-
-      util_dist = OpenStudio.convert(util_dist,"m","ft").get
-      nominal_flr2flr_height = OpenStudio.convert(nominal_flr2flr_height,"m","ft").get
-      ht_roof = OpenStudio.convert(ht_roof,"m","ft").get
-      horizontal_dist = OpenStudio.convert(horizontal_dist,"m","ft").get
-
-      return util_dist, ht_roof, nominal_flr2flr_height, horizontal_dist, num_of_above_ground_stories, mechRmInBsmt
+    # Returns the costing information of a constant or variable speed pump.
+    # @param pump [OpenStudio::Model::PumpConstantSpeed, OpenStudio::Model::PumpVariableSpeed]
+    # @return [Hash] name, size (rated power in W) and water_flow_m3_per_s.
+    def get_pump_info(pump)
+      size = get_sized_value(pump, 'RatedPowerConsumption')
+      water_flow_m3_per_s = get_sized_value(pump, 'RatedFlowRate')
+      return {
+        name: pump.name.get,
+        size: size, # Watts
+        water_flow_m3_per_s: water_flow_m3_per_s
+      }
     end
 
     # --------------------------------------------------------------------------
     # This function gets all costs associated zonal heating and cooling systems
     # (i.e., zonal units, pumps, flues & utility costs)
     # --------------------------------------------------------------------------
-    def zonalsys_costing(model, prototype_creator, mech_room, cond_spaces)
+    def zonalsys_costing(model, prototype_creator)
 
       totalCost = 0.0
 
-      # Get regional cost factors for this province and city.
-      materials_hvac = @costing_database["materials_hvac"]
-      hvac_material = materials_hvac.select {|data|
-        data['Material'] == "GasBoilers"}.first  # Get any row from spreadsheet in case of region error
-      regional_material, regional_installation =
-          get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], hvac_material)
-
-      # Get regional electric cost factors for this province and city
-      hvac_material = materials_hvac.select {|data|
-        data['Material'].to_s.upcase == "BOX" && data['Size'] == 1}.first
-      reg_mat_elec, reg_lab_elec =
-        get_regional_cost_factors(@costing_report['province_state'], @costing_report['city'], hvac_material)
-
-      # Store some geometry data for use below...
-      util_dist, ht_roof, nom_flr_hght, horz_dist, numAGFlrs, mechRmInBsmt = getGeometryData(model, prototype_creator)
+      # Get regional mechanical and electrical cost factors for this province and city.
+      regional_material, regional_installation, reg_mat_elec, reg_lab_elec = get_hvac_regional_factors
 
       template_type = prototype_creator.template
 
@@ -1370,8 +1069,8 @@ module BTAP
       zone_loop_info[:zonesys] = []
       numZones = 0; floorNumber = 0
       vrfSystemFloors = {
-        maxCeil: -9999999999999,
-        lowCeil: 9999999999999,
+        maxCeil: -Float::INFINITY,
+        lowCeil: Float::INFINITY,
         vrfFloors: []
       }
 
@@ -1440,7 +1139,7 @@ module BTAP
             elsif component.to_ZoneHVACTerminalUnitVariableRefrigerantFlow.is_initialized
               # Use separate method to get zonal VRF system info
               zonalSys = component.to_ZoneHVACTerminalUnitVariableRefrigerantFlow.get
-              vrfSystemFloors = getZonalVRFInfo(zone: zone, model: model, prototype_creator: prototype_creator, zonalSys: zonalSys, vrfSystemFloors: vrfSystemFloors, regMat: regional_material, regLab: regional_installation, numZones: numZones)
+              vrfSystemFloors = getZonalVRFInfo(zone: zone, prototype_creator: prototype_creator, zonalSys: zonalSys, vrfSystemFloors: vrfSystemFloors, regMat: regional_material, regLab: regional_installation, numZones: numZones)
               # When done, go to the next piece of equipment.  Will do VRF costing once all thermal zones are
               # investigated.
               next
@@ -1462,30 +1161,23 @@ module BTAP
                 heatCapacity = zone_info[:heatcapacity] / zone.multiplier
                 convLength = (heatCapacity / 0.425).round(0)
                 # HW convector 1" copper core pipe cost
-                matCost, labCost = getHVACCost(zone_info[:sysname], 'ConvectCopper', 1.25, true)
-                convPipeCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0) * convLength
+                convPipeCost = getLocalizedHVACCost(zone_info[:sysname], 'ConvectCopper', 1.25, true, regional_material, regional_installation) * convLength
                 # For each convector there will be a shut-off valve, 2 Tee connections and 2 elbows to
                 # isolate the convector from the hot water loop distribution for servicing and balancing.
                 # Hot water convectors are manufactured in maximum 8 ft lengths, therefore the number of
                 # convectors per thermal zone is (rounded up to nearest integer):
-                ratio = (convLength.to_f / 8.0).to_f
-                numConvectors = (ratio - ratio.to_i) > 0.10 ? (ratio + 0.5).round(0) : ratio
-                # Cost of valves:
-                matCost, labCost = getHVACCost('1.25 inch gate valve', 'ValvesGate', 1.25, true)
-                convValvesCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0) * numConvectors
-                # Cost of tees:
-                matCost, labCost = getHVACCost('1.25 inch copper tees', 'CopperPipeTee', 1.25, true)
-                convTeesCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0) * 2 * numConvectors
-                # Cost of elbows:
-                matCost, labCost = getHVACCost('1.25 inch copper elbows', 'CopperPipeElbow', 1.25, true)
-                convElbowsCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0) * 2 * numConvectors
+                ratio = convLength.to_f / 8.0
+                numConvectors = (ratio - ratio.floor) > 0.10 ? ratio.ceil : ratio.floor
+                # Cost of valves, tees and elbows:
+                convValvesCost, convTeesCost, convElbowsCost = get_unit_fittings_costs(1, 2, numConvectors, regional_material, regional_installation)
                 # Total convector cost for this zone (excluding distribution piping):
                 convCost = (convPipeCost + convValvesCost + convTeesCost + convElbowsCost) * zone.multiplier
                 zone_info[:heatcost] = convCost
                 zone_info[:num_units] = numConvectors
 
                 # Single pipe supply and return
-                perimPipingCost = getPerimDistPipingCost(zone, nom_flr_hght, regional_material, regional_installation)
+                perimPipingCost = getPerimDistPipingCost(zone, regional_material, regional_installation)
+
                 zone_info[:pipingcost] = perimPipingCost
 
                 totalCost += convCost + perimPipingCost
@@ -1496,20 +1188,19 @@ module BTAP
               # BB number based on 0.935 kW/unit
               if zone_info[:heatcapacity] > 0
                 heatCapacity = zone_info[:heatcapacity] / zone.multiplier
-                ratio = (heatCapacity / 0.935).to_f
-                numConvectors = (ratio - ratio.to_i) > 0.10 ? (ratio + 0.5).round(0) : ratio
+                ratio = heatCapacity / 0.935
+                numConvectors = (ratio - ratio.floor) > 0.10 ? ratio.ceil : ratio.floor
                 # BB electric convector unit cost (Just one in sheet)
-                matCost, labCost = getHVACCost(zone_info[:sysname], 'ElectricBaseboard', 'nil', true)
-                elecBBCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0) * numConvectors
+                elecBBCost = getLocalizedHVACCost(zone_info[:sysname], 'ElectricBaseboard', 'nil', true, regional_material, regional_installation) * numConvectors
                 # For each baseboard there will be an electrical junction box
-                matCost, labCost = getHVACCost('Electrical Outlet Box', 'Box', 1, true)
-                elecBoxCost = (matCost * reg_mat_elec / 100.0 + labCost * reg_lab_elec / 100.0) * numConvectors
+                elecBoxCost = getLocalizedHVACCost('Electrical Outlet Box', 'Box', 1, true, reg_mat_elec, reg_lab_elec) * numConvectors
                 # Total electric basbeboard cost for this zone:
                 elecConvCost = (elecBBCost + elecBoxCost) * zone.multiplier
                 zone_info[:heatcost] = elecConvCost
                 zone_info[:num_units] = numConvectors
 
-                perimWiringCost = getPerimDistWiringCost(zone, nom_flr_hght, reg_mat_elec, reg_lab_elec)
+                perimWiringCost = getPerimDistWiringCost(zone, reg_mat_elec, reg_lab_elec)
+
                 zone_info[:wiringcost] = perimWiringCost
 
                 totalCost += elecConvCost + perimWiringCost
@@ -1522,19 +1213,18 @@ module BTAP
               if zone_info[:coolcapacity] > 0
                 # DX cooling unit
                 coolCapacity = zone_info[:coolcapacity] / zone.multiplier
-                numUnits = get_HVAC_multiplier('PTAC', coolCapacity)
+                numUnits = get_hvac_multiplier('PTAC', coolCapacity, 'Size')
                 # PTAC unit cost (Note that same numUnits multiple applied within getHVACCost())
-                matCost, labCost = getHVACCost(zone_info[:sysname], 'PTAC', coolCapacity, false)
-                thePTACUnitCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+                thePTACUnitCost = getLocalizedHVACCost(zone_info[:sysname], 'PTAC', coolCapacity, false, regional_material, regional_installation)
                 # For each PTAC unit there will be an electrical junction box (wiring costed with distribution - not here)
-                matCost, labCost = getHVACCost('Electrical Outlet Box', 'Box', 1, true)
-                elecBoxCost = (matCost * reg_mat_elec / 100.0 + labCost * reg_lab_elec / 100.0) * numUnits
+                elecBoxCost = getLocalizedHVACCost('Electrical Outlet Box', 'Box', 1, true, reg_mat_elec, reg_lab_elec) * numUnits
                 # Total PTAC cost for this zone (excluding distribution piping):
                 thePTACCost = (thePTACUnitCost + elecBoxCost) * zone.multiplier
                 zone_info[:coolcost] = thePTACCost
                 zone_info[:num_units] = numUnits
 
-                perimWiringCost = getPerimDistWiringCost(zone, nom_flr_hght, reg_mat_elec, reg_lab_elec)
+                perimWiringCost = getPerimDistWiringCost(zone, reg_mat_elec, reg_lab_elec)
+
                 zone_info[:wiringcost] = perimWiringCost
 
                 totalCost += thePTACCost + perimWiringCost
@@ -1547,59 +1237,51 @@ module BTAP
                 # DX heat pump unit
                 capacityHPUnit = zone_info[:coolcapacity] > zone_info[:heatcapacity] ?
                                   zone_info[:coolcapacity] / zone.multiplier : zone_info[:heatcapacity] / zone.multiplier
-                numUnits = get_HVAC_multiplier('ashp', capacityHPUnit)
+                numUnits = get_hvac_multiplier('ashp', capacityHPUnit, 'Size')
                 # HP unit cost (Note that same numUnits multiple applied within getHVACCost())
-                matCost, labCost = getHVACCost(zone_info[:sysname], 'ashp', capacityHPUnit, false)
-                theHPUnitCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+                theHPUnitCost = getLocalizedHVACCost(zone_info[:sysname], 'ashp', capacityHPUnit, false, regional_material, regional_installation)
                 # For each HP unit there will be an electrical junction box (wiring costed with distribution - not here)
-                matCost, labCost = getHVACCost('Electrical Outlet Box', 'Box', 1, true)
-                elecBoxCost = (matCost * reg_mat_elec / 100.0 + labCost * reg_lab_elec / 100.0) * numUnits
+                elecBoxCost = getLocalizedHVACCost('Electrical Outlet Box', 'Box', 1, true, reg_mat_elec, reg_lab_elec) * numUnits
                 # Total HP cost for this zone (excluding distribution piping):
                 theHPCost = (theHPUnitCost + elecBoxCost) * zone.multiplier
                 zone_info[:heatcoolcost] = theHPUnitCost
                 zone_info[:num_units] = numUnits
 
-                perimWiringCost = getPerimDistWiringCost(zone, nom_flr_hght, reg_mat_elec, reg_lab_elec)
+                perimWiringCost = getPerimDistWiringCost(zone, reg_mat_elec, reg_lab_elec)
+
                 zone_info[:wiringcost] = perimWiringCost
 
                 totalCost += theHPCost + perimWiringCost
               end
 
             elsif zone_info[:sysname] =~ /2-pipe Fan Coil/i
-              zone_info[:sfurnaceystype] = '2FC'
+              zone_info[:systype] = '2FC'
               if zone_info[:heatcapacity] > 0 || zone_info[:coolcapacity] > 0
                 # Hot water heating and chilled water cooling type fan coil unit
                 capacityFCUnit = zone_info[:coolcapacity] > zone_info[:heatcapacity] ?
                                 zone_info[:coolcapacity] / zone.multiplier : zone_info[:heatcapacity] / zone.multiplier
-                numFCUnits = get_HVAC_multiplier('FanCoilHtgClgVent', capacityFCUnit)
+                numFCUnits = get_hvac_multiplier('FanCoilHtgClgVent', capacityFCUnit, 'Size')
                 # 2PFC unit cost (Note that same numFCUnits multiple applied within getHVACCost())
-                matCost, labCost = getHVACCost(zone_info[:sysname], 'FanCoilHtgClgVent', capacityFCUnit, false)
-                fcUnitCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+                fcUnitCost = getLocalizedHVACCost(zone_info[:sysname], 'FanCoilHtgClgVent', capacityFCUnit, false, regional_material, regional_installation)
                 # For each 2PFC unit there will be a shut-off valve, 2 Tee connections and 2 elbows to
                 # isolate the convector from the hot water loop distribution for servicing and balancing.
                 # Assumed unit piping is 1.25 inches in diameter.
-                # Cost of valves:
-                matCost, labCost = getHVACCost('1.25 inch gate valve', 'ValvesGate', 1.25, true)
-                fcValvesCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0) * numFCUnits
-                # Cost of tees:
-                matCost, labCost = getHVACCost('1.25 inch copper tees', 'CopperPipeTee', 1.25, true)
-                fcTeesCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0) * 2 * numFCUnits
-                # Cost of elbows:
-                matCost, labCost = getHVACCost('1.25 inch copper elbows', 'CopperPipeElbow', 1.25, true)
-                fcElbowsCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0) * 2 * numFCUnits
+                # Cost of valves, tees and elbows:
+                fcValvesCost, fcTeesCost, fcElbowsCost = get_unit_fittings_costs(1, 2, numFCUnits, regional_material, regional_installation)
                 # For each 2PFC unit there will be an electrical junction box (wiring costed with distribution - not here)
-                matCost, labCost = getHVACCost('Electrical Outlet Box', 'Box', 1, true)
-                elecBoxCost = (matCost * reg_mat_elec / 100.0 + labCost * reg_lab_elec / 100.0) * numFCUnits
+                elecBoxCost = getLocalizedHVACCost('Electrical Outlet Box', 'Box', 1, true, reg_mat_elec, reg_lab_elec) * numFCUnits
                 # Total 2PFC cost for this zone (excluding distribution piping):
                 fcCost = (fcUnitCost + fcValvesCost + fcTeesCost + fcElbowsCost + elecBoxCost) * zone.multiplier
                 zone_info[:heatcoolcost] = fcCost
                 zone_info[:num_units] = numFCUnits
 
                 # Cost for one set supply/return piping
-                perimPipingCost = getPerimDistPipingCost(zone, nom_flr_hght, regional_material, regional_installation)
+                perimPipingCost = getPerimDistPipingCost(zone, regional_material, regional_installation)
+
                 zone_info[:pipingcost] = perimPipingCost
 
-                perimWiringCost = getPerimDistWiringCost(zone, nom_flr_hght, reg_mat_elec, reg_lab_elec)
+                perimWiringCost = getPerimDistWiringCost(zone, reg_mat_elec, reg_lab_elec)
+
                 zone_info[:wiringcost] = perimWiringCost
 
                 totalCost += fcCost + perimPipingCost + perimWiringCost
@@ -1611,35 +1293,28 @@ module BTAP
                 # Hot water heating and chilled water cooling type fan coil unit
                 capacityFCUnit = zone_info[:coolcapacity] > zone_info[:heatcapacity] ?
                                     zone_info[:coolcapacity] / zone.multiplier : zone_info[:heatcapacity] / zone.multiplier
-                numFCUnits = get_HVAC_multiplier('FanCoilHtgClgVent', capacityFCUnit)
+                numFCUnits = get_hvac_multiplier('FanCoilHtgClgVent', capacityFCUnit, 'Size')
                 # 4PFC unit cost (Note that same numFCUnits multiple applied within getHVACCost())
-                matCost, labCost = getHVACCost(zone_info[:sysname], 'FanCoilHtgClgVent', capacityFCUnit, false)
-                fcUnitCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+                fcUnitCost = getLocalizedHVACCost(zone_info[:sysname], 'FanCoilHtgClgVent', capacityFCUnit, false, regional_material, regional_installation)
                 # For each 4PFC unit there will be 2 shut-off valves, 4 Tee connections and 4 elbows to
                 # isolate the convector from the hot water loop distribution for servicing and balancing.
                 # Assumed unit piping is 1.25 inches in diameter.
-                # Cost of valves:
-                matCost, labCost = getHVACCost('1.25 inch gate valve', 'ValvesGate', 1.25, true)
-                fcValvesCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0) * 2 * numFCUnits
-                # Cost of tees:
-                matCost, labCost = getHVACCost('1.25 inch copper tees', 'CopperPipeTee', 1.25, true)
-                fcTeesCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0) * 4 * numFCUnits
-                # Cost of elbows:
-                matCost, labCost = getHVACCost('1.25 inch copper elbows', 'CopperPipeElbow', 1.25, true)
-                fcElbowsCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0) * 4 * numFCUnits
+                # Cost of valves, tees and elbows:
+                fcValvesCost, fcTeesCost, fcElbowsCost = get_unit_fittings_costs(2, 4, numFCUnits, regional_material, regional_installation)
                 # For each 4PFC unit there will be an electrical junction box (wiring costed with distribution - not here)
-                matCost, labCost = getHVACCost('Electrical Outlet Box', 'Box', 1, true)
-                elecBoxCost = (matCost * reg_mat_elec / 100.0 + labCost * reg_lab_elec / 100.0) * numFCUnits
+                elecBoxCost = getLocalizedHVACCost('Electrical Outlet Box', 'Box', 1, true, reg_mat_elec, reg_lab_elec) * numFCUnits
                 # Total 4PFC cost for this zone (excluding distribution piping):
                 fcCost = (fcUnitCost + fcValvesCost + fcTeesCost + fcElbowsCost + elecBoxCost) * zone.multiplier
                 zone_info[:heatcoolcost] = fcCost
                 zone_info[:num_units] = numFCUnits
 
                 # Cost for two sets supply/return piping
-                perimPipingCost = 2 * getPerimDistPipingCost(zone, nom_flr_hght, regional_material, regional_installation)
+                perimPipingCost = 2 * getPerimDistPipingCost(zone, regional_material, regional_installation)
+
                 zone_info[:pipingcost] = perimPipingCost
 
-                perimWiringCost = getPerimDistWiringCost(zone, nom_flr_hght, reg_mat_elec, reg_lab_elec)
+                perimWiringCost = getPerimDistWiringCost(zone, reg_mat_elec, reg_lab_elec)
+
                 zone_info[:wiringcost] = perimWiringCost
 
                 totalCost += fcCost + perimPipingCost + perimWiringCost
@@ -1660,34 +1335,31 @@ module BTAP
                 end
                 if zone_info[:heatcapacity] > 0
                   heatCapacity = zone_info[:heatcapacity] / zone.multiplier
-                  numUnits = get_HVAC_multiplier('gasheater', heatCapacity)
+                  numUnits = get_hvac_multiplier('gasheater', heatCapacity, 'Size')
                   # Unit cost (Note that same unit multiple applied within getHVACCost())
-                  matCost, labCost = getHVACCost(zone_info[:sysname], 'gasheater', heatCapacity, false)
-                  unitCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+                  unitCost = getLocalizedHVACCost(zone_info[:sysname], 'gasheater', heatCapacity, false, regional_material, regional_installation)
                   # For each unit heater there will be an electrical junction box (wiring costed with distribution - not here)
-                  matCost, labCost = getHVACCost('Electrical Outlet Box', 'Box', 1, true)
-                  elecBoxCost = (matCost * reg_mat_elec / 100.0 + labCost * reg_lab_elec / 100.0) * numUnits
+                  elecBoxCost = getLocalizedHVACCost('Electrical Outlet Box', 'Box', 1, true, reg_mat_elec, reg_lab_elec) * numUnits
                   # It is assumed that the gas unit heater(s) are located in the centre of this zone. An 8 in exhaust duct
                   # must be costed from the unit heater to the exterior via the roof. The centroid of this zone:
                   if zone_info[:flrnum] > 1
-                    zoneCentroidToRoof_Ft = 10 + nom_flr_hght * zone_info[:flrnum]
+                    zoneCentroidToRoof_Ft = 10 + @attributes.geometry_data["nominal_flr2flr_height"] *
+                                            zone_info[:flrnum]
                   else
                     zoneCentroidToRoof_Ft = 10
                   end
-                  matCost, labCost = getHVACCost('Unit heater exhaust duct', 'Ductwork-S', 8, true)
-                  exhaustductCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0) * zoneCentroidToRoof_Ft
+                  exhaustductCost = getLocalizedHVACCost('Unit heater exhaust duct', 'Ductwork-S', 8, true, regional_material, regional_installation) * zoneCentroidToRoof_Ft
                   zone_info[:heatcost] = (unitCost + elecBoxCost + exhaustductCost) * zone.multiplier
                   zone_info[:num_units] = numUnits
 
                   # Cost of gas line header for zone. Header is located in the centre of this zone's floor
-                  mechRmInBsmt ? numFlrs = numAGFlrs + 1 : numFlrs = numAGFlrs
-                  hdrGasLen = numFlrs * nom_flr_hght
+                  numFlrs = @attributes.geometry_data["num_of_above_ground_stories"] + (@attributes.geometry_data["mech_rm_in_bsmt"] ? 1 : 0)
+                  hdrGasLen = numFlrs * @attributes.geometry_data["nominal_flr2flr_height"]
                   # Gas line - first one in spreadsheet
-                  matCost, labCost = getHVACCost('Central header gas line', 'GasLine', '')
-                  hdrGasLineCost = hdrGasLen * (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+                  hdrGasLineCost = hdrGasLen * getLocalizedHVACCost('Central header gas line', 'GasLine', '', true, regional_material, regional_installation)
 
                   # Cost of gas line from header (centre of flr) to unit heater (centre of zone)
-                  #centreOfFloor = get_story_cent_to_edge( building_story: zone_info[:flrnum], prototype_creator: prototype_creator, target_cent: target_cent, full_length: false )
+                  #centreOfFloor = get_story_cent_to_edge( building_story: zone_info[:flrnum], target_cent: target_cent, full_length: false )
                   #centreOfSpace = get_space_floor_centroid(space:)
                   #gasLineLen = ABS(centreOfFloor - centreOfSpace)
 
@@ -1700,20 +1372,14 @@ module BTAP
                 end
               elsif heatCoil.to_CoilHeatingElectric.is_initialized # Electric Unit Heater
                 elecCoil = heatCoil.to_CoilHeatingElectric.get
-                if elecCoil.isNominalCapacityAutosized.to_bool
-                  zone_info[:heatcapacity] = elecCoil.autosizedNominalCapacity.to_f/1000.0
-                else
-                  zone_info[:heatcapacity] = elecCoil.nominalCapacity.to_f/1000.0
-                end
+                zone_info[:heatcapacity] = get_sized_value(elecCoil, 'NominalCapacity')/1000.0
                 if zone_info[:heatcapacity] > 0
                   heatCapacity = zone_info[:heatcapacity] / zone.multiplier
-                  numUnits = get_HVAC_multiplier('elecheat', heatCapacity)
+                  numUnits = get_hvac_multiplier('elecheat', heatCapacity, 'Size')
                   # Unit cost (Note that same unit multiple applied within getHVACCost())
-                  matCost, labCost = getHVACCost(zone_info[:sysname], 'elecheat', heatCapacity, false)
-                  unitCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+                  unitCost = getLocalizedHVACCost(zone_info[:sysname], 'elecheat', heatCapacity, false, regional_material, regional_installation)
                   # For each unit heater there will be an electrical junction box (wiring costed with distribution - not here)
-                  matCost, labCost = getHVACCost('Electrical Outlet Box', 'Box', 1, true)
-                  elecBoxCost = (matCost * reg_mat_elec / 100.0 + labCost * reg_lab_elec / 100.0) * numUnits
+                  elecBoxCost = getLocalizedHVACCost('Electrical Outlet Box', 'Box', 1, true, reg_mat_elec, reg_lab_elec) * numUnits
                   zone_info[:heatcost] = (unitCost + elecBoxCost) * zone.multiplier
                   zone_info[:num_units] = numUnits
                   # Cost of wiring to electric unit heater
@@ -1723,31 +1389,18 @@ module BTAP
                 end
               elsif heatCoil.to_CoilHeatingWater.is_initialized  # Hot water unit heater
                 waterCoil = heatCoil.to_CoilHeatingWater.get
-                if waterCoil.isRatedCapacityAutosized.to_bool
-                  zone_info[:heatcapacity] = waterCoil.autosizedRatedCapacity.to_f/1000.0
-                else
-                  zone_info[:heatcapacity] = waterCoil.ratedCapacity.to_f/1000.0
-                end
+                zone_info[:heatcapacity] = get_sized_value(waterCoil, 'RatedCapacity')/1000.0
                 if zone_info[:heatcapacity] > 0
                   heatCapacity = zone_info[:heatcapacity] / zone.multiplier
                   # Max capacity for hot water heater is 75300 Watts
-                  numUnits = get_HVAC_multiplier('hotwateruh', heatCapacity)
-                  matCost, labCost = getHVACCost(zone_info[:sysname], 'hotwateruh', heatCapacity, false)
-                  unitHtrCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+                  numUnits = get_hvac_multiplier('hotwateruh', heatCapacity, 'Size')
+                  unitHtrCost = getLocalizedHVACCost(zone_info[:sysname], 'hotwateruh', heatCapacity, false, regional_material, regional_installation)
                   # For each unit heater there will be a shut-off valve, 2 Tee connections and 2 elbows to
                   # isolate the convector from the hot water loop distribution for servicing and balancing.
-                  # Cost of valves:
-                  matCost, labCost = getHVACCost('1.25 inch gate valve', 'ValvesGate', 1.25, true)
-                  unitHtrValvesCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0) * numUnits
-                  # Cost of tees:
-                  matCost, labCost = getHVACCost('1.25 inch copper tees', 'CopperPipeTee', 1.25, true)
-                  unitHtrTeesCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0) * 2 * numUnits
-                  # Cost of elbows:
-                  matCost, labCost = getHVACCost('1.25 inch copper elbows', 'CopperPipeElbow', 1.25, true)
-                  unitHtrElbowsCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0) * 2 * numUnits
+                  # Cost of valves, tees and elbows:
+                  unitHtrValvesCost, unitHtrTeesCost, unitHtrElbowsCost = get_unit_fittings_costs(1, 2, numUnits, regional_material, regional_installation)
                   # For each unit heater there will be an electrical junction box (wiring costed with distribution - not here)
-                  matCost, labCost = getHVACCost('Electrical Outlet Box', 'Box', 1, true)
-                  elecBoxCost = (matCost * reg_mat_elec / 100.0 + labCost * reg_lab_elec / 100.0) * numUnits
+                  elecBoxCost = getLocalizedHVACCost('Electrical Outlet Box', 'Box', 1, true, reg_mat_elec, reg_lab_elec) * numUnits
                   # Total convector cost for this zone (excluding distribution piping):
                   unitHeaterCost = (unitHtrCost + unitHtrValvesCost + unitHtrTeesCost + unitHtrElbowsCost + elecBoxCost) * zone.multiplier
                   zone_info[:heatcost] = unitHeaterCost
@@ -1769,15 +1422,13 @@ module BTAP
                 zone_info[:coolcapacity] = coolCapVal.to_f / 1000.0 # Watts -> kW
               end
               if zone_info[:coolcapacity] > 0
-                # DX cooling unit
-                coolCapacity = zone_info[:coolcapacity] / zone.multiplier
-                numUnits = get_HVAC_multiplier('WINAC', coolCapacity)
+                # DX cooling unit. WINAC sizes in the costing database are in Watts.
+                coolCapacity_W = zone_info[:coolcapacity] * 1000.0 / zone.multiplier
+                numUnits = get_hvac_multiplier('WINAC', coolCapacity_W, 'Size')
                 # Window AC unit cost (Note that same numUnits multiple applied within getHVACCost())
-                matCost, labCost = getHVACCost(zone_info[:sysname], 'WINAC', coolCapacity, false)
-                unitWinACCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+                unitWinACCost = getLocalizedHVACCost(zone_info[:sysname], 'WINAC', coolCapacity_W, false, regional_material, regional_installation)
                 # For each WinAC unit there will be an electrical junction box (wiring costed with distribution - not here)
-                matCost, labCost = getHVACCost('Electrical Outlet Box', 'Box', 1, true)
-                elecBoxCost = (matCost * reg_mat_elec / 100.0 + labCost * reg_lab_elec / 100.0) * numUnits
+                elecBoxCost = getLocalizedHVACCost('Electrical Outlet Box', 'Box', 1, true, reg_mat_elec, reg_lab_elec) * numUnits
                 # Total WinAC cost for this zone:
                 theWinACCost = (unitWinACCost + elecBoxCost) * zone.multiplier
                 zone_info[:coolcost] = theWinACCost
@@ -1789,22 +1440,20 @@ module BTAP
               # Cooling cost of Mini-split AC ...
               if cooling_coil_name == 'nil'
                 # The cooling coil name doesn't exist so must use a different method to determine cooling
-                # capacity for mini-spli units!
-                query = "SELECT Value FROM ComponentSizes WHERE CompName='WindowAC' AND Units='W'"
+                # capacity for mini-split units!
+                query = "SELECT Value FROM ComponentSizes WHERE CompName='#{zone_info[:sysname].to_s.upcase}' AND Units='W'"
                 coolCapVal = model.sqlFile().get().execAndReturnFirstDouble(query)
                 zone_info[:coolcapacity] = coolCapVal.to_f / 1000.0 # Watts -> kW
               end
               if zone_info[:coolcapacity] > 0
-                # Mini-splt cooling unit
-                coolCapacity = zone_info[:coolcapacity] / zone.multiplier
-                numUnits = get_HVAC_multiplier('SplitSZWall', coolCapacity)
-                # PTAC unit cost (Note that same numUnits multiple applied within getHVACCost())
-                matCost, labCost = getHVACCost(zone_info[:sysname], 'PTAC', coolCapacity, false)
-                theMiniSplitUnitCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
-                # For each PTAC unit there will be an electrical junction box (wiring costed with distribution - not here)
-                matCost, labCost = getHVACCost('Electrical Outlet Box', 'Box', 1, true)
-                elecBoxCost = (matCost * reg_mat_elec / 100.0 + labCost * reg_lab_elec / 100.0) * numUnits
-                # Total PTAC cost for this zone (excluding distribution piping):
+                # Mini-split cooling unit. SplitSZWall sizes in the costing database are in Watts.
+                coolCapacity_W = zone_info[:coolcapacity] * 1000.0 / zone.multiplier
+                numUnits = get_hvac_multiplier('SplitSZWall', coolCapacity_W, 'Size')
+                # Mini-split unit cost (Note that same numUnits multiple applied within getHVACCost())
+                theMiniSplitUnitCost = getLocalizedHVACCost(zone_info[:sysname], 'SplitSZWall', coolCapacity_W, false, regional_material, regional_installation)
+                # For each mini-split unit there will be an electrical junction box (wiring costed with distribution - not here)
+                elecBoxCost = getLocalizedHVACCost('Electrical Outlet Box', 'Box', 1, true, reg_mat_elec, reg_lab_elec) * numUnits
+                # Total mini-split cost for this zone (excluding distribution piping):
                 theMiniSplitCost = (theMiniSplitUnitCost + elecBoxCost) * zone.multiplier
                 zone_info[:coolcost] = theMiniSplitCost
                 zone_info[:num_units] = numUnits
@@ -1841,70 +1490,59 @@ module BTAP
       return totalCost
     end
 
-    def getHeaderPipingDistributionCost(numAGFlrs, mechRmInBsmt, regional_material, regional_installation, reg_elec_mat, reg_elec_inst, pumpFlow, horz_dist, nom_flr_hght)
+    def getHeaderPipingDistributionCost(regional_material, regional_installation, reg_elec_mat, reg_elec_inst, pumpFlow)
       # Hot water central header piping distribution costs. Note that the piping distribution cost
       # of zone piping is done in the zonalsys_costing function
 
       # Central header piping Cost
       supHdrCost = 0; retHdrCost = 0
-      mechRmInBsmt ? numFlrs = numAGFlrs + 1 : numFlrs = numAGFlrs
+      numFlrs = @attributes.geometry_data["num_of_above_ground_stories"] + (@attributes.geometry_data["mech_rm_in_bsmt"] ? 1 : 0)
       if numFlrs < 3
         # Header pipe is same diameter as distribution pipes to zone floors
-        supHdrLen = numFlrs * nom_flr_hght
+        supHdrLen = numFlrs * @attributes.geometry_data["nominal_flr2flr_height"]
 
         # 1.25 inch Steel pipe
-        matCost, labCost = getHVACCost('Header 1.25 inch steel pipe', 'SteelPipe', 1.25)
-        supHdrpipingCost = supHdrLen * (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+        supHdrpipingCost = supHdrLen * getLocalizedHVACCost('Header 1.25 inch steel pipe', 'SteelPipe', 1.25, true, regional_material, regional_installation)
 
         # 1.25 inch Steel pipe insulation
-        matCost, labCost = getHVACCost('Header 1.25 inch pipe insulation', 'PipeInsulation', 1.25)
-        supHdrInsulCost = supHdrLen * (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+        supHdrInsulCost = supHdrLen * getLocalizedHVACCost('Header 1.25 inch pipe insulation', 'PipeInsulation', 1.25, true, regional_material, regional_installation)
 
         # 1.25 inch gate valves
-        matCost, labCost = getHVACCost('Header 1.25 inch gate valves', 'ValvesGate', 1.25)
-        supHdrValvesCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+        supHdrValvesCost = getLocalizedHVACCost('Header 1.25 inch gate valves', 'ValvesGate', 1.25, true, regional_material, regional_installation)
 
         # 1.25 inch tee
-        matCost, labCost = getHVACCost('Header 1.25 inch steel tee', 'SteelPipeTee', 1.25)
-        supHdrTeeCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+        supHdrTeeCost = getLocalizedHVACCost('Header 1.25 inch steel tee', 'SteelPipeTee', 1.25, true, regional_material, regional_installation)
 
         supHdrCost = supHdrpipingCost + supHdrInsulCost + supHdrValvesCost + supHdrTeeCost
         retHdrCost = supHdrCost
       else  # Greater than 3 floors (including basement)
-        # Use pumpFlow to determine pipe size
-        if pumpFlow <= 0.0001262
-          hdrPipeSize = 0.5
-        elsif pumpFlow > 0.0001262 && pumpFlow <= 0.0002524
-          hdrPipeSize = 0.75
-        elsif pumpFlow > 0.0002524 && pumpFlow <= 0.0005047
-          hdrPipeSize = 1.0
-        elsif pumpFlow > 0.0005047 && pumpFlow <= 0.0010090
-          hdrPipeSize = 1.25
-        elsif pumpFlow > 0.0010090 && pumpFlow <= 0.0015773
-          hdrPipeSize = 1.5
-        elsif pumpFlow > 0.0015773 && pumpFlow <= 0.0031545
-          hdrPipeSize = 2.0
-        elsif pumpFlow > 0.0031545
-          hdrPipeSize = 2.5
-        end
 
-        hdrPipeLen = horz_dist + nom_flr_hght * numFlrs
+        # Header pipe size (inches) used for a given hydronic loop pump flow, as
+        # [max pump flow (m3/s), pipe size] pairs.
+        hdrPipeSize = [
+          [0.0001262, 0.5],
+          [0.0002524, 0.75],
+          [0.0005047, 1.0],
+          [0.0010090, 1.25],
+          [0.0015773, 1.5],
+          [0.0031545, 2.0],
+          [Float::INFINITY, 2.5]
+        ].find { |max_flow, _size| pumpFlow <= max_flow }[1]
+
+        hdrPipeLen = @attributes.geometry_data["horizontal_dist"] +
+                     @attributes.geometry_data["nominal_flr2flr_height"] * numFlrs
 
         # Steel pipe
-        matCost, labCost = getHVACCost("Header Steel Pipe - #{hdrPipeSize} inch", 'SteelPipe', hdrPipeSize)
-        supHdrpipingCost = hdrPipeLen * (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+        supHdrpipingCost = hdrPipeLen * getLocalizedHVACCost("Header Steel Pipe - #{hdrPipeSize} inch", 'SteelPipe', hdrPipeSize, true, regional_material, regional_installation)
 
         # Steel pipe insulation
-        matCost, labCost = getHVACCost("Header Pipe Insulation - #{hdrPipeSize} inch", 'PipeInsulation', hdrPipeSize)
-        supHdrInsulCost = hdrPipeLen * (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+        supHdrInsulCost = hdrPipeLen * getLocalizedHVACCost("Header Pipe Insulation - #{hdrPipeSize} inch", 'PipeInsulation', hdrPipeSize, true, regional_material, regional_installation)
 
         # Gate valves
-        matCost, labCost = getHVACCost("Header Gate Valves - #{hdrPipeSize} inch", 'ValvesGate', hdrPipeSize)
-        supHdrValvesCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+        supHdrValvesCost = getLocalizedHVACCost("Header Gate Valves - #{hdrPipeSize} inch", 'ValvesGate', hdrPipeSize, true, regional_material, regional_installation)
 
         # Tee
-        matCost, labCost = getHVACCost("Header Steel Tee - #{hdrPipeSize} inch", 'SteelPipeTee', hdrPipeSize)
-        supHdrTeeCost = (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+        supHdrTeeCost = getLocalizedHVACCost("Header Steel Tee - #{hdrPipeSize} inch", 'SteelPipeTee', hdrPipeSize, true, regional_material, regional_installation)
 
         supHdrCost = supHdrpipingCost + supHdrInsulCost + supHdrValvesCost + supHdrTeeCost
         retHdrCost = supHdrCost
@@ -1913,19 +1551,16 @@ module BTAP
       hdrPipeCost = supHdrCost + retHdrCost
 
       # Electrical header costs. Central electric header cost for zonal heatingunits
-      hdrLen = numFlrs * nom_flr_hght
+      hdrLen = numFlrs * @attributes.geometry_data["nominal_flr2flr_height"]
 
       # Conduit - only one spreadsheet entry
-      matCost, labCost = getHVACCost('Header Metal conduit', 'Conduit', '')
-      hdrConduitCost = hdrLen * (matCost * reg_elec_mat / 100.0 + labCost * reg_elec_inst / 100.0)
+      hdrConduitCost = hdrLen * getLocalizedHVACCost('Header Metal conduit', 'Conduit', '', true, reg_elec_mat, reg_elec_inst)
 
       # Wiring - size 10
-      matCost, labCost = getHVACCost('Header No 10 Wiring', 'Wiring', 10)
-      hdrWireCost = hdrLen / 100 * (matCost * reg_elec_mat / 100.0 + labCost * reg_elec_inst / 100.0)
+      hdrWireCost = hdrLen / 100 * getLocalizedHVACCost('Header No 10 Wiring', 'Wiring', 10, true, reg_elec_mat, reg_elec_inst)
 
       # Box - size 4
-      matCost, labCost = getHVACCost('Header 4 inch deep Box', 'Box', 4)
-      hdrBoxCost = numFlrs * (matCost * reg_elec_mat / 100.0 + labCost * reg_elec_inst / 100.0)
+      hdrBoxCost = numFlrs * getLocalizedHVACCost('Header 4 inch deep Box', 'Box', 4, true, reg_elec_mat, reg_elec_inst)
 
       elecHdrCost = hdrConduitCost + hdrWireCost + hdrBoxCost
 
@@ -1937,64 +1572,56 @@ module BTAP
       return hdrDistributionCost
     end
 
-    def getPerimDistPipingCost(zone, nom_flr_hght, regional_material, regional_installation)
-      # Get perimeter distribution piping cost
+    # Returns the length (ft) of exterior wall perimeter in a thermal zone
+    # (including the zone multiplier), estimated as the exterior wall area
+    # divided by the floor to floor height.
+    # @param zone [OpenStudio::Model::ThermalZone]
+    # @return [Float]
+    def getZonePerimeterLength(zone)
       extWallArea = 0.0
-      perimPipingCost = 0.0
       zone.getSpacesSorted.each do |space|
         if space.spaceType.empty? or space.spaceType.get.standardsSpaceType.empty? or space.spaceType.get.standardsBuildingType.empty?
           raise ("standards Space type and building type is not defined for space:#{space.name.get}. Skipping this space for costing.")
         end
         extWallArea += OpenStudio.convert(space.exteriorWallArea.to_f,"m^2","ft^2").get  # sq.ft.
       end
-      perimTotal = ( extWallArea / nom_flr_hght ) * zone.multiplier
+      return ( extWallArea / @attributes.geometry_data["nominal_flr2flr_height"] ) * zone.multiplier
+    end
+
+    def getPerimDistPipingCost(zone, regional_material, regional_installation)
+      # Get perimeter distribution piping cost
+      perimTotal = getZonePerimeterLength(zone)
 
       # 1.25 inch Steel pipe
-      matCost, labCost = getHVACCost('Perimeter Distribution - 1.25 inch steel pipe', 'SteelPipe', 1.25)
-      perimPipingCost = perimTotal * (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+      perimPipingCost = perimTotal * getLocalizedHVACCost('Perimeter Distribution - 1.25 inch steel pipe', 'SteelPipe', 1.25, true, regional_material, regional_installation)
 
       # 1.25 inch Steel pipe insulation
-      matCost, labCost = getHVACCost('Perimeter Distribution - 1.25 inch pipe insulation', 'PipeInsulation', 1.25)
-      perimPipingCost += perimTotal * (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+      perimPipingCost += perimTotal * getLocalizedHVACCost('Perimeter Distribution - 1.25 inch pipe insulation', 'PipeInsulation', 1.25, true, regional_material, regional_installation)
 
       return perimPipingCost
     end
 
-    def getPerimDistWiringCost(zone, nom_flr_hght, regional_material, regional_installation)
+    def getPerimDistWiringCost(zone, regional_material, regional_installation)
       # Get perimeter distribution wiring cost
-      extWallArea = 0.0
-      perimWiringCost = 0.0
-      zone.getSpacesSorted.each do |space|
-        if space.spaceType.empty? or space.spaceType.get.standardsSpaceType.empty? or space.spaceType.get.standardsBuildingType.empty?
-          raise ("standards Space type and building type is not defined for space:#{space.name.get}. Skipping this space for costing.")
-        end
-        extWallArea += OpenStudio.convert(space.exteriorWallArea.to_f,"m^2","ft^2").get  # sq.ft.
-      end
-      perimTotal = ( extWallArea / nom_flr_hght ) * zone.multiplier
+      perimTotal = getZonePerimeterLength(zone)
 
       # Conduit - only one spreadsheet entry
-      matCost, labCost = getHVACCost('Perimeter Distribution - Metal conduit', 'Conduit', '')
-      perimWiringCost = perimTotal * (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+      perimWiringCost = perimTotal * getLocalizedHVACCost('Perimeter Distribution - Metal conduit', 'Conduit', '', true, regional_material, regional_installation)
 
       # Wiring - size 10
-      matCost, labCost = getHVACCost('Perimeter Distribution - No 10 Wiring', 'Wiring', 10)
-      perimWiringCost += perimTotal / 100 * (matCost * regional_material / 100.0 + labCost * regional_installation / 100.0)
+      perimWiringCost += perimTotal / 100 * getLocalizedHVACCost('Perimeter Distribution - No 10 Wiring', 'Wiring', 10, true, regional_material, regional_installation)
 
       return perimWiringCost
     end
 
     # Get information on Zonal VRF System in a Thermal Zone
-    def getZonalVRFInfo(zone:, model:, prototype_creator:, zonalSys:, vrfSystemFloors:, regMat:, regLab:, numZones:)
+    def getZonalVRFInfo(zone:, prototype_creator:, zonalSys:, vrfSystemFloors:, regMat:, regLab:, numZones:)
       #Get heating and cooling coil objects
       heatingCoil = zonalSys.heatingCoil.get.to_CoilHeatingDXVariableRefrigerantFlow.get
       coolingCoil = zonalSys.coolingCoil.get.to_CoilCoolingDXVariableRefrigerantFlow.get
 
       # Get heating capacity
-      if heatingCoil.isRatedTotalHeatingCapacityAutosized.to_bool
-        heatingCapkW = heatingCoil.autosizedRatedTotalHeatingCapacity.to_f/1000.0
-      else
-        heatingCapkW = (heatingCoil.ratedTotalHeatingCapacity).to_f/1000.0
-      end
+      heatingCapkW = get_sized_value(heatingCoil, 'RatedTotalHeatingCapacity')/1000.0
 
       # Get cooling capacity
       if coolingCoil.isRatedTotalCoolingCapacityAutosized.to_bool
@@ -2105,11 +1732,8 @@ module BTAP
       roof_cent = roof_cent_info[:roof_centroid]
       # Find the distance between the highest roof and the ceiling of the lowest space served by a VRF system
       maxHeightDiff = (roof_cent[2] - vrfSystemFloors[:lowCeil]).to_f.round(8)
-      # Find the roof height for the condenensate line cost.  If the maxHeightDiff includes basement spaces use it,
-      # otherwise use the height of the roof.
-      maxHeightDiff > roof_cent[2].to_f.round(8) ? roofHeight = maxHeightDiff : roofHeight = roof_cent[2].to_f.round(8)
       # Get the condenser cost
-      vrfCondenserCost = costVRFCondenser(model: model, maxHeightDiff: maxHeightDiff, regMat: regMat, regLab: regLab, regMatElec: regMatElec, regLabElec:regLabElec, roofHeight: roofHeight)
+      vrfCondenserCost = costVRFCondenser(model: model, maxHeightDiff: maxHeightDiff, regMat: regMat, regLab: regLab, regMatElec: regMatElec, regLabElec:regLabElec)
       total_cost += vrfCondenserCost
       vrfSystemFloors[:vrfFloors].each do |currFloor|
         vrfDistWallInfo = getWallWithLargestArea(currFloor: currFloor)
@@ -2172,7 +1796,7 @@ module BTAP
             'piping_cost' => ((zoneRefrigTubingCost + zoneCondLineCost) * floorTZ[:tzMult]).round(0),
             'wiring_cost' => ((zoneWiringCost + zoneConduitCost) * floorTZ[:tzMult]).round(0),
             'num_units' => floorTZ[:vrfCeilMountInfo][:multiplier],
-            'cummultive_zonal_cost' => cumulCost.round(0)
+            'cumulative_zonal_cost' => cumulCost.round(0)
           }
           totalFloorCapkW += floorTZ[:tzFloorCapkW]
           totalFloorCeilUnits += floorTZ[:vrfCeilMountInfo][:multiplier]
@@ -2428,7 +2052,7 @@ module BTAP
     #
     # Returns:
     # Total VRF condensor cost (also adds information to @costing_report).
-    def costVRFCondenser(model:, maxHeightDiff:, regMat:, regLab:, regMatElec:, regLabElec:, roofHeight:)
+    def costVRFCondenser(model:, maxHeightDiff:, regMat:, regLab:, regMatElec:, regLabElec:)
       # VRF systems have a maximum height difference of 50m.  If the height difference calculated above is greater than
       # 50m then determine how many VRF condensers are required (one every 50m)
       numVRFheight = 1.0
@@ -2437,16 +2061,8 @@ module BTAP
       end
       # Get the VRF condenser and calculate the overall capacity as the largest of the heating or cooling capacities.
       vrfCond = model.getAirConditionerVariableRefrigerantFlows[0]
-      if vrfCond.isGrossRatedHeatingCapacityAutosized.to_bool
-        heatingCapkW = vrfCond.autosizedGrossRatedHeatingCapacity.to_f/1000.0
-      else
-        heatingCapkW = vrfCond.grossRatedHeatingCapacity.to_f/1000.0
-      end
-      if vrfCond.isGrossRatedTotalCoolingCapacityAutosized.to_bool
-        coolingCapkW = vrfCond.autosizedGrossRatedTotalCoolingCapacity.to_f/1000.0
-      else
-        coolingCapkW = vrfCond.grossRatedTotalCoolingCapacity.to_f/1000.0
-      end
+      heatingCapkW = get_sized_value(vrfCond, 'GrossRatedHeatingCapacity')/1000.0
+      coolingCapkW = get_sized_value(vrfCond, 'GrossRatedTotalCoolingCapacity')/1000.0
       heatingCapkW >= coolingCapkW ? vrfCondCapkW = heatingCapkW : vrfCondCapkW = coolingCapkW
       # If more than one VRF condenser is present because of a large height difference then assume each VRF condenser will
       # serve the same fraction of the load.  Divide the revised capacity as the original capacity divided by the number
@@ -2558,10 +2174,10 @@ module BTAP
       multiplier = 1.0
       numConLoops = 1.0
       # Get the materials_hvac sheet info from the costing spreadsheet
-      materials_hvac = @costing_database["materials_hvac"]
+      materials_hvac = @costing_database.materials_hvac_by_material(materialLookup)
       # Find material that meet the materialCon requirement
       hvac_material_con_info = materials_hvac.select {|data|
-        data['Material'].to_s.upcase == materialLookup.to_s.upcase && data['Fuel'].to_f >= materialCon
+        data['Fuel'].to_f >= materialCon
       }
       hvac_material = []
       unless hvac_material_con_info.empty?
@@ -2585,7 +2201,7 @@ module BTAP
       end
       if hvac_material.empty?
         # If no equipment met the materialCon criteria then find all with the material type we want
-        hvac_material_info = materials_hvac.select {|data| data['Material'].to_s.upcase == materialLookup.to_s.upcase}
+        hvac_material_info = materials_hvac
         # If you cannot find even the material type then something has gone very wrong.  Stop everything and tell the user.
         raise "HVAC material error! Could not find next largest size for #{name} in the materials_hvac sheet of the costing spreadsheet of #{materialLookup} type." if hvac_material_info.empty?
         # Find the equipment with the largest 'Fuel' (this is what defines the materialCon options for this material type)
@@ -2618,7 +2234,7 @@ module BTAP
         modMatCap = (materialCap / totLoops).to_f
         modMatCon = (materialCon / totLoops).to_f
         # Search for equipment that meet both the modMatCap and modMatCon criteria
-        hvac_material_info = materials_hvac.select {|data| data['Material'].to_s.upcase == materialLookup.to_s.upcase}
+        hvac_material_info = materials_hvac
         material_cap = hvac_material_info.select{|data| (data['Size'] >= modMatCap) && (data['Fuel'].to_f >= modMatCon)}
         if material_cap.empty?
           # It should have gotten something.  If it didn't then select the one with largest capacity and use that.
@@ -2643,7 +2259,7 @@ module BTAP
         if (redCon > 0) || (redCap > 0)
           # Find material that meet the remaining connection and capacity requirements.
           hvac_material_red = materials_hvac.select {|data|
-            data['Material'].to_s.upcase == materialLookup.to_s.upcase && data['Fuel'].to_f >= redCon && data['Size'] >= redCap
+            data['Fuel'].to_f >= redCon && data['Size'] >= redCap
           }
           if hvac_material_red.size == 0
             # If no equipment could be found which meet the remaining connection and capacity requirements then return
@@ -2682,9 +2298,7 @@ module BTAP
     # This method is for the calculation of VSD chiller cost
     def vsd_chiller_cost(primaryCap:)
       # Gather a list of VSD chillers that exist in the costing spreadsheet
-      vsd_chiller_sizes = @costing_database['materials_hvac'].select {|data|
-        data['Material'].to_s.upcase == 'ChillerElectricEIR_VSDCentrifugalWaterChiller'.upcase
-      }.map { |data| data['Size'] }
+      vsd_chiller_sizes = @costing_database.materials_hvac_by_material('ChillerElectricEIR_VSDCentrifugalWaterChiller').map { |data| data['Size'] }
 
       # Look for a VSD in the list of VSDs that has the closest size, and calculate its cost
       vsd_chiller_closet_to_current_kw = vsd_chiller_sizes.sort_by { |item| (primaryCap-item).abs }.first(1)
