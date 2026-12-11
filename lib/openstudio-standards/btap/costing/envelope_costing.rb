@@ -200,7 +200,7 @@ module BTAP
           if material.nil?
             raise("Material ID #{material_index} was not found in the materials_#{construction["type"]} database.")
           else
-            costing_data = @costing_database.cost_by_id(material['id'])
+            costing_data = @costing_database['costs'][material['id']]
             if costing_data.nil?
               raise("Material ID #{material_index} was not found in the costing database")
             else

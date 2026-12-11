@@ -581,7 +581,7 @@ module BTAP
         raise("Error: no assembly information available for material!")
       end
       # Look for the costing information for the piece of equipment in the costing database.
-      costing_data = @costing_database.cost_by_id(mat_cost_info['id'])
+      costing_data = @costing_database['costs'][mat_cost_info['id']]
       # If no costing information is found then return an error.
       if costing_data.nil?
         raise "Error: no costing information available for material id #{mat_cost_info['id']}!"

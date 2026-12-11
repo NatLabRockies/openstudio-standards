@@ -132,7 +132,7 @@ module BTAP
     # @param multiplier   [Float]
     # @return [Array([Float], [Float])] Material cost, labour cost.
     def get_material_cost_by_id(material_type, material_hash, multiplier)
-      costing_data = @costing_database.cost_by_id(material_hash['id'])
+      costing_data = @costing_database['costs'][material_hash['id']]
       unless costing_data.nil?
 
         # Get cost information from lookup and adjust for material and labour
@@ -425,9 +425,9 @@ module BTAP
     #         "ccashp_condensor")
     #     }
     #
-    # @param custom_costing [Array[Hash]] A custom costing database if you do
-    #   not want to use the default one. This must have the same format as that
-    #   found by @costing_database['costs']
+    # @param custom_costing [Hash{String=>Hash}] A custom costing database if
+    #   you do not want to use the default one. This must have the same format
+    #   as @costing_database['costs'], i.e. cost rows by id.
     #
     # @param custCity [String] A custom cost localization city if you do not
     #   want to use the one in the first item in the btap_itmes hash.
@@ -476,7 +476,7 @@ module BTAP
       btap_items['Items'].each do |costing_item|
 
         # Look for the costing information for the piece of equipment in the costing database.
-        costing_data = costingDB.detect {|data| data['id'].to_s.upcase == costing_item['id'].to_s.upcase}
+        costing_data = costingDB[costing_item['id'].to_s]
 
         # If no costing information is found then return an error.
         if costing_data.nil?

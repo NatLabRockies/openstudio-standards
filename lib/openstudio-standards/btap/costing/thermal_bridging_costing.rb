@@ -44,7 +44,7 @@ module BTAP
           next
         end
 
-        costing_data      = @costing_database.cost_by_id(material["id"])
+        costing_data      = @costing_database['costs'][material["id"]]
         if costing_data.nil?
           puts "Thermal bridging material id #{material['id']} not found in the costing database. Skipping."
           next

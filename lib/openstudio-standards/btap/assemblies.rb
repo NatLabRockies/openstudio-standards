@@ -75,7 +75,7 @@ module BTAP
       material_adjust = 1.0 if material_adjust.nil?
       labour_adjust   = 1.0 if labour_adjust.nil?
 
-      mat_cost_info = @costing_database['costs'].select { |data| data['id'] == mat_id }.first
+      mat_cost_info = @costing_database['costs'][mat_id]
       regional_material, regional_installation, regional_equipment =
         get_regional_cost_factors(@costing_report["province_state"], @costing_report["city"], mat_cost_info)
 

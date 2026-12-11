@@ -134,7 +134,7 @@ module BTAP
                   puts "Lighting material error..could not find lighting material #{layer_id} in #{materials_lighting_database}"
                   raise
                 else
-                  costing_data = @costing_database.cost_by_id(lighting_material['id'])
+                  costing_data = @costing_database['costs'][lighting_material['id']]
                   if costing_data.nil?
                     puts "Lighting material id #{lighting_material['id']} not found in costing data. Skipping."
                     raise
