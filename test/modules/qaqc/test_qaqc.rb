@@ -88,7 +88,9 @@ class TestQAQC < Minitest::Test
     assert_empty(failures, failures.map { |result| "#{result.name}: #{result.execution_error}" }.join("\n"))
 
     sections = @qaqc.create_sections_from_check_results(runner.check_results, model_sql: @sql, benchmark_sql: benchmark[:sql])
-    html_path = @qaqc.create_qaqc_html('', sections, 'Primary School QAQC', output_path: File.join(@output_dir, 'report.html'))
+    html_path = @qaqc.create_qaqc_html('', sections, 'Primary School QAQC',
+                                       output_path: File.join(@output_dir, 'report.html'),
+                                       reference_standard: target_standard)
     csv_path = File.join(@output_dir, 'qaqc_flags.csv')
     json_path = File.join(@output_dir, 'qaqc_flags.json')
     runner.export_csv(csv_path: csv_path)
@@ -96,6 +98,7 @@ class TestQAQC < Minitest::Test
 
     html = File.read(html_path)
     assert_includes(html, '<html lang="en">')
+    assert_includes(html, "Reference standard: #{target_standard}")
     assert_includes(html, 'Time (s)')
     assert_includes(html, 'Annual Site EUI Benchmark Comparison')
     runner.check_results.each do |result|

@@ -592,14 +592,32 @@ class TestQAQCStructuredResults < Minitest::Test
     sections = QAQC.create_sections_from_check_results([check('Check <zone>', [flag(:warning, '<script>bad</script>')])])
     Dir.mktmpdir('qaqc-html-') do |dir|
       path = File.join(dir, 'review.html')
-      assert_equal(path, QAQC.create_qaqc_html('', sections, 'QAQC <review>', output_path: path))
+      html_path = QAQC.create_qaqc_html(
+        '',
+        sections,
+        'QAQC <review>',
+        output_path: path,
+        reference_standard: '90.1-2019'
+      )
+      assert_equal(path, html_path)
       html = File.read(path)
-      assert_includes(html, '<title>QAQC &lt;review&gt;</title>')
+      assert_includes(html, '<title>QAQC &lt;review&gt; - Reference Standard: 90.1-2019</title>')
+      assert_includes(html, '<p class="reference-standard">Reference standard: 90.1-2019</p>')
       assert_includes(html, 'Check &lt;zone&gt;')
       assert_includes(html, '&lt;script&gt;')
       refute_includes(html, '<script>')
       assert_includes(html, 'Room')
       assert_includes(html, 'background-color: khaki')
+    end
+  end
+
+  def test_default_html_template_shows_when_reference_standard_is_not_specified
+    Dir.mktmpdir('qaqc-html-') do |dir|
+      path = File.join(dir, 'review.html')
+      QAQC.create_qaqc_html('', [], 'QAQC', output_path: path)
+      html = File.read(path)
+      assert_includes(html, 'Reference Standard: Not specified')
+      assert_includes(html, '<p class="reference-standard">Reference standard: Not specified</p>')
     end
   end
 

@@ -12,11 +12,15 @@ module OpenstudioStandards
     # @param sections [Array<Hash>] sections from {.create_sections_from_check_results}
     # @param name [String] display title
     # @param output_path [String] destination; its parent directory must exist
+    # @param reference_standard [String, nil] standard used as a reference, or nil when none was specified
     # @return [String] destination path
-    def self.create_qaqc_html(html_in_path, sections, name, output_path: './report.html')
+    # @note The bundled template displays the reference standard prominently. Custom templates can use
+    #   `@reference_standard`, which is set to 'Not specified' when no standard is provided.
+    def self.create_qaqc_html(html_in_path, sections, name, output_path: './report.html', reference_standard: nil)
       template = File.exist?(html_in_path) ? html_in_path : File.join(__dir__, 'report.html.erb')
       @sections = sections
       @name = name
+      @reference_standard = reference_standard || 'Not specified'
       File.write(output_path, ERB.new(File.read(template)).result(binding))
       output_path
     end

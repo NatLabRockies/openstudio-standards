@@ -3,18 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title><%= ERB::Util.html_escape(@name) %></title>
+  <title><%= ERB::Util.html_escape(@name) %> - Reference Standard: <%= ERB::Util.html_escape(@reference_standard) %></title>
   <style>
     body { font-family: Arial, sans-serif; margin: 2rem auto; max-width: 90rem; padding: 0 1rem; color: #222; }
     table { border-collapse: collapse; width: 100%; margin-bottom: 2rem; }
     th, td { border: 1px solid #bbb; padding: 0.6rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
     th { background: #eee; white-space: nowrap; }
+    .reference-standard { font-size: 1.15rem; font-weight: bold; margin: 0 0 1rem; padding: 0.75rem; background: #e8f1fb; border-left: 4px solid #286090; }
     nav li { margin-bottom: 0.3rem; }
     @media print { nav { display: none; } thead { display: table-header-group; } }
   </style>
 </head>
 <body>
   <h1><%= ERB::Util.html_escape(@name) %></h1>
+  <p class="reference-standard">Reference standard: <%= ERB::Util.html_escape(@reference_standard) %></p>
   <p>Flag counts are colored by highest severity: red = error, yellow = warning,
     blue = info or skipped, green = no flags. The status column distinguishes findings,
     skipped checks, and execution errors from passed checks.</p>
