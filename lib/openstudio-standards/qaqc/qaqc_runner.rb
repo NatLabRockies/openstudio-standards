@@ -77,6 +77,15 @@ module OpenstudioStandards
       BENCHMARK_EUI_CHECKS = [:check_eui, :check_eui_by_end_use, :check_benchmark_eui_comparison,
                               :check_heating_cooling_peak_demand].freeze
       ALIGNMENT_CHECKS = [:check_envelope_conductance, :check_hvac_efficiency].freeze
+      # Only checks whose thresholds or criteria depend on the selected code/template.
+      STANDARD_REQUIRED_CHECKS = [
+        :check_envelope_conductance, :check_internal_loads, :check_internal_loads_schedules,
+        :check_demand_controlled_ventilation, :check_energy_recovery, :check_outdoor_air_rates,
+        :check_supply_air_and_thermostat_temperature_difference, :check_service_hot_water,
+        :check_air_loop_fan_power, :check_hvac_system_type, :check_hvac_capacity,
+        :check_hvac_efficiency, :check_hvac_part_load_efficiency, :check_plant_loop_capacity,
+        :check_pump_power, :check_eui, :check_eui_by_end_use
+      ].freeze
       MODEL_SQL_CHECKS = [
         :check_air_loop_temperatures, :check_unmet_hours, :check_hvac_capacity,
         :check_hvac_equipment_part_load_ratios
@@ -227,7 +236,8 @@ module OpenstudioStandards
       #
       # @param specs [Array<Hash>] each a hash with keys `:method` (required), `:category`
       #   (required), `:args` (optional Array), `:kwargs` (optional Hash), and `:requires_sql`
-      #   (optional, defaults to `:auto`). Specs from {.checklist_specs} also have prerequisites.
+      #   (optional, defaults to `:auto`), and `:requires_standard` (optional). Specs from
+      #   {.checklist_specs} also have prerequisites.
       # @return [Array<CheckResult>] result for each spec, in order
       def run_checks(specs)
         if @sql.nil? && specs.any? { |spec| spec.key?(:prerequisites) } && !@model.sqlFile.empty?
@@ -238,6 +248,10 @@ module OpenstudioStandards
           prerequisites = spec.fetch(:prerequisites, [])
           method_name = spec.fetch(:method).to_s
           category = spec.fetch(:category)
+          if spec[:requires_standard] && spec.fetch(:args, []).first.nil?
+            next record_skipped_check(method_name, category, 'requires an explicitly selected target standard; no standard was provided.')
+          end
+
           if prerequisites.include?(:benchmark_sql) && (@benchmark_sql.nil? || !@benchmark_sql.connectionOpen)
             reason = 'requires a connected benchmark sql file'
             reason += ' and a connected simulation sql file' unless sql_available?
@@ -276,7 +290,8 @@ module OpenstudioStandards
       #
       # @param checklist [String, Symbol] qa, qc (alias for qc_basic), qc_basic, qc_benchmark,
       #   ashrae_90_1, or calibration
-      # @param target_standard [String, nil] standard template used by checks
+      # @param target_standard [String, nil] explicitly selected standard template; standard-
+      #   dependent checks are skipped when nil
       # @return [Array<CheckResult>] one result per selected check
       # @raise [ArgumentError] for an unknown checklist or invalid target standard
       # @note The ASHRAE 90.1 selection is a limited alignment screen, not a compliance determination.
@@ -340,9 +355,10 @@ module OpenstudioStandards
 
       # Builds the standard list of {#run_checks} specs for all of the check methods.
       #
-      # @param target_standard [String] standard template, e.g. '90.1-2013'
+      # @param target_standard [String, nil] explicitly selected standard template, e.g. '90.1-2013';
+      #   standard-dependent checks are skipped when nil
       # @return [Array<Hash>] specs suitable for {#run_checks}
-      def self.default_check_specs(target_standard)
+      def self.default_check_specs(target_standard = nil)
         specs = []
         specs << { method: :check_site_location_matches_weather_file, category: 'Site', args: [] }
         specs << { method: :check_design_day_weather_file_alignment, category: 'Site', args: [] }
@@ -401,6 +417,9 @@ module OpenstudioStandards
                    prerequisites: [:model, :simulation_sql, :benchmark_sql], requires_sql: true }
         specs << { method: :check_eui_by_end_use, category: 'Energy Use Intensity', args: [target_standard],
                    prerequisites: [:model, :simulation_sql, :benchmark_sql], requires_sql: true }
+        specs.each do |spec|
+          spec[:requires_standard] = true if STANDARD_REQUIRED_CHECKS.include?(spec[:method])
+        end
         specs
       end
 
@@ -409,7 +428,8 @@ module OpenstudioStandards
       # comparisons with a separately simulated benchmark.
       #
       # @param checklist [String, Symbol] one of {CHECKLISTS}
-      # @param target_standard [String, nil] standard template used by checks
+      # @param target_standard [String, nil] explicitly selected standard template used by checks;
+      #   checks that depend on a code/template are skipped when nil
       # @return [Array<Hash>] {#run_checks} specs with phase, purposes, and prerequisites
       # @raise [ArgumentError] for an unknown checklist or invalid target standard
       # @note ASHRAE 90.1 alignment includes only envelope conductance and HVAC efficiency
@@ -418,7 +438,7 @@ module OpenstudioStandards
       def self.checklist_specs(checklist, target_standard: nil)
         name = checklist.to_s
         raise ArgumentError, "Unknown QAQC checklist: #{checklist.inspect}." unless CHECKLISTS.include?(name)
-        unless target_standard.is_a?(String) && Standard::STANDARDS_LIST.key?(target_standard)
+        unless target_standard.nil? || (target_standard.is_a?(String) && Standard::STANDARDS_LIST.key?(target_standard))
           raise ArgumentError, "Unknown QAQC target standard: #{target_standard.inspect}."
         end
         if name == 'ashrae_90_1' && !(/\A90\.1-\d{4}\z/ =~ target_standard)

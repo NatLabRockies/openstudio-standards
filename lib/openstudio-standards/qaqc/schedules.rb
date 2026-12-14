@@ -11,11 +11,11 @@ module OpenstudioStandards
     # @note This is a general modeling consistency check comparing schedules within the model
     #   itself, not tied to a specific ASHRAE 90.1 (or other standard) section or table.
     # @param category [String] category to bin this check into
-    # @param target_standard [String] standard template, e.g. '90.1-2013'
+    # @param target_standard [String, nil] optional standard template for compatibility
     # @param max_hrs [Double] threshold for throwing an error for schedule coordination
     # @param name_only [Boolean] If true, only return the name of this check
     # @return [CheckResult, Array<String>] structured check result or metadata when name_only
-    def self.check_schedule_coordination(category, target_standard, max_hrs: 2.0, name_only: false)
+    def self.check_schedule_coordination(category, target_standard = nil, max_hrs: 2.0, name_only: false)
       # summary of the check
       result = CheckResult.new(check_method: __method__.to_s)
       result.name = 'Schedule Coordination'

@@ -8,10 +8,10 @@ module OpenstudioStandards
     # @note This is a general modeling best-practice check and is not tied to a specific
     #   standard section; target_standard is accepted for interface consistency but is unused.
     # @param category [String] category to bin this check into
-    # @param target_standard [String] standard template, e.g. '90.1-2013'
+    # @param target_standard [String, nil] optional standard template for compatibility
     # @param name_only [Boolean] If true, only return the name of this check
     # @return [CheckResult, Array<String>] structured check result or metadata when name_only
-    def self.check_plenum_loads(category, target_standard, name_only: false)
+    def self.check_plenum_loads(category, target_standard = nil, name_only: false)
       # summary of the check
       result = CheckResult.new(check_method: __method__.to_s)
       result.name = 'Plenum Loads'
@@ -23,7 +23,7 @@ module OpenstudioStandards
         return [result.name, result.category, result.description]
       end
 
-      std = Standard.build(target_standard)
+      Standard.build(target_standard) unless target_standard.nil?
       check_method = 'check_plenum_loads'
 
       begin
@@ -200,10 +200,10 @@ module OpenstudioStandards
     # @note This is a general modeling completeness check (every occupied zone needs a
     #   thermostat), not tied to a specific ASHRAE 90.1 (or other standard) section or table.
     # @param category [String] category to bin this check into
-    # @param target_standard [String] standard template, e.g. '90.1-2013'
+    # @param target_standard [String, nil] optional standard template for compatibility
     # @param name_only [Boolean] If true, only return the name of this check
     # @return [CheckResult, Array<String>] structured check result or metadata when name_only
-    def self.check_occupied_zones_conditioned(category, target_standard, name_only: false)
+    def self.check_occupied_zones_conditioned(category, target_standard = nil, name_only: false)
       # summary of the check
       result = CheckResult.new(check_method: __method__.to_s)
       result.name = 'Conditioned Zones'
@@ -215,7 +215,7 @@ module OpenstudioStandards
         return [result.name, result.category, result.description]
       end
 
-      std = Standard.build(target_standard)
+      Standard.build(target_standard) unless target_standard.nil?
       check_method = 'check_occupied_zones_conditioned'
 
       begin
@@ -265,13 +265,13 @@ module OpenstudioStandards
     #   Appendix G PRM compliance limit; pass `max_unmet_hrs: 300.0` to check against the
     #   Appendix G limit directly.
     # @param category [String] category to bin this check into
-    # @param target_standard [String] standard template, e.g. '90.1-2013'
+    # @param target_standard [String, nil] optional standard template for flag metadata
     # @param max_unmet_hrs [Double] threshold for unmet hours reporting
     # @param expect_clg_unmet_hrs [Bool] boolean on whether to expect unmet cooling hours for a model without a cooling system
     # @param expect_htg_unmet_hrs [Bool] boolean on whether to expect unmet heating hours for a model without a heating system
     # @param name_only [Boolean] If true, only return the name of this check
     # @return [CheckResult, Array<String>] structured check result or metadata when name_only
-    def self.check_unmet_hours(category, target_standard,
+    def self.check_unmet_hours(category, target_standard = nil,
                                max_unmet_hrs: 550.0,
                                expect_clg_unmet_hrs: false,
                                expect_htg_unmet_hrs: false,
@@ -287,7 +287,7 @@ module OpenstudioStandards
         return [result.name, result.category, result.description]
       end
 
-      std = Standard.build(target_standard)
+      Standard.build(target_standard) unless target_standard.nil?
       check_method = 'check_unmet_hours'
 
       begin

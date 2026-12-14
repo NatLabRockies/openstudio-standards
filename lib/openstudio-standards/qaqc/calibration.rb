@@ -13,12 +13,12 @@ module OpenstudioStandards
     #   code and was not available in the referenced energy code document folder; the default
     #   thresholds here, max_nmbe: 5.0 and max_cvrmse: 15.0, match this widely cited criteria).
     # @param category [String] category to bin this check into
-    # @param target_standard [String] standard template, e.g. '90.1-2013'
+    # @param target_standard [String, nil] optional standard template for flag metadata
     # @param max_nmbe [Double] maximum allowable normalized mean bias error (NMBE), default 5.0%
     # @param max_cvrmse [Double] maximum allowable coefficient of variation of the root mean square error (CVRMSE), default 15.0%
     # @param name_only [Boolean] If true, only return the name of this check
     # @return [CheckResult, Array<String>] structured check result or metadata when name_only
-    def self.check_calibration(category, target_standard, max_nmbe: 5.0, max_cvrmse: 15.0, name_only: false)
+    def self.check_calibration(category, target_standard = nil, max_nmbe: 5.0, max_cvrmse: 15.0, name_only: false)
       # summary of the check
       result = CheckResult.new(check_method: __method__.to_s)
       result.name = 'Calibration'
@@ -30,7 +30,7 @@ module OpenstudioStandards
         return [result.name, result.category, result.description]
       end
 
-      std = Standard.build(target_standard)
+      Standard.build(target_standard) unless target_standard.nil?
       check_method = 'check_calibration'
 
       begin

@@ -188,6 +188,28 @@ class TestQAQCRunner < Minitest::Test
     refute_includes(methods, :check_weather_files)
   end
 
+  def test_checklists_skip_standard_dependent_checks_without_a_target_standard
+    runner_class = OpenstudioStandards::QAQC::QAQCRunner
+    specs = runner_class.checklist_specs(:qa)
+    runner = runner_class.new(model: @model)
+    envelope_spec = specs.find { |spec| spec[:method] == :check_envelope_conductance }
+    generic_specs = specs.select do |spec|
+      [:check_plenum_loads, :check_schedule_coordination, :check_occupied_zones_conditioned].include?(spec[:method])
+    end
+
+    refute_nil(envelope_spec)
+    assert(envelope_spec[:requires_standard])
+    skipped = runner.run_checks([envelope_spec]).first
+    assert_equal(:skipped, skipped.status)
+    assert_equal(:info, skipped.flags.first.severity)
+    assert_includes(skipped.skip_reason, 'no standard was provided')
+
+    assert_equal(3, generic_specs.size)
+    assert(generic_specs.none? { |spec| spec[:requires_standard] })
+    generic_results = runner.run_checks(generic_specs)
+    assert(generic_results.all? { |result| result.status != :skipped && result.status != :execution_error })
+  end
+
   def test_checklists_partition_default_checks_and_identify_requirements
     runner_class = OpenstudioStandards::QAQC::QAQCRunner
     qa = runner_class.checklist_specs(:qa, target_standard: '90.1-2013')
