@@ -68,6 +68,28 @@ class TestQAQCRunner < Minitest::Test
     end
   end
 
+  def test_efficiency_checks_report_missing_capacity_as_info
+    coil = OpenStudio::Model::CoilCoolingDXSingleSpeed.new(@model)
+    coil.setName('Unsized DX Coil')
+    fan = OpenStudio::Model::FanConstantVolume.new(@model)
+    fan.setName('Unsized Fan')
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
+
+    [:check_hvac_efficiency, :check_hvac_part_load_efficiency].each do |method|
+      result = runner.run_check(method, 'HVAC', '90.1-2019')
+      refute_equal(:execution_error, result.status)
+      flag = result.flags.find { |item| item.object_name == 'Unsized DX Coil' }
+      refute_nil(flag)
+      assert_equal(:info, flag.severity)
+      assert_includes(flag.message, 'connect simulation SQL')
+      if method == :check_hvac_efficiency
+        fan_flag = result.flags.find { |item| item.object_name == 'Unsized Fan' }
+        refute_nil(fan_flag)
+        assert_equal(:info, fan_flag.severity)
+      end
+    end
+  end
+
   def test_run_check_captures_structured_flag_fields
     runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
     runner.run_check(:check_plenum_loads, 'General', '90.1-2013')
@@ -324,8 +346,10 @@ class TestQAQCRunner < Minitest::Test
   end
 
   def test_efficiency_check_uses_numeric_cooling_coil_cops
-    OpenStudio::Model::CoilCoolingDXSingleSpeed.new(@model)
-    OpenStudio::Model::CoilCoolingDXTwoSpeed.new(@model)
+    single_speed_coil = OpenStudio::Model::CoilCoolingDXSingleSpeed.new(@model)
+    single_speed_coil.setRatedTotalCoolingCapacity(10_000.0)
+    two_speed_coil = OpenStudio::Model::CoilCoolingDXTwoSpeed.new(@model)
+    two_speed_coil.setRatedHighSpeedTotalCoolingCapacity(10_000.0)
     standard = Object.new
     def standard.coil_cooling_dx_single_speed_standard_minimum_cop(_coil)
       3.0

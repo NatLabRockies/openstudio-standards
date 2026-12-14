@@ -848,7 +848,10 @@ module OpenstudioStandards
 
       begin
         # check ChillerElectricEIR objects (will also have curve check in different script)
-        @model.getChillerElectricEIRs.sort.each do |component|
+        with_available_capacity(
+          @model.getChillerElectricEIRs.sort, :chiller_electric_get_capacity, 'ChillerElectricEIR',
+          result, check_method, target_standard
+        ).each do |component|
           # eff values from model
           reference_cop = component.referenceCOP
 
@@ -891,7 +894,10 @@ module OpenstudioStandards
         end
 
         # check CoilCoolingDXSingleSpeed objects (will also have curve check in different script)
-        @model.getCoilCoolingDXSingleSpeeds.each do |component|
+        with_available_capacity(
+          @model.getCoilCoolingDXSingleSpeeds, :coil_cooling_dx_single_speed_get_capacity, 'CoilCoolingDXSingleSpeed',
+          result, check_method, target_standard
+        ).each do |component|
           # eff values from model
           rated_cop = component.ratedCOP
 
@@ -934,7 +940,10 @@ module OpenstudioStandards
         end
 
         # check CoilCoolingDXTwoSpeed objects (will also have curve check in different script)
-        @model.getCoilCoolingDXTwoSpeeds.sort.each do |component|
+        with_available_capacity(
+          @model.getCoilCoolingDXTwoSpeeds.sort, :coil_cooling_dx_two_speed_get_capacity, 'CoilCoolingDXTwoSpeed',
+          result, check_method, target_standard
+        ).each do |component|
           # eff values from model
           rated_high_speed_cop = component.ratedHighSpeedCOP
           rated_low_speed_cop = component.ratedLowSpeedCOP
@@ -1011,7 +1020,10 @@ module OpenstudioStandards
 
         # check CoilHeatingDXSingleSpeed objects
         # @todo need to test this once json file populated for this data
-        @model.getCoilHeatingDXSingleSpeeds.sort.each do |component|
+        with_available_capacity(
+          @model.getCoilHeatingDXSingleSpeeds.sort, :coil_heating_get_paired_coil_cooling_capacity, 'CoilHeatingDXSingleSpeed',
+          result, check_method, target_standard
+        ).each do |component|
           # eff values from model
           rated_cop = component.ratedCOP
 
@@ -1054,7 +1066,10 @@ module OpenstudioStandards
         end
 
         # check BoilerHotWater
-        @model.getBoilerHotWaters.sort.each do |component|
+        with_available_capacity(
+          @model.getBoilerHotWaters.sort, :boiler_hot_water_get_capacity, 'BoilerHotWater',
+          result, check_method, target_standard
+        ).each do |component|
           # eff values from model
           nominal_thermal_efficiency = component.nominalThermalEfficiency
 
@@ -1097,7 +1112,9 @@ module OpenstudioStandards
         end
 
         # check FanConstantVolume
-        @model.getFanConstantVolumes.sort.each do |component|
+        with_available_fan_airflow(
+          @model.getFanConstantVolumes.sort, 'FanConstantVolume', result, check_method, target_standard
+        ).each do |component|
           # eff values from model
           motor_eff = component.motorEfficiency
 
@@ -1141,7 +1158,9 @@ module OpenstudioStandards
         end
 
         # check FanVariableVolume
-        @model.getFanVariableVolumes.sort.each do |component|
+        with_available_fan_airflow(
+          @model.getFanVariableVolumes.sort, 'FanVariableVolume', result, check_method, target_standard
+        ).each do |component|
           # eff values from model
           motor_eff = component.motorEfficiency
 
@@ -1292,6 +1311,46 @@ module OpenstudioStandards
       return result
     end
 
+    def self.add_capacity_unavailable_flag(result, component, object_type, check_method, target_standard)
+      result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
+        severity: :info,
+        message: "Cannot complete #{check_method} for #{component.name} against #{target_standard} because rated or autosized capacity is unavailable. Set a rated capacity or connect simulation SQL to retrieve the autosized capacity.",
+        object_type: object_type,
+        object_name: component.name.to_s,
+        check_method: check_method,
+        standard: target_standard
+      )
+    end
+    private_class_method :add_capacity_unavailable_flag
+
+    def self.with_available_capacity(components, capacity_method, object_type, result, check_method, target_standard)
+      components.reject do |component|
+        capacity = OpenstudioStandards::HVAC.public_send(capacity_method, component)
+        next false unless capacity.nil?
+
+        add_capacity_unavailable_flag(result, component, object_type, check_method, target_standard)
+        true
+      end
+    end
+    private_class_method :with_available_capacity
+
+    def self.with_available_fan_airflow(fans, object_type, result, check_method, target_standard)
+      fans.reject do |fan|
+        next false if fan.maximumFlowRate.is_initialized || fan.autosizedMaximumFlowRate.is_initialized
+
+        result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
+          severity: :info,
+          message: "Cannot complete #{check_method} for #{fan.name} against #{target_standard} because design airflow is unavailable. Set a maximum flow rate or connect simulation SQL to retrieve the autosized airflow.",
+          object_type: object_type,
+          object_name: fan.name.to_s,
+          check_method: check_method,
+          standard: target_standard
+        )
+        true
+      end
+    end
+    private_class_method :with_available_fan_airflow
+
     # Check the mechanical system part load efficiencies against a standard
     #
     # @note This check raises :warning severity flags, since part-load curve deviations are a
@@ -1331,7 +1390,10 @@ module OpenstudioStandards
         absorption_types = ['Single Effect', 'Double Effect Indirect Fired', 'Double Effect Direct Fired']
 
         # check getChillerElectricEIRs objects (will also have curve check in different script)
-        @model.getChillerElectricEIRs.sort.each do |component|
+        with_available_capacity(
+          @model.getChillerElectricEIRs.sort, :chiller_electric_get_capacity, 'ChillerElectricEIR',
+          result, check_method, target_standard
+        ).each do |component|
           # get curve and evaluate
           electric_input_to_cooling_output_ratio_function_of_plr = component.electricInputToCoolingOutputRatioFunctionOfPLR
           curve_40_pct = electric_input_to_cooling_output_ratio_function_of_plr.evaluate(0.4)
@@ -1477,7 +1539,10 @@ module OpenstudioStandards
         end
 
         # check getCoilCoolingDXSingleSpeeds objects (will also have curve check in different script)
-        @model.getCoilCoolingDXSingleSpeeds.sort.each do |component|
+        with_available_capacity(
+          @model.getCoilCoolingDXSingleSpeeds.sort, :coil_cooling_dx_single_speed_get_capacity, 'CoilCoolingDXSingleSpeed',
+          result, check_method, target_standard
+        ).each do |component|
           # get curve and evaluate
           eir_function_of_flow_fraction_curve = component.energyInputRatioFunctionOfFlowFractionCurve
           curve_40_pct = eir_function_of_flow_fraction_curve.evaluate(0.4)
@@ -1563,7 +1628,10 @@ module OpenstudioStandards
         end
 
         # check CoilCoolingDXTwoSpeed objects (will also have curve check in different script)
-        @model.getCoilCoolingDXTwoSpeeds.sort.each do |component|
+        with_available_capacity(
+          @model.getCoilCoolingDXTwoSpeeds.sort, :coil_cooling_dx_two_speed_get_capacity, 'CoilCoolingDXTwoSpeed',
+          result, check_method, target_standard
+        ).each do |component|
           # get curve and evaluate
           eir_function_of_flow_fraction_curve = component.energyInputRatioFunctionOfFlowFractionCurve
           curve_40_pct = eir_function_of_flow_fraction_curve.evaluate(0.4)
@@ -1645,7 +1713,10 @@ module OpenstudioStandards
         end
 
         # check CoilCoolingDXTwoSpeed objects (will also have curve check in different script)
-        @model.getCoilHeatingDXSingleSpeeds.sort.each do |component|
+        with_available_capacity(
+          @model.getCoilHeatingDXSingleSpeeds.sort, :coil_heating_get_paired_coil_cooling_capacity, 'CoilHeatingDXSingleSpeed',
+          result, check_method, target_standard
+        ).each do |component|
           # get curve and evaluate
           eir_function_of_flow_fraction_curve = component.energyInputRatioFunctionofFlowFractionCurve # why lowercase of here but not in CoilCoolingDX objects
           curve_40_pct = eir_function_of_flow_fraction_curve.evaluate(0.4)
