@@ -186,13 +186,12 @@ module OpenstudioStandards
       #
       # @param method_name [String, Symbol] name of the check method to call, e.g. `:check_eui`
       # @param category [String] category to bin this check into (passed through to the check)
-      # @param args [Array] positional arguments after `category`, e.g. `[target_standard]`
       # @param requires_sql [Boolean, Symbol] `:auto` (default) looks up {SQL_REQUIRED_CHECKS};
       #   `true`/`false` overrides the default for this call
       # @param kwargs [Hash] keyword arguments to pass to the check method, e.g. `{min_pass_pct: 0.15}`
       # @return [CheckResult] findings and execution outcome, including skipped checks
       # @note Elapsed time measures the check call, excluding prerequisite checks and reporting.
-      def run_check(method_name, category, *args, requires_sql: :auto, **kwargs)
+      def run_check(method_name, category, *, requires_sql: :auto, **kwargs)
         method_name = method_name.to_s
         needs_sql = requires_sql == :auto ? SQL_REQUIRED_CHECKS.include?(method_name) : requires_sql
 
@@ -211,7 +210,7 @@ module OpenstudioStandards
         started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         result =
           begin
-            check = OpenstudioStandards::QAQC.public_send(method_name, category, *args, **kwargs)
+            check = OpenstudioStandards::QAQC.public_send(method_name, category, *, **kwargs)
             raise TypeError, "#{method_name} did not return a CheckResult." unless check.is_a?(CheckResult)
 
             check

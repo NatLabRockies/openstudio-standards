@@ -202,7 +202,7 @@ module OpenstudioStandards
             elsif ['Office', 'LargeOffice', 'MediumOffice', 'SmallOffice'].include? building_type
               num_people = @model.getBuilding.numberOfPeople
               target_consumption = num_people * ashrae_hot_water_demand.first[:avg_day_unit]
-            elsif building_type == 'PrimarySchool'
+            elsif ['PrimarySchool', 'SecondarySchool'].include? building_type
               num_people = 0.0
               @model.getSpaceTypes.each do |space_type|
                 next if !space_type.standardsSpaceType.is_initialized
@@ -247,17 +247,6 @@ module OpenstudioStandards
               # todo - add logic to address drive through traffic
               target_consumption = num_meals * ashrae_hot_water_demand.first[:avg_day_unit]
 
-            elsif building_type == 'SecondarySchool'
-              num_people = 0.0
-              @model.getSpaceTypes.each do |space_type|
-                next if !space_type.standardsSpaceType.is_initialized
-                next if space_type.standardsSpaceType.get != 'Classroom'
-
-                space_type_floor_area = space_type.floorArea
-                space_type_num_people = space_type.getNumberOfPeople(space_type_floor_area)
-                num_people += space_type_num_people
-              end
-              target_consumption = num_people * ashrae_hot_water_demand.first[:avg_day_unit]
             else
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,

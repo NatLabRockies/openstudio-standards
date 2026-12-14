@@ -35,15 +35,15 @@ module OpenstudioStandards
     # @param sql [OpenStudio::SqlFile, nil] connected simulation SQL
     # @return [Hash] floor area, cash_flows, annual, and monthly results
     # @raise [ArgumentError, RuntimeError] if required results cannot be extracted
-    def self.extract_simulation_results(skip_weekends = true,
-                                        skip_holidays = true,
-                                        start_mo = 'June',
-                                        start_day = 1,
-                                        start_hr = 14,
-                                        end_mo = 'September',
-                                        end_day = 30,
-                                        end_hr = 18,
-                                        electricity_consumption_tou_periods = [], sql: nil)
+    def self.extract_simulation_results(skip_weekends: true,
+                                        skip_holidays: true,
+                                        start_mo: 'June',
+                                        start_day: 1,
+                                        start_hr: 14,
+                                        end_mo: 'September',
+                                        end_day: 30,
+                                        end_hr: 18,
+                                        electricity_consumption_tou_periods: [], sql: nil)
       raise ArgumentError, 'A connected SQL file is required.' if sql.nil? || !sql.connectionOpen
 
       # get the current version of OS being used to determine if sql query

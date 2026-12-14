@@ -9,6 +9,7 @@
 --exclude lib/openstudio-standards/utilities/Add_template_field_to_json.rb
 --exclude lib/openstudio-standards/standards/necb/necb_2011/data/standards_data.rb
 --type-tag ref:"Technical References"
+--tag standards_reference:"Standards Reference"
 lib/openstudio-standards/constructions/**/*.rb
 lib/openstudio-standards/create_typical/**/*.rb
 lib/openstudio-standards/daylighting/**/*.rb

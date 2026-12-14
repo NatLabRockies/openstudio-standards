@@ -2532,7 +2532,7 @@ module OpenstudioStandards
       # Check top-end part load ratio bins
       if expect_low_plr
         msg = "Warning: For #{equipment.name} with design size #{design_power.round(2)} #{units} is expected to have a low part load ratio. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}."
-      elsif frac_hrs_zero == 1.0
+      elsif frac_hrs_zero >= 1.0 - 1.0e-6
         msg = "Warning: For #{equipment.name}, all hrs are zero; equipment never runs."
       elsif frac_hrs_above_50 < 0.01
         msg = "Major Error: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_50 * 100).round(2)}% of hrs are above 50% part load. This may indicate significantly oversized equipment. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}. #{sizing_context}"
