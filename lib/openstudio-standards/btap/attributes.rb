@@ -222,13 +222,14 @@ module BTAP
             construction: set.defaultGroundContactSurfaceConstructions.get.floorConstruction.get,
             surface_type: "GroundContactFloor")
 
-            # From NECB2011 to NECB2025, ground contact floors only need to be
-            # insulated wholly in climate zone 8. Otherwise, they need to be
-            # insulated only for 1.2m about the perimeter. Insulation for the
-            # low-conductnace ground contact floor U-factor variant have been
-            # manually seperated into its own construction below. Also check for
-            # the presence of the perimeter additional property which denotes
-            # that there are slab on grade ground contact floors.
+            # As per Table 3.2.3.1. present in the NECB2011 to NECB2025, ground
+            # contact floors only need to be insulated wholly in climate zone
+            # 8. Otherwise, they need to be insulated only for 1.2m about the
+            # perimeter. Insulation for the low-conductnace ground contact
+            # floor U-factor variant have been manually seperated into its own
+            # construction below. Also check for the presence of the perimeter
+            # additional property which denotes that there are slab on grade
+            # ground contact floors.
             if @standard.get_necb_hdd18(model: @model) < 7000 and
                @model.getBuilding.additionalProperties.hasFeature("btap_slab_perimeter_m2")
 
