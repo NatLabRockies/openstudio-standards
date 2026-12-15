@@ -45,6 +45,7 @@ def create_class_array
     'ASHRAE901PRM2019' => '90.1-PRM-2019',
     'ASHRAE9012016' => '90.1-2016',
     'ASHRAE9012019' => '90.1-2019',
+    'ASHRAE9012022' => '90.1-2022',
     'DOERef1980to2004' => 'DOE Ref 1980-2004',
     'DOERefPre1980' => 'DOE Ref Pre-1980',
     'NRELZNEReady2017' => 'NREL ZNE Ready 2017'

@@ -45,7 +45,8 @@ class TestDOEPrototypesRegression < CreateDOEPrototypeBuildingTest
     #  '90.1-2010',
      '90.1-2013',
      '90.1-2016',
-     '90.1-2019'
+     '90.1-2019',
+     '90.1-2022'
     ]
 
   all_comp =  @building_types.product @templates, @climate_zones
