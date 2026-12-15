@@ -28,5 +28,8 @@ Here is the typical inheritance pattern:
     - ASHRAE9012007 (_concrete class_)
     - ASHRAE9012010 (_concrete class_)
     - ASHRAE9012013 (_concrete class_)
+    - ASHRAE9012016 (_concrete class_)
+    - ASHRAE9012019 (_concrete class_)
+    - ASHRAE9012022 (_concrete class_)
 
 Methods that are implemented in the **Standard** class are used by the inherited classes such as **ASHRAE90120013**.  However, if **ASHRAE90120013** has special requirements, it can reimplement some or all of the methods found in **Standard**.  These reimplementations can use their own logic.  These reimplementations will only be used by objects of the type **ASHRAE90120013**, they will not be propagated back up to the **Standard** class, or to any other Standards such as **ASHRAE9012004**.

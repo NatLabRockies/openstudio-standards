@@ -2,9 +2,9 @@
   # @!group ZoneHVACComponent
 
   # Determine if vestibule heating control is required.
-  # Required for 90.1-2019 per 6.4.3.9.
+  # Required for 90.1-2022 per 6.4.3.9.
   #
-  # @ref [References::ASHRAE9012019] 6.4.3.9
+  # @ref [References::ASHRAE9012022] 6.4.3.9
   # @param zone_hvac_component [OpenStudio::Model::ZoneHVACComponent] zone hvac component
   # @return [Boolean] returns true if successful, false if not
   def zone_hvac_component_vestibule_heating_control_required?(zone_hvac_component)

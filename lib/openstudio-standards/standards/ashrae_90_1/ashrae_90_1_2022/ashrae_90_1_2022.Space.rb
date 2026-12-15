@@ -7,6 +7,7 @@
   # equal to half of the head height of the window is added.  If the method is 'none',
   # no additional width is added.
   #
+  # @param space [OpenStudio::Model::Space] space whose daylighted area is evaluated
   # @return [String] returns 'fixed' or 'proportional'
   def space_daylighted_area_window_width(space)
     method = 'proportional'
@@ -181,7 +182,7 @@
   # Provide the type of daylighting control type
   #
   # @param space [OpenStudio::Model::Space] OpenStudio Space object
-  # return [String] daylighting control type
+  # @return [String] daylighting control type
   def space_daylighting_control_type(space)
     return 'ContinuousOff'
   end
@@ -190,7 +191,7 @@
   # dimming daylighting control
   #
   # @param space [OpenStudio::Model::Space] OpenStudio Space object
-  # return [Float] daylighting minimum input power fraction
+  # @return [Float] daylighting minimum input power fraction
   def space_daylighting_minimum_input_power_fraction(space)
     return 0.2
   end

@@ -1,5 +1,19 @@
 # User Quick Start Guide
 
+## Select an Energy Standard
+
+Build a standard by its template name, for example:
+
+```ruby
+require 'openstudio-standards'
+
+standard = Standard.build('90.1-2019')
+```
+
+The resulting standard can be used with the library's standard and prototype
+workflows. Prototype-building helpers select a building-specific template when
+creating a DOE prototype.
+
 ## Create Typical Building
 
 Starting with OpenStudio 3.8.0, the "Create Typical Building from Model" measure is available on BCL and fully uses methods from openstudio-standards.

@@ -5,6 +5,9 @@ class ASHRAE9012022 < ASHRAE901
   register_standard '90.1-2022'
   attr_reader :template
 
+  # Initializes the standard and loads its data.
+  #
+  # @return [ASHRAE9012022] initialized standard
   def initialize
     super()
     @template = '90.1-2022'

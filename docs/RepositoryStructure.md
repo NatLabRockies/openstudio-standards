@@ -72,6 +72,9 @@ These files modify model inputs to meet a specific standard.  For example, there
 
 Each subdirectory contains methods for a specific standard.  Methods that are defined higher up in the directory structure may be re-implemented (and therefore overwritten) by methods further down in the structure.
 
+For example, ASHRAE 90.1-2019 standard methods and data are in
+`lib/openstudio-standards/standards/ashrae_90_1/ashrae_90_1_2019/`.
+
 ### ```/thermal_zone```
 The ThermalZone module provides methods get information about model thermal zones
 

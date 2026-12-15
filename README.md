@@ -10,6 +10,33 @@ It has four main use-cases:
 
 openstudio-standards previously supported making the DOE/PNNL prototype buildings in OpenStudio format. This has since been deprecated, as the DOE/PNNL prototypes are intended for specific code comparisons under the Energy Policy Act and are not intended to accurately represent typical existing or new buildings. While openstudio-standards still creates typical buildings, these are not identical to the DOE/PNNL prototypes.
 
+## Supported Standards
+
+openstudio-standards supports the following energy codes and building standards:
+
+### ASHRAE 90.1 (US)
+- 90.1-2004
+- 90.1-2007
+- 90.1-2010
+- 90.1-2013
+- 90.1-2016
+- 90.1-2019
+- 90.1-2022
+
+### NECB (Canadian)
+- NECB2011
+- NECB2015
+- NECB2017
+- NECB2020
+
+### Other Standards
+- DEER (California)
+- CBES (California)
+- IECC (US)
+- And others
+
+For more details, see the [Online Documentation](https://gemdocs.org/gems/openstudio-standards).
+
 ## Overview of Main Features
 If you are looking for a high-level overview of the features of this library, see the [Features](docs/Features.md) page.
 

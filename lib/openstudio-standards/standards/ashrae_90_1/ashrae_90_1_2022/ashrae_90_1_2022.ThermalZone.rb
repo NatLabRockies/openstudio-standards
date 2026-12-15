@@ -4,6 +4,7 @@
   # Determine the thermal zone's occupancy type category.
   # Options are: residential, nonresidential, publicassembly, retail
   #
+  # @param thermal_zone [OpenStudio::Model::ThermalZone] thermal zone to classify
   # @return [String] the occupancy type category
   # @todo Add public assembly building types
   def thermal_zone_occupancy_type(thermal_zone)
