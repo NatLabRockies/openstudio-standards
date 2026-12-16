@@ -119,7 +119,9 @@
     "infiltration": [
         ["LargeHotel", "90.1-2013", "ASHRAE 169-2013-2A", "userdata_default_test", [["remove_transformer", []]]],
         ["SmallOffice", "90.1-2013", "ASHRAE 169-2013-2A", "userdata_default_test", []],
-        ["Warehouse", "90.1-2013", "ASHRAE 169-2013-2A", "userdata_default_test", []]
+        ["Warehouse", "90.1-2013", "ASHRAE 169-2013-2A", "userdata_default_test", []],
+        ["SmallOffice", "90.1-2013", "ASHRAE 169-2013-2A", "userdata_infiltration_tested", []],
+        ["SmallOffice", "90.1-2013", "ASHRAE 169-2013-2A", "userdata_infiltration_air_barrier", []]
     ],
     "isresidential": [
         ["SmallOffice", "90.1-2013", "ASHRAE 169-2013-2A", "userdata_ofs_02", []]

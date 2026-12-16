@@ -624,9 +624,18 @@ class Standard
     if user_buildings
       user_building_index = user_buildings.index { |user_building| building_name.include? user_building['name'] }
       # TODO: Move the user data processing section
+      # Assumptions about the user data flags (userdata_building):
+      # - infiltration_modeled_from_field_verification_results: true if whole-building air leakage testing
+      #   (Section 5.4.3.1.1) was specified during design and completed after construction.
+      #   The user model infiltration then represents the measured air leakage rate.
+      # - air_barrier_verification: true if the continuous air barrier is verified by an independent third
+      #   party (Section 5.9.1.2, i.e. Exception 3 of Section 5.4.3.1.1).
       infiltration_modeled_from_field_verification_results = 'false'
-      if user_building_index && user_buildings[user_building_index]['infiltration_modeled_from_field_verification_results']
-        infiltration_modeled_from_field_verification_results = user_buildings[user_building_index]['infiltration_modeled_from_field_verification_results'].to_s.downcase
+      air_barrier_verification = 'false'
+      if user_building_index
+        user_building = user_buildings[user_building_index]
+        infiltration_modeled_from_field_verification_results = user_building['infiltration_modeled_from_field_verification_results'].to_s.downcase if user_building['infiltration_modeled_from_field_verification_results']
+        air_barrier_verification = user_building['air_barrier_verification'].to_s.downcase if user_building['air_barrier_verification']
       end
 
       # Calculate total infiltration flow rate per envelope area
@@ -634,19 +643,26 @@ class Standard
       curr_tot_infil_m3_per_s_per_envelope_area = model_current_building_envelope_infiltration_at_75pa(proposed_model, building_envelope_area_m2)
       curr_tot_infil_cfm_per_envelope_area = OpenStudio.convert(curr_tot_infil_m3_per_s_per_envelope_area, 'm^3/s*m^2', 'cfm/ft^2').get
 
-      # Warn users if the infiltration modeling in the user/proposed model is not based on field verification
-      # If model based on field verification use 0.6 cfm/ft^2, otherwise use 1.0 cfm/ft^2
+      # Proposed model air leakage rate at 75 Pa (I_75Pa), Table G3.1 row 5 of 90.1-2019:
+      # 1. Whole-building air leakage testing completed: use the measured rate, which is the rate modeled in the user model.
+      # 2. Air barrier verification per Section 5.9.1.2: use 0.6 cfm/ft^2.
+      # 3. Otherwise, default to the baseline infiltration flow rate.
       if infiltration_modeled_from_field_verification_results == 'true'
-        if curr_tot_infil_cfm_per_envelope_area < 0.6
-          OpenStudio.logFree(OpenStudio::Info, 'prm.log', "The user model's I_75Pa is estimated to be #{curr_tot_infil_cfm_per_envelope_area} m3/s per m2 of total building envelope")
+        # Compliant measured rates do not exceed 0.40 cfm/ft^2 (0.60 cfm/ft^2 with the Section 5.4.3.1.1 Exception 2 diagnostic evaluation)
+        if curr_tot_infil_cfm_per_envelope_area > 0.4
+          OpenStudio.logFree(OpenStudio::Warn, 'prm.log', "The user model's I_75Pa is estimated to be #{curr_tot_infil_cfm_per_envelope_area.round(3)} cfm per ft2 of total building envelope, which exceeds the 0.40 cfm/ft2 limit of Section 5.4.3.1.1.")
         end
-
-        # Modify model to follow the PRM infiltration modeling method
-        model_apply_standard_infiltration(proposed_model, infiltration_rate: 0.6)
+        proposed_infiltration_rate = curr_tot_infil_cfm_per_envelope_area
+      elsif air_barrier_verification == 'true'
+        proposed_infiltration_rate = 0.6
       else
-        # Modify model to follow the PRM infiltration modeling method with the default infiltration rate
-        model_apply_standard_infiltration(proposed_model, infiltration_rate: prm_building_envelope_infiltration_rate)
+        proposed_infiltration_rate = prm_building_envelope_infiltration_rate
       end
+
+      # Modify model to follow the PRM infiltration modeling method
+      model_apply_standard_infiltration(proposed_model, infiltration_rate: proposed_infiltration_rate)
+    else
+      OpenStudio.logFree(OpenStudio::Warn, 'prm.log', 'No building user data (userdata_building) was found, so the proposed model infiltration rule of Table G3.1 row 5 cannot be applied. The infiltration modeled in the user model is used as is.')
     end
 
     # If needed, remove all non-adiabatic pipes of the plant loops
