@@ -132,9 +132,12 @@ class TestQAQCRunner < Minitest::Test
     assert_nil(skipped.elapsed_seconds)
 
     sections = OpenstudioStandards::QAQC.create_sections_from_check_results(runner.check_results)
-    summary = sections.first[:tables].first
-    assert_includes(summary[:header], 'Time (s)')
-    assert_equal(['1.250', '0.500', 'N/A'], summary[:data].map { |row| row[4] })
+    summaries = sections.map { |section| section[:tables].first }
+    assert(summaries.all? { |summary| summary[:header].include?('Time (s)') })
+    times_by_name = summaries.flat_map { |summary| summary[:data] }.to_h { |row| [row[0], row[4]] }
+    assert_equal('1.250', times_by_name['Plenum Loads'])
+    assert_equal('0.500', times_by_name['nonexistent_check'])
+    assert_equal('N/A', times_by_name['check_eui'])
     assert_equal([1.25, 0.5, nil], JSON.parse(runner.export_json)['checks'].map { |check| check['elapsed_seconds'] })
     assert_equal(['1.25', '0.5', nil], CSV.parse(runner.export_csv, headers: true).map { |row| row['elapsed_seconds'] })
   end
@@ -184,6 +187,59 @@ class TestQAQCRunner < Minitest::Test
 
     sections = OpenstudioStandards::QAQC.create_sections_from_check_results(runner.check_results)
     refute_empty(sections)
+  end
+
+  def test_report_groups_checks_by_phase_including_skips_and_custom_specs
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
+    runner.run_checks([
+                        { method: :check_plenum_loads, category: 'General' },
+                        { method: :check_eui, category: 'Energy', args: ['90.1-2019'] },
+                        { method: :check_internal_loads, category: 'Loads', args: ['ICC IECC 2015'], requires_standard: true,
+                          prerequisites: [:simulation_sql], requires_sql: true },
+                        { method: :custom_check, category: 'Custom', phase: :pre_simulation },
+                        { method: :other_check, category: 'Custom' }
+                      ])
+    assert_equal([:pre_simulation, :post_simulation, :post_simulation, :pre_simulation, nil],
+                 runner.check_results.map(&:phase))
+    sections = OpenstudioStandards::QAQC.create_sections_from_check_results(runner.check_results)
+    rows = sections.to_h { |section| [section[:title], section[:tables].first[:data].map(&:first)] }
+    assert_equal(['Plenum Loads', 'custom_check'], rows.fetch('Pre-simulation checks'))
+    assert_equal(['check_eui', 'check_internal_loads'], rows.fetch('Post-simulation checks'))
+    assert_equal(['other_check'], rows.fetch('Checks with unspecified phase'))
+    assert_raises(ArgumentError) { runner.run_checks([{ method: :custom_check, category: 'Custom', phase: :invalid }]) }
+  end
+
+  def test_runner_writes_selected_report_formats_and_escapes_markdown
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
+    runner.run_check(:check_plenum_loads, 'General', '90.1-2019')
+    runner.run_check(:check_eui, 'Energy', '90.1-2019')
+    runner.check_results.first.flags.first.message.replace("Room | <script>bad</script>\nsecond line")
+    Dir.mktmpdir('qaqc-report-') do |dir|
+      path = File.join(dir, 'review.html')
+      assert_equal({ html: path }, runner.create_report(output_path: path, reference_standard: '90.1-2019'))
+      refute(File.exist?(File.join(dir, 'review.md')))
+      markdown_path = File.join(dir, 'review.md')
+      assert_equal({ markdown: markdown_path }, runner.create_report(output_path: path, output_format: :markdown))
+      markdown = File.read(markdown_path)
+      assert_includes(markdown, '**Reference standard:** Not specified')
+      assert_includes(markdown, '## Pre-simulation checks')
+      assert_includes(markdown, '## Post-simulation checks')
+      assert_includes(markdown, 'Room \| &lt;script&gt;bad&lt;/script&gt;<br>second line')
+      both = runner.create_report(output_path: File.join(dir, 'both'), output_format: 'both',
+                                  reference_standard: '90.1-2019')
+      assert_equal([:html, :markdown], both.keys)
+      [both[:html], both[:markdown]].each do |report|
+        text = File.read(report)
+        assert_includes(text, '90.1-2019')
+        assert_includes(text, 'Pre-simulation checks')
+        assert_includes(text, 'Post-simulation checks')
+        assert_includes(text, 'Plenum Loads')
+      end
+      assert_includes(File.read(both[:html]), 'check_eui')
+      assert_includes(File.read(both[:markdown]), 'check\_eui')
+      assert_raises(ArgumentError) { runner.create_report(output_path: path, output_format: :pdf) }
+      assert_raises(ArgumentError) { runner.create_report(output_path: File.join(dir, 'bad.pdf')) }
+    end
   end
 
   def test_results_retain_metadata_and_flag_objects_without_a_recording_registry
@@ -585,7 +641,7 @@ class TestQAQCStructuredResults < Minitest::Test
     assert(messages.any? { |level, message| level == OpenStudio::Warn && message.include?('Warnings - [WARNING]') })
     assert(messages.any? { |level, message| level == OpenStudio::Info && message.include?('Info - [INFO]') })
     assert_equal(['indianred', 'khaki', 'lightblue', 'lightgreen', 'lightblue'],
-                 sections.first[:tables].first[:data_color].map { |row| row[2] })
+                 sections.find { |section| section[:title] == 'Checks with unspecified phase' }[:tables].first[:data_color].map { |row| row[2] })
   end
 
   def test_default_html_template_escapes_content_and_writes_requested_path

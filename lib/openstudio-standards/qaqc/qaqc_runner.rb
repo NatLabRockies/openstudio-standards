@@ -32,6 +32,7 @@ module OpenstudioStandards
     #   runner.run_checklist(:qc_basic, target_standard: '90.1-2013')
     #   runner.run_benchmark(building_type: 'SmallOffice', template: '90.1-2013')
     #   runner.run_checklist(:qc_benchmark, target_standard: '90.1-2013')
+    #   runner.create_report(output_path: 'qaqc.html', output_format: :both, reference_standard: '90.1-2013')
     # @note Benchmark simulation is explicitly requested with {#run_benchmark}; alternatively,
     #   a separately simulated benchmark SQL can be supplied. The caller must supply annual
     #   results for the correct model.
@@ -200,26 +201,27 @@ module OpenstudioStandards
       # @param kwargs [Hash] keyword arguments to pass to the check method, e.g. `{min_pass_pct: 0.15}`
       # @return [CheckResult] findings and execution outcome, including skipped checks
       # @note Elapsed time measures the check call, excluding prerequisite checks and reporting.
-      def run_check(method_name, category, *, requires_sql: :auto, **kwargs)
+      def run_check(method_name, category, *args, requires_sql: :auto, **kwargs)
         method_name = method_name.to_s
         needs_sql = requires_sql == :auto ? SQL_REQUIRED_CHECKS.include?(method_name) : requires_sql
+        phase = self.class.check_phase(method_name, args)
 
         if needs_sql && !sql_available?
           return record_skipped_check(method_name, category,
-                                      'requires a completed annual simulation (a connected sql file), which this QAQCRunner does not currently have.')
+                                      'requires a completed annual simulation (a connected sql file), which this QAQCRunner does not currently have.').tap { |result| result.phase = phase }
         end
 
         sync_context!
         if BENCHMARK_EUI_CHECKS.include?(method_name.to_sym)
           kwargs[:benchmark_sql] = @benchmark_sql unless kwargs.key?(:benchmark_sql)
           if kwargs[:benchmark_sql].nil? || !kwargs[:benchmark_sql].connectionOpen
-            return record_skipped_check(method_name, category, 'requires a connected benchmark sql file.')
+            return record_skipped_check(method_name, category, 'requires a connected benchmark sql file.').tap { |result| result.phase = phase }
           end
         end
         started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         result =
           begin
-            check = OpenstudioStandards::QAQC.public_send(method_name, category, *, **kwargs)
+            check = OpenstudioStandards::QAQC.public_send(method_name, category, *args, **kwargs)
             raise TypeError, "#{method_name} did not return a CheckResult." unless check.is_a?(CheckResult)
 
             check
@@ -228,6 +230,7 @@ module OpenstudioStandards
                             description: "Error invoking #{method_name}.").fail!(e)
           end
         result.elapsed_seconds = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+        result.phase = phase
         @check_results << result
         result
       end
@@ -237,14 +240,20 @@ module OpenstudioStandards
       # @param specs [Array<Hash>] each a hash with keys `:method` (required), `:category`
       #   (required), `:args` (optional Array), `:kwargs` (optional Hash), and `:requires_sql`
       #   (optional, defaults to `:auto`), and `:requires_standard` (optional). Specs from
-      #   {.checklist_specs} also have prerequisites.
+      #   {.checklist_specs} also have prerequisites and a :phase; custom specs may set
+      #   :phase to :pre_simulation or :post_simulation.
       # @return [Array<CheckResult>] result for each spec, in order
       def run_checks(specs)
+        specs.each do |spec|
+          if spec.key?(:phase) && ![:pre_simulation, :post_simulation].include?(spec[:phase])
+            raise ArgumentError, "Unknown QAQC check phase: #{spec[:phase].inspect}."
+          end
+        end
         if @sql.nil? && specs.any? { |spec| spec.key?(:prerequisites) } && !@model.sqlFile.empty?
           self.sql = @model.sqlFile.get
         end
 
-        specs.map do |spec|
+        results = specs.map do |spec|
           prerequisites = spec.fetch(:prerequisites, [])
           method_name = spec.fetch(:method).to_s
           category = spec.fetch(:category)
@@ -284,6 +293,11 @@ module OpenstudioStandards
             **kwargs
           )
         end
+        results.each_with_index do |result, index|
+          spec = specs[index]
+          result.phase = spec.fetch(:phase) { self.class.check_phase(spec.fetch(:method), spec.fetch(:args, [])) }
+        end
+        results
       end
 
       # Runs one named checklist, accumulating results alongside other runner calls.
@@ -351,6 +365,55 @@ module OpenstudioStandards
       # @return [String] the CSV text
       def export_csv(csv_path: nil)
         OpenstudioStandards::QAQC.create_csv_from_check_results(check_results, csv_path: csv_path)
+      end
+
+      # Writes the check report as HTML, Markdown, or both.
+      # @param name [String] report title
+      # @param output_format [String, Symbol] html (default), markdown, or both
+      # @param output_path [String] output base path, optionally ending in .html or .md
+      # @param reference_standard [String, nil] standard used by the checks
+      # @param html_in_path [String] optional custom HTML template
+      # @return [Hash{Symbol => String}] output paths keyed by :html and/or :markdown
+      # @raise [ArgumentError] for an invalid output format, extension, or missing model SQL
+      # @note When benchmark SQL is present, the report includes the total and end-use EUI comparison.
+      def create_report(name: 'QAQC Results', output_format: :html, output_path: './report.html',
+                        reference_standard: nil, html_in_path: '')
+        format = output_format.to_s.downcase
+        raise ArgumentError, "Unknown QAQC report format: #{output_format.inspect}." unless ['html', 'markdown', 'both'].include?(format)
+
+        extension = File.extname(output_path).downcase
+        raise ArgumentError, "Unsupported QAQC report extension: #{extension}." unless ['', '.html', '.md'].include?(extension)
+        raise ArgumentError, 'A connected model SQL file is required for the benchmark report.' if !@benchmark_sql.nil? && !sql_available?
+
+        base = extension.empty? ? output_path : output_path[0...-extension.length]
+        sections = if @benchmark_sql.nil?
+                     OpenstudioStandards::QAQC.create_sections_from_check_results(check_results)
+                   else
+                     OpenstudioStandards::QAQC.create_sections_from_check_results(check_results, model_sql: @sql, benchmark_sql: @benchmark_sql)
+                   end
+        paths = {}
+        if ['html', 'both'].include?(format)
+          paths[:html] = OpenstudioStandards::QAQC.create_qaqc_html(html_in_path, sections, name,
+                                                                    output_path: "#{base}.html", reference_standard: reference_standard)
+        end
+        if ['markdown', 'both'].include?(format)
+          paths[:markdown] = OpenstudioStandards::QAQC.create_qaqc_markdown(sections, name,
+                                                                            output_path: "#{base}.md", reference_standard: reference_standard)
+        end
+        paths
+      end
+
+      # Identifies the phase for built-in checks. Unknown custom checks are left unclassified.
+      # @param method_name [String, Symbol] check method
+      # @param args [Array] positional check arguments
+      # @return [Symbol, nil] check phase, or nil if unknown
+      def self.check_phase(method_name, args = [])
+        method = method_name.to_sym
+        return :post_simulation if POST_SIMULATION_CHECKS.include?(method) || method == :check_benchmark_eui_comparison
+        return :post_simulation if method == :check_internal_loads && args.first == 'ICC IECC 2015'
+        return :pre_simulation if default_check_specs.any? { |spec| spec[:method] == method }
+
+        nil
       end
 
       # Builds the standard list of {#run_checks} specs for all of the check methods.
@@ -447,8 +510,7 @@ module OpenstudioStandards
 
         specs = default_check_specs(target_standard).map do |spec|
           method = spec[:method]
-          post_simulation = POST_SIMULATION_CHECKS.include?(method) ||
-                            (method == :check_internal_loads && target_standard == 'ICC IECC 2015')
+          post_simulation = check_phase(method, spec.fetch(:args, [])) == :post_simulation
           prerequisites = [:model]
           prerequisites << :simulation_sql if post_simulation
           prerequisites << :model_sql if MODEL_SQL_CHECKS.include?(method)

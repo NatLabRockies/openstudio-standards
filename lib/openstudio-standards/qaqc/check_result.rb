@@ -4,11 +4,13 @@ module OpenstudioStandards
     # @note Model findings and execution failures are distinct: an error-severity finding
     #   does not mean that the check itself failed to execute.
     class CheckResult
-      attr_accessor :name, :category, :description, :elapsed_seconds
+      attr_accessor :name, :category, :description, :elapsed_seconds, :phase
       attr_reader :check_method, :flags, :execution_error, :skip_reason
 
       # @!attribute elapsed_seconds
       #   @return [Float, nil] check execution time from the runner; nil if not timed
+      # @!attribute phase
+      #   @return [Symbol, nil] :pre_simulation, :post_simulation, or nil if unknown
 
       # @param check_method [String, nil] check method identifier
       # @param name [String, nil] display name
@@ -25,6 +27,7 @@ module OpenstudioStandards
         @skip_reason = skip_reason
         @execution_error = nil
         @elapsed_seconds = nil
+        @phase = nil
       end
 
       # @return [Symbol] :passed, :findings, :skipped, or :execution_error
@@ -49,7 +52,7 @@ module OpenstudioStandards
         {
           check_method: @check_method, name: @name, category: @category, description: @description,
           status: status, skip_reason: @skip_reason, execution_error: @execution_error,
-          elapsed_seconds: @elapsed_seconds,
+          elapsed_seconds: @elapsed_seconds, phase: @phase,
           flags: @flags.map(&:to_h)
         }
       end

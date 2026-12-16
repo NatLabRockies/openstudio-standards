@@ -229,6 +229,23 @@ class TestQAQCBenchmark < Minitest::Test
     end
   end
 
+  def test_runner_reports_include_benchmark_comparison_in_both_formats
+    actual = Sql.new(100.0, 120.0, { 'Heating' => 10.0 }, 8760.0)
+    benchmark = Sql.new(100.0, 100.0, { 'Heating' => 5.0 }, 8760.0)
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: OpenStudio::Model::Model.new,
+                                                       sql: actual, benchmark_sql: benchmark)
+    Dir.mktmpdir('qaqc-benchmark-report-') do |dir|
+      reports = runner.create_report(output_path: File.join(dir, 'report'), output_format: :both,
+                                     reference_standard: '90.1-2019')
+      reports.each_value do |path|
+        text = File.read(path)
+        assert_includes(text, 'Annual Site EUI Benchmark Comparison')
+        assert_includes(text, 'Heating')
+        assert_includes(text, '20.0%')
+      end
+    end
+  end
+
   def test_missing_and_partial_annual_data_report_errors
     valid = Sql.new(100.0, 100.0, {}, 8760.0)
     [Sql.new(nil, 100.0, {}, 8760.0), Sql.new(0.0, 100.0, {}, 8760.0), Sql.new(100.0, 100.0, {}, 24.0)].each do |bad_sql|

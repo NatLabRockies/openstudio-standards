@@ -25,7 +25,7 @@ module OpenstudioStandards
       output_path
     end
 
-    # Builds HTML sections and logs findings at their recorded severity.
+    # Builds report sections grouped by simulation phase and logs findings at their recorded severity.
     # @param results [Array<CheckResult>] executed or skipped checks
     # @param model_sql [OpenStudio::SqlFile, nil] annual simulation SQL for an optional EUI comparison
     # @param benchmark_sql [OpenStudio::SqlFile, nil] annual benchmark SQL for an optional EUI comparison
@@ -33,45 +33,87 @@ module OpenstudioStandards
     def self.create_sections_from_check_results(results, model_sql: nil, benchmark_sql: nil)
       raise ArgumentError, 'Both model and benchmark SQL files are required for an EUI comparison.' if model_sql.nil? != benchmark_sql.nil?
 
-      summary = {
-        title: 'List of Checks in Measure',
-        header: ['Name', 'Category', 'Status', 'Flags', 'Time (s)', 'Description'],
-        data: [], data_color: []
-      }
-      sections = [{ title: 'QAQC Check Summary', tables: [summary] }]
       log_levels = { error: OpenStudio::Error, warning: OpenStudio::Warn, info: OpenStudio::Info }
       colors = { error: 'indianred', warning: 'khaki', info: 'lightblue' }
+      groups = { pre_simulation: [], post_simulation: [], nil => [] }
       results.each do |result|
-        highest = QAQCFlag::SEVERITIES.find { |severity| result.flags.any? { |flag| flag.severity == severity } }
-        color = if result.status == :execution_error
-                  'indianred'
-                elsif result.status == :skipped
-                  'lightblue'
-                else
-                  colors.fetch(highest, 'lightgreen')
-                end
-        elapsed = result.elapsed_seconds.nil? ? 'N/A' : format('%.3f', result.elapsed_seconds)
-        summary[:data] << [result.name, result.category, result.status.to_s, result.flags.size, elapsed, result.description]
-        summary[:data_color] << ['', '', color, color, '', '']
-        result.flags.each do |flag|
-          OpenStudio.logFree(log_levels.fetch(flag.severity), 'openstudio.standards.QAQC', "#{result.name} - #{flag}")
-        end
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.QAQC', "#{result.name} - #{result.status}, #{result.flags.size} flags.")
-        next if result.flags.empty?
+        phase = result.phase
+        raise ArgumentError, "Unknown QAQC check phase: #{phase.inspect}." unless groups.key?(phase)
 
-        sections << {
-          title: result.name,
-          tables: [{
+        groups[phase] << result
+      end
+      titles = { pre_simulation: 'Pre-simulation checks', post_simulation: 'Post-simulation checks', nil => 'Checks with unspecified phase' }
+      sections = groups.map do |phase, checks|
+        next if phase.nil? && checks.empty?
+
+        summary = {
+          title: 'Check summary',
+          header: ['Name', 'Category', 'Status', 'Flags', 'Time (s)', 'Description'],
+          data: [], data_color: []
+        }
+        tables = [summary]
+        checks.each do |result|
+          highest = QAQCFlag::SEVERITIES.find { |severity| result.flags.any? { |flag| flag.severity == severity } }
+          color = if result.status == :execution_error
+                    'indianred'
+                  elsif result.status == :skipped
+                    'lightblue'
+                  else
+                    colors.fetch(highest, 'lightgreen')
+                  end
+          elapsed = result.elapsed_seconds.nil? ? 'N/A' : format('%.3f', result.elapsed_seconds)
+          summary[:data] << [result.name, result.category, result.status.to_s, result.flags.size, elapsed, result.description]
+          summary[:data_color] << ['', '', color, color, '', '']
+          result.flags.each do |flag|
+            OpenStudio.logFree(log_levels.fetch(flag.severity), 'openstudio.standards.QAQC', "#{result.name} - #{flag}")
+          end
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.QAQC', "#{result.name} - #{result.status}, #{result.flags.size} flags.")
+          next if result.flags.empty?
+
+          tables << {
             title: "List of Flags Triggered for #{result.name}.",
             header: ['Severity', 'Object type', 'Object name', 'Flag Detail'],
             data: result.flags.map { |flag| [flag.severity.to_s.upcase, flag.object_type, flag.object_name, flag.to_s] }
-          }]
-        }
-      end
-      sections.insert(1, benchmark_eui_report_section(model_sql, benchmark_sql)) unless model_sql.nil?
+          }
+        end
+        { title: titles.fetch(phase), tables: tables }
+      end.compact
+      sections << benchmark_eui_report_section(model_sql, benchmark_sql) unless model_sql.nil?
       OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.QAQC', "total flags: #{results.sum { |result| result.flags.size }}")
       sections
     end
+
+    # Renders the same report sections as Markdown.
+    # @param sections [Array<Hash>] sections from {.create_sections_from_check_results}
+    # @param name [String] display title
+    # @param output_path [String] destination; its parent directory must exist
+    # @param reference_standard [String, nil] standard used as a reference
+    # @return [String] destination path
+    def self.create_qaqc_markdown(sections, name, output_path: './report.md', reference_standard: nil)
+      text = "# #{markdown_report_text(name)}\n\n"
+      text << "**Reference standard:** #{markdown_report_text(reference_standard || 'Not specified')}\n\n"
+      text << "Time (s) is the elapsed time spent executing each check; N/A means skipped or not timed.\n\n"
+      sections.each do |section|
+        text << "## #{markdown_report_text(section[:title])}\n\n"
+        section[:tables].each do |table|
+          text << "### #{markdown_report_text(table[:title])}\n\n"
+          text << "| #{table[:header].map { |cell| markdown_report_text(cell) }.join(' | ')} |\n"
+          text << "| #{table[:header].map { '---' }.join(' | ')} |\n"
+          table[:data].each do |row|
+            text << "| #{row.map { |cell| markdown_report_text(cell) }.join(' | ')} |\n"
+          end
+          text << "\n"
+        end
+      end
+      File.write(output_path, text)
+      output_path
+    end
+
+    # @api private
+    def self.markdown_report_text(value)
+      ERB::Util.html_escape(value.to_s).gsub(/([\\`*_{}\[\]|])/, '\\\\\1').gsub(/\r\n?|\n/, '<br>')
+    end
+    private_class_method :markdown_report_text
 
     # @api private
     def self.benchmark_eui_report_section(model_sql, benchmark_sql)
