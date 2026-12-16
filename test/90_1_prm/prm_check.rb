@@ -2008,6 +2008,38 @@ class AppendixGPRMTests < Minitest::Test
     end
   end
 
+  # Check that the proposed and baseline models carry the same SiteWaterMainsTemperature object
+  # @param prototype [OpenStudio::Model::Model] user model
+  # @param proposed [OpenStudio::Model::Model] proposed model
+  # @param baseline [OpenStudio::Model::Model] baseline model
+  # @param user_defined [Boolean] true if the user model defines the object
+  def check_site_water_mains_temperature(prototype, proposed, baseline, user_defined)
+    type = 'OS:Site:WaterMainsTemperature'.to_IddObjectType
+    assert_equal(user_defined ? 1 : 0, prototype.getObjectsByType(type).size, 'Unexpected user model setup.')
+    values = [proposed, baseline].map do |model|
+      objs = model.getObjectsByType(type)
+      assert_equal(1, objs.size, 'Expected exactly one SiteWaterMainsTemperature object.')
+      mains = objs.first.to_SiteWaterMainsTemperature.get
+      assert(mains.annualAverageOutdoorAirTemperature.is_initialized)
+      assert(mains.maximumDifferenceInMonthlyAverageOutdoorAirTemperatures.is_initialized)
+      [mains.annualAverageOutdoorAirTemperature.get, mains.maximumDifferenceInMonthlyAverageOutdoorAirTemperatures.get]
+    end
+    assert_in_delta(values[0][0], values[1][0], 0.001, 'Proposed and baseline annual average temperature differ.')
+    assert_in_delta(values[0][1], values[1][1], 0.001, 'Proposed and baseline monthly temperature difference differ.')
+    if user_defined
+      mains = prototype.getSiteWaterMainsTemperature
+      assert_in_delta(mains.annualAverageOutdoorAirTemperature.get, values[1][0], 0.001, 'The user object was not kept.')
+      assert_in_delta(mains.maximumDifferenceInMonthlyAverageOutdoorAirTemperatures.get, values[1][1], 0.001, 'The user object was not kept.')
+    else
+      # Representative weather file for ASHRAE 169-2013-2A
+      weather_file = OpenstudioStandards::Weather.climate_zone_weather_file_map['ASHRAE 169-2013-2A']
+      stat_path = OpenstudioStandards::Weather.get_standards_weather_file_path(weather_file).sub('.epw', '.stat')
+      stat_file = OpenstudioStandards::Weather::StatFile.load(stat_path)
+      assert_in_delta(stat_file.mean_dry_bulb, values[1][0], 0.001)
+      assert_in_delta(stat_file.delta_dry_bulb, values[1][1], 0.001)
+    end
+  end
+
   def check_swh_single_building_type(prototypes_base)
     prototypes_base.each do |prototype, model_baseline|
       # set the fuel type according to the building area type (Small Office)

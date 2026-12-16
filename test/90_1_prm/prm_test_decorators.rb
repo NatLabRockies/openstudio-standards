@@ -1,5 +1,14 @@
 class AppendixGPRMTests < Minitest::Test
 
+  # Remove the SiteWaterMainsTemperature object from the model
+  # @param model [OpenStudio::Model::Model] OpenStudio model object
+  # @param arguments [Array] unused
+  # @return [OpenStudio::Model::Model] OpenStudio model object
+  def remove_site_water_mains_temperature(model, arguments)
+    model.getObjectsByType('OS:Site:WaterMainsTemperature'.to_IddObjectType).each(&:remove)
+    return model
+  end
+
   # Add exhaust fan object to each lab zone in model
   # @param model
   def add_exhaust_fan_per_lab_zone(model)

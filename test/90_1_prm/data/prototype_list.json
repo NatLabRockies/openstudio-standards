@@ -236,5 +236,11 @@
     ],
     "swh_single_building_type": [
         ["SmallOffice", "90.1-2019", "ASHRAE 169-2013-2A", "userdata_default_test", []]
+    ],
+    "site_water_mains_temperature_user_defined": [
+        ["SmallOffice", "90.1-2019", "ASHRAE 169-2013-2A", "userdata_default_test", []]
+    ],
+    "site_water_mains_temperature_missing": [
+        ["SmallOffice", "90.1-2019", "ASHRAE 169-2013-2A", "userdata_default_test", [["remove_site_water_mains_temperature", []]]]
     ]
 }
