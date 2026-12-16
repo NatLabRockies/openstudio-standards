@@ -628,6 +628,53 @@ class AppendixGPRMTests < Minitest::Test
     end
   end
 
+  # Check that the allowable fan system brake horsepower of the baseline single-zone VAV systems (system 11)
+  # uses the system 11 coefficient of Table G3.1.2.9 (90.1-2019) / Table G3.2.2.8 (90.1-2022): CFMs x 0.00062 + A.
+  #
+  # @param model [OpenStudio::Model::Model] OpenStudio model object
+  # @return [Integer] number of system 11 air loops checked
+  def check_sz_vav_allowable_fan_bhp(model)
+    standard = Standard.build('90.1-PRM-2019')
+    air_loops_checked = 0
+    model.getAirLoopHVACs.sort.each do |air_loop|
+      next unless air_loop.additionalProperties.getFeatureAsString('baseline_system_type').to_s == 'SZ_VAV'
+
+      design_flow_m3_per_s = air_loop.autosizedDesignSupplyAirFlowRate.is_initialized ? air_loop.autosizedDesignSupplyAirFlowRate.get : air_loop.designSupplyAirFlowRate.get
+      design_flow_cfm = OpenStudio.convert(design_flow_m3_per_s, 'm^3/s', 'cfm').get
+      pressure_drop_adjustment_bhp = standard.air_loop_hvac_fan_power_limitation_pressure_drop_adjustment_brake_horsepower(air_loop)
+      allowable_bhp = standard.air_loop_hvac_allowable_system_brake_horsepower(air_loop)
+      assert_in_delta(design_flow_cfm * 0.00062, allowable_bhp - pressure_drop_adjustment_bhp, 0.001,
+                      "The allowable fan brake horsepower of system 11 air loop #{air_loop.name} should be CFMs x 0.00062 + A.")
+      air_loops_checked += 1
+    end
+    return air_loops_checked
+  end
+
+  # Check that the baseline chiller plants are modeled as primary/secondary systems with a constant-flow primary loop
+  # and a variable-flow secondary loop (G3.2.3.10 in 90.1-2022, G3.1.3.10 in 90.1-2019), using liquid-cooled chillers
+  # (G3.2.3.7). Applies to the baseline systems 7, 8, 11, 12, and 13.
+  #
+  # @param model [OpenStudio::Model::Model] OpenStudio model object
+  # @return [Integer] number of chiller plants checked
+  def check_chw_primary_secondary(model)
+    chiller_plants_checked = 0
+    model.getPlantLoops.sort.each do |plant_loop|
+      chillers = plant_loop.supplyComponents.select { |component| component.to_ChillerElectricEIR.is_initialized }.map { |component| component.to_ChillerElectricEIR.get }
+      next if chillers.empty?
+
+      chiller_plants_checked += 1
+      assert(plant_loop.additionalProperties.hasFeature('is_primary_loop'), "The chilled water loop #{plant_loop.name} should be the primary loop of a primary/secondary system.")
+      secondary_loop = model.getPlantLoopByName(plant_loop.additionalProperties.getFeatureAsString('secondary_loop_name').get)
+      assert(secondary_loop.is_initialized && secondary_loop.get.additionalProperties.hasFeature('is_secondary_loop'), "The primary chilled water loop #{plant_loop.name} should have a secondary loop.")
+      assert(secondary_loop.get.demandComponents.any? { |component| component.to_PumpVariableSpeed.is_initialized }, "The secondary chilled water loop #{secondary_loop.get.name} should have a variable-speed pump.")
+      chillers.each do |chiller|
+        assert_equal('ConstantFlow', chiller.chillerFlowMode, "The chiller #{chiller.name} should be constant flow.")
+        assert_equal('WaterCooled', chiller.condenserType, "The chiller #{chiller.name} should be liquid-cooled.")
+      end
+    end
+    return chiller_plants_checked
+  end
+
   def check_if_sz_vav(model, zone)
     zone_system_check = false
     model.getAirLoopHVACUnitarySystems.each do |unit_system|
