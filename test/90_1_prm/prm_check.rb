@@ -1148,20 +1148,25 @@ class AppendixGPRMTests < Minitest::Test
       # "The baseline building design shall be modeled with the same number of floors and
       # identical conditioned floor area as the proposed design."
       # So it is assumed that the baseline space conditioning category shall be the same as the proposed.
+      conv_fact = OpenStudio.convert(1, 'm^3/s', 'ft^3/min').get / OpenStudio.convert(1, 'm^2', 'ft^2').to_f
       if baseline_or_proposed == 'baseline'
         infil_rate = 1.0
       else
-        # if building_type == 'SmallOffice'
-        #   infil_rate = 0.22
-        # elsif building_type == 'LargeHotel'
-        #   infil_rate = 0.50
-        # elsif building_type == 'Warehouse'
-        #   infil_rate = 0.61
-        # end
-        infil_rate = 1.0
+        # The proposed model rate depends on the building user data, see Table G3.1 row 5 in 90.1-2019:
+        # - Whole-building air leakage testing completed: the user model (measured) rate is kept.
+        # - Air barrier verification (Section 5.9.1.2): 0.6 cfm/ft2.
+        # - Otherwise, the baseline rate (1.0 cfm/ft2) is used.
+        user_data_file = "#{@@json_dir}/#{user_data_dir}/userdata_building.csv"
+        user_building = File.exist?(user_data_file) ? CSV.read(user_data_file, headers: true).find { |row| row['name'] == building_type } : nil
+        if user_building && user_building['infiltration_modeled_from_field_verification_results'].to_s.downcase == 'true'
+          infil_rate = (std.model_current_building_envelope_infiltration_at_75pa(prototypes[prototype], prototypes_spc_area_calc[prototype]) * conv_fact).round(2)
+        elsif user_building && user_building['air_barrier_verification'].to_s.downcase == 'true'
+          infil_rate = 0.6
+        else
+          infil_rate = 1.0
+        end
       end
 
-      conv_fact = OpenStudio.convert(1, 'm^3/s', 'ft^3/min').to_f / OpenStudio.convert(1, 'm^2', 'ft^2').to_f
       model_infil_rate = (std.model_current_building_envelope_infiltration_at_75pa(model, prototypes_spc_area_calc[prototype]) * conv_fact).round(2)
       assert(model_infil_rate == infil_rate, "The #{baseline_or_proposed} air leakage rate of the building envelope (#{building_type}) at a fixed building pressure of 75 Pa (#{model_infil_rate} cfm/ft2) is different than the requirement (#{infil_rate} cfm/ft2).")
     end
