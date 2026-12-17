@@ -44,52 +44,60 @@ module BTAP
     end
 
     def evaluate_regression_files(test_instance:, cost_result:)
-      cost_result_json_path = "#{@run_dir}/cost_results.json"
-      cost_list_json_path   = "#{@run_dir}/btap_items.json"
+      cost_results_path = "#{@run_dir}/cost_results.json"
+      btap_items_path   = "#{@run_dir}/btap_items.json"
       test_instance.assert(
-        File.exist?(cost_result_json_path),
-        "Could not find costing json at this path:#{cost_result_json_path}")
+        File.exist?(cost_results_path),
+        "Could not find cost_results.json at this path:#{cost_results_path}")
+
+      test_instance.assert(
+        File.exist?(cost_results_path),
+        "Could not find btap_items.json at this path:#{btap_items_path}")
 
       regression_files_folder  = "#{File.dirname(@test_path)}/regression_files"
       expected_result_filename = "#{regression_files_folder}/#{@model_name}_expected_result.cost.json"
       test_result_filename     = "#{regression_files_folder}/#{@model_name}_test_result.cost.json"
-      test_result_json         = JSON.parse(File.read(cost_result_json_path))
+      test_result_json         = JSON.parse(File.read(cost_results_path))
 
       FileUtils.rm(test_result_filename) if File.exist?(test_result_filename)
       if File.exist?(expected_result_filename)
         expected_result_json = JSON.parse(File.read(expected_result_filename))
         unless expected_result_json == test_result_json
-          FileUtils.cp(cost_result_json_path, test_result_filename)
+          FileUtils.cp(cost_results_path, test_result_filename)
           test_instance.assert(false, "Regression test for #{@model_name} produces differences. Examine expected and test result differences in test/btap_costing/tests/regression_files/")
         end
       else
         puts "No expected test file present. Generating expected file #{expected_result_filename}. Please ensure the results are correct."
-        FileUtils.cp(cost_result_json_path, expected_result_filename)
+        FileUtils.cp(cost_results_path, expected_result_filename)
       end
       puts "Regression test for #{@model_name} passed."
 
-      # Check that the itemized cost list (btap_items.json) re-costs to the same
-      # totals as the costing results. Totals in cost_results.json are rounded
-      # to the dollar, and some costs (e.g. envelope layers) are rounded to the
-      # cent per unit before being multiplied by large quantities, so allow a
-      # small tolerance.
-      if File.exist?(cost_list_json_path)
-        cost_list        = JSON.parse(File.read(cost_list_json_path))
-        cost_list_output = BTAP::Costing.new(attributes: nil).cost_list_items(btap_items: cost_list)
-        cost_sum         = test_result_json['totals']
-
-        differences = cost_sum.keys.filter_map do |category|
-          result_cost = cost_sum[category].to_f
-          list_cost   = cost_list_output[category].to_f
-          tolerance   = [1.0, 1.0e-4 * result_cost.abs].max
-          next if (result_cost - list_cost).abs <= tolerance
-
-          "#{category}: cost results #{result_cost}, itemized cost list #{list_cost.round(2)}"
-        end
+      differences = BTAP::get_differences_results_and_items(JSON.parse(File.read(btap_items_path)), test_result_json)
         test_instance.assert(
           differences.empty?,
           "Itemized cost list for #{@model_name} does not match the costing results:\n#{differences.join("\n")}")
-      end
     end
+  end
+
+  # Check that the itemized cost list (btap_items.json) re-costs to the same
+  # totals as the costing results. Totals in cost_results.json are rounded
+  # to the dollar, and some costs (e.g. envelope layers) are rounded to the
+  # cent per unit before being multiplied by large quantities, so allow a
+  # small tolerance.
+  # @param btap_items   [Hash] Itemized list of line-items costed
+  # @param cost_results [Hash] Human readable summary of costs
+  def self.get_differences_results_and_items(btap_items, cost_results)
+    cost_list_output = BTAP::Costing.new(attributes: nil).cost_list_items(btap_items: btap_items)
+    cost_sum         = cost_results['totals']
+
+    differences = cost_sum.keys.filter_map do |category|
+      result_cost = cost_sum[category].to_f
+      list_cost   = cost_list_output[category].to_f
+      tolerance   = [1.0, 1.0e-4 * result_cost.abs].max
+      next if (result_cost - list_cost).abs <= tolerance
+
+      "#{category}: cost results #{result_cost}, itemized cost list #{list_cost.round(2)}"
+    end
+    return differences
   end
 end
