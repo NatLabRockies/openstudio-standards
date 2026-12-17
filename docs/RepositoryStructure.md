@@ -50,7 +50,7 @@ The Infiltration module provides methods create, modify, and get information abo
 These files apply typical assumptions that are not governed by a standard, and for which reasonable values exist.  For example, the configuration of the HVAC systems, assumptions for fan pressure drops, etc.  These assumptions come from sources like the DOE Prototype, the DOE Reference Buildings, and the Canadian Archetype Buildings.
 
 ### ```/qaqc```
-The QAQC module provides method to check model validity
+The QAQC module provides methods to check model validity. Checks are splits in pre-simulation and post-simulation, with post-simulation checks requiring a model and possible benchmarking run. By default, the output report is HTML, though the user can specify markdown instead.
 
 ### ```/refs```
 This file contains a list of codes, standards, technical reports, and other documents that are referenced in the documentation for methods in the library.

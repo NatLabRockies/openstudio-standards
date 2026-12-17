@@ -126,17 +126,24 @@ module OpenstudioStandards
   require_relative 'openstudio-standards/create_typical/space_type_information'
 
   # QAQC Module
+  require_relative 'openstudio-standards/qaqc/qaqc_flag'
+  require_relative 'openstudio-standards/qaqc/check_result'
   require_relative 'openstudio-standards/qaqc/calibration'
+  require_relative 'openstudio-standards/qaqc/benchmark'
   require_relative 'openstudio-standards/qaqc/envelope'
   require_relative 'openstudio-standards/qaqc/eui'
+  require_relative 'openstudio-standards/qaqc/geometry'
+  require_relative 'openstudio-standards/qaqc/controls'
+  require_relative 'openstudio-standards/qaqc/ventilation'
   require_relative 'openstudio-standards/qaqc/hvac'
   require_relative 'openstudio-standards/qaqc/internal_loads'
   require_relative 'openstudio-standards/qaqc/schedules'
   require_relative 'openstudio-standards/qaqc/service_water_heating'
-  require_relative 'openstudio-standards/qaqc/weather_files'
+  require_relative 'openstudio-standards/qaqc/site'
   require_relative 'openstudio-standards/qaqc/zone_conditions'
   require_relative 'openstudio-standards/qaqc/create_results'
   require_relative 'openstudio-standards/qaqc/reporting'
+  require_relative 'openstudio-standards/qaqc/qaqc_runner'
 
   # SQL File Module
   require_relative 'openstudio-standards/sql_file/sql_file'

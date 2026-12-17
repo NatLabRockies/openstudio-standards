@@ -4,6 +4,8 @@ class TestQAQC < Minitest::Test
   def setup
     @qaqc = OpenstudioStandards::QAQC
     @create = OpenstudioStandards::CreateTypical
+    @output_dir = File.join(__dir__, 'output')
+    FileUtils.mkdir_p(@output_dir)
 
     # load model and set up weather file
     template = '90.1-2013'
@@ -42,15 +44,20 @@ class TestQAQC < Minitest::Test
       output_var.setReportingFrequency(freq)
     end
 
-    @create.create_typical_building_from_model(model, template, climate_zone: climate_zone)
-    std.model_run_simulation_and_log_errors(model, "#{__dir__}/annual_run")
+    assert(@create.create_typical_building_from_model(model, template, climate_zone: climate_zone,
+                                                                       sizing_run_directory: @output_dir))
+    assert(std.model_run_simulation_and_log_errors(model, File.join(@output_dir, 'annual_run')))
+  end
+
+  def teardown
+    @sql.close if @sql&.connectionOpen
   end
 
   def test_qaqc_checks
     target_standard = '90.1-2013'
     std = Standard.build(target_standard)
-    @model = std.safe_load_model("#{__dir__}/annual_run/run/in.osm")
-    sql_path = OpenStudio::Path.new("#{__dir__}/annual_run/run/eplusout.sql")
+    @model = std.safe_load_model(File.join(@output_dir, 'annual_run', 'run', 'in.osm'))
+    sql_path = OpenStudio::Path.new(File.join(@output_dir, 'annual_run', 'run', 'eplusout.sql'))
     @sql = OpenStudio::SqlFile.new(sql_path)
     assert(@sql.connectionOpen)
     @model.setSqlFile(@sql)
@@ -69,60 +76,69 @@ class TestQAQC < Minitest::Test
     end
     assert(ann_env_pd)
 
-    # collect attributes
-    check_elems = OpenStudio::AttributeVector.new
+    runner_class = @qaqc::QAQCRunner
+    runner = runner_class.new(model: @model, sql: @sql)
+    benchmark = runner.run_benchmark(building_type: 'PrimarySchool', template: target_standard, run_parent: @output_dir)
+    specs = runner_class.default_check_specs(target_standard).reject { |spec| spec[:method] == :check_calibration }
+    runner.run_checks(specs)
+    assert_equal(specs.size, runner.check_results.size)
+    refute(runner.check_results.any? { |result| (result.status == :skipped) })
+    assert(runner.check_results.all? { |result| result.elapsed_seconds && result.elapsed_seconds >= 0 })
+    failures = runner.check_results.select { |result| result.status == :execution_error }
+    assert_empty(failures, failures.map { |result| "#{result.name}: #{result.execution_error}" }.join("\n"))
 
-    # eui checks
-    check_elems << @qaqc.check_eui('General', target_standard)
-    check_elems << @qaqc.check_eui_by_end_use('General', target_standard)
+    reports = runner.create_report(name: 'Primary School QAQC', output_path: File.join(@output_dir, 'report.html'),
+                                   output_format: :both, reference_standard: target_standard)
+    html_path = reports[:html]
+    csv_path = File.join(@output_dir, 'qaqc_flags.csv')
+    json_path = File.join(@output_dir, 'qaqc_flags.json')
+    runner.export_csv(csv_path: csv_path)
+    runner.export_json(json_path: json_path)
 
-    # envelope checks
-    check_elems << @qaqc.check_envelope_conductance('Baseline', target_standard)
+    html = File.read(html_path)
+    assert_includes(html, '<html lang="en">')
+    assert_includes(html, "Reference standard: #{target_standard}")
+    assert_includes(html, 'Time (s)')
+    assert_includes(html, 'Annual Site EUI Benchmark Comparison')
+    markdown = File.read(reports[:markdown])
+    assert_includes(markdown, 'Pre-simulation checks')
+    assert_includes(markdown, 'Post-simulation checks')
+    assert_includes(markdown, 'Annual Site EUI Benchmark Comparison')
+    runner.check_results.each do |result|
+      check_name = result.name
+      assert_includes(html, ERB::Util.html_escape(check_name))
+    end
+    rows = CSV.read(csv_path, headers: true)
+    data = JSON.parse(File.read(json_path))
+    assert_equal(runner.check_results.sum { |result| [result.flags.size, 1].max }, rows.size)
+    assert_equal(runner.all_flags.size, data['metadata']['total_flags'])
+    assert_equal(runner.all_flags.map { |flag| flag.severity.to_s }, rows.filter_map { |row| row['severity'] })
+    assert_equal(runner.all_flags.map(&:message), data['checks'].flat_map { |check| check['flags'].map { |flag| flag['message'] } })
+    assert_equal(runner.check_results.map { |result| result.status.to_s }, data['checks'].map { |check| check['status'] })
 
-    # internal load checks
-    check_elems << @qaqc.check_internal_loads('Baseline', target_standard)
-    check_elems << @qaqc.check_internal_loads_schedules('Baseline', target_standard)
-
-    # schedules
-    check_elems << @qaqc.check_schedule_coordination('General', target_standard)
-
-    # zone conditions
-    check_elems << @qaqc.check_plenum_loads('General', target_standard)
-    check_elems << @qaqc.check_supply_air_and_thermostat_temperature_difference('Baseline', target_standard)
-    check_elems << @qaqc.check_occupied_zones_conditioned('General', target_standard)
-
-    # service water heating
-    check_elems << @qaqc.check_service_hot_water('General', target_standard)
-
-    # hvac system checks
-    check_elems << @qaqc.check_air_loop_temperatures('General')
-    check_elems << @qaqc.check_air_loop_fan_power('General', target_standard)
-    check_elems << @qaqc.check_hvac_system_type('General', target_standard)
-    check_elems << @qaqc.check_hvac_capacity('General', target_standard)
-    check_elems << @qaqc.check_hvac_efficiency('Baseline', target_standard)
-    check_elems << @qaqc.check_hvac_part_load_efficiency('General', target_standard)
-    check_elems << @qaqc.check_plant_loop_capacity('General', target_standard)
-    check_elems << @qaqc.check_plant_loop_temperatures('General')
-    check_elems << @qaqc.check_pump_power('General', target_standard)
-    check_elems << @qaqc.check_simultaneous_heating_and_cooling('General')
-    check_elems << @qaqc.check_hvac_equipment_part_load_ratios('General')
-
-    # unmet hours
-    check_elems << @qaqc.check_unmet_hours('General', target_standard)
-
-    # add checks to report_elems
-    report_elems = OpenStudio::AttributeVector.new
-    report_elems << OpenStudio::Attribute.new('checks', check_elems)
-
-    # create an extra layer of report.  the first level gets thrown away.
-    top_level_elems = OpenStudio::AttributeVector.new
-    top_level_elems << OpenStudio::Attribute.new('report', report_elems)
-
-    # create the report
-    result = OpenStudio::Attribute.new('summary_report', top_level_elems)
-    result.saveToXml(OpenStudio::Path.new('report.xml'))
-
-    # closing the sql file
-    @sql.close
+    metrics = @qaqc.extract_simulation_results(sql: @sql)
+    metrics_path = File.join(@output_dir, 'simulation_results.json')
+    File.write(metrics_path, JSON.pretty_generate(metrics))
+    assert_equal(['floor_area', 'cash_flows', 'annual', 'monthly'], metrics.keys)
+    assert_equal('m^2', metrics['floor_area'][:units])
+    assert(metrics['floor_area'][:value] > 0)
+    cash_flows = metrics.fetch('cash_flows')
+    assert_equal(5, cash_flows.size)
+    years = cash_flows.first.fetch('years').map { |year| year[:year] }
+    assert(years.size > 1)
+    assert_equal((years.first..years.last).to_a, years)
+    assert(cash_flows.all? { |flow| flow['years'].size == years.size })
+    consumption = metrics.fetch('monthly').fetch('consumption')
+    water = consumption.fetch('water_systems').fetch('water')
+    assert_equal((1..12).to_a, water.fetch('months').map { |month| month[:month] })
+    assert_equal('m^3', water.fetch('year')[:units])
+    assert_in_delta(water['months'].sum { |month| month[:value] }, water['year'][:value], 0.001)
+    electricity = consumption.fetch('lighting_interior').fetch('electricity')
+    assert_equal('GJ', electricity.fetch('year')[:units])
+    assert_in_delta(electricity['months'].sum { |month| month[:value] }, electricity['year'][:value], 0.001)
+    assert_equal(metrics['floor_area'][:value], JSON.parse(File.read(metrics_path)).fetch('floor_area').fetch('value'))
+    puts "QAQC review outputs: #{@output_dir}"
+  ensure
+    benchmark[:sql].close if benchmark && benchmark[:sql].connectionOpen
   end
 end
