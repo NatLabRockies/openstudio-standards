@@ -126,18 +126,21 @@ module BTAP
       # multiply it by 1m to factor it into the total cost. So, take the cost of
       # the exterior walls per m^2 and multiply it buy the total parapet length.
       if @attributes.tbd_enabled
-        wall_cost_per_m2 = @costing_report["envelope"]["exterior_wall_cost_per_m2"]
-        parapet_length = @attributes.tbd_edge_tallies["parapet"].values.first
-        parapet_cost = parapet_length * wall_cost_per_m2
-        wall_area_m2 = @costing_report["envelope"]["exterior_wall_area_m2"]
-        if wall_area_m2 > 0.0
+        parapet_cost_total = 0
+        @attributes.tbd_edge_tallies["parapet"].transform_keys { |name_and_quality|
+          name_and_quality.split(' ')[0]}.each_pair do |construction_name, parapet_length|
+
+          wall_cost = @attributes.surface_types_to_construction_tallies["ExteriorWall"][construction_name]["cost"]
+          wall_area_m2 = @attributes.surface_types_to_construction_tallies["ExteriorWall"][construction_name]["area"]
+          parapet_cost = wall_cost / wall_area_m2 * parapet_length
+          parapet_cost_total += parapet_cost
           exterior_wall_items.each do |material, quantity, weight|
             add_costed_material(material, quantity * parapet_length / wall_area_m2,
                                 tags: ["parapet"], include_equipment: true, interpolation_mult: weight)
           end
         end
-        @costing_report["envelope"]["parapet_cost"] = parapet_cost.round(2)
-        total_envelope_cost += parapet_cost
+        @costing_report["envelope"]["parapet_cost"] = parapet_cost_total.round(2)
+        total_envelope_cost += parapet_cost_total
       end
 
       # When using thermal bridging it may create too demanding of a model, or
