@@ -407,9 +407,12 @@ class NECB2011
     heat_exchanger_air_to_air_sensible_and_latent.setEconomizerLockout(erv_info['EconomizerLockout'])
     heat_exchanger_air_to_air_sensible_and_latent.setThresholdTemperature(erv_info['ThresholdTemperature'])
     heat_exchanger_air_to_air_sensible_and_latent.setInitialDefrostTimeFraction(erv_info['InitialDefrostTimeFraction'])
-    update_sys_name(heat_exchanger_air_to_air_sensible_and_latent.airLoopHVAC.get, sys_hr: 'erv')
 
-    return true
+    unless heat_exchanger_air_to_air_sensible_and_latent.airLoopHVAC.empty?
+      update_sys_name(heat_exchanger_air_to_air_sensible_and_latent.airLoopHVAC.get, sys_hr: 'erv')
+    end
+
+    true
   end
 
   # Determine if demand control ventilation (DCV) is
@@ -1412,10 +1415,14 @@ class NECB2011
       'type' => 'Enclosed'
     }
 
-    # Exception for small fans, including
-    # zone exhaust, fan coil, and fan powered terminals.
-    # In this case, use the 0.5 HP for the lookup.
-    if OpenstudioStandards::HVAC.fan_small_fan?(fan)
+    # Exception for small fans, including zone exhaust, fan coil, and fan-
+    # powered terminals: use the 0.5 HP for the lookup. In-suite dwelling HRVs
+    # and non-HRV air exchanger substrings searches are a temporary workaround.
+    if OpenstudioStandards::HVAC.fan_small_fan?(fan) ||
+       (fan.nameString.downcase.include?("du_bt") &&
+        fan.nameString.downcase.include?(" hrv "))   ||
+       (fan.nameString.downcase.include?("du_bt") &&
+        fan.nameString.downcase.include?(" air exchanger fan"))
       nominal_hp = 0.5
     else
       motor_properties = model_find_object(motors_table, search_criteria, motor_bhp)
@@ -1437,17 +1444,25 @@ class NECB2011
       end
     end
 
-    # Get the efficiency based on the nominal horsepower
-    # Add 0.01 hp to avoid search errors.
-    motor_properties = model_find_object(motors_table, search_criteria, nominal_hp + 0.01)
+    # Exception for small fans, including zone exhaust, fan coil, and fan-
+    # powered terminals: keep motor efficiency at 85%. In-suite dwelling HRVs
+    # substrings searches are a temporary workaround.
+    if OpenstudioStandards::HVAC.fan_small_fan?(fan) ||
+       (fan.nameString.downcase.include?("du_bt") &&
+        fan.nameString.downcase.include?(" hrv "))
+    else
+      # Get efficiency based on the nominal HP. Add 0.01 HP to avoid search errors.
+      motor_properties = model_find_object(motors_table, search_criteria, nominal_hp + 0.01)
 
-    if motor_properties.nil?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Fan', "For #{fan.name}, could not find nominal motor properties using search criteria: #{search_criteria}, motor_hp = #{nominal_hp} hp.")
-      return [fan_motor_eff, nominal_hp]
+      if motor_properties.nil?
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Fan', "For #{fan.name}, could not find nominal motor properties using search criteria: #{search_criteria}, motor_hp = #{nominal_hp} hp.")
+        return [fan_motor_eff, nominal_hp]
+      end
+
+      fan_motor_eff = motor_properties['nominal_full_load_efficiency']
     end
-    fan_motor_eff = motor_properties['nominal_full_load_efficiency']
 
-    return [fan_motor_eff, nominal_hp]
+    [fan_motor_eff, nominal_hp]
   end
 
   # Determines the minimum pump motor efficiency and nominal size
@@ -2070,25 +2085,40 @@ class NECB2011
     return dx_htg_coil
   end
 
-  # Zonal systems
-  def add_zone_baseboards(baseboard_type:,
-                          hw_loop:,
-                          model:,
-                          zone:)
-    always_on = model.alwaysOnDiscreteSchedule
-    if baseboard_type == 'Electric'
-      zone_elec_baseboard = OpenStudio::Model::ZoneHVACBaseboardConvectiveElectric.new(model)
-      zone_elec_baseboard.addToThermalZone(zone)
+  ##
+  # Add zonal baseboards.
+  #
+  # @param zone [OpenStudio::Model::ThermalZone] a zone
+  # @param baseboard type [String] "Electric" or "Hot Water"
+  # @param hw_loop [OpenStudio::Model::PlantLoop] a space-heating hot water loop
+  #
+  # @return [Boolean] true if successful
+  def add_zone_baseboards(zone: nil, baseboard_type: "", hw_loop: nil)
+    return false unless zone.is_a?(OpenStudio::Model::ThermalZone)
+
+    baseboard_type = baseboard_type.respond_to?(:to_sym) ? baseboard_type.to_s.downcase : "electric"
+    baseboard_type = "electric" unless baseboard_type == "hot water"
+    baseboard_type = "electric" unless hw_loop.is_a?(OpenStudio::Model::PlantLoop)
+
+    zID   = zone.nameString
+    model = zone.model
+    on    = model.alwaysOnDiscreteSchedule
+
+    case baseboard_type
+    when "electric"
+      bboard = OpenStudio::Model::ZoneHVACBaseboardConvectiveElectric.new(model)
+      bboard.setName("#{zID} Electric Baseboard")
+      bboard.addToThermalZone(zone)
+    else
+      coil = OpenStudio::Model::CoilHeatingWaterBaseboard.new(model)
+      coil.setName("#{zID} Hot Water Baseboard Coil")
+      hw_loop.addDemandBranchForComponent(coil)
+      bboard = OpenStudio::Model::ZoneHVACBaseboardConvectiveWater.new(model, on, coil)
+      bboard.setName("#{zID} Hot Water Baseboard")
+      bboard.addToThermalZone(zone)
     end
 
-    return unless baseboard_type == 'Hot Water'
-
-    baseboard_coil = OpenStudio::Model::CoilHeatingWaterBaseboard.new(model)
-    # Connect baseboard coil to hot water loop
-    hw_loop.addDemandBranchForComponent(baseboard_coil)
-    zone_baseboard = OpenStudio::Model::ZoneHVACBaseboardConvectiveWater.new(model, always_on, baseboard_coil)
-    # add zone_baseboard to zone
-    zone_baseboard.addToThermalZone(zone)
+    true
   end
 
   def add_ptac_dx_cooling(model, zone, zero_outdoor_air)
@@ -2120,14 +2150,17 @@ class NECB2011
                                                                          fan,
                                                                          htg_coil,
                                                                          clg_coil)
+    ptac.addToThermalZone(zone)
     ptac.setName("#{zone.name} PTAC")
     ptac.setSupplyAirFanOperatingModeSchedule(always_off)
+
     if zero_outdoor_air
-      ptac.setOutdoorAirFlowRateWhenNoCoolingorHeatingisNeeded 1.0e-5
+      ptac.setOutdoorAirFlowRateWhenNoCoolingorHeatingisNeeded(1.0e-5)
       ptac.setOutdoorAirFlowRateDuringCoolingOperation(1.0e-5)
       ptac.setOutdoorAirFlowRateDuringHeatingOperation(1.0e-5)
     end
-    ptac.addToThermalZone(zone)
+
+    ptac
   end
 
   def common_air_loop(model:, system_data:)

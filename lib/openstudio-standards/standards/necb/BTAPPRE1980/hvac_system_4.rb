@@ -187,10 +187,7 @@ class BTAPPRE1980
       end
       # Create a diffuser and attach the zone/diffuser pair to the air loop
       # diffuser = OpenStudio::Model::AirTerminalSingleDuctUncontrolled.new(model,always_on)
-      add_zone_baseboards(baseboard_type: baseboard_type,
-                          hw_loop: hw_loop,
-                          model: model,
-                          zone: zone)
+      add_zone_baseboards(baseboard_type: baseboard_type, hw_loop: hw_loop, zone: zone)
       add_exhaust_fan(zone: zone, model: model, name: exhaust_fan_name)
       diffuser = OpenStudio::Model::AirTerminalSingleDuctUncontrolled.new(model, always_on)
       air_loop.addBranchForZone(zone, diffuser.to_StraightComponent)

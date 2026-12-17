@@ -131,12 +131,8 @@ class BTAPPRE1980
             reheat_coil = OpenStudio::Model::CoilHeatingElectric.new(model, always_on)
           end
 
-                    # Set zone baseboards
-                    add_zone_baseboards(model: model,
-                    zone: zone,
-                    baseboard_type: baseboard_type,
-                    hw_loop: hw_loop)
-
+          # Set zone baseboards.
+          add_zone_baseboards(zone: zone, baseboard_type: baseboard_type, hw_loop: hw_loop)
           vav_terminal = OpenStudio::Model::AirTerminalSingleDuctVAVReheat.new(model, always_on, reheat_coil)
           air_loop.addBranchForZone(zone, vav_terminal.to_StraightComponent)
           # NECB2011 minimum zone airflow setting
@@ -313,11 +309,8 @@ class BTAPPRE1980
           vav_terminal.setMaximumReheatAirTemperature(system_data[:ZoneVAVMaxReheatTemp])
           vav_terminal.setDamperHeatingAction(system_data[:ZoneVAVDamperAction])
 
-          # Set zone baseboards
-          add_zone_baseboards(model: model,
-                              zone: zone,
-                              baseboard_type: baseboard_type,
-                              hw_loop: hw_loop)
+          # Set zone baseboards.
+          add_zone_baseboards(zone: zone, baseboard_type: baseboard_type, hw_loop: hw_loop)
         end
       end
       # next story

@@ -190,6 +190,7 @@ module OpenstudioStandards
   require_relative "#{stds}/necb/NECB2011/lighting"
   require_relative "#{stds}/necb/NECB2011/hvac_systems"
   require_relative "#{stds}/necb/NECB2011/autozone"
+  require_relative "#{stds}/necb/NECB2011/hvac_system_murb"
   require_relative "#{stds}/necb/NECB2011/hvac_system_1_single_speed"
   require_relative "#{stds}/necb/NECB2011/hvac_system_1_multi_speed"
   require_relative "#{stds}/necb/NECB2011/hvac_system_2_and_5"

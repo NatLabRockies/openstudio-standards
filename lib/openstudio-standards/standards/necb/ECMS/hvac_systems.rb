@@ -3887,7 +3887,6 @@ class ECMS
       zones.each do |zone|
         standard.add_zone_baseboards(baseboard_type: baseboard_type,
                                      hw_loop: hw_loop,
-                                     model: model,
                                      zone: zone)
       end
     end

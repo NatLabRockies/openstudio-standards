@@ -69,10 +69,10 @@ class NECB2011
   # user-selected dwelling ventilation standard: (i) "a622" (ANSI/ASHRAE 62.2
   # 2016, recommended), (ii) "a621" (ANSI/ASHRAE 62.1 2016), (iii) "nbc932"
   # (National Building Code of Canada 2025 9.32). Dwelling OA supply rates also
-  # depend on dwelling ventilation option: (i) "mau" (make-up air through
-  # corridor pressurization), (ii) "doas" (ducted delivery), (iii) "insuite"
-  # (e.g. unique HRV per dwelling). All non-dwelling spaces are assumed to be
-  # ancillary or auxiliary MURB spaces - no mixed-use buildings.
+  # depend on ventilation option: (i) "one_sys_per_bldg" (central DOAS or MU air
+  # via corridor pressurization) or (ii)  "one_sys_per_dwelling_unit" (insuite).
+  # All non-dwelling spaces are assumed to be ancillary or auxiliary MURB spaces
+  # - no mixed-use buildings.
   #
   # @param model [OpenStudio::Model::Model] a model
   # @param std [String] dwelling OA ventilation standard
@@ -80,17 +80,17 @@ class NECB2011
   # @param ventless [Boolean] whether clothes dryers are ventless
   #
   # @return [Boolean] true if successful
-  def set_murb_ventilation(model = nil, std = "a622", opt = "mau", ventless = false)
+  def set_murb_ventilation(model = nil, std = "a622", opt = "one_sys_per_bldg", ventless = false)
     ventless = false unless [true, false].include?(ventless)
     return false unless model.is_a?(OpenStudio::Model::Model)
 
     std = std.respond_to?(:to_sym) ? std.to_s.downcase : "a622"
-    opt = opt.respond_to?(:to_sym) ? opt.to_s.downcase : "mau"
+    opt = opt.respond_to?(:to_sym) ? opt.to_s.downcase : "one_sys_per_bldg"
     std = "a622" unless ["a621", "nbc932" ].include?(std)
-    opt = "mau"  unless ["doas", "insuite"].include?(opt)
+    opt = "one_sys_per_bldg" unless opt == "one_sys_per_dwelling_unit"
 
     # Reset OA standard to NBC 9.32 if in-suite dwelling ventilation.
-    std = "nbc932" if opt == "insuite"
+    std = "nbc932" if opt == "one_sys_per_dwelling_unit"
 
     ref = case std
           when "nbc932" then "NBC Canada 9.32 2025"
@@ -236,6 +236,12 @@ class NECB2011
       qEXH = qHOOD + qDRYER
       qOA  = [qOA, 10 * qEXH].max
 
+      # The approach could be refined in the future, e.g. having both baseline
+      # and maximum OA/EXH rates (adjusted through scheduling), or reflecting
+      # time-varying use of bathroom, kitchen or dryer exhaust rates. Stochastic
+      # variations in scheduling could even be introduced to ensure diversity in
+      # peaks (L/s, kW).
+
       # Each dwelling space inherits:
       #   - 1x 'DesignSpecificationOutdoorAir' object
       #   - associated 'AdditionalProperties' object
@@ -261,12 +267,6 @@ class NECB2011
       notes.setFeature("Ref space type", "Dwelling unit")
       notes.setFeature("HOOD EXH cfm", qHOOD)
       notes.setFeature("DRYER EXH cfm", qDRYER)
-
-      # The approach could be refined in the future, e.g. having both baseline
-      # and maximum OA/EXH rates (adjusted through scheduling), or reflecting
-      # time-varying use of bathroom, kitchen or dryer exhaust rates. Stochastic
-      # variations in scheduling could even be introduced to ensure diversity in
-      # peaks (L/s, kW).
     end
 
     # Of the eight BTAP MURB prototype models, only the 'LEEPTownHouse' is an

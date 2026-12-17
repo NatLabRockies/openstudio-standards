@@ -324,7 +324,6 @@ class NECB2011 < Standard
                                    hvac_system_corridor: nil,
                                    hvac_system_storage: nil,
                                    dwelling_oa: "a622",
-                                   dwelling_hvac: "mua",
                                    ventless: false,
                                    primary_heating_fuel: 'Electricity',
                                    swh_fuel: nil,
@@ -403,7 +402,6 @@ class NECB2011 < Standard
                                 hvac_system_corridor: nil,
                                 hvac_system_storage: nil,
                                 dwelling_oa: dwelling_oa,
-                                dwelling_hvac: dwelling_hvac,
                                 ventless: ventless,
                                 primary_heating_fuel: primary_heating_fuel,
                                 swh_fuel: swh_fuel,
@@ -504,7 +502,6 @@ class NECB2011 < Standard
                            hvac_system_corridor: 'NECB_Default',
                            hvac_system_storage: 'NECB_Default',
                            dwelling_oa: "a622",
-                           dwelling_hvac: "mua",
                            ventless: false,
                            primary_heating_fuel: 'Electricity',
                            swh_fuel: nil,
@@ -559,7 +556,7 @@ class NECB2011 < Standard
                            shw_scale: nil,
                            output_meters: nil,
                            airloop_economizer_type: nil,
-                           baseline_system_zones_map_option: nil,
+                           baseline_system_zones_map_option: 'one_sys_per_bldg',
                            necb_hdd: true,
                            boiler_fuel: nil,
                            boiler_cap_ratio: nil,
@@ -601,7 +598,7 @@ class NECB2011 < Standard
     swh_fuel                 = convert_arg_to_string(variable: swh_fuel, default: nil)
     airloop_fancoils_heating = convert_arg_to_bool(variable: airloop_fancoils_heating, default: false)
 
-    # Validate model, weather parameters. Populates e.g. space_multiplier_map.
+    # Validate model, weather parameters. Populates e.g. @space_multiplier_map.
     if model.is_a?(OpenStudio::Model::Model)
       if validate_initial_model(model)
         if validate_and_upate_space_types(model)
@@ -669,7 +666,7 @@ class NECB2011 < Standard
                 occupancy_loads_scale: occupancy_loads_scale,
                 electrical_loads_scale: electrical_loads_scale,
                 dwelling_oa: dwelling_oa,
-                dwelling_hvac: dwelling_hvac,
+                baseline_system_zones_map_option: baseline_system_zones_map_option,
                 ventless: ventless,
                 oa_scale: oa_scale)
     apply_envelope(model: model,
@@ -841,7 +838,7 @@ class NECB2011 < Standard
                                      chiller_type: 'NECB_Default',
                                      shw_scale:,
                                      airloop_economizer_type: nil,
-                                     baseline_system_zones_map_option:)
+                                     baseline_system_zones_map_option: 'one_sys_per_bldg')
 
     # Create ECM object.
     ecm = ECMS.new
@@ -868,12 +865,17 @@ class NECB2011 < Standard
     # -------- Performace, Efficiencies, Controls and Sensors ------------
     #
     # Set code standard equipment characteristics.
-    sql_db_vars_map = apply_standard_efficiencies(model: model,
-                                                  sizing_run_dir: sizing_run_dir,
-                                                  necb_reference_hp: self.fuel_type_set.necb_reference_hp)
+    sql_db_vars_map = apply_standard_efficiencies(
+                        model: model,
+                        sizing_run_dir: sizing_run_dir,
+                        necb_reference_hp: self.fuel_type_set.necb_reference_hp)
     # Apply System
     ecm.apply_system_efficiencies_ecm(model: model, ecm_system_name: ecm_system_name, template_standard: self)
     # Apply ECM ERV charecteristics as required. Part 2 of above ECM.
+
+    # Temporary
+    return if @activity.category == "housing"
+
     ecm.apply_erv_ecm_efficiency(model: model, erv_package: erv_package)
     # Apply DCV as required
     model_enable_demand_controlled_ventilation(model, dcv_type)
@@ -944,20 +946,20 @@ class NECB2011 < Standard
                   occupancy_loads_scale: nil,
                   electrical_loads_scale: nil,
                   dwelling_oa: "a622",
-                  dwelling_hvac: "mua",
+                  baseline_system_zones_map_option: 'one_sys_per_bldg',
                   ventless: false,
                   oa_scale: nil)
 
     # Create ECM object.
-    ecm  = ECMS.new
-    oa   = dwelling_oa
-    hvac = dwelling_hvac
-    lights_scale = convert_arg_to_f(variable: lights_scale, default: 1.0)
+    ecm   = ECMS.new
+    oa    = dwelling_oa
+    opt   = baseline_system_zones_map_option
+    scale = convert_arg_to_f(variable: lights_scale, default: 1.0)
 
     # Sets/stores the template version loads that the model uses.
     model.getBuilding.setStandardsTemplate(self.class.name)
     set_occ_sensor_spacetypes(model)
-    model_add_loads(model, lights_type, lights_scale, oa, hvac, ventless)
+    model_add_loads(model, lights_type, scale, oa, opt, ventless)
     ecm.scale_occupancy_loads(model: model, scale: occupancy_loads_scale)
     ecm.scale_electrical_loads(model: model, scale: electrical_loads_scale)
     ecm.scale_oa_loads(model: model, scale: oa_scale)
@@ -1992,7 +1994,7 @@ class NECB2011 < Standard
   # This was done because other contributors insist on using the 'model_find_object' method which is passed a hash and
   # some search criteria.  The 'model_find_objects' then looks through the hash to information matching the search
   # criteria.  NECB standards assumes that the 'standards_lookup_table_first' method is used.  This does basically the
-  # some thing as 'model_find_objects' only it assumes that you are looking in the standards hash and you tell it which
+  # same thing as 'model_find_objects' only it assumes that you are looking in the standards hash and you tell it which
   # table in the standards hash to look for.
   def corrupt_standards_database
     @standards_data['tables'].each do |table|

@@ -10,6 +10,7 @@ class NECB2011
   def model_create_thermal_zones(model)
     chnl = 'openstudio.model.Model'
     OpenStudio.logFree(OpenStudio::Info, chnl, 'Started creating thermal zones')
+    return false unless model.is_a?(OpenStudio::Model::Model)
 
     # All archived prototype models hold thermal zones, which are eventually
     # pruned away (a few lines below). Standard's @space_multiplier_map Hash
@@ -137,19 +138,152 @@ class NECB2011
   end
 
   ##
+  # Assigns HVAC systems (for any of BTAP's MURB prototype models).
+  #
+  # @author: denis@rd2.ca
+  #
+  # @param model [OpenStudio::Model::Model] a model
+  # @param dir [String] sizing run directory
+  # @param opt [String] baseline option e.g. "one_sys_per_dwelling_unit"
+  #
+  # @return [Boolean] true if successful (false if fail)
+  def apply_murb_systems(model: nil,
+                         dir: Dir.pwd,
+                         baseline: "one_sys_per_dwelling_unit")
+
+    return false unless model.is_a?(OpenStudio::Model::Model)
+    return false unless @activity.category == "housing"
+
+    dir = dir.respond_to?(:to_sym) ? dir.to_s : Dir.pwd
+    opt = opt.respond_to?(:to_sym) ? opt.to_s : "one_sys_per_dwelling_unit"
+    opt = opt.downcase == "one_sys_per_dwelling_unit" ? "insuite" : "central"
+
+    # All BTAP MURB prototype models have dwelling 'units'. All but one have
+    # 'other' common or ancillary spaces (e.g. corridors, storage).
+    units = model.getSpaces.select { |space| dwelling?(space) }
+    other = model.getSpaces.select { |space| other?(space) }
+    return false if units.empty?
+
+    # Fetch fuel type set.
+    set = @fuel_type_set
+
+    # Initialize if missing.
+    if set.nil?
+      fuel = "NaturalGas"
+      data = @standards_data
+      set  = SystemFuels.new
+      set.set_defaults(standards_data: data, primary_heating_fuel: fuel)
+    end
+
+    # Fuel type information.
+    info = get_fuel_type_information
+
+    # puts; puts info; puts
+    # :name=>"Electricity",
+    # :boiler_fueltype=>"Electricity",
+    # :backup_boiler_fueltype=>"Electricity",
+    # :primary_boiler_cap_frac=>nil,
+    # :secondary_boiler_cap_frac=>nil,
+    # :baseboard_type=>"Electric",
+    # :mau_type=>true,
+    # :mau_heating_coil_type=>"Electric",
+    # :mau_cooling_type=>"DX",
+    # :chiller_type=>"",
+    # :heating_coil_type_sys2=>"Electric",
+    # :heating_coil_type_sys3=>"Electric",
+    # :heating_coil_type_sys4=>"Electric",
+    # :heating_coil_type_sys6=>"Electric",
+    # :necb_reference_hp=>false,
+    # :necb_reference_hp_supp_fuel=>nil,
+    # :fan_type=>"var_speed_drive",
+    # :ecm_fueltype=>"Electricity",
+    # :swh_fueltype=>"Electricity",
+    # :force_boiler=>false,
+    # :force_airloop_hot_water=>false
+
+    # puts
+    # @stored_space_heating_sizing_loads.each do |space, loads|
+    #   puts "#{space.spaceType.get.standardsSpaceType.get}: #{loads.round(4)}"
+    # end
+    # puts
+
+    # Dwelling units general:               54.3211
+    # Dwelling units general:               40.4117
+    # Dwelling units general:               28.8133
+    # Dwelling units general:               47.9716
+    # Dwelling units general:               48.6881
+    # Dwelling units general:              176.7583
+    # Dwelling units general:              115.2056
+    # Dwelling units general:               71.9932
+    # Dwelling units general:               57.8725
+    # Dwelling units general:              152.9446
+    # Dwelling units general:               66.6950
+    # Dwelling units general:              123.4695
+    # Dwelling units general:               69.3801
+    # Dwelling units general:               46.8109
+    # Dwelling units general:              153.5264
+    # Dwelling units general:               66.7504
+    # Dwelling units general:              159.0190
+    # Dwelling units general:               77.4621
+    # Dwelling units general:               66.7446
+    # Dwelling units general:               47.1077
+    # Dwelling units general:               59.2260
+    # Dwelling units general:               41.2922
+
+    # Lobby - other:                        53.2850
+    # Corridor/Transition area other-sch-G: 34.6346
+    # Corridor/Transition area other-sch-G: 27.5327
+    # Corridor/Transition area other-sch-G: 44.3626
+    # Stairway/Stairwell-sch-G:             40.4800
+    # Stairway/Stairwell-sch-G:             16.2255
+    # Stairway/Stairwell-sch-G:             20.7067
+    # Storage room < 5 m2-sch-A:            39.0318
+
+    # - undefined -:                         0
+    # - undefined -:                         0
+    # - undefined -:                         0
+
+    # Remove ideal zone HVAC objects (required for initial sizing runs).
+    model.getZoneHVACIdealLoadsAirSystems.each(&:remove)
+
+    # Differentiate between (@todo):
+    #   - DOAS: heating-season supply to dwellings >= 12 degC
+    #   - MAU:  heating-season supply to pressurized corridor,
+    #           only slightly below corridor heating setpoint T
+    add_murb_hvac(model: model,
+                  oa: opt,
+                  afuel: "electric",
+                  zfuel: "electric",
+                  hwloop: nil,
+                  cwloop: nil,
+                  hp: false,
+                  exh: false)
+
+    model_add_swh(model: model, shw_scale: 1.0)
+    model_apply_sizing_parameters(model)
+
+    # Set a larger tolerance for unmet hours from default 0.2 to 1.0 degC.
+    tols = model.getOutputControlReportingTolerances
+    tols.setToleranceforTimeHeatingSetpointNotMet(1.0)
+    tols.setToleranceforTimeCoolingSetpointNotMet(1.0)
+
+    true
+  end
+
+  ##
   # Organizes zones and assigns them to appropriate systems according to NECB
   # 2011-17 Part 8 ruleset. Requires fuel type to be assigned for each system.
   # Defaults to gas hydronic.
   #
-  # @param [OpenStudio::Model::Model] a model
-  # @param [String] HVAC system primary options
-  # @param [String] HVAC system dwelling unit options
-  # @param [String] hvac system washrooms option
-  # @param [String] hvac system corridor option
-  # @param [String] HVAC system storage option
-  # @param [String] sizing run directory
-  # @param [Float] SHW scale
-  # @param [String] baseline system zones map option
+  # @param model [OpenStudio::Model::Model] a model
+  # @param hvac_system_primary [String] HVAC system primary options
+  # @param hvac_system_dwelling_units [String] HVAC system dwelling unit options
+  # @param hvac_system_washrooms [String] hvac system washrooms option
+  # @param hvac_system_corridor [String] hvac system corridor option
+  # @param hvac_system_storage [String] HVAC system storage option
+  # @param sizing_run_dir [String] sizing run directory
+  # @param shw_scale [Float] SHW scale
+  # @param baseline_system_zones_map_option [String] baseline option
   #
   # @return [Boolean] true if successful
   def apply_systems(model: nil,
@@ -160,32 +294,30 @@ class NECB2011
                     hvac_system_storage: 'NECB_Default',
                     sizing_run_dir: Dir.pwd,
                     shw_scale: 1.0,
-                    baseline_system_zones_map_option: 'NECB_Default')
+                    baseline_system_zones_map_option: 'one_sys_per_dwelling_unit')
+
+    opt       = 'autozone_systems'
+    housing   = @activity.category == "housing"
+    primary   = hvac_system_primary.to_s.downcase
+    units     = hvac_system_dwelling_units.to_s.downcase
+    washrooms = hvac_system_washrooms.to_s.downcase
+    corridors = hvac_system_corridor.to_s.downcase
+    storage   = hvac_system_storage.to_s.downcase
+    dir       = sizing_run_dir.to_s.downcase
+    scl       = shw_scale.to_f
+    baseline  = baseline_system_zones_map_option.to_s.downcase
+
+    # Two baseline options:
+    #   - 'one_sys_per_bldg'/'NECB_Default'/'none'/nil
+    #   - 'one_sys_per_dwelling_unit'
+    baseline = "one_sys_per_bldg" unless baseline == "one_sys_per_dwelling_unit"
 
     return false unless model.is_a?(OpenStudio::Model::Model)
-    return false unless hvac_system_primary.respond_to?(:to_sym)
-    return false unless hvac_system_dwelling_units.respond_to?(:to_sym)
-    return false unless hvac_system_washrooms.respond_to?(:to_sym)
-    return false unless hvac_system_corridor.respond_to?(:to_sym)
-    return false unless hvac_system_storage.respond_to?(:to_sym)
-    return false unless sizing_run_dir.respond_to?(:to_sym)
-    return false unless baseline_system_zones_map_option.respond_to?(:to_sym)
-    return false unless shw_scale.respond_to?(:to_sym)
 
-    primary   = hvac_system_primary.to_s
-    units     = hvac_system_dwelling_units.to_s
-    washrooms = hvac_system_washrooms.to_s
-    corridors = hvac_system_corridor.to_s
-    storage   = hvac_system_storage.to_s
-    dir       = sizing_run_dir.to_s
-    baseline  = baseline_system_zones_map_option.to_s
-    scl       = shw_scale.to_f
-    opt       = 'autozone_systems'
-
-    # Three baseline options:
-    #   - 'NECB_Default'/'none'/nil (i.e. 'one_sys_per_bldg')
-    #   - 'one_sys_per_dwelling_unit'
-    #   - 'one_sys_per_bldg'
+    # All MURB models.
+    if housing
+      return apply_murb_systems(model: model, dir: dir, baseline: baseline)
+    end
 
     # Initialize fuel_type_set if not already set.
     set = self.fuel_type_set
@@ -219,20 +351,21 @@ class NECB2011
     store_space_sizing_loads(model)
     model.getZoneHVACIdealLoadsAirSystems.each(&:remove)
 
-    @hw_loop = create_hw_loop_if_required(baseboard_type: self.fuel_type_set.baseboard_type,
-                                          boiler_fueltype: self.fuel_type_set.boiler_fueltype,
-                                          backup_boiler_fueltype: self.fuel_type_set.backup_boiler_fueltype,
-                                          mau_heating_coil_type: self.fuel_type_set.mau_heating_coil_type,
-                                          heating_coil_type_sys2: self.fuel_type_set.heating_coil_type_sys2,
-                                          heating_coil_type_sys3: self.fuel_type_set.heating_coil_type_sys3,
-                                          heating_coil_type_sys4: self.fuel_type_set.heating_coil_type_sys4,
-                                          heating_coil_type_sys6: self.fuel_type_set.heating_coil_type_sys6,
-                                          model: model,
-                                          hvac_system_primary: primary,
-                                          hvac_system_dwelling_units: units,
-                                          hvac_system_washrooms: washrooms,
-                                          hvac_system_corridor: corridors,
-                                          hvac_system_storage: storage)
+    @hw_loop = create_hw_loop_if_required(
+                 model: model,
+                 baseboard_type: set.baseboard_type,
+                 boiler_fueltype: set.boiler_fueltype,
+                 backup_boiler_fueltype: set.backup_boiler_fueltype,
+                 mau_heating_coil_type: set.mau_heating_coil_type,
+                 heating_coil_type_sys2: set.heating_coil_type_sys2,
+                 heating_coil_type_sys3: set.heating_coil_type_sys3,
+                 heating_coil_type_sys4: set.heating_coil_type_sys4,
+                 heating_coil_type_sys6: set.heating_coil_type_sys6,
+                 hvac_system_primary: primary,
+                 hvac_system_dwelling_units: units,
+                 hvac_system_washrooms: washrooms,
+                 hvac_system_corridor: corridors,
+                 hvac_system_storage: storage)
 
     # Determine if dwelling units, wet spaces, storage spaces, and wild spaces
     # should have their own space or be part of common spaces.
@@ -244,22 +377,22 @@ class NECB2011
 
     # Rule that all dwelling units have their own zone and system.
     auto_system_dwelling_units(model: model,
-                               hvac_system_dwelling_units: units,
-                               necb_reference_hp: self.fuel_type_set.necb_reference_hp,
-                               necb_reference_hp_supp_fuel: self.fuel_type_set.necb_reference_hp_supp_fuel,
-                               baseboard_type: self.fuel_type_set.baseboard_type,
-                               boiler_fueltype: self.fuel_type_set.boiler_fueltype,
-                               chiller_type: self.fuel_type_set.chiller_type,
-                               fan_type: self.fuel_type_set.fan_type,
-                               heating_coil_type_sys3: self.fuel_type_set.heating_coil_type_sys3,
-                               heating_coil_type_sys4: self.fuel_type_set.heating_coil_type_sys4,
-                               hw_loop: @hw_loop,
-                               heating_coil_type_sys6: self.fuel_type_set.heating_coil_type_sys6,
-                               mau_cooling_type: self.fuel_type_set.mau_cooling_type,
-                               mau_heating_coil_type: self.fuel_type_set.mau_heating_coil_type,
-                               mau_type: self.fuel_type_set.mau_type,
-                               baseline_system_zones_map_option: baseline,
-                               init_fuel_type: init_fuel_type)
+      hvac_system_dwelling_units: units,
+      necb_reference_hp: set.necb_reference_hp,
+      necb_reference_hp_supp_fuel: set.necb_reference_hp_supp_fuel,
+      baseboard_type: set.baseboard_type,
+      boiler_fueltype: set.boiler_fueltype,
+      chiller_type: set.chiller_type,
+      fan_type: set.fan_type,
+      heating_coil_type_sys3: set.heating_coil_type_sys3,
+      heating_coil_type_sys4: set.heating_coil_type_sys4,
+      hw_loop: @hw_loop,
+      heating_coil_type_sys6: set.heating_coil_type_sys6,
+      mau_cooling_type: set.mau_cooling_type,
+      mau_heating_coil_type: set.mau_heating_coil_type,
+      mau_type: set.mau_type,
+      baseline_system_zones_map_option: baseline,
+      init_fuel_type: init_fuel_type)
 
     # Assign a single system 4 for all wet spaces. and assign the control zone
     # to the one with the largest load.
@@ -294,24 +427,25 @@ class NECB2011
                             init_fuel_type: init_fuel_type)
 
     # Do the regular assignment for the rest and group where possible.
-    auto_system_all_other_spaces(model: model,
-                                 hvac_system_primary: primary,
-                                 necb_reference_hp: self.fuel_type_set.necb_reference_hp,
-                                 necb_reference_hp_supp_fuel: self.fuel_type_set.necb_reference_hp_supp_fuel,
-                                 baseboard_type: self.fuel_type_set.baseboard_type,
-                                 boiler_fueltype: self.fuel_type_set.boiler_fueltype,
-                                 chiller_type: self.fuel_type_set.chiller_type,
-                                 fan_type: self.fuel_type_set.fan_type,
-                                 heating_coil_type_sys2: self.fuel_type_set.heating_coil_type_sys2,
-                                 heating_coil_type_sys3: self.fuel_type_set.heating_coil_type_sys3,
-                                 heating_coil_type_sys4: self.fuel_type_set.heating_coil_type_sys4,
-                                 hw_loop: @hw_loop,
-                                 heating_coil_type_sys6: self.fuel_type_set.heating_coil_type_sys6,
-                                 mau_cooling_type: self.fuel_type_set.mau_cooling_type,
-                                 mau_heating_coil_type: self.fuel_type_set.mau_heating_coil_type,
-                                 mau_type: self.fuel_type_set.mau_type,
-                                 common_system_spaces: commons,
-                                 init_fuel_type: init_fuel_type)
+    auto_system_all_other_spaces(
+      model: model,
+      hvac_system_primary: primary,
+      necb_reference_hp: set.necb_reference_hp,
+      necb_reference_hp_supp_fuel:set.necb_reference_hp_supp_fuel,
+      baseboard_type: set.baseboard_type,
+      boiler_fueltype: set.boiler_fueltype,
+      chiller_type: set.chiller_type,
+      fan_type: set.fan_type,
+      heating_coil_type_sys2: set.heating_coil_type_sys2,
+      heating_coil_type_sys3: set.heating_coil_type_sys3,
+      heating_coil_type_sys4: set.heating_coil_type_sys4,
+      hw_loop: @hw_loop,
+      heating_coil_type_sys6: set.heating_coil_type_sys6,
+      mau_cooling_type: set.mau_cooling_type,
+      mau_heating_coil_type: set.mau_heating_coil_type,
+      mau_type: set.mau_type,
+      common_system_spaces: commons,
+      init_fuel_type: init_fuel_type)
 
     model_add_swh(model: model, shw_scale: scl)
     model_apply_sizing_parameters(model)
@@ -351,9 +485,7 @@ class NECB2011
       end
 
       # Get heating design load with optional handling.
-      unless space.partofTotalFloorArea
-        @stored_space_heating_sizing_loads[space] = 0.0
-      else
+      if space.partofTotalFloorArea
         heating_load = space.thermalZone.get.autosizedHeatingDesignLoad
 
         if heating_load.is_initialized
@@ -361,12 +493,12 @@ class NECB2011
         else
           @stored_space_heating_sizing_loads[space] = 0.0
         end
+      else
+        @stored_space_heating_sizing_loads[space] = 0.0
       end
 
       # Get cooling design load with optional handling.
-      unless space.partofTotalFloorArea
-        @stored_space_cooling_sizing_loads[space] = 0.0
-      else
+      if space.partofTotalFloorArea
         cooling_load = space.thermalZone.get.autosizedCoolingDesignLoad
 
         if cooling_load.is_initialized
@@ -374,6 +506,8 @@ class NECB2011
         else
           @stored_space_cooling_sizing_loads[space] = 0.0
         end
+      else
+        @stored_space_cooling_sizing_loads[space] = 0.0
       end
     end
 
@@ -586,17 +720,13 @@ class NECB2011
       id    = space.nameString
       story = space.buildingStory
       type  = space.spaceType
-      next if story.empty?
       next if type.empty?
 
-      story = story.get
       type  = type.get
-      flID  = story.nameString
       tyID  = type.nameString
+      flID  = story.empty? ? "" : story.get.nameString
       std   = type.standardsSpaceType
-      next if std.empty?
-
-      std = std.get
+      std   = std.empty? ? "" : std.get
 
       # Create new zone.
       zone = OpenStudio::Model::ThermalZone.new(model)
@@ -935,6 +1065,20 @@ class NECB2011
     @activity.act(space) == "units"
   end
 
+  ##
+  # Validates whether a non-dwelling space is occupied.
+  #
+  # @param space [OpenStudio::Model::Space] a space
+  #
+  # @return [Boolean] whether a non-dwelling space is occupied
+  def other?(space)
+    return false unless space.is_a?(OpenStudio::Model::Space)
+    return false unless space.partofTotalFloorArea
+    return false unless @activity.activities.key?(space)
+
+    @activity.act(space) != "units"
+  end
+
   # Determines what system index number is required for the space's spacetype by NECB rules.
   def get_necb_spacetype_system_selection(space)
     space_type_table = @standards_data['space_types']
@@ -1099,25 +1243,50 @@ class NECB2011
 
   ################################################# NECB Systems
 
-  # Method will create a hot water loop if systems default fuel and medium sources require it.
-  def create_hw_loop_if_required(baseboard_type:, boiler_fueltype:, backup_boiler_fueltype:, mau_heating_coil_type:, model:, hvac_system_primary: nil, hvac_system_dwelling_units: nil, hvac_system_washrooms: nil, hvac_system_corridor: nil, hvac_system_storage: nil, heating_coil_type_sys2:, heating_coil_type_sys3:, heating_coil_type_sys4:, heating_coil_type_sys6:)
-    # get systems that will be used in the model based on the space types to determine if a hw_loop is required.
+  # Create a hot water loop if systems default fuel and medium sources require it.
+  def create_hw_loop_if_required(model:,
+                                 baseboard_type:,
+                                 boiler_fueltype:,
+                                 backup_boiler_fueltype:,
+                                 mau_heating_coil_type:,
+                                 hvac_system_primary: nil,
+                                 hvac_system_dwelling_units: nil,
+                                 hvac_system_washrooms: nil,
+                                 hvac_system_corridor: nil,
+                                 hvac_system_storage: nil,
+                                 heating_coil_type_sys2:,
+                                 heating_coil_type_sys3:,
+                                 heating_coil_type_sys4:,
+                                 heating_coil_type_sys6:)
 
+    return nil unless model.is_a?(OpenStudio::Model::Model)
+
+    # Create a boiler if:
+    #   a. air loop uses fancoils for heating
+    #   b. one is requested by the user
     hw_loop_needed = false
+    hw_loop_needed = self.fuel_type_set.force_airloop_hot_water # a.
+    hw_loop_needed = self.fuel_type_set.force_boiler            # b.
 
-    # Create a boiler if the air loop will use fancoils for heating
-    hw_loop_needed = true if self.fuel_type_set.force_airloop_hot_water
-
-    # Create a boiler if one is forced by the user
-    hw_loop_needed = true if self.fuel_type_set.force_boiler
-
-    # Find Dwelling Units and determine if a HW loop is needed
+    # Find dwelling units and determine if a HW loop is needed.
     dwelling_units = model.getSpaces.select { |space| dwelling?(space) }
+    other_spaces   = model.getSpaces.select { |space| other?(space) }
 
     unless dwelling_units.empty?
       # If no dwelling unit hvac system is defined then check if a HW loop is needed based on the system type.
-      if hvac_system_dwelling_units.nil? || hvac_system_dwelling_units.to_s.downcase == 'necb_default'
-        hw_loop_needed = hw_loop_required_from_spaces(spaces: dwelling_units, mau_heating_coil_type: mau_heating_coil_type, baseboard_type: baseboard_type, heating_coil_type_sys2: heating_coil_type_sys2, heating_coil_type_sys3: heating_coil_type_sys3, heating_coil_type_sys4: heating_coil_type_sys4, heating_coil_type_sys6: heating_coil_type_sys6) unless hw_loop_needed
+      if hvac_system_dwelling_units.nil? ||
+         hvac_system_dwelling_units.to_s.downcase == 'necb_default' ||
+         hvac_system_dwelling_units.empty?
+        unless hw_loop_needed
+          hw_loop_needed = hw_loop_required_from_spaces(
+                             spaces: dwelling_units,
+                             mau_heating_coil_type: mau_heating_coil_type,
+                             baseboard_type: baseboard_type,
+                             heating_coil_type_sys2: heating_coil_type_sys2,
+                             heating_coil_type_sys3: heating_coil_type_sys3,
+                             heating_coil_type_sys4: heating_coil_type_sys4,
+                             heating_coil_type_sys6: heating_coil_type_sys6)
+        end
       else
         # If a dwelling unit hvac system is defined then find it in the hvac_types array and check if it requires a HW loop based on the 'needs_boiler' item.
         hvac_system_data = self.standards_data['hvac_types'].find { |system| system['description'] == hvac_system_dwelling_units }
@@ -1127,74 +1296,80 @@ class NECB2011
     end
 
     # Find washrooms and determine if a HW loop is needed
-    washroom_spaces = model.getSpaces.select { |space| is_an_necb_wet_space?(space) }
-    unless washroom_spaces.empty?
-      # If no washroom hvac system is defined then check if a HW loop is needed based on the system type.
-      if hvac_system_washrooms.nil? || hvac_system_washrooms.to_s.downcase == 'necb_default'
-        hw_loop_needed = hw_loop_required_from_spaces(spaces: washroom_spaces, mau_heating_coil_type: mau_heating_coil_type, baseboard_type: baseboard_type, heating_coil_type_sys2: heating_coil_type_sys2, heating_coil_type_sys3: heating_coil_type_sys3, heating_coil_type_sys4: heating_coil_type_sys4, heating_coil_type_sys6: heating_coil_type_sys6) unless hw_loop_needed
-      else
-        # If a washroom hvac system is defined then find it in the hvac_types array and check if it requires a HW loop based on the 'needs_boiler' item.
-        hvac_system_data = self.standards_data['hvac_types'].find { |system| system['description'] == hvac_system_washrooms }
-        hw_loop_needed = true if hvac_system_data["needs_boiler"].to_bool unless hw_loop_needed
-        hw_loop_needed = boiler_required_from_heating_coils(sys_type: hvac_system_data["system"].to_s, mau_heating_coil_type: mau_heating_coil_type, heating_coil_type_sys2: heating_coil_type_sys2, heating_coil_type_sys3: heating_coil_type_sys3, heating_coil_type_sys4: heating_coil_type_sys4, heating_coil_type_sys6: heating_coil_type_sys6) unless hw_loop_needed
-      end
-    end
+    # washroom_spaces = model.getSpaces.select { |space| wetspace?(space) }
+    # unless washroom_spaces.empty?
+    #   # If no washroom hvac system is defined then check if a HW loop is needed based on the system type.
+    #   if hvac_system_washrooms.nil? || hvac_system_washrooms.to_s.downcase == 'necb_default'
+    #     hw_loop_needed = hw_loop_required_from_spaces(spaces: washroom_spaces, mau_heating_coil_type: mau_heating_coil_type, baseboard_type: baseboard_type, heating_coil_type_sys2: heating_coil_type_sys2, heating_coil_type_sys3: heating_coil_type_sys3, heating_coil_type_sys4: heating_coil_type_sys4, heating_coil_type_sys6: heating_coil_type_sys6) unless hw_loop_needed
+    #   else
+    #     # If a washroom hvac system is defined then find it in the hvac_types array and check if it requires a HW loop based on the 'needs_boiler' item.
+    #     hvac_system_data = self.standards_data['hvac_types'].find { |system| system['description'] == hvac_system_washrooms }
+    #     hw_loop_needed = true if hvac_system_data["needs_boiler"].to_bool unless hw_loop_needed
+    #     hw_loop_needed = boiler_required_from_heating_coils(sys_type: hvac_system_data["system"].to_s, mau_heating_coil_type: mau_heating_coil_type, heating_coil_type_sys2: heating_coil_type_sys2, heating_coil_type_sys3: heating_coil_type_sys3, heating_coil_type_sys4: heating_coil_type_sys4, heating_coil_type_sys6: heating_coil_type_sys6) unless hw_loop_needed
+    #   end
+    # end
 
     # Find corridors and determine if a HW loop is needed
-    corridor_spaces = model.getSpaces.select { |space| is_an_necb_wildcard_space?(space) }
-    unless corridor_spaces.empty?
-      # If no corridor hvac system is defined then check if a HW loop is needed based on the system type.
-      if hvac_system_corridor.nil? || hvac_system_corridor.to_s.downcase == 'necb_default'
-        hw_loop_needed = hw_loop_required_from_spaces(spaces: corridor_spaces, mau_heating_coil_type: mau_heating_coil_type, baseboard_type: baseboard_type, heating_coil_type_sys2: heating_coil_type_sys2, heating_coil_type_sys3: heating_coil_type_sys3, heating_coil_type_sys4: heating_coil_type_sys4, heating_coil_type_sys6: heating_coil_type_sys6) unless hw_loop_needed
-      else
-        # If a corridor hvac system is defined then find it in the hvac_types array and check if it requires a HW loop based on the 'needs_boiler' item.
-        hvac_system_data = self.standards_data['hvac_types'].find { |system| system['description'] == hvac_system_corridor }
-        hw_loop_needed = true if hvac_system_data["needs_boiler"].to_bool unless hw_loop_needed
-        hw_loop_needed = boiler_required_from_heating_coils(sys_type: hvac_system_data["system"].to_s, mau_heating_coil_type: mau_heating_coil_type, heating_coil_type_sys2: heating_coil_type_sys2, heating_coil_type_sys3: heating_coil_type_sys3, heating_coil_type_sys4: heating_coil_type_sys4, heating_coil_type_sys6: heating_coil_type_sys6) unless hw_loop_needed
-      end
-    end
+    # corridor_spaces = model.getSpaces.select { |space| wildcard?(space) }
+    # unless corridor_spaces.empty?
+    #   # If no corridor hvac system is defined then check if a HW loop is needed based on the system type.
+    #   if hvac_system_corridor.nil? || hvac_system_corridor.to_s.downcase == 'necb_default'
+    #     hw_loop_needed = hw_loop_required_from_spaces(spaces: corridor_spaces, mau_heating_coil_type: mau_heating_coil_type, baseboard_type: baseboard_type, heating_coil_type_sys2: heating_coil_type_sys2, heating_coil_type_sys3: heating_coil_type_sys3, heating_coil_type_sys4: heating_coil_type_sys4, heating_coil_type_sys6: heating_coil_type_sys6) unless hw_loop_needed
+    #   else
+    #     # If a corridor hvac system is defined then find it in the hvac_types array and check if it requires a HW loop based on the 'needs_boiler' item.
+    #     hvac_system_data = self.standards_data['hvac_types'].find { |system| system['description'] == hvac_system_corridor }
+    #     hw_loop_needed = true if hvac_system_data["needs_boiler"].to_bool unless hw_loop_needed
+    #     hw_loop_needed = boiler_required_from_heating_coils(sys_type: hvac_system_data["system"].to_s, mau_heating_coil_type: mau_heating_coil_type, heating_coil_type_sys2: heating_coil_type_sys2, heating_coil_type_sys3: heating_coil_type_sys3, heating_coil_type_sys4: heating_coil_type_sys4, heating_coil_type_sys6: heating_coil_type_sys6) unless hw_loop_needed
+    #   end
+    # end
 
     # Find storage spaces and determine if a HW loop is needed
-    storage_spaces = model.getSpaces.select { |space| is_an_necb_storage_space?(space) }
-    unless storage_spaces.empty?
-      # If no storage space hvac system is defined then check if a HW loop is needed based on the system type.
-      if hvac_system_storage.nil? || hvac_system_storage.to_s.downcase == 'necb_default'
-        hw_loop_needed = hw_loop_required_from_spaces(spaces: storage_spaces, mau_heating_coil_type: mau_heating_coil_type, baseboard_type: baseboard_type, heating_coil_type_sys2: heating_coil_type_sys2, heating_coil_type_sys3: heating_coil_type_sys3, heating_coil_type_sys4: heating_coil_type_sys4, heating_coil_type_sys6: heating_coil_type_sys6) unless hw_loop_needed
-      else
-        # If a storage space hvac system is defined then find it in the hvac_types array and check if it requires a HW loop based on the 'needs_boiler' item.
-        hvac_system_data = self.standards_data['hvac_types'].find { |system| system['description'] == hvac_system_storage }
-        hw_loop_needed = true if hvac_system_data["needs_boiler"].to_bool unless hw_loop_needed
-        hw_loop_needed = boiler_required_from_heating_coils(sys_type: hvac_system_data["system"].to_s, mau_heating_coil_type: mau_heating_coil_type, heating_coil_type_sys2: heating_coil_type_sys2, heating_coil_type_sys3: heating_coil_type_sys3, heating_coil_type_sys4: heating_coil_type_sys4, heating_coil_type_sys6: heating_coil_type_sys6) unless hw_loop_needed
-      end
-    end
+    # storage_spaces = model.getSpaces.select { |space| storage?(space) }
+    # unless storage_spaces.empty?
+    #   # If no storage space hvac system is defined then check if a HW loop is needed based on the system type.
+    #   if hvac_system_storage.nil? || hvac_system_storage.to_s.downcase == 'necb_default'
+    #     hw_loop_needed = hw_loop_required_from_spaces(spaces: storage_spaces, mau_heating_coil_type: mau_heating_coil_type, baseboard_type: baseboard_type, heating_coil_type_sys2: heating_coil_type_sys2, heating_coil_type_sys3: heating_coil_type_sys3, heating_coil_type_sys4: heating_coil_type_sys4, heating_coil_type_sys6: heating_coil_type_sys6) unless hw_loop_needed
+    #   else
+    #     # If a storage space hvac system is defined then find it in the hvac_types array and check if it requires a HW loop based on the 'needs_boiler' item.
+    #     hvac_system_data = self.standards_data['hvac_types'].find { |system| system['description'] == hvac_system_storage }
+    #     hw_loop_needed = true if hvac_system_data["needs_boiler"].to_bool unless hw_loop_needed
+    #     hw_loop_needed = boiler_required_from_heating_coils(sys_type: hvac_system_data["system"].to_s, mau_heating_coil_type: mau_heating_coil_type, heating_coil_type_sys2: heating_coil_type_sys2, heating_coil_type_sys3: heating_coil_type_sys3, heating_coil_type_sys4: heating_coil_type_sys4, heating_coil_type_sys6: heating_coil_type_sys6) unless hw_loop_needed
+    #   end
+    # end
 
     # Find if a HW loop is needed for the remaining spaces
-    other_spaces = model.getSpaces.select do |space|
-      !wetspace?(space) &&
-      !dwelling?(space) &&
-      !wildcard?(space) &&
-      !storage?(space)
-    end
-
     unless other_spaces.empty?
       # If a hvac system is defined for the remaining spaces then check if a HW loop is needed based on the system type
-      if hvac_system_primary.nil? || hvac_system_primary.to_s.downcase == 'necb_default'
-        hw_loop_needed = hw_loop_required_from_spaces(spaces: other_spaces, mau_heating_coil_type: mau_heating_coil_type, baseboard_type: baseboard_type, heating_coil_type_sys2: heating_coil_type_sys2, heating_coil_type_sys3: heating_coil_type_sys3, heating_coil_type_sys4: heating_coil_type_sys4, heating_coil_type_sys6: heating_coil_type_sys6) unless hw_loop_needed
+      if hvac_system_primary.nil? ||
+         hvac_system_primary.to_s.downcase == 'necb_default' ||
+         hvac_system_primary.empty?
+        unless hw_loop_needed
+          hw_loop_needed = hw_loop_required_from_spaces(
+                             spaces: other_spaces,
+                             mau_heating_coil_type: mau_heating_coil_type,
+                             baseboard_type: baseboard_type,
+                             heating_coil_type_sys2: heating_coil_type_sys2,
+                             heating_coil_type_sys3: heating_coil_type_sys3,
+                             heating_coil_type_sys4: heating_coil_type_sys4,
+                             heating_coil_type_sys6: heating_coil_type_sys6)
+        end
       else
         # If an hvac system is defined for the remaining spaces then find it in the hvac_types array and check if it requires a HW loop based on the 'needs_boiler' item.
         hvac_system_data = self.standards_data['hvac_types'].find { |system| system['description'] == hvac_system_primary }
+        puts self.standards_data.keys['hvac_types']
         hw_loop_needed = true if hvac_system_data["needs_boiler"].to_bool unless hw_loop_needed
         hw_loop_needed = boiler_required_from_heating_coils(sys_type: hvac_system_data["system"].to_s, mau_heating_coil_type: mau_heating_coil_type, heating_coil_type_sys2: heating_coil_type_sys2, heating_coil_type_sys3: heating_coil_type_sys3, heating_coil_type_sys4: heating_coil_type_sys4, heating_coil_type_sys6: heating_coil_type_sys6) unless hw_loop_needed
       end
     end
 
-    # create hw_loop as needed.. Assuming one loop per model.
+    # create hw_loop as needed. Assuming one loop per model.
     if hw_loop_needed
       @hw_loop = OpenStudio::Model::PlantLoop.new(model)
       always_on = model.alwaysOnDiscreteSchedule
       setup_hw_loop_with_components(model, @hw_loop, boiler_fueltype, backup_boiler_fueltype, always_on)
     end
-    return @hw_loop
+
+    @hw_loop
   end
 
   # Default method to create a necb system and assign array of zones to be supported by it. It will try to bring zones with
@@ -1438,6 +1613,7 @@ class NECB2011
     end
 
     zones = []
+    other_spaces =
 
     other_spaces = model.getSpaces.select do |space|
       !wetspace?(space) &&
@@ -1496,24 +1672,30 @@ class NECB2011
                                  mau_heating_coil_type:,
                                  mau_type:,
                                  model:,
-                                 baseline_system_zones_map_option:,
+                                 baseline_system_zones_map_option: 'one_sys_per_bldg',
                                  init_fuel_type:)
 
     # Reset fuel type set to those defined by the user.
     fuel_type_set.reset_default_fuel_info(init_fuel_type: init_fuel_type)
     system_zones_hash = {}
 
-    # Determine if dwelling units have a shared AHU. If user entered building
-    # storeys > 4 then set to true.
-    if baseline_system_zones_map_option == 'one_sys_per_dwelling_unit'
-      dwelling_shared_ahu = false
-    elsif baseline_system_zones_map_option == 'one_sys_per_bldg' ||
-          baseline_system_zones_map_option == 'NECB_Default'     ||
-          baseline_system_zones_map_option == 'none'             ||
-          baseline_system_zones_map_option == nil                ||
-          necb_reference_hp
-      dwelling_shared_ahu = true
+    # Central AHU?
+    central = true
+
+    if baseline_system_zones_map_option.respond_to?(:to_sym)
+      baseline = baseline_system_zones_map_option.to_s
+      central  = false if baseline.downcase == "one_sys_per_bldg"
     end
+
+    # if baseline_system_zones_map_option == 'one_sys_per_dwelling_unit'
+    #   central = false
+    # elsif baseline_system_zones_map_option == 'one_sys_per_bldg' ||
+    #       baseline_system_zones_map_option == 'NECB_Default'     ||
+    #       baseline_system_zones_map_option == 'none'             ||
+    #       baseline_system_zones_map_option == nil                ||
+    #       necb_reference_hp
+    #   central = true
+    # end
 
     # Store dwelling zones into array.
     zones = []
@@ -1524,79 +1706,79 @@ class NECB2011
 
     zones.uniq!
 
-    if hvac_system_dwelling_units.to_s.downcase == 'necb_default' ||
-       hvac_system_dwelling_units.nil?
-
-      # sort system 1 or 3 used for each dwelling unit as per T8.4.4.8.A NECB 2011-17
-      zones.each do |zone|
-        if system_zones_hash[get_necb_thermal_zone_system_selection(zone)].nil?
-          system_zones_hash[get_necb_thermal_zone_system_selection(zone)] = []
-        end
-
-        system_zones_hash[get_necb_thermal_zone_system_selection(zone)] << zone
-      end # zone
-
-      # go through each system and zones pairs to
-      system_zones_hash.each_pair do |system, sys_zones|
-        case system
-        when 1
-          if dwelling_shared_ahu
-            add_sys1_unitary_ac_baseboard_heating(
-              model: model,
-              necb_reference_hp: necb_reference_hp,
-              necb_reference_hp_supp_fuel: necb_reference_hp_supp_fuel,
-              zones: sys_zones,
-              mau_type: mau_type,
-              mau_heating_coil_type: mau_heating_coil_type,
-              baseboard_type: baseboard_type,
-              hw_loop: @hw_loop,multispeed: false)
-          else
-            # Create a separate air loop for each unit.
-            sys_zones.each do |zone|
-              add_sys1_unitary_ac_baseboard_heating(
-                model: model,
-                necb_reference_hp: necb_reference_hp,
-                necb_reference_hp_supp_fuel: necb_reference_hp_supp_fuel,
-                zones: [zone],
-                mau_type: mau_type,
-                mau_heating_coil_type: mau_heating_coil_type,
-                baseboard_type: baseboard_type,
-                hw_loop: @hw_loop,
-                multispeed: false)
-            end # if
-          end # when 1
-
-        when 3
-          if dwelling_shared_ahu
-            add_sys3and8_single_zone_packaged_rooftop_unit_with_baseboard_heating(
-              model: model,
-              necb_reference_hp: necb_reference_hp,
-              necb_reference_hp_supp_fuel: necb_reference_hp_supp_fuel,
-              zones: sys_zones,
-              heating_coil_type: heating_coil_type_sys3,
-              baseboard_type: baseboard_type,
-              hw_loop: @hw_loop,
-              multispeed: false)
-          else
-
-            # Create a separate air loop for each unit.
-            sys_zones.each do |zone|
-              add_sys3and8_single_zone_packaged_rooftop_unit_with_baseboard_heating(
-                model: model,
-                necb_reference_hp: necb_reference_hp,
-                necb_reference_hp_supp_fuel: necb_reference_hp_supp_fuel,
-                zones: [zone],
-                heating_coil_type: heating_coil_type_sys3,
-                baseboard_type: baseboard_type,
-                hw_loop: @hw_loop,
-                multispeed: false)
-            end # end zone
-          end # end if
-        end # end when 3
-      end # Sys_zone loop
+    # if hvac_system_dwelling_units.to_s.downcase == 'necb_default' ||
+    #    hvac_system_dwelling_units.nil?
+    #
+    #   # Sort system 1 or 3 used for each dwelling unit as per T8.4.4.8.A NECB 2011-17
+    #   zones.each do |zone|
+    #     if system_zones_hash[get_necb_thermal_zone_system_selection(zone)].nil?
+    #       system_zones_hash[get_necb_thermal_zone_system_selection(zone)] = []
+    #     end
+    #
+    #     system_zones_hash[get_necb_thermal_zone_system_selection(zone)] << zone
+    #   end # zone
+    #
+    #   # go through each system and zones pairs to
+    #   system_zones_hash.each_pair do |system, sys_zones|
+    #     case system
+    #     when 1
+    #       if central
+    #         add_sys1_unitary_ac_baseboard_heating(
+    #           model: model,
+    #           necb_reference_hp: necb_reference_hp,
+    #           necb_reference_hp_supp_fuel: necb_reference_hp_supp_fuel,
+    #           zones: sys_zones,
+    #           mau_type: mau_type,
+    #           mau_heating_coil_type: mau_heating_coil_type,
+    #           baseboard_type: baseboard_type,
+    #           hw_loop: @hw_loop,
+    #           multispeed: false)
+    #       else
+    #         # Create a separate air loop for each unit.
+    #         sys_zones.each do |zone|
+    #           add_sys1_unitary_ac_baseboard_heating(
+    #             model: model,
+    #             necb_reference_hp: necb_reference_hp,
+    #             necb_reference_hp_supp_fuel: necb_reference_hp_supp_fuel,
+    #             zones: [zone],
+    #             mau_type: mau_type,
+    #             mau_heating_coil_type: mau_heating_coil_type,
+    #             baseboard_type: baseboard_type,
+    #             hw_loop: @hw_loop,
+    #             multispeed: false)
+    #         end # if
+    #       end # when 1
+    #
+    #     when 3
+    #       if central
+    #         add_sys3and8_single_zone_packaged_rooftop_unit_with_baseboard_heating(
+    #           model: model,
+    #           necb_reference_hp: necb_reference_hp,
+    #           necb_reference_hp_supp_fuel: necb_reference_hp_supp_fuel,
+    #           zones: sys_zones,
+    #           heating_coil_type: heating_coil_type_sys3,
+    #           baseboard_type: baseboard_type,
+    #           hw_loop: @hw_loop,
+    #           multispeed: false)
+    #       else
+    #         # Create a separate air loop for each unit.
+    #         sys_zones.each do |zone|
+    #           add_sys3and8_single_zone_packaged_rooftop_unit_with_baseboard_heating(
+    #             model: model,
+    #             necb_reference_hp: necb_reference_hp,
+    #             necb_reference_hp_supp_fuel: necb_reference_hp_supp_fuel,
+    #             zones: [zone],
+    #             heating_coil_type: heating_coil_type_sys3,
+    #             baseboard_type: baseboard_type,
+    #             hw_loop: @hw_loop,
+    #             multispeed: false)
+    #         end # end zone
+    #       end # end if
+    #     end # end when 3
+    #   end # Sys_zone loop
 #    else # New HVAC system
 #      system_zones_hash.each_pair do |system, sys_zones|
-#        if dwelling_shared_ahu
+#        if central
 #          create_hvac_by_name( model: model,
 #                                      hvac_system_name: hvac_system_dwelling_units,
 #                                      zones: sys_zones,
@@ -1611,7 +1793,9 @@ class NECB2011
 #          end # zone
 #        end # if
 #      end # Sys_zone loop
-    end # if new HVAC system
+    # end # if new HVAC system
+
+    true
   end
 
   # All wet spaces will be on their own system 4 AHU.
@@ -1627,7 +1811,7 @@ class NECB2011
     fuel_type_set.reset_default_fuel_info(init_fuel_type: init_fuel_type)
     # Determine what zones are wet zones.
     wet_tz = []
-    wet_spaces = model.getSpaces.select { |space| is_an_necb_wet_space?(space) }
+    wet_spaces = model.getSpaces.select { |space| wetspace?(space) }
     wet_spaces.each { |space| wet_tz << space.thermalZone.get }
     wet_tz.uniq!
     # create a system 4 for the wet zones.
@@ -1664,7 +1848,7 @@ class NECB2011
     fuel_type_set.reset_default_fuel_info(init_fuel_type: init_fuel_type)
     # Determine what zones are storage zones.
     tz = []
-    storage_spaces = model.getSpaces.select { |s| is_an_necb_storage_space?(s) }
+    storage_spaces = model.getSpaces.select { |s| storage?(s) }
     storage_spaces.each { |space| tz << space.thermalZone.get }
 
     tz.uniq!
@@ -1701,8 +1885,8 @@ class NECB2011
     fuel_type_set.reset_default_fuel_info(init_fuel_type: init_fuel_type)
 
     zones = []
-    wild_spaces = model.getSpaces.select { |s| !is_an_necb_wet_space?(s) &&
-                                                is_an_necb_wildcard_space?(s) }
+
+    wild_spaces = model.getSpaces.select { |s| wildcard?(s) }
     wild_spaces.each { |space| zones << space.thermalZone.get }
 
     zones.uniq!
@@ -1731,8 +1915,8 @@ class NECB2011
   def determine_control_zone(zones)
     zone_heating_load_hash = {}
 
-    # In this case the control zone is the load with the largest heating loads. This may cause overheating of some zones.
-    # but this is preferred to unmet heating.
+    # The control zone is the one with the largest heating loads. This may cause
+    # overheating of some zones. but this is preferred to unmet heating.
     # Iterate through zones.
     zones.each { |zone| zone_heating_load_hash[zone] = stored_zone_heating_load(zone) }
 
@@ -1887,6 +2071,44 @@ class NECB2011
           hw_loop: hw_loop)
       end
     end
+  end
+
+  # Method will check if the spaces passed to it will require a hot water loop based on their associated system type.
+  def hw_loop_required_from_spaces(spaces:, mau_heating_coil_type:, baseboard_type:, heating_coil_type_sys2:, heating_coil_type_sys3:, heating_coil_type_sys4:, heating_coil_type_sys6:)
+    hw_loop_needed = false
+    systems_used = []
+
+    # Find the space type for each space and get the system type associated with each space type
+    spaces.sort.each do |space|
+      space_system = get_necb_spacetype_system_selection(space)
+      # space_system = 4 if space_system.nil? && (is_an_necb_storage?(space) || is_an_necb_wetspace?(space) || is_an_necb_wildcard_space?(space))
+      space_system = 4 if space_system.nil? && (storage?(space) || wetspace?(space) || wildcard?(space))
+      systems_used << space_system
+      systems_used.uniq!
+    end
+
+    # See if we need to create a hot water loop based on fueltype and systems used.
+    systems_used.each do |system|
+      case system.to_s
+      when '2', '5', '7'
+        hw_loop_needed = true
+      when '1', '6'
+        if (mau_heating_coil_type == 'Hot Water') || (baseboard_type == 'Hot Water') || (mau_heating_coil_type == 'HotWater') || baseboard_type == 'HotWater' || (heating_coil_type_sys6 == 'HotWater') || (heating_coil_type_sys6 == 'Hot Water')
+         hw_loop_needed = true
+        end
+      when '3', '4'
+        if (mau_heating_coil_type == 'Hot Water') || (baseboard_type == 'Hot Water') || (mau_heating_coil_type == 'HotWater') || baseboard_type == 'HotWater' || (heating_coil_type_sys4 == 'HotWater') || (heating_coil_type_sys4 == 'Hot Water') || (heating_coil_type_sys3 == 'HotWater') || (heating_coil_type_sys3 == 'Hot Water')
+         hw_loop_needed = true if baseboard_type == 'Hot Water'
+         hw_loop_needed = true if (mau_heating_coil_type == 'Hot Water') || (mau_heating_coil_type == 'HotWater') || (heating_coil_type_sys4 == 'HotWater') || (heating_coil_type_sys4 == 'Hot Water') || (heating_coil_type_sys3 == 'HotWater') || (heating_coil_type_sys3 == 'Hot Water')
+        end
+     end
+      if hw_loop_needed
+        # just need one true condition to need a boiler.
+        break
+     end
+      # each
+    end
+    return hw_loop_needed
   end
 
   # Determines if dwelling units, washrooms, corridors, or storage spaces

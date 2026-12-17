@@ -126,9 +126,8 @@ class NECB2011
             reheat_coil = OpenStudio::Model::CoilHeatingElectric.new(model, always_on)
           end
 
-          # Set zone baseboards
-          add_zone_baseboards(model: model,
-                              zone: zone,
+          # Set zone baseboards.
+          add_zone_baseboards(zone: zone,
                               baseboard_type: baseboard_type,
                               hw_loop: hw_loop)
 
@@ -298,9 +297,8 @@ class NECB2011
           vav_terminal.setMaximumReheatAirTemperature(system_data[:ZoneVAVMaxReheatTemp])
           vav_terminal.setDamperHeatingAction(system_data[:ZoneVAVDamperAction])
 
-          # Set zone baseboards
-          add_zone_baseboards(model: model,
-                              zone: zone,
+          # Set zone baseboards.
+          add_zone_baseboards(zone: zone,
                               baseboard_type: baseboard_type,
                               hw_loop: hw_loop)
         end
@@ -394,9 +392,8 @@ class NECB2011
           sizing_zone.setZoneCoolingSizingFactor(system_data[:ZoneDXCoolingSizingFactor])
           sizing_zone.setZoneHeatingSizingFactor(system_data[:ZoneDXHeatingSizingFactor])
 
-          # Set zone baseboards
-          add_zone_baseboards(model: model,
-                              zone: zone,
+          # Set zone baseboards.
+          add_zone_baseboards(zone: zone,
                               baseboard_type: baseboard_type,
                               hw_loop: hw_loop)
 

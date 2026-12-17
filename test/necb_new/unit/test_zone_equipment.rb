@@ -75,7 +75,6 @@ class TestZoneEquipment < Minitest::Test
     standard.add_zone_baseboards(
       baseboard_type: 'Electric',
       hw_loop: nil,
-      model: model,
       zone: zone
     )
 
@@ -97,7 +96,6 @@ class TestZoneEquipment < Minitest::Test
     standard.add_zone_baseboards(
       baseboard_type: 'Hot Water',
       hw_loop: hw_loop,
-      model: model,
       zone: zone
     )
 
