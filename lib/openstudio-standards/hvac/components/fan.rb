@@ -265,6 +265,7 @@ module OpenstudioStandards
     # @param fan_variable_volume [OpenStudio::Model::FanVariableVolume] variable volume fan object
     # @param control_type [String] valid choices are:
     #   Single Zone VAV
+    #   Single Zone VAV 90.1 PRM
     #   Multi Zone VAV with Fixed Static Pressure Setpoint
     #   Multi Zone VAV with Static Pressure Setpoint Reset
     #   Multi Zone VAV with Discharge Dampers
@@ -283,6 +284,13 @@ module OpenstudioStandards
         coeff_c = -0.0870687
         coeff_d = 1.03091975
         min_pct_pwr = 0.1
+      when 'Single Zone VAV 90.1 PRM'
+        # Baseline for System Type 11 from ANSI/ASHRAE/IES Standard 90.1-2019 Table G3.1.3.15 - Energy Standard for Buildings Except Low-Rise Residential Performance Rating Method
+        coeff_a = 0.0013
+        coeff_b = 0.1470
+        coeff_c = 0.9506
+        coeff_d = -0.0998
+        min_pct_pwr = 0.0
       when 'Multi Zone VAV with Fixed Static Pressure Setpoint'
         # Appendix G baseline from ANSI/ASHRAE/IES Standard 90.1-2016 - Energy Standard for Buildings Except Low-Rise Residential Performance Rating Method
         coeff_a = 0.0013

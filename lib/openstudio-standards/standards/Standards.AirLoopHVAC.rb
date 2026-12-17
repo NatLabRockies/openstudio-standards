@@ -21,6 +21,13 @@ class Standard
     return true
   end
 
+  # Fan control type used to set the fan curve of variable volume fans on single zone air loops.
+  #
+  # @return [String] control type, see OpenstudioStandards::HVAC.fan_variable_volume_set_control_type
+  def air_loop_hvac_single_zone_vav_fan_control_type
+    return 'Single Zone VAV'
+  end
+
   # Apply all standard required controls to the airloop
   #
   # @param air_loop_hvac [OpenStudio::Model::AirLoopHVAC] air loop
@@ -163,7 +170,7 @@ class Standard
     if air_loop_hvac.thermalZones.size == 1
       OpenstudioStandards::HVAC.air_loop_hvac_supply_return_exhaust_relief_fans(air_loop_hvac).each do |fan|
         if fan.to_FanVariableVolume.is_initialized
-          OpenstudioStandards::HVAC.fan_variable_volume_set_control_type(fan, control_type: 'Single Zone VAV')
+          OpenstudioStandards::HVAC.fan_variable_volume_set_control_type(fan, control_type: air_loop_hvac_single_zone_vav_fan_control_type)
         end
       end
       air_loop_hvac_apply_single_zone_controls(air_loop_hvac, climate_zone)
