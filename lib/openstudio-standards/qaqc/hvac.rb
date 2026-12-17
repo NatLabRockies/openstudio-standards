@@ -445,6 +445,7 @@ module OpenstudioStandards
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :error,
               message: "#{zone.name} baseline system type is incorrect. Supposed to be #{req_sys_type}, but was #{act_sys_type} instead.",
+              report_group: "Baseline system type is incorrect. Supposed to be #{req_sys_type}, but was #{act_sys_type} instead.",
               object_type: 'ThermalZone',
               object_name: zone.name.to_s,
               check_method: check_method,

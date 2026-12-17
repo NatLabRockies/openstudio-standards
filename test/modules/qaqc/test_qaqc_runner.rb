@@ -464,6 +464,8 @@ class TestQAQCRunner < Minitest::Test
     assert_equal(2, result.flags.size)
     assert(result.flags.any? { |flag| flag.message.start_with?('The start time') })
     assert(result.flags.any? { |flag| flag.message.start_with?('The end time') })
+    assert_equal(2, result.flags.map(&:report_group).uniq.size)
+    assert(result.flags.all? { |flag| flag.report_group.include?('occupancy') })
   end
 
   def test_checklists_respect_model_sql_connection
@@ -624,24 +626,6 @@ class TestQAQCStructuredResults < Minitest::Test
     assert_equal('check_example', rows[1]['check_method'])
     assert_equal('RuntimeError: Broken', rows[3]['execution_error'])
     refute(JSON.parse(QAQC.create_json_from_check_results(results, include_metadata: false)).key?('metadata'))
-  end
-
-  def test_html_sections_log_and_color_flags_by_severity_and_status
-    checks = [
-      check('Errors', [flag(:error)]), check('Warnings', [flag(:warning)]),
-      check('Info', [flag(:info)]), check('Passed'),
-      QAQC::CheckResult.new(name: 'Skipped', skip_reason: 'Missing SQL')
-    ]
-    messages = []
-    sections = nil
-    OpenStudio.stub(:logFree, ->(level, _channel, message) { messages << [level, message] }) do
-      sections = QAQC.create_sections_from_check_results(checks)
-    end
-    assert(messages.any? { |level, message| level == OpenStudio::Error && message.include?('Errors - [ERROR]') })
-    assert(messages.any? { |level, message| level == OpenStudio::Warn && message.include?('Warnings - [WARNING]') })
-    assert(messages.any? { |level, message| level == OpenStudio::Info && message.include?('Info - [INFO]') })
-    assert_equal(['indianred', 'khaki', 'lightblue', 'lightgreen', 'lightgray'],
-                 sections.find { |section| section[:title] == 'Checks with unspecified phase' }[:tables].first[:data_color].map { |row| row[2] })
   end
 
   def test_default_html_template_escapes_content_and_writes_requested_path

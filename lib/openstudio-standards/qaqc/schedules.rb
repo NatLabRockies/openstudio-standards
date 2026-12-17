@@ -86,6 +86,7 @@ module OpenstudioStandards
             result.flags << QAQCFlag.new(
               severity: :info,
               message: "Could not determine occupancy operating times for #{occ_schs[0].name} in #{space.name}; schedule coordination was not checked for this space.",
+              report_group: 'Could not determine occupancy operating times; schedule coordination was not checked for these spaces.',
               object_type: 'Schedule', object_name: occ_schs[0].name.to_s, check_method: check_method
             )
             next
@@ -104,6 +105,7 @@ module OpenstudioStandards
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "Could not determine start time of a schedule called #{coord_sch.name}, cannot determine if schedule coordinates with occupancy schedule.",
+                report_group: 'Could not determine schedule start times; coordination with occupancy could not be checked.',
                 object_type: 'Schedule',
                 object_name: coord_sch.name.to_s,
                 check_method: check_method
@@ -113,6 +115,7 @@ module OpenstudioStandards
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "Could not determine end time of a schedule called #{coord_sch.name}, cannot determine if schedule coordinates with occupancy schedule.",
+                report_group: 'Could not determine schedule end times; coordination with occupancy could not be checked.',
                 object_type: 'Schedule',
                 object_name: coord_sch.name.to_s,
                 check_method: check_method
@@ -125,6 +128,7 @@ module OpenstudioStandards
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "The start time of #{coord_sch.name} is #{start_time}, which is more than #{max_hrs} away from the occupancy schedule start time of #{occ_start_time} for #{occ_schs[0].name} in #{space.name}.  Schedules do not coordinate.",
+                report_group: "Schedule start times differ from occupancy start times by more than #{max_hrs}.",
                 object_type: 'Schedule',
                 object_name: coord_sch.name.to_s,
                 check_method: check_method,
@@ -138,6 +142,7 @@ module OpenstudioStandards
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
                 message: "The end time of #{coord_sch.name} is #{end_time}, which is more than #{max_hrs} away from the occupancy schedule end time of #{occ_end_time} for #{occ_schs[0].name} in #{space.name}.  Schedules do not coordinate.",
+                report_group: "Schedule end times differ from occupancy end times by more than #{max_hrs}.",
                 object_type: 'Schedule',
                 object_name: coord_sch.name.to_s,
                 check_method: check_method,

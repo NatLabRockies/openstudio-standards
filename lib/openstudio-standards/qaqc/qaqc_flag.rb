@@ -26,7 +26,7 @@ module OpenstudioStandards
       SEVERITIES = [:error, :warning, :info].freeze
 
       attr_reader :severity, :message, :object_type, :object_name, :check_method,
-                  :standard, :actual_value, :expected_value, :suggested_fix
+                  :standard, :actual_value, :expected_value, :suggested_fix, :report_group
 
       # @param severity [Symbol, String] one of :error, :warning, :info (see SEVERITIES); required
       # @param message [String] human-readable description of the issue; required
@@ -37,12 +37,14 @@ module OpenstudioStandards
       # @param actual_value [Numeric] the value found in the model
       # @param expected_value [Numeric] the value expected by the standard or typical practice
       # @param suggested_fix [String] actionable guidance for resolving the issue
+      # @param report_group [String, nil] shared issue description for grouping similar HTML findings;
+      #   use the same description only for findings representing the same condition
       # @raise [ArgumentError] if severity is nil or not one of SEVERITIES, or if message is nil/empty
       # @note severity and message use nil-defaulting keyword arguments rather than required keyword
       #   arguments (e.g. `severity:` without a default) to stay parseable under this gem's
       #   required_ruby_version; see openstudio-standards.gemspec.
       def initialize(severity: nil, message: nil, object_type: nil, object_name: nil, check_method: nil,
-                     standard: nil, actual_value: nil, expected_value: nil, suggested_fix: nil)
+                     standard: nil, actual_value: nil, expected_value: nil, suggested_fix: nil, report_group: nil)
         raise ArgumentError, 'QAQCFlag requires a severity.' if severity.nil?
         raise ArgumentError, 'QAQCFlag message cannot be nil or empty.' if message.nil? || message.to_s.strip.empty?
 
@@ -59,6 +61,7 @@ module OpenstudioStandards
         @actual_value = actual_value
         @expected_value = expected_value
         @suggested_fix = suggested_fix
+        @report_group = report_group
       end
 
       # Renders the flag as a plain string with a leading severity tag, e.g. "[ERROR] message text".
@@ -71,7 +74,7 @@ module OpenstudioStandards
         text
       end
 
-      # Converts the flag to a Hash of its structured fields, for future export (CSV, JSON) or aggregation.
+      # Converts the flag to a Hash of its export fields. HTML-only report grouping is not exported.
       #
       # @return [Hash] hash of all flag fields
       def to_h

@@ -10,6 +10,10 @@
     th, td { border: 1px solid #bbb; padding: 0.6rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
     th { background: #eee; white-space: nowrap; }
     .reference-standard { font-size: 1.15rem; font-weight: bold; margin: 0 0 1rem; padding: 0.75rem; background: #e8f1fb; border-left: 4px solid #286090; }
+    .finding-details > summary { cursor: pointer; font-weight: bold; color: #174b72; background: #e8f1fb; border: 1px solid #8aacc5; padding: 0.5rem; margin-top: 0.5rem; }
+    .finding-details > summary::marker { font-size: 1.4em; }
+    .finding-details > summary:focus { outline: 2px solid #174b72; outline-offset: 2px; }
+    .finding-instances { margin: 0.75rem 0 0; }
     @media print { thead { display: table-header-group; } }
   </style>
 </head>
@@ -22,6 +26,8 @@
     same red, yellow, and blue colors.</p>
   <p>Time (s) is the elapsed time spent executing each check through the runner. N/A means
     the check was skipped or was not timed by the runner.</p>
+  <p>Repeated similar findings are grouped within each check. Other findings may be grouped by check and severity;
+    their individual conditions may differ. Expand a group to see every instance.</p>
   <% [true, false].each do |summary_pass| %>
     <% @sections.each_with_index do |section, index| %>
       <% tables = section[:tables].select { |table| !!table[:check_summary] == summary_pass } %>
@@ -37,12 +43,28 @@
             <% end %>
           </tr></thead>
           <tbody>
-            <% table[:data].each_with_index do |row, row_index| %>
+            <% groups = table[:detail_groups] || table[:data].each_index.map { |index| { indices: [index] } } %>
+            <% groups.each do |group| %>
+              <% row_index = group[:indices].first %>
+              <% row = table[:data][row_index] %>
               <tr>
                 <% row.each_with_index do |cell, column_index| %>
                   <% color = table.fetch(:data_color, []).fetch(row_index, [])[column_index] %>
                   <% target = table.fetch(:data_links, []).fetch(row_index, [])[column_index] %>
-                  <td<% if ['lightgreen', 'indianred', 'khaki', 'lightblue', 'lightgray'].include?(color) %> style="background-color: <%= color %>"<% end %>><% if target %><a href="#<%= ERB::Util.html_escape(target) %>"><%= ERB::Util.html_escape(cell.to_s) %></a><% else %><%= ERB::Util.html_escape(cell.to_s) %><% end %></td>
+                  <td<% if ['lightgreen', 'indianred', 'khaki', 'lightblue', 'lightgray'].include?(color) %> style="background-color: <%= color %>"<% end %>><% if group[:indices].size > 1 && column_index == 2 %><%= group[:indices].size %> occurrences<% elsif group[:indices].size > 1 && column_index == 3 %><%= ERB::Util.html_escape(group[:description]) %>
+                    <details class="finding-details">
+                      <summary>Show <%= group[:indices].size %> instances</summary>
+                      <table class="finding-instances">
+                        <caption>Individual findings</caption>
+                        <thead><tr><th scope="col">Object type</th><th scope="col">Object name</th><th scope="col">Issue / diagnosis</th><th scope="col">Suggested fix</th></tr></thead>
+                        <tbody>
+                        <% group[:indices].each do |index| %>
+                          <% instance = table[:data][index] %>
+                          <tr><% instance[1..4].each do |value| %><td><%= ERB::Util.html_escape(value.to_s) %></td><% end %></tr>
+                        <% end %>
+                        </tbody>
+                      </table>
+                    </details><% elsif group[:indices].size > 1 && column_index == 4 %><% fixes = group[:indices].map { |index| table[:data][index][4].to_s }.uniq %><%= ERB::Util.html_escape(fixes.size == 1 ? fixes.first : 'See individual instances') %><% elsif target %><a href="#<%= ERB::Util.html_escape(target) %>"><%= ERB::Util.html_escape(cell.to_s) %></a><% else %><%= ERB::Util.html_escape(cell.to_s) %><% end %></td>
                 <% end %>
               </tr>
             <% end %>

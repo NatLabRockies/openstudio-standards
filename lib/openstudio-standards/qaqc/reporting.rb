@@ -75,9 +75,10 @@ module OpenstudioStandards
           tables << {
             id: detail_id,
             title: "List of Flags Triggered for #{result.name}.",
-            header: ['Severity', 'Object type', 'Object name', 'Flag Detail'],
-            data: result.flags.map { |flag| [flag.severity.to_s.upcase, flag.object_type, flag.object_name, flag.to_s] },
-            data_color: result.flags.map { |flag| [colors.fetch(flag.severity)] }
+            header: ['Severity', 'Object type', 'Object name', 'Issue / diagnosis', 'Suggested fix'],
+            data: result.flags.map { |flag| [flag.severity.to_s.upcase, flag.object_type, flag.object_name, flag.message, flag.suggested_fix] },
+            data_color: result.flags.map { |flag| [colors.fetch(flag.severity)] },
+            detail_groups: qaqc_html_detail_groups(result.flags)
           }
         end
         { title: titles.fetch(phase), tables: tables }
@@ -86,6 +87,50 @@ module OpenstudioStandards
       OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.QAQC', "total flags: #{results.sum { |result| result.flags.size }}")
       sections
     end
+
+    # @api private
+    def self.qaqc_html_detail_groups(flags)
+      grouped = {}
+      flags.each_with_index do |flag, index|
+        name = flag.object_name.to_s
+        if flag.report_group
+          kind = :explicit
+          description = flag.report_group
+        elsif !name.strip.empty? && flag.message.start_with?("#{name} ")
+          kind = :object_prefix
+          description = "#{flag.object_type || 'Object'}#{flag.message[name.length, flag.message.length]}"
+        else
+          kind = :exact
+          description = flag.message
+        end
+        key = [flag.severity, flag.object_type, flag.standard, flag.suggested_fix, kind, description]
+        grouped[key] ||= { indices: [], description: description }
+        grouped[key][:indices] << index
+      end
+
+      other = {}
+      result = []
+      grouped.each_value do |group|
+        if group[:indices].size > 1
+          result << group
+        else
+          flag = flags[group[:indices].first]
+          key = [flag.severity, flag.object_type, flag.standard]
+          other[key] ||= []
+          other[key] << group
+        end
+      end
+      other.each_value do |groups|
+        if groups.size == 1
+          result << groups.first
+        else
+          result << { indices: groups.map { |group| group[:indices].first }.sort,
+                      description: 'Other findings in this check (individual conditions may differ).' }
+        end
+      end
+      result.sort_by { |group| group[:indices].first }
+    end
+    private_class_method :qaqc_html_detail_groups
 
     # Renders the same report sections as Markdown.
     # @param sections [Array<Hash>] sections from {.create_sections_from_check_results}
