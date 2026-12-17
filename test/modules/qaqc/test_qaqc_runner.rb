@@ -640,7 +640,7 @@ class TestQAQCStructuredResults < Minitest::Test
     assert(messages.any? { |level, message| level == OpenStudio::Error && message.include?('Errors - [ERROR]') })
     assert(messages.any? { |level, message| level == OpenStudio::Warn && message.include?('Warnings - [WARNING]') })
     assert(messages.any? { |level, message| level == OpenStudio::Info && message.include?('Info - [INFO]') })
-    assert_equal(['indianred', 'khaki', 'lightblue', 'lightgreen', 'lightblue'],
+    assert_equal(['indianred', 'khaki', 'lightblue', 'lightgreen', 'lightgray'],
                  sections.find { |section| section[:title] == 'Checks with unspecified phase' }[:tables].first[:data_color].map { |row| row[2] })
   end
 

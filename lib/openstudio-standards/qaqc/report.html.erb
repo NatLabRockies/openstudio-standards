@@ -10,30 +10,26 @@
     th, td { border: 1px solid #bbb; padding: 0.6rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
     th { background: #eee; white-space: nowrap; }
     .reference-standard { font-size: 1.15rem; font-weight: bold; margin: 0 0 1rem; padding: 0.75rem; background: #e8f1fb; border-left: 4px solid #286090; }
-    nav li { margin-bottom: 0.3rem; }
-    @media print { nav { display: none; } thead { display: table-header-group; } }
+    @media print { thead { display: table-header-group; } }
   </style>
 </head>
 <body>
   <h1><%= ERB::Util.html_escape(@name) %></h1>
   <p class="reference-standard">Reference standard: <%= ERB::Util.html_escape(@reference_standard) %></p>
   <p>Flag counts are colored by highest severity: red = error, yellow = warning,
-    blue = info or skipped, green = no flags. The status column distinguishes findings,
-    skipped checks, and execution errors from passed checks.</p>
+    blue = info, gray = skipped, green = no flags. The status column distinguishes findings,
+    skipped checks, and execution errors from passed checks. Finding severity cells use the
+    same red, yellow, and blue colors.</p>
   <p>Time (s) is the elapsed time spent executing each check through the runner. N/A means
     the check was skipped or was not timed by the runner.</p>
-  <nav aria-label="Report sections">
-    <ul>
-      <% @sections.each_with_index do |section, index| %>
-        <li><a href="#section-<%= index %>"><%= ERB::Util.html_escape(section[:title]) %></a></li>
-      <% end %>
-    </ul>
-  </nav>
-  <% @sections.each_with_index do |section, index| %>
-    <section id="section-<%= index %>">
+  <% [true, false].each do |summary_pass| %>
+    <% @sections.each_with_index do |section, index| %>
+      <% tables = section[:tables].select { |table| !!table[:check_summary] == summary_pass } %>
+      <% next if tables.empty? %>
+    <section id="<%= summary_pass ? 'summary' : 'section' %>-<%= index %>">
       <h2><%= ERB::Util.html_escape(section[:title]) %></h2>
-      <% section[:tables].each do |table| %>
-        <table>
+      <% tables.each do |table| %>
+        <table<% if table[:id] %> id="<%= ERB::Util.html_escape(table[:id]) %>"<% end %>>
           <caption><%= ERB::Util.html_escape(table[:title]) %></caption>
           <thead><tr>
             <% table[:header].each do |heading| %>
@@ -45,7 +41,8 @@
               <tr>
                 <% row.each_with_index do |cell, column_index| %>
                   <% color = table.fetch(:data_color, []).fetch(row_index, [])[column_index] %>
-                  <td<% if ['lightgreen', 'indianred', 'khaki', 'lightblue'].include?(color) %> style="background-color: <%= color %>"<% end %>><%= ERB::Util.html_escape(cell.to_s) %></td>
+                  <% target = table.fetch(:data_links, []).fetch(row_index, [])[column_index] %>
+                  <td<% if ['lightgreen', 'indianred', 'khaki', 'lightblue', 'lightgray'].include?(color) %> style="background-color: <%= color %>"<% end %>><% if target %><a href="#<%= ERB::Util.html_escape(target) %>"><%= ERB::Util.html_escape(cell.to_s) %></a><% else %><%= ERB::Util.html_escape(cell.to_s) %><% end %></td>
                 <% end %>
               </tr>
             <% end %>
@@ -53,6 +50,7 @@
         </table>
       <% end %>
     </section>
+    <% end %>
   <% end %>
 </body>
 </html>

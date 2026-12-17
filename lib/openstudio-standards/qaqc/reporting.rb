@@ -49,21 +49,23 @@ module OpenstudioStandards
         summary = {
           title: 'Check summary',
           header: ['Name', 'Category', 'Status', 'Flags', 'Time (s)', 'Description'],
-          data: [], data_color: []
+          data: [], data_color: [], data_links: [], check_summary: true
         }
         tables = [summary]
-        checks.each do |result|
+        checks.each_with_index do |result, index|
           highest = QAQCFlag::SEVERITIES.find { |severity| result.flags.any? { |flag| flag.severity == severity } }
           color = if result.status == :execution_error
                     'indianred'
                   elsif result.status == :skipped
-                    'lightblue'
+                    'lightgray'
                   else
                     colors.fetch(highest, 'lightgreen')
                   end
           elapsed = result.elapsed_seconds.nil? ? 'N/A' : format('%.3f', result.elapsed_seconds)
           summary[:data] << [result.name, result.category, result.status.to_s, result.flags.size, elapsed, result.description]
           summary[:data_color] << ['', '', color, color, '', '']
+          detail_id = "qaqc-#{phase || 'unspecified'}-#{index}"
+          summary[:data_links] << [result.flags.empty? ? nil : detail_id]
           result.flags.each do |flag|
             OpenStudio.logFree(log_levels.fetch(flag.severity), 'openstudio.standards.QAQC', "#{result.name} - #{flag}")
           end
@@ -71,9 +73,11 @@ module OpenstudioStandards
           next if result.flags.empty?
 
           tables << {
+            id: detail_id,
             title: "List of Flags Triggered for #{result.name}.",
             header: ['Severity', 'Object type', 'Object name', 'Flag Detail'],
-            data: result.flags.map { |flag| [flag.severity.to_s.upcase, flag.object_type, flag.object_name, flag.to_s] }
+            data: result.flags.map { |flag| [flag.severity.to_s.upcase, flag.object_type, flag.object_name, flag.to_s] },
+            data_color: result.flags.map { |flag| [colors.fetch(flag.severity)] }
           }
         end
         { title: titles.fetch(phase), tables: tables }
