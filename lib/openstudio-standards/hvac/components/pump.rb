@@ -128,6 +128,32 @@ module OpenstudioStandards
       return rated_w_per_gpm
     end
 
+    # Set the minimum flow of a variable speed pump as a fraction of its design flow rate.
+    # Uses the Design Minimum Flow Rate Fraction field when available in the OpenStudio SDK
+    # (PumpVariableSpeed from OpenStudio 3.9, HeaderedPumpsVariableSpeed), otherwise falls
+    # back to an absolute minimum flow rate calculated from the rated (or autosized) flow rate.
+    #
+    # @param pump_variable_speed [OpenStudio::Model::PumpVariableSpeed, OpenStudio::Model::HeaderedPumpsVariableSpeed] variable speed pump or headered variable speed pumps object
+    # @param minimum_flow_fraction [Double] minimum flow as a fraction of design flow rate, 0.0 to 1.0
+    # @return [Boolean] returns true if successful, false if not
+    def self.pump_variable_speed_set_minimum_flow_fraction(pump_variable_speed, minimum_flow_fraction)
+      if pump_variable_speed.to_HeaderedPumpsVariableSpeed.is_initialized
+        return pump_variable_speed.to_HeaderedPumpsVariableSpeed.get.setMinimumFlowRateFraction(minimum_flow_fraction)
+      end
+
+      if pump_variable_speed.respond_to?(:setDesignMinimumFlowRateFraction)
+        return pump_variable_speed.setDesignMinimumFlowRateFraction(minimum_flow_fraction)
+      end
+
+      # Older SDK: absolute minimum flow rate
+      design_flow_m3_per_s = OpenstudioStandards::HVAC.pump_get_rated_flow_rate(pump_variable_speed)
+      if design_flow_m3_per_s.nil? || design_flow_m3_per_s <= 0.0
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.HVAC.pump', "For #{pump_variable_speed.name}, could not find design flow rate, minimum flow will not be set.")
+        return false
+      end
+      return pump_variable_speed.setMinimumFlowRate(minimum_flow_fraction * design_flow_m3_per_s)
+    end
+
     # Set the pump curve coefficients based on the specified control type.
     #
     # @param pump_variable_speed [OpenStudio::Model::PumpVariableSpeed, OpenStudio::Model::HeaderedPumpsVariableSpeed] variable speed pump or headered variable speed pumps object
