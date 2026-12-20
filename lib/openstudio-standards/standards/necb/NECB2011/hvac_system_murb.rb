@@ -126,6 +126,16 @@ class NECB2011
       ahuCcoil = add_onespeed_DX_coil(model, on)
       ahuCcoil.setName("MURB central AHU precooling coil")
 
+      hx = OpenStudio::Model::HeatExchangerAirToAirSensibleAndLatent.new(model)
+      hx.setName("MURB Central AHU HX")
+      hx.setHeatExchangerType("Rotary")
+      hx.setSensibleEffectivenessat100HeatingAirFlow(0.5)
+      hx.setLatentEffectivenessat100HeatingAirFlow(0.5)
+      hx.setSensibleEffectivenessat100CoolingAirFlow(0.5)
+      hx.setLatentEffectivenessat100CoolingAirFlow(0.5)
+      hx.setSupplyAirOutletTemperatureControl(true)
+      hx.setFrostControlType("ExhaustOnly")
+
       oaCTL = OpenStudio::Model::ControllerOutdoorAir.new(model)
       oaCTL.setName("MURB Central AHU OA Controller")
       oaCTL.setMinimumFractionofOutdoorAirSchedule(on)
@@ -146,6 +156,14 @@ class NECB2011
       oaSYS.addToNode(airloop.supplyOutletNode)
 
       oaNODE = oaSYS.outboardOANode.get
+      hx.addToNode(oaNODE)
+      hxOUT = hx.primaryAirOutletModelObject.get.to_Node.get
+      hxSCH = OpenStudio::Model::ScheduleRuleset.new(model, 18.0)
+      hxSCH.setName("MURB Central AHU HX Outlet TdegC")
+      hxSPM = OpenStudio::Model::SetpointManagerScheduled.new(model, hxSCH)
+      hxSPM.setControlVariable("Temperature")
+      hxSPM.addToNode(hxOUT)
+
       ahuCcoil.addToNode(oaNODE)
       ahuHcoil.addToNode(oaNODE)
       ccoilOUT = ahuCcoil.outletModelObject.get.to_Node.get
