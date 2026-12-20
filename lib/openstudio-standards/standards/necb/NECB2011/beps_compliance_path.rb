@@ -100,7 +100,7 @@ class NECB2011
 
     # Track number of dwellings vs amenities, as well as number of storeys.
     nDU = 0 # number of dwelling units
-    nAM = 0 # number of non-dwelling (occupied) spaces
+    nAM = 0 # number of non-dwelling (occupied) spaces (e.g. "amenities")
     nST = model.getBuilding.standardsNumberOfStories
     nST = nST.empty? ? 1 : nST.get
 
@@ -286,6 +286,7 @@ class NECB2011
     # closets. If the number of storeys is greater than 4, then each storey gets
     # its own janitor closet. These aren't explicitely modelled, yet ANSI/ASHRAE
     # 62.1 requires exhaust rates.
+
     if nAM.zero?
       jM2 = 0
     else

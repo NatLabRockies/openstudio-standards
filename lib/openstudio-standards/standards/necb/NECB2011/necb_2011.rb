@@ -873,7 +873,7 @@ class NECB2011 < Standard
     ecm.apply_system_efficiencies_ecm(model: model, ecm_system_name: ecm_system_name, template_standard: self)
     # Apply ECM ERV charecteristics as required. Part 2 of above ECM.
 
-    # Temporary
+    # Temporary.
     return if @activity.category == "housing"
 
     ecm.apply_erv_ecm_efficiency(model: model, erv_package: erv_package)

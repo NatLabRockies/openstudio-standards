@@ -143,20 +143,16 @@ class NECB2011
   # @author: denis@rd2.ca
   #
   # @param model [OpenStudio::Model::Model] a model
-  # @param dir [String] sizing run directory
   # @param opt [String] baseline option e.g. "one_sys_per_dwelling_unit"
   #
   # @return [Boolean] true if successful (false if fail)
-  def apply_murb_systems(model: nil,
-                         dir: Dir.pwd,
-                         baseline: "one_sys_per_dwelling_unit")
-
+  def apply_murb_systems(model: nil, opt: "one_sys_per_bldg")
     return false unless model.is_a?(OpenStudio::Model::Model)
     return false unless @activity.category == "housing"
 
+    opt = opt.respond_to?(:to_sym) ? opt.to_s.downcase : "one_sys_per_bldg"
+    opt = "one_sys_per_bldg" unless opt == "one_sys_per_dwelling_unit"
     dir = dir.respond_to?(:to_sym) ? dir.to_s : Dir.pwd
-    opt = opt.respond_to?(:to_sym) ? opt.to_s : "one_sys_per_dwelling_unit"
-    opt = opt.downcase == "one_sys_per_dwelling_unit" ? "insuite" : "central"
 
     # All BTAP MURB prototype models have dwelling 'units'. All but one have
     # 'other' common or ancillary spaces (e.g. corridors, storage).
@@ -164,86 +160,7 @@ class NECB2011
     other = model.getSpaces.select { |space| other?(space) }
     return false if units.empty?
 
-    # Fetch fuel type set.
-    set = @fuel_type_set
-
-    # Initialize if missing.
-    if set.nil?
-      fuel = "NaturalGas"
-      data = @standards_data
-      set  = SystemFuels.new
-      set.set_defaults(standards_data: data, primary_heating_fuel: fuel)
-    end
-
-    # Fuel type information.
-    info = get_fuel_type_information
-
-    # puts; puts info; puts
-    # :name=>"Electricity",
-    # :boiler_fueltype=>"Electricity",
-    # :backup_boiler_fueltype=>"Electricity",
-    # :primary_boiler_cap_frac=>nil,
-    # :secondary_boiler_cap_frac=>nil,
-    # :baseboard_type=>"Electric",
-    # :mau_type=>true,
-    # :mau_heating_coil_type=>"Electric",
-    # :mau_cooling_type=>"DX",
-    # :chiller_type=>"",
-    # :heating_coil_type_sys2=>"Electric",
-    # :heating_coil_type_sys3=>"Electric",
-    # :heating_coil_type_sys4=>"Electric",
-    # :heating_coil_type_sys6=>"Electric",
-    # :necb_reference_hp=>false,
-    # :necb_reference_hp_supp_fuel=>nil,
-    # :fan_type=>"var_speed_drive",
-    # :ecm_fueltype=>"Electricity",
-    # :swh_fueltype=>"Electricity",
-    # :force_boiler=>false,
-    # :force_airloop_hot_water=>false
-
-    # puts
-    # @stored_space_heating_sizing_loads.each do |space, loads|
-    #   puts "#{space.spaceType.get.standardsSpaceType.get}: #{loads.round(4)}"
-    # end
-    # puts
-
-    # Dwelling units general:               54.3211
-    # Dwelling units general:               40.4117
-    # Dwelling units general:               28.8133
-    # Dwelling units general:               47.9716
-    # Dwelling units general:               48.6881
-    # Dwelling units general:              176.7583
-    # Dwelling units general:              115.2056
-    # Dwelling units general:               71.9932
-    # Dwelling units general:               57.8725
-    # Dwelling units general:              152.9446
-    # Dwelling units general:               66.6950
-    # Dwelling units general:              123.4695
-    # Dwelling units general:               69.3801
-    # Dwelling units general:               46.8109
-    # Dwelling units general:              153.5264
-    # Dwelling units general:               66.7504
-    # Dwelling units general:              159.0190
-    # Dwelling units general:               77.4621
-    # Dwelling units general:               66.7446
-    # Dwelling units general:               47.1077
-    # Dwelling units general:               59.2260
-    # Dwelling units general:               41.2922
-
-    # Lobby - other:                        53.2850
-    # Corridor/Transition area other-sch-G: 34.6346
-    # Corridor/Transition area other-sch-G: 27.5327
-    # Corridor/Transition area other-sch-G: 44.3626
-    # Stairway/Stairwell-sch-G:             40.4800
-    # Stairway/Stairwell-sch-G:             16.2255
-    # Stairway/Stairwell-sch-G:             20.7067
-    # Storage room < 5 m2-sch-A:            39.0318
-
-    # - undefined -:                         0
-    # - undefined -:                         0
-    # - undefined -:                         0
-
-    # Remove ideal zone HVAC objects (required for initial sizing runs).
+    # Remove ideal zone HVAC objects.
     model.getZoneHVACIdealLoadsAirSystems.each(&:remove)
 
     # Differentiate between (@todo):
@@ -252,10 +169,7 @@ class NECB2011
     #           only slightly below corridor heating setpoint T
     add_murb_hvac(model: model,
                   oa: opt,
-                  afuel: "electric",
-                  zfuel: "electric",
-                  hwloop: nil,
-                  cwloop: nil,
+                  fuel: "electric",
                   hp: false,
                   exh: false)
 
@@ -316,7 +230,7 @@ class NECB2011
 
     # All MURB models.
     if housing
-      return apply_murb_systems(model: model, dir: dir, baseline: baseline)
+      return apply_murb_systems(model: model, opt: baseline)
     end
 
     # Initialize fuel_type_set if not already set.
@@ -1265,8 +1179,8 @@ class NECB2011
     #   a. air loop uses fancoils for heating
     #   b. one is requested by the user
     hw_loop_needed = false
-    hw_loop_needed = self.fuel_type_set.force_airloop_hot_water # a.
-    hw_loop_needed = self.fuel_type_set.force_boiler            # b.
+    hw_loop_needed = true if self.fuel_type_set.force_airloop_hot_water # a.
+    hw_loop_needed = true if self.fuel_type_set.force_boiler            # b.
 
     # Find dwelling units and determine if a HW loop is needed.
     dwelling_units = model.getSpaces.select { |space| dwelling?(space) }

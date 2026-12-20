@@ -1449,7 +1449,9 @@ class NECB2011
     # substrings searches are a temporary workaround.
     if OpenstudioStandards::HVAC.fan_small_fan?(fan) ||
        (fan.nameString.downcase.include?("du_bt") &&
-        fan.nameString.downcase.include?(" hrv "))
+        fan.nameString.downcase.include?(" hrv "))   ||
+       (fan.nameString.downcase.include?("du_bt") &&
+        fan.nameString.downcase.include?(" air exchanger fan"))
     else
       # Get efficiency based on the nominal HP. Add 0.01 HP to avoid search errors.
       motor_properties = model_find_object(motors_table, search_criteria, nominal_hp + 0.01)

@@ -20,11 +20,11 @@ class MURB_OA_Tests < Minitest::Test
     @test_passed = true
 
     @walkup   = [
-      "LEEPTownHouse"
+      # "LEEPTownHouse"
     ]
 
     @lowrise  = [
-      # "LowriseApartment",
+      "LowriseApartment",
       # "MidriseApartment"
     ]
 
@@ -43,11 +43,10 @@ class MURB_OA_Tests < Minitest::Test
     @buildings = @walkup + @lowrise + @highrise
 
     @templates = [
-      "NECB2011",
+      # "NECB2011",
       # "NECB2015",
       # "NECB2017",
-      # "NECB2020",
-      # "NECB2025"
+      "NECB2020"
     ]
 
     @stds = [
@@ -57,8 +56,8 @@ class MURB_OA_Tests < Minitest::Test
     ]
 
     @options = [
-      # "one_sys_per_bldg",
-      "one_sys_per_dwelling_unit"
+      "one_sys_per_bldg",
+      # "one_sys_per_dwelling_unit"
     ]
 
     @ventless = [
@@ -86,6 +85,7 @@ class MURB_OA_Tests < Minitest::Test
                         epw_file: epw,
                         building_type: building,
                         construction_opt: "structure",
+                        tbd_option: "uprate",
                         dwelling_oa: std,
                         baseline_system_zones_map_option: option,
                         ventless: ventlss,
@@ -103,24 +103,24 @@ class MURB_OA_Tests < Minitest::Test
 
               if @walkup.include?(building)
                 emsg = "#{cas}: janitor closet?"
-                assert_in_delta(jEXH, 0.0, 0.1)
+                assert_in_delta(jEXH, 0.0, 0.1, emsg)
               else
                 emsg = "#{cas}: no janitor closet(s)?"
-                refute_empty(jEXH, emsg)
-                jEXH = OpenStudio.convert(jEXH.get, "cfm", "L/s").get
+                refute_in_delta(jEXH, 0.0, 0.1, emsg)
+                jEXH = OpenStudio.convert(jEXH, "cfm", "L/s").get
                 emsg = "#{cas}: janitor closet(s) #{jEXH.round(1)} cfm?"
-                assert_in_delta(jEXH, 434.7, 0.1) if building == "LEEPPointTower"
+                assert_in_delta(jEXH, 434.7, 0.1, emsg) if building == "LEEPPointTower"
               end
 
               if @highrise.include?(building)
                 emsg = "#{cas}: no waste collection?"
-                refute_empty(wEXH, emsg)
-                wEXH = OpenStudio.convert(wEXH.get, "cfm", "L/s").get
+                refute_in_delta(wEXH, 0.0, 0.1, emsg)
+                wEXH = OpenStudio.convert(wEXH, "cfm", "L/s").get
                 emsg = "#{cas}: waste collection #{wEXH.round(1)} cfm?"
-                assert_in_delta(wEXH, 370.0, 0.1) if building == "LEEPPointTower"
+                assert_in_delta(wEXH, 370.0, 0.1, emsg) if building == "LEEPPointTower"
               else
                 emsg = "#{cas}: waste collection?"
-                assert_in_delta(wEXH, 0.0, 0.1)
+                assert_in_delta(wEXH, 0.0, 0.1, emsg)
               end
 
               model.getSpaceTypes.each do |type|
