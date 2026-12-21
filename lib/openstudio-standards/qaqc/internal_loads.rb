@@ -3,6 +3,142 @@ module OpenstudioStandards
   module QAQC
     # @!group Internal Loads
 
+    # Compare interior lighting power density with typical space-type defaults or a selected standard.
+    # @param category [String] reporting category
+    # @param template [String] dataset template
+    # @param standard_comparison [Boolean] identify the selected standard as the comparison basis
+    # @param min_pass_pct [Numeric] allowed fractional decrease
+    # @param max_pass_pct [Numeric] allowed fractional increase
+    # @param name_only [Boolean] return metadata only
+    # @return [CheckResult, Array<String>] check result or metadata
+    # @standards_reference For ASHRAE 90.1-2013, lighting values are based on Table 9.6.1.
+    # @note Uses space-type defaults, which may be standard-derived. This is a reasonableness
+    #   screen, not a compliance determination.
+    def self.check_interior_lighting(category, template = '90.1-2019', standard_comparison: false, min_pass_pct: 0.2, max_pass_pct: 0.2, name_only: false)
+      internal_load_density_check(__method__, 'Interior Lighting Power Density', category, template, :lighting,
+                                  standard_comparison, min_pass_pct, max_pass_pct, name_only)
+    end
+
+    # Compare electric equipment power density with typical space-type defaults.
+    # @param category [String] reporting category
+    # @param template [String] dataset template
+    # @param min_pass_pct [Numeric] allowed fractional decrease
+    # @param max_pass_pct [Numeric] allowed fractional increase
+    # @param name_only [Boolean] return metadata only
+    # @return [CheckResult, Array<String>] check result or metadata
+    # @note No standard requirement applies.
+    def self.check_electric_equipment(category, template = '90.1-2019', min_pass_pct: 0.2, max_pass_pct: 0.2, name_only: false)
+      internal_load_density_check(__method__, 'Electric Equipment Power Density', category, template, :electric_equipment,
+                                  false, min_pass_pct, max_pass_pct, name_only)
+    end
+
+    # Compare gas equipment power density with typical space-type defaults.
+    # @param category [String] reporting category
+    # @param template [String] dataset template
+    # @param min_pass_pct [Numeric] allowed fractional decrease
+    # @param max_pass_pct [Numeric] allowed fractional increase
+    # @param name_only [Boolean] return metadata only
+    # @return [CheckResult, Array<String>] check result or metadata
+    # @note No standard requirement applies.
+    def self.check_gas_equipment(category, template = '90.1-2019', min_pass_pct: 0.2, max_pass_pct: 0.2, name_only: false)
+      internal_load_density_check(__method__, 'Gas Equipment Power Density', category, template, :gas_equipment,
+                                  false, min_pass_pct, max_pass_pct, name_only)
+    end
+
+    # Compare occupant density with typical space-type defaults.
+    # @param category [String] reporting category
+    # @param template [String] dataset template
+    # @param min_pass_pct [Numeric] allowed fractional decrease
+    # @param max_pass_pct [Numeric] allowed fractional increase
+    # @param name_only [Boolean] return metadata only
+    # @return [CheckResult, Array<String>] check result or metadata
+    # @note No standard requirement applies.
+    def self.check_occupancy(category, template = '90.1-2019', min_pass_pct: 0.2, max_pass_pct: 0.2, name_only: false)
+      internal_load_density_check(__method__, 'Occupant Density', category, template, :occupancy,
+                                  false, min_pass_pct, max_pass_pct, name_only)
+    end
+
+    # @api private
+    def self.internal_load_density_check(method, name, category, template, load_type, standard_comparison, min_pct, max_pct, name_only)
+      description = "Compare #{name.downcase} with space-type reference values."
+      return [name, category, description] if name_only
+
+      basis = standard_comparison ? "Standard screening (#{template})" : "Typical building defaults (#{template} dataset)"
+      result = CheckResult.new(check_method: method.to_s, name: name, category: category, description: description, reference_basis: basis)
+      begin
+        raise ArgumentError, 'A dataset template is required.' if template.nil? || template.to_s.empty?
+
+        unless [min_pct, max_pct].all? { |value| value.is_a?(Numeric) && value.finite? && value >= 0 }
+          raise ArgumentError, 'Comparison tolerances must be finite nonnegative numbers.'
+        end
+
+        raise ArgumentError, "Unknown dataset template: #{template}." unless Standard::STANDARDS_LIST.key?(template)
+
+        standard = Standard.build(template)
+        if standard.standards_data['space_types'].nil?
+          result.flags << QAQCFlag.new(severity: :info, check_method: method.to_s,
+                                       message: "The #{template} dataset has no space-type reference values; #{name.downcase} was not assessed.")
+          return result
+        end
+        definitions = {
+          lighting: ['lighting_per_area', 'W/ft^2', 'W/m^2'],
+          electric_equipment: ['electric_equipment_per_area', 'W/ft^2', 'W/m^2'],
+          gas_equipment: ['gas_equipment_per_area', 'Btu/hr*ft^2', 'W/m^2'],
+          occupancy: ['occupancy_per_area', 'People/1000 ft^2', '1/m^2']
+        }
+        key, units, source_units = definitions.fetch(load_type)
+        @model.getSpaceTypes.sort.each do |space_type|
+          spaces = space_type.spaces.reject { |space| OpenstudioStandards::Space.space_plenum?(space) }
+          area = spaces.sum { |space| space.floorArea * space.multiplier }
+          next if area <= 0
+
+          data = standard.space_type_get_standards_data(space_type)
+          if data.nil? || data.empty? || data[key].nil?
+            result.flags << QAQCFlag.new(severity: :info, check_method: method.to_s, object_type: 'SpaceType',
+                                         object_name: space_type.name.to_s,
+                                         message: "No #{name.downcase} reference is available for #{space_type.name} in #{template}; comparison was not assessed.")
+            next
+          end
+          total = spaces.sum do |space|
+            value = case load_type
+                    when :lighting then space.lightingPower
+                    when :electric_equipment then space.electricEquipmentPower
+                    when :gas_equipment then space.gasEquipmentPower
+                    when :occupancy then space.numberOfPeople
+                    end
+            value * space.multiplier
+          end
+          actual_si = total / area
+          conversion_units = load_type == :occupancy ? '1/ft^2' : units
+          actual = OpenStudio.convert(actual_si, source_units, conversion_units).get
+          actual *= 1000.0 if load_type == :occupancy
+          expected = Float(data[key])
+          raise ArgumentError, "Invalid load or reference #{key} for #{space_type.name}." unless actual.finite? && actual >= 0 && expected.finite? && expected >= 0
+
+          next if actual.between?(expected * (1.0 - min_pct), expected * (1.0 + max_pct))
+
+          result.flags << QAQCFlag.new(
+            severity: :warning, check_method: method.to_s, object_type: 'SpaceType', object_name: space_type.name.to_s,
+            standard: standard_comparison ? template : nil, actual_value: actual, expected_value: expected,
+            suggested_fix: 'Review the affected space-type assignments and load densities; confirm that differences from the reference are intentional.',
+            message: "#{name} for #{space_type.name} is #{actual.round(2)} #{units}, compared with #{expected.round(2)} #{units} from #{basis}."
+          )
+        end
+        @model.getSpaces.sort.each do |space|
+          next if OpenstudioStandards::Space.space_plenum?(space)
+
+          next if space.spaceType.is_initialized
+
+          result.flags << QAQCFlag.new(severity: :info, check_method: method.to_s, object_type: 'Space', object_name: space.name.to_s,
+                                       message: "#{space.name} has no space type; #{name.downcase} was not assessed.")
+        end
+      rescue StandardError => e
+        result.fail!(e)
+      end
+      result
+    end
+    private_class_method :internal_load_density_check
+
     # Check the internal loads against a standard
     #
     # @note This check raises :warning severity flags, since internal loads outside the expected
@@ -531,7 +667,7 @@ module OpenstudioStandards
       result = CheckResult.new(check_method: __method__.to_s)
       result.name = 'Schedules'
       result.category = category
-      result.description = 'Check schedules for lighting, ventilation, occupant density, plug loads, and equipment based on DOE reference building schedules in terms of full load hours per year.'
+      result.description = 'Compare annual full load hours for lighting, ventilation, occupancy, and equipment schedules with typical building defaults.'
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
@@ -542,6 +678,12 @@ module OpenstudioStandards
       check_method = 'check_internal_loads_schedules'
 
       begin
+        if std.standards_data['space_types'].nil?
+          result.flags << QAQCFlag.new(severity: :info, check_method: check_method,
+                                       message: "The #{target_standard} dataset has no space-type schedule references; schedules were not assessed.")
+          return result
+        end
+
         # loop through all space types used in the model
         @model.getSpaceTypes.each do |space_type|
           next if space_type.floorArea <= 0

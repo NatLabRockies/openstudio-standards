@@ -78,6 +78,18 @@ module OpenstudioStandards
       BENCHMARK_EUI_CHECKS = [:check_eui, :check_eui_by_end_use, :check_benchmark_eui_comparison,
                               :check_heating_cooling_peak_demand].freeze
       ALIGNMENT_CHECKS = [:check_envelope_conductance, :check_hvac_efficiency].freeze
+      GENERAL_MODEL_CHECKS = [
+        :check_ground_temperatures_set, :check_space_enclosure, :check_surface_matching,
+        :check_geometry_boundary_conditions, :check_upper_floor_boundaries, :check_surface_geometry,
+        :check_subsurface_geometry, :check_space_assignments, :check_space_dimensions,
+        :check_exterior_shade_properties, :check_schedule_coordination, :check_thermostat_setpoint_coordination,
+        :check_thermostat_setbacks, :check_design_day_load_schedules, :check_zone_sizing_factors,
+        :check_equipment_curve_normalization, :check_vav_terminal_airflow, :check_combustion_elevation,
+        :check_plenum_loads, :check_occupied_zones_conditioned
+      ].freeze
+      WEATHER_CHECKS = [:check_site_location_matches_weather_file, :check_design_day_weather_file_alignment,
+                        :check_climate_zone_matches_weather_file, :check_weather_file_anomalies,
+                        :check_water_mains_temperature].freeze
       # Only checks whose thresholds or criteria depend on the selected code/template.
       STANDARD_REQUIRED_CHECKS = [
         :check_envelope_conductance, :check_internal_loads, :check_internal_loads_schedules,
@@ -207,15 +219,21 @@ module OpenstudioStandards
         phase = self.class.check_phase(method_name, args)
 
         if needs_sql && !sql_available?
-          return record_skipped_check(method_name, category,
-                                      'requires a completed annual simulation (a connected sql file), which this QAQCRunner does not currently have.').tap { |result| result.phase = phase }
+          reason = 'requires a completed annual simulation (a connected sql file), which this QAQCRunner does not currently have.'
+          return record_skipped_check(method_name, category, reason).tap do |result|
+                   result.phase = phase
+                   result.reference_basis = self.class.reference_basis(method_name, args, kwargs)
+                 end
         end
 
         sync_context!
         if BENCHMARK_EUI_CHECKS.include?(method_name.to_sym)
           kwargs[:benchmark_sql] = @benchmark_sql unless kwargs.key?(:benchmark_sql)
           if kwargs[:benchmark_sql].nil? || !kwargs[:benchmark_sql].connectionOpen
-            return record_skipped_check(method_name, category, 'requires a connected benchmark sql file.').tap { |result| result.phase = phase }
+            return record_skipped_check(method_name, category, 'requires a connected benchmark sql file.').tap do |result|
+              result.phase = phase
+              result.reference_basis = self.class.reference_basis(method_name, args, kwargs)
+            end
           end
         end
         started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
@@ -231,6 +249,7 @@ module OpenstudioStandards
           end
         result.elapsed_seconds = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
         result.phase = phase
+        result.reference_basis ||= self.class.reference_basis(method_name, args, kwargs)
         @check_results << result
         result
       end
@@ -296,6 +315,8 @@ module OpenstudioStandards
         results.each_with_index do |result, index|
           spec = specs[index]
           result.phase = spec.fetch(:phase) { self.class.check_phase(spec.fetch(:method), spec.fetch(:args, [])) }
+          result.reference_basis = spec[:reference_basis] if spec[:reference_basis]
+          result.reference_basis ||= self.class.reference_basis(spec.fetch(:method), spec.fetch(:args, []), spec.fetch(:kwargs, {}))
         end
         results
       end
@@ -387,9 +408,12 @@ module OpenstudioStandards
 
         base = extension.empty? ? output_path : output_path[0...-extension.length]
         sections = if @benchmark_sql.nil?
-                     OpenstudioStandards::QAQC.create_sections_from_check_results(check_results)
+                     OpenstudioStandards::QAQC.create_sections_from_check_results(check_results, model: @model, reference_standard: reference_standard)
                    else
-                     OpenstudioStandards::QAQC.create_sections_from_check_results(check_results, model_sql: @sql, benchmark_sql: @benchmark_sql)
+                     OpenstudioStandards::QAQC.create_sections_from_check_results(
+                       check_results, model_sql: @sql, benchmark_sql: @benchmark_sql,
+                                      model: @model, reference_standard: reference_standard
+                     )
                    end
         paths = {}
         if ['html', 'both'].include?(format)
@@ -416,6 +440,30 @@ module OpenstudioStandards
         nil
       end
 
+      # @param method_name [String, Symbol] check method
+      # @return [String] comparison basis, or an explicit unknown label
+      def self.reference_basis(method_name, args = [], kwargs = {})
+        method = method_name.to_sym
+        if [:check_interior_lighting, :check_electric_equipment, :check_gas_equipment, :check_occupancy,
+            :check_internal_loads_schedules, :check_hvac_part_load_efficiency].include?(method)
+          dataset = args.first
+          return 'Typical building defaults (dataset not specified)' if method == :check_hvac_part_load_efficiency && dataset.nil?
+
+          dataset ||= '90.1-2019'
+          return "Standard screening (#{dataset})" if method == :check_interior_lighting && kwargs[:standard_comparison]
+
+          return "Typical building defaults (#{dataset} dataset)"
+        end
+        return 'Mixed comparison sources' if method == :check_internal_loads
+        return 'Benchmark comparison' if BENCHMARK_EUI_CHECKS.include?(method) || method == :check_heating_cooling_peak_demand
+        return 'Measured utility data' if method == :check_calibration
+        return 'Standard screening' if ALIGNMENT_CHECKS.include?(method)
+        return 'General model validation' if GENERAL_MODEL_CHECKS.include?(method)
+        return 'Weather data / model consistency' if WEATHER_CHECKS.include?(method)
+
+        'Not specified'
+      end
+
       # Builds the standard list of {#run_checks} specs for all of the check methods.
       #
       # @param target_standard [String, nil] explicitly selected standard template, e.g. '90.1-2013';
@@ -423,6 +471,7 @@ module OpenstudioStandards
       # @return [Array<Hash>] specs suitable for {#run_checks}
       def self.default_check_specs(target_standard = nil)
         specs = []
+        defaults_template = target_standard || '90.1-2019'
         specs << { method: :check_site_location_matches_weather_file, category: 'Site', args: [] }
         specs << { method: :check_design_day_weather_file_alignment, category: 'Site', args: [] }
         specs << { method: :check_climate_zone_matches_weather_file, category: 'Site', args: [] }
@@ -441,8 +490,14 @@ module OpenstudioStandards
         specs << { method: :check_exterior_shade_properties, category: 'Envelope' }
         specs << { method: :check_thermal_mass, category: 'Envelope' }
         specs << { method: :check_thermal_bridging, category: 'Envelope' }
-        specs << { method: :check_internal_loads, category: 'Internal Loads', args: [target_standard], kwargs: { include_ventilation: false } }
-        specs << { method: :check_internal_loads_schedules, category: 'Internal Loads', args: [target_standard] }
+        specs << { method: :check_interior_lighting, category: 'Interior Lighting', args: [defaults_template] }
+        specs << { method: :check_electric_equipment, category: 'Electric Equipment', args: [defaults_template] }
+        specs << { method: :check_gas_equipment, category: 'Gas Equipment', args: [defaults_template] }
+        specs << { method: :check_occupancy, category: 'Occupancy', args: [defaults_template] }
+        specs << { method: :check_internal_loads_schedules, category: 'Schedules', args: [defaults_template], requires_standard: false }
+        if target_standard == 'ICC IECC 2015'
+          specs << { method: :check_internal_loads, category: 'Internal Loads', args: [target_standard], kwargs: { include_ventilation: false } }
+        end
         specs << { method: :check_schedule_coordination, category: 'Schedules', args: [target_standard] }
         specs << { method: :check_thermostat_setpoint_coordination, category: 'Schedules' }
         specs << { method: :check_thermostat_setbacks, category: 'Schedules' }
@@ -481,7 +536,7 @@ module OpenstudioStandards
         specs << { method: :check_eui_by_end_use, category: 'Energy Use Intensity', args: [target_standard],
                    prerequisites: [:model, :simulation_sql, :benchmark_sql], requires_sql: true }
         specs.each do |spec|
-          spec[:requires_standard] = true if STANDARD_REQUIRED_CHECKS.include?(spec[:method])
+          spec[:requires_standard] = true if !spec.key?(:requires_standard) && STANDARD_REQUIRED_CHECKS.include?(spec[:method])
         end
         specs
       end
@@ -495,7 +550,7 @@ module OpenstudioStandards
       #   checks that depend on a code/template are skipped when nil
       # @return [Array<Hash>] {#run_checks} specs with phase, purposes, and prerequisites
       # @raise [ArgumentError] for an unknown checklist or invalid target standard
-      # @note ASHRAE 90.1 alignment includes only envelope conductance and HVAC efficiency
+      # @note ASHRAE 90.1 alignment includes envelope, interior lighting, and HVAC efficiency
       #   reasonableness checks with their existing tolerances. It is not a compliance assessment.
       # @note The EUI and peak-demand comparisons require a connected, separately simulated benchmark SQL.
       def self.checklist_specs(checklist, target_standard: nil)
@@ -521,6 +576,13 @@ module OpenstudioStandards
           purposes << :benchmark_comparison if BENCHMARK_EUI_CHECKS.include?(method)
           spec.merge(phase: post_simulation ? :post_simulation : :pre_simulation,
                      purposes: purposes, prerequisites: prerequisites, requires_sql: post_simulation)
+        end
+
+        if name == 'ashrae_90_1'
+          lighting = specs.find { |spec| spec[:method] == :check_interior_lighting }
+          lighting[:kwargs] = { standard_comparison: true }
+          lighting[:purposes] = lighting[:purposes] + [:standards_alignment]
+          lighting[:requires_standard] = true
         end
 
         specs.select do |spec|

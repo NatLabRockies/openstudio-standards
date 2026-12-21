@@ -84,8 +84,7 @@ class TestQAQCVentilation < Minitest::Test
     assert_empty(METHODS - specs.map { |spec| spec[:method] })
     METHODS.each { |method| run_check(method) }
     assert_equal(before, @model.to_s)
-    loads = specs.find { |spec| spec[:method] == :check_internal_loads }
-    assert_equal(false, loads[:kwargs][:include_ventilation])
+    refute_includes(specs.map { |spec| spec[:method] }, :check_internal_loads)
   end
 
   def test_infiltration_checks_inherited_objects_and_reports_no_assumed_target

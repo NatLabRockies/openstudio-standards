@@ -39,6 +39,87 @@ class TestQAQCRunner < Minitest::Test
     refute(runner.sql_available?)
   end
 
+  def test_split_load_checks_compare_space_type_values_and_identify_their_basis
+    model = OpenStudio::Model::Model.new
+    points = OpenStudio::Point3dVector.new
+    [[0, 0], [0, 10], [10, 10], [10, 0]].each { |x, y| points << OpenStudio::Point3d.new(x, y, 0) }
+    space = OpenStudio::Model::Space.fromFloorPrint(points, 3, model).get
+    space_type = OpenStudio::Model::SpaceType.new(model)
+    space_type.setName('Office')
+    space.setSpaceType(space_type)
+    lighting_definition = OpenStudio::Model::LightsDefinition.new(model)
+    lighting_definition.setWattsperSpaceFloorArea(10.0)
+    OpenStudio::Model::Lights.new(lighting_definition).setSpaceType(space_type)
+    data = { 'lighting_per_area' => 0.0, 'electric_equipment_per_area' => 1.0,
+             'gas_equipment_per_area' => 0.0, 'occupancy_per_area' => nil }
+    reference = Object.new
+    reference.define_singleton_method(:standards_data) { { 'space_types' => [] } }
+    reference.define_singleton_method(:space_type_get_standards_data) { |_space_type| data }
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: model)
+
+    Standard.stub(:build, reference) do
+      lighting = runner.run_check(:check_interior_lighting, 'Interior Lighting')
+      assert_equal(:findings, lighting.status)
+      assert_equal(0.0, lighting.flags.first.expected_value)
+      assert_includes(lighting.reference_basis, 'Typical building defaults (90.1-2019 dataset)')
+      refute_nil(lighting.flags.first.suggested_fix)
+      standard = runner.run_check(:check_interior_lighting, 'Interior Lighting', '90.1-2013', standard_comparison: true)
+      assert_equal('Standard screening (90.1-2013)', standard.reference_basis)
+      assert_equal('90.1-2013', standard.flags.first.standard)
+      OpenStudio::Model::Lights.new(lighting_definition).setSpace(space)
+      direct = runner.run_check(:check_interior_lighting, 'Interior Lighting')
+      assert_in_delta(lighting.flags.first.actual_value * 2, direct.flags.first.actual_value, 0.0001)
+      electric = runner.run_check(:check_electric_equipment, 'Electric Equipment')
+      assert_equal(:findings, electric.status)
+      gas = runner.run_check(:check_gas_equipment, 'Gas Equipment')
+      assert_equal(:passed, gas.status)
+      occupancy = runner.run_check(:check_occupancy, 'Occupancy')
+      assert_equal(:info, occupancy.flags.first.severity)
+      assert_includes(occupancy.flags.first.message, 'not assessed')
+      second_space = OpenStudio::Model::Space.fromFloorPrint(points, 3, model).get
+      second_space.setSpaceType(space_type)
+      zone = OpenStudio::Model::ThermalZone.new(model)
+      zone.setMultiplier(3)
+      second_space.setThermalZone(zone)
+      weighted = runner.run_check(:check_interior_lighting, 'Interior Lighting')
+      assert_in_delta(lighting.flags.first.actual_value * 1.25, weighted.flags.first.actual_value, 0.0001)
+    end
+    bad = runner.run_check(:check_interior_lighting, 'Interior Lighting', '90.1-2019', min_pass_pct: -1)
+    assert_equal(:execution_error, bad.status)
+    invalid = runner.run_check(:check_interior_lighting, 'Interior Lighting', 'not-a-template')
+    assert_equal(:execution_error, invalid.status)
+  end
+
+  def test_missing_icc_space_type_dataset_is_reported_as_unassessed
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
+    [:check_interior_lighting, :check_electric_equipment, :check_gas_equipment,
+     :check_occupancy, :check_internal_loads_schedules].each do |method|
+      result = runner.run_check(method, 'Loads', 'ICC IECC 2015')
+      refute_equal(:execution_error, result.status, result.execution_error)
+      assert(result.flags.any? { |flag| flag.severity == :info && flag.message.include?('not assessed') })
+    end
+  end
+
+  def test_split_check_specs_and_report_reference_metadata
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
+    qa = runner.class.checklist_specs(:qa)
+    lighting_spec = qa.find { |spec| spec[:method] == :check_interior_lighting }
+    assert_equal(['90.1-2019'], lighting_spec[:args])
+    refute(lighting_spec.fetch(:kwargs, {})[:standard_comparison])
+    screening = runner.class.checklist_specs(:ashrae_90_1, target_standard: '90.1-2013')
+    assert(screening.find { |spec| spec[:method] == :check_interior_lighting }[:kwargs][:standard_comparison])
+    result = runner.run_checks([lighting_spec]).first
+    assert_equal('Typical building defaults (90.1-2019 dataset)', result.reference_basis)
+    assert_equal(result.reference_basis, JSON.parse(runner.export_json)['checks'].first['reference_basis'])
+    assert_equal(result.reference_basis, CSV.parse(runner.export_csv, headers: true).first['reference_basis'])
+    sections = OpenstudioStandards::QAQC.create_sections_from_check_results([result], model: @model)
+    model_table = sections.first[:tables].first
+    assert_equal('Reference Basis', sections.first[:title])
+    assert_includes(model_table[:data], ['Model', 'Test Building'])
+    assert_includes(model_table[:data].map(&:first), 'Floor area')
+    assert_includes(sections[1][:tables].first[:header], 'Reference basis')
+  end
+
   def test_cooling_capacity_low_capacity_thresholds
     model = OpenStudio::Model::Model.new
     air_loop = OpenStudio::Model::AirLoopHVAC.new(model)
@@ -134,7 +215,7 @@ class TestQAQCRunner < Minitest::Test
     sections = OpenstudioStandards::QAQC.create_sections_from_check_results(runner.check_results)
     summaries = sections.map { |section| section[:tables].first }
     assert(summaries.all? { |summary| summary[:header].include?('Time (s)') })
-    times_by_name = summaries.flat_map { |summary| summary[:data] }.to_h { |row| [row[0], row[4]] }
+    times_by_name = summaries.flat_map { |summary| summary[:data] }.to_h { |row| [row[0], row[5]] }
     assert_equal('1.250', times_by_name['Plenum Loads'])
     assert_equal('0.500', times_by_name['nonexistent_check'])
     assert_equal('N/A', times_by_name['check_eui'])
@@ -505,7 +586,7 @@ class TestQAQCRunner < Minitest::Test
   def test_ashrae_alignment_is_limited_and_validates_standard
     runner_class = OpenstudioStandards::QAQC::QAQCRunner
     specs = runner_class.checklist_specs(:ashrae_90_1, target_standard: '90.1-2013')
-    assert_equal(%i[check_envelope_conductance check_hvac_efficiency], specs.map { |spec| spec[:method] })
+    assert_equal([:check_envelope_conductance, :check_interior_lighting, :check_hvac_efficiency], specs.map { |spec| spec[:method] })
     assert(specs.all? { |spec| spec[:purposes].include?(:standards_alignment) })
     assert_raises(ArgumentError) { runner_class.checklist_specs(:ashrae_90_1, target_standard: 'NECB2011') }
     assert_raises(ArgumentError) { runner_class.checklist_specs(:qa, target_standard: 'not-a-standard') }
@@ -523,7 +604,7 @@ class TestQAQCRunner < Minitest::Test
 
     csv_text = runner.export_csv
     lines = csv_text.lines
-    assert_includes(lines[0], 'check_name,category,status,description,skip_reason,execution_error,elapsed_seconds,severity')
+    assert_includes(lines[0], 'check_name,category,reference_basis,status,description,skip_reason,execution_error,elapsed_seconds,severity')
     assert_includes(lines[1], 'ThermalZone')
   end
 
@@ -658,6 +739,32 @@ class TestQAQCStructuredResults < Minitest::Test
       html = File.read(path)
       assert_includes(html, 'Reference Standard: Not specified')
       assert_includes(html, '<p class="reference-standard">Reference standard: Not specified</p>')
+    end
+  end
+
+  def test_check_method_suggested_fix_is_exported
+    flag = QAQC::QAQCFlag.new(
+      severity: :warning,
+      message: 'Weather file mismatch',
+      check_method: 'check_site_location_matches_weather_file'
+    )
+    result = QAQC::CheckResult.new(
+      check_method: 'check_site_location_matches_weather_file',
+      name: 'Site Location',
+      category: 'Site',
+      flags: [flag]
+    )
+    sections = QAQC.create_sections_from_check_results([result])
+    assert_includes(flag.suggested_fix, 'model_set_building_location')
+
+    Dir.mktmpdir('qaqc-fix-') do |dir|
+      html = File.join(dir, 'review.html')
+      QAQC.create_qaqc_html('', sections, 'QAQC', output_path: html)
+      assert_includes(File.read(html), 'model_set_building_location')
+
+      md = File.join(dir, 'review.md')
+      QAQC.create_qaqc_markdown(sections, 'QAQC', output_path: md)
+      assert_includes(File.read(md), 'weather module')
     end
   end
 

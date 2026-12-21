@@ -29,8 +29,10 @@ module OpenstudioStandards
     # @param results [Array<CheckResult>] executed or skipped checks
     # @param model_sql [OpenStudio::SqlFile, nil] annual simulation SQL for an optional EUI comparison
     # @param benchmark_sql [OpenStudio::SqlFile, nil] annual benchmark SQL for an optional EUI comparison
+    # @param model [OpenStudio::Model::Model, nil] model providing reference-basis details
+    # @param reference_standard [String, nil] selected standard for screening, if any
     # @return [Array<Hash>] summary and per-check flag tables
-    def self.create_sections_from_check_results(results, model_sql: nil, benchmark_sql: nil)
+    def self.create_sections_from_check_results(results, model_sql: nil, benchmark_sql: nil, model: nil, reference_standard: nil)
       raise ArgumentError, 'Both model and benchmark SQL files are required for an EUI comparison.' if model_sql.nil? != benchmark_sql.nil?
 
       log_levels = { error: OpenStudio::Error, warning: OpenStudio::Warn, info: OpenStudio::Info }
@@ -48,7 +50,7 @@ module OpenstudioStandards
 
         summary = {
           title: 'Check summary',
-          header: ['Name', 'Category', 'Status', 'Flags', 'Time (s)', 'Description'],
+          header: ['Name', 'Category', 'Reference basis', 'Status', 'Flags', 'Time (s)', 'Description'],
           data: [], data_color: [], data_links: [], check_summary: true
         }
         tables = [summary]
@@ -62,8 +64,8 @@ module OpenstudioStandards
                     colors.fetch(highest, 'lightgreen')
                   end
           elapsed = result.elapsed_seconds.nil? ? 'N/A' : format('%.3f', result.elapsed_seconds)
-          summary[:data] << [result.name, result.category, result.status.to_s, result.flags.size, elapsed, result.description]
-          summary[:data_color] << ['', '', color, color, '', '']
+          summary[:data] << [result.name, result.category, result.reference_basis || 'Not specified', result.status.to_s, result.flags.size, elapsed, result.description]
+          summary[:data_color] << ['', '', '', color, color, '', '']
           detail_id = "qaqc-#{phase || 'unspecified'}-#{index}"
           summary[:data_links] << [result.flags.empty? ? nil : detail_id]
           result.flags.each do |flag|
@@ -83,10 +85,36 @@ module OpenstudioStandards
         end
         { title: titles.fetch(phase), tables: tables }
       end.compact
+      sections.unshift(qaqc_model_reference_section(model, reference_standard)) unless model.nil?
       sections << benchmark_eui_report_section(model_sql, benchmark_sql) unless model_sql.nil?
       OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.QAQC', "total flags: #{results.sum { |result| result.flags.size }}")
       sections
     end
+
+    # @api private
+    def self.qaqc_model_reference_section(model, reference_standard)
+      building = model.getBuilding
+      site = model.getSite
+      type = building.standardsBuildingType
+      weather = model.weatherFile
+      weather_path = weather.is_initialized && weather.get.path.is_initialized ? weather.get.path.get.to_s : 'Not specified'
+      zones = model.getClimateZones.climateZones.reject { |zone| zone.value.empty? }.map { |zone| "#{zone.institution}: #{zone.value}" }
+      rows = [
+        ['Model', building.name.to_s],
+        ['Building type', type.is_initialized ? type.get : 'Not specified'],
+        ['Floor area', format('%.2f m2', building.floorArea)],
+        ['Site', site.name.to_s],
+        ['Latitude', site.isLatitudeDefaulted ? 'Not specified' : format('%.4f degrees', site.latitude)],
+        ['Longitude', site.isLongitudeDefaulted ? 'Not specified' : format('%.4f degrees', site.longitude)],
+        ['Elevation', site.isElevationDefaulted ? 'Not specified' : format('%.1f m', site.elevation)],
+        ['Time zone', site.isTimeZoneDefaulted ? 'Not specified' : format('UTC%+.1f', site.timeZone)],
+        ['Climate zone', zones.empty? ? 'Not specified' : zones.join(', ')],
+        ['Weather file', weather_path],
+        ['Selected standard for screening', reference_standard || 'Not specified']
+      ]
+      { title: 'Reference Basis', tables: [{ title: 'Model and site information', header: ['Property', 'Value'], data: rows, check_summary: true }] }
+    end
+    private_class_method :qaqc_model_reference_section
 
     # @api private
     def self.qaqc_html_detail_groups(flags)
@@ -225,9 +253,9 @@ module OpenstudioStandards
     # @return [String] CSV text
     def self.create_csv_from_check_results(results, csv_path: nil)
       text = CSV.generate do |csv|
-        csv << (['check_name', 'category', 'status', 'description', 'skip_reason', 'execution_error', 'elapsed_seconds'] + DEFAULT_CSV_FIELDS.map(&:to_s))
+        csv << (['check_name', 'category', 'reference_basis', 'status', 'description', 'skip_reason', 'execution_error', 'elapsed_seconds'] + DEFAULT_CSV_FIELDS.map(&:to_s))
         results.each do |result|
-          prefix = [result.name, result.category, result.status, result.description, result.skip_reason, result.execution_error, result.elapsed_seconds]
+          prefix = [result.name, result.category, result.reference_basis, result.status, result.description, result.skip_reason, result.execution_error, result.elapsed_seconds]
           if result.flags.empty?
             csv << (prefix + DEFAULT_CSV_FIELDS.map { |field| field == :check_method ? result.check_method : nil })
           else
