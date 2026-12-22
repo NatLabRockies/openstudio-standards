@@ -223,9 +223,16 @@ class TestQAQCBenchmark < Minitest::Test
                   format('%+.2f', 0.2 * factor), '20.0%'], table[:data].first)
     assert_equal('0.0%', table[:data].find { |row| row.first == 'Heating' }.last)
     assert_equal('N/A', table[:data].find { |row| row.first == 'Fans' }.last)
+    no_benchmark = qaqc.create_sections_from_check_results([]).find { |section| section[:title] == 'Typical Building EUI Comparison' }
+    no_benchmark_rows = no_benchmark[:tables].first[:data].to_h
+    assert_equal('Not available', no_benchmark_rows['Heating energy sources (simulation)'])
+    assert_equal('Not available', no_benchmark_rows['Cooling energy sources (simulation)'])
     assert_raises(ArgumentError) { qaqc.create_sections_from_check_results([], model_sql: actual) }
     assert_raises(RuntimeError) do
       qaqc.create_sections_from_check_results([], model_sql: Sql.new(100.0, 100.0, {}, 24.0), benchmark_sql: benchmark)
+    end
+    assert_raises(RuntimeError) do
+      qaqc.create_sections_from_check_results([], model_sql: actual, benchmark_sql: Sql.new(100.0, 100.0, nil, 8760.0))
     end
   end
 
@@ -241,9 +248,27 @@ class TestQAQCBenchmark < Minitest::Test
       model: model, sql: actual, benchmark_sql: benchmark, benchmark_model: benchmark_model,
       benchmark_metadata: { building_type: 'SmallOffice', template: '90.1-2013', heating_fuel: 'NaturalGas' }
     )
+    actual_calls = 0
+    benchmark_calls = 0
+    actual_end_uses = actual.method(:endUses)
+    benchmark_end_uses = benchmark.method(:endUses)
+    read_actual = lambda do
+      actual_calls += 1
+      actual_end_uses.call
+    end
+    read_benchmark = lambda do
+      benchmark_calls += 1
+      benchmark_end_uses.call
+    end
     Dir.mktmpdir('qaqc-benchmark-report-') do |dir|
-      reports = runner.create_report(output_path: File.join(dir, 'report'), output_format: :both,
-                                     reference_standard: '90.1-2019')
+      reports = actual.stub(:endUses, read_actual) do
+        benchmark.stub(:endUses, read_benchmark) do
+          runner.create_report(output_path: File.join(dir, 'report'), output_format: :both,
+                               reference_standard: '90.1-2019')
+        end
+      end
+      assert_equal(1, actual_calls)
+      assert_equal(2, benchmark_calls)
       reports.each_value do |path|
         text = File.read(path)
         assert_includes(text, 'Typical Building EUI Comparison')
@@ -255,6 +280,9 @@ class TestQAQCBenchmark < Minitest::Test
         assert_includes(text, '90.1-2013')
         assert_includes(text, 'NaturalGas')
         assert_includes(text, 'Not available')
+        assert_includes(text, 'Heating energy sources (simulation)')
+        assert_includes(text, 'Cooling energy sources (simulation)')
+        assert_includes(text, 'None reported (or rounded to zero)')
       end
       section = OpenstudioStandards::QAQC.create_sections_from_check_results(
         [], model_sql: actual, benchmark_sql: benchmark

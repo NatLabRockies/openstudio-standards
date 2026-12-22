@@ -339,6 +339,7 @@ module OpenstudioStandards
         weather_description = value.get.strip if value.is_initialized && !value.get.strip.empty?
       end
       input = ->(key) { metadata[key].nil? || metadata[key].to_s.empty? ? unavailable : metadata[key].to_s }
+      end_uses = sql.endUses unless sql.nil?
       rows = [
         ['Building type', input.call(:building_type) == unavailable ? building_type : input.call(:building_type)],
         ['Total building area (simulation)', annual.nil? ? unavailable : format('%.2f m2', annual[:area_m2])],
@@ -351,21 +352,22 @@ module OpenstudioStandards
         ['Heating fuel (benchmark input)', input.call(:heating_fuel)],
         ['Cooling fuel (benchmark input)', input.call(:cooling_fuel)],
         ['Service water heating fuel (benchmark input)', input.call(:service_water_heating_fuel)],
-        ['Heating energy sources (simulation)', benchmark_end_use_fuels(sql, 'Heating')],
-        ['Cooling energy sources (simulation)', benchmark_end_use_fuels(sql, 'Cooling')]
+        ['Heating energy sources (simulation)', benchmark_end_use_fuels(end_uses, 'Heating')],
+        ['Cooling energy sources (simulation)', benchmark_end_use_fuels(end_uses, 'Cooling')]
       ]
       { title: 'Comparison building inputs and characteristics', header: ['Property', 'Value'], data: rows, check_summary: true }
     end
     private_class_method :benchmark_information_table
 
     # @api private
-    def self.benchmark_end_use_fuels(sql, end_use)
-      return 'Not available' if sql.nil?
+    def self.benchmark_end_use_fuels(end_uses, end_use)
+      return 'Not available' if end_uses.nil?
 
       category = OpenStudio::EndUseCategoryType.new(end_use)
+      data = end_uses.get
       fuels = OpenStudio::EndUseFuelType.getValues.map { |value| OpenStudio::EndUseFuelType.new(value) }
       fuels.reject! { |fuel| fuel.valueName == 'Water' }
-      names = fuels.select { |fuel| sql.endUses.get.getEndUse(fuel, category).positive? }.map(&:valueDescription)
+      names = fuels.select { |fuel| data.getEndUse(fuel, category).positive? }.map(&:valueDescription)
       names.empty? ? 'None reported (or rounded to zero)' : names.join(', ')
     end
     private_class_method :benchmark_end_use_fuels
