@@ -989,6 +989,200 @@ class TestQAQCRunner < Minitest::Test
     assert_equal(:passed, runner.check_results.last.status, runner.check_results.last.execution_error)
   end
 
+  def test_efficiency_check_compares_packaged_heat_pump_cooling_and_heating
+    cooling = OpenStudio::Model::CoilCoolingDXSingleSpeed.new(@model)
+    cooling.setName('Packaged Cooling')
+    cooling.setRatedTotalCoolingCapacity(3_000.0)
+    cooling.setRatedCOP(1.0)
+    heating = OpenStudio::Model::CoilHeatingDXSingleSpeed.new(@model)
+    heating.setName('Packaged Heating')
+    heating.setRatedCOP(1.0)
+    fan = OpenStudio::Model::FanOnOff.new(@model)
+    supplemental = OpenStudio::Model::CoilHeatingElectric.new(@model)
+    OpenStudio::Model::ZoneHVACPackagedTerminalHeatPump.new(@model, @model.alwaysOnDiscreteSchedule,
+                                                            fan, heating, cooling, supplemental)
+    standard = Standard.build('90.1-2019')
+    expected_cooling = standard.coil_cooling_dx_single_speed_standard_minimum_cop(cooling, false, false, true)
+    expected_heating = standard.coil_heating_dx_single_speed_standard_minimum_cop(heating, false, false, true)
+    assert_kind_of(Numeric, expected_cooling)
+    assert_kind_of(Numeric, expected_heating)
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
+    result = runner.run_check(:check_hvac_efficiency, 'HVAC', '90.1-2019')
+    assert_equal(:findings, result.status, result.execution_error)
+    assert_in_delta(expected_cooling, result.flags.find { |flag| flag.object_name == 'Packaged Cooling' }.expected_value, 0.0001)
+    assert_in_delta(expected_heating, result.flags.find { |flag| flag.object_name == 'Packaged Heating' }.expected_value, 0.0001)
+  end
+
+  def test_efficiency_checks_treat_false_references_as_unassessed
+    single = OpenStudio::Model::CoilCoolingDXSingleSpeed.new(@model)
+    single.setName('Missing Single')
+    single.setRatedTotalCoolingCapacity(10_000.0)
+    nil_single = OpenStudio::Model::CoilCoolingDXSingleSpeed.new(@model)
+    nil_single.setName('Nil Single')
+    nil_single.setRatedTotalCoolingCapacity(10_000.0)
+    valid_single = OpenStudio::Model::CoilCoolingDXSingleSpeed.new(@model)
+    valid_single.setName('Valid Single')
+    valid_single.setRatedTotalCoolingCapacity(10_000.0)
+    valid_single.setRatedCOP(1.0)
+    two = OpenStudio::Model::CoilCoolingDXTwoSpeed.new(@model)
+    two.setName('Missing Two')
+    two.setRatedHighSpeedTotalCoolingCapacity(10_000.0)
+    boiler = OpenStudio::Model::BoilerHotWater.new(@model)
+    boiler.setName('Missing Boiler')
+    boiler.setNominalCapacity(10_000.0)
+    standard = Object.new
+    def standard.coil_cooling_dx_single_speed_standard_minimum_cop(coil)
+      return nil if coil.name.to_s == 'Nil Single'
+      return 3.0 if coil.name.to_s == 'Valid Single'
+
+      false
+    end
+
+    def standard.coil_cooling_dx_two_speed_standard_minimum_cop(_coil)
+      false
+    end
+
+    def standard.boiler_hot_water_standard_minimum_thermal_efficiency(_boiler)
+      false
+    end
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
+    result = Standard.stub(:build, standard) { runner.run_check(:check_hvac_efficiency, 'HVAC', '90.1-2019') }
+    assert_equal(:findings, result.status, result.execution_error)
+    assert_equal(['Missing Boiler', 'Missing Single', 'Missing Two', 'Nil Single', 'Valid Single'], result.flags.map(&:object_name).sort)
+    unavailable = result.flags.reject { |flag| flag.object_name == 'Valid Single' }
+    assert(unavailable.all? { |flag| flag.severity == :warning && flag.suggested_fix.nil? })
+    assert_in_delta(3.0, result.flags.find { |flag| flag.object_name == 'Valid Single' }.expected_value, 0.0001)
+  end
+
+  def test_efficiency_check_compares_ptac_against_older_90_1_standard
+    cooling = OpenStudio::Model::CoilCoolingDXSingleSpeed.new(@model)
+    cooling.setName('Packaged Air Conditioner')
+    cooling.setRatedTotalCoolingCapacity(3_000.0)
+    cooling.setRatedCOP(1.0)
+    fan = OpenStudio::Model::FanOnOff.new(@model)
+    heating = OpenStudio::Model::CoilHeatingElectric.new(@model)
+    OpenStudio::Model::ZoneHVACPackagedTerminalAirConditioner.new(@model, @model.alwaysOnDiscreteSchedule,
+                                                                  fan, heating, cooling)
+    standard = Standard.build('90.1-2007')
+    expected = standard.coil_cooling_dx_single_speed_standard_minimum_cop(cooling, false, false, true)
+    assert_kind_of(Numeric, expected)
+    result = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model).run_check(:check_hvac_efficiency, 'HVAC', '90.1-2007')
+    assert_equal(:findings, result.status, result.execution_error)
+    assert_in_delta(expected, result.flags.find { |flag| flag.object_name == 'Packaged Air Conditioner' }.expected_value, 0.0001)
+  end
+
+  def test_plant_capacity_handles_stratified_heater_capacity_getters
+    plant = OpenStudio::Model::PlantLoop.new(@model)
+    heater = OpenStudio::Model::WaterHeaterStratified.new(@model)
+    heater.setHeater1Capacity(2_500.0)
+    heater.setHeater2Capacity(3_000.0)
+    plant.addSupplyBranchForComponent(heater)
+    coil = OpenStudio::Model::CoilHeatingWater.new(@model)
+    coil.setRatedCapacity(5_500.0)
+    plant.addDemandBranchForComponent(coil)
+    assert_in_delta(5_500.0, OpenstudioStandards::HVAC.plant_loop_total_heating_capacity(plant), 0.001)
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
+    result = runner.run_check(:check_plant_loop_capacity, 'HVAC', '90.1-2019')
+    assert_equal(:passed, result.status, result.execution_error)
+    heater.autosizeHeater1Capacity
+    assert_in_delta(3_000.0, OpenstudioStandards::HVAC.plant_loop_total_heating_capacity(plant), 0.001)
+    result = runner.run_check(:check_plant_loop_capacity, 'HVAC', '90.1-2019')
+    assert_equal(:findings, result.status, result.execution_error)
+    assert_equal(:info, result.flags.first.severity)
+    assert_nil(result.flags.first.suggested_fix)
+  end
+
+  def test_fan_checks_handle_missing_airflow_and_optional_coefficients
+    loop = OpenStudio::Model::AirLoopHVAC.new(@model)
+    fan = OpenStudio::Model::FanConstantVolume.new(@model)
+    fan.setName('Sized Fan')
+    fan.setMaximumFlowRate(1.0)
+    fan.addToNode(loop.supplyInletNode)
+    expected = OpenStudio.convert(fan.pressureRise / fan.fanEfficiency, 'W*s/m^3', 'W*min/ft^3').get
+    assert_in_delta(expected, OpenstudioStandards::HVAC.fan_rated_w_per_cfm(fan), 0.0001)
+    missing_loop = OpenStudio::Model::AirLoopHVAC.new(@model)
+    missing = OpenStudio::Model::FanConstantVolume.new(@model)
+    missing.setName('Unsized Fan')
+    missing.addToNode(missing_loop.supplyInletNode)
+    variable = OpenStudio::Model::FanVariableVolume.new(@model)
+    variable.setName('Missing Fan Coefficient')
+    variable.setMaximumFlowRate(1.0)
+    variable.resetFanPowerCoefficient3
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
+    power = runner.run_check(:check_air_loop_fan_power, 'HVAC', '90.1-2019')
+    refute_equal(:execution_error, power.status, power.execution_error)
+    missing_flag = power.flags.find { |flag| flag.object_name == 'Unsized Fan' }
+    assert_equal(:info, missing_flag.severity)
+    assert_nil(missing_flag.suggested_fix)
+    part_load = runner.run_check(:check_hvac_part_load_efficiency, 'HVAC', '90.1-2019')
+    refute_equal(:execution_error, part_load.status, part_load.execution_error)
+    coefficient_flag = part_load.flags.find { |flag| flag.object_name == 'Missing Fan Coefficient' }
+    assert_equal(:info, coefficient_flag.severity)
+    assert_nil(coefficient_flag.suggested_fix)
+  end
+
+  def test_pump_checks_report_unavailable_flow_and_power
+    plant = OpenStudio::Model::PlantLoop.new(@model)
+    plant.sizingPlant.setLoopType('Heating')
+    pump = OpenStudio::Model::PumpConstantSpeed.new(@model)
+    pump.setName('Pump Missing Flow')
+    pump.addToNode(plant.supplyInletNode)
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
+    [:check_hvac_efficiency, :check_pump_power].each do |method|
+      result = runner.run_check(method, 'HVAC', '90.1-2019')
+      refute_equal(:execution_error, result.status, result.execution_error)
+      flag = result.flags.find { |item| item.object_name == 'Pump Missing Flow' }
+      assert_equal(:info, flag.severity)
+      assert_includes(flag.message, 'flow is unavailable')
+    end
+    pump.setRatedFlowRate(0.01)
+    result = runner.run_check(:check_pump_power, 'HVAC', '90.1-2019')
+    flag = result.flags.find { |item| item.object_name == 'Pump Missing Flow' }
+    assert_equal(:info, flag.severity)
+    assert_includes(flag.message, 'pump power')
+
+    headered_loop = OpenStudio::Model::PlantLoop.new(@model)
+    headered_loop.sizingPlant.setLoopType('Heating')
+    headered = OpenStudio::Model::HeaderedPumpsConstantSpeed.new(@model)
+    headered.setName('Headered Pump')
+    headered.addToNode(headered_loop.supplyInletNode)
+    result = runner.run_check(:check_pump_power, 'HVAC', '90.1-2019')
+    flag = result.flags.find { |item| item.object_name == 'Headered Pump' }
+    assert_equal(:info, flag.severity)
+    assert_includes(flag.message, 'flow is unavailable')
+    headered.setTotalRatedFlowRate(0.01)
+    result = runner.run_check(:check_pump_power, 'HVAC', '90.1-2019')
+    flag = result.flags.find { |item| item.object_name == 'Headered Pump' }
+    assert_equal(:info, flag.severity)
+    assert_includes(flag.message, 'pump power')
+    result = OpenstudioStandards::QAQC::CheckResult.new(check_method: 'check_pump_power')
+    pump.stub(:ratedFlowRate, OpenStudio::OptionalDouble.new(0.0)) do
+      OpenstudioStandards::QAQC.send(:with_available_pump_flow, [pump], 'PumpConstantSpeed', result, 'check_pump_power', '90.1-2019')
+    end
+    flag = result.flags.first
+    assert_equal(:info, flag.severity)
+    assert_includes(flag.message, 'flow is not positive')
+  end
+
+  def test_part_load_fan_check_handles_missing_reference_coefficient
+    fan = OpenStudio::Model::FanVariableVolume.new(@model)
+    fan.setName('Fan With Missing Reference')
+    fan.setMaximumFlowRate(1.0)
+    missing_coefficient = lambda do |target, **_kwargs|
+      target.resetFanPowerCoefficient1
+      true
+    end
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
+    result = OpenstudioStandards::HVAC.stub(:fan_variable_volume_set_control_type, missing_coefficient) do
+      runner.run_check(:check_hvac_part_load_efficiency, 'HVAC', '90.1-2019')
+    end
+    assert_equal(:findings, result.status, result.execution_error)
+    flag = result.flags.find { |item| item.object_name == 'Fan With Missing Reference' }
+    assert_equal(:info, flag.severity)
+    assert_includes(flag.message, 'reference coefficients')
+    assert_nil(flag.suggested_fix)
+  end
+
   def test_fan_and_pump_power_describe_typical_references
     air_loop = OpenStudio::Model::AirLoopHVAC.new(@model)
     fan = OpenStudio::Model::FanConstantVolume.new(@model)
@@ -996,6 +1190,8 @@ class TestQAQCRunner < Minitest::Test
     plant_loop = OpenStudio::Model::PlantLoop.new(@model)
     plant_loop.sizingPlant.setLoopType('Heating')
     pump = OpenStudio::Model::PumpConstantSpeed.new(@model)
+    pump.setRatedFlowRate(0.01)
+    pump.setRatedPowerConsumption(100.0)
     pump.addToNode(plant_loop.supplyInletNode)
     runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
     OpenstudioStandards::HVAC.stub(:fan_rated_w_per_cfm, 3.0) do

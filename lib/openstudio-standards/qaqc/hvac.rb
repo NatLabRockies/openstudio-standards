@@ -357,6 +357,16 @@ module OpenstudioStandards
               next # Skip non-fan objects
             end
 
+            unless actual_w_per_cfm
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :info,
+                message: "Fan power per flow for #{component.name} could not be determined; comparison was not assessed.",
+                object_type: obj_type, object_name: component.name.to_s,
+                check_method: check_method, standard: target_standard, suppress_suggested_fix: true
+              )
+              next
+            end
+
             # Compare W/cfm to expected/typical values
             if ((expected_w_per_cfm - actual_w_per_cfm) / actual_w_per_cfm).abs > max_pct_delta
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
@@ -931,17 +941,22 @@ module OpenstudioStandards
           rated_cop = component.ratedCOP
 
           # get eff values from standards
-          standard_minimum_cop = std.coil_cooling_dx_single_speed_standard_minimum_cop(component)
+          standard_minimum_cop = if packaged_terminal_90_1?(component, target_standard)
+                                   std.coil_cooling_dx_single_speed_standard_minimum_cop(component, false, false, true)
+                                 else
+                                   std.coil_cooling_dx_single_speed_standard_minimum_cop(component)
+                                 end
 
           # check actual against target
-          if standard_minimum_cop.nil?
+          if !standard_minimum_cop
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
               message: "Can't find target COP for #{component.name}.",
               object_type: 'CoilCoolingDXSingleSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
-              standard: target_standard
+              standard: target_standard,
+              suppress_suggested_fix: true
             )
           elsif rated_cop < standard_minimum_cop * (1.0 - min_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
@@ -981,15 +996,17 @@ module OpenstudioStandards
           standard_minimum_cop = std.coil_cooling_dx_two_speed_standard_minimum_cop(component)
 
           # check actual against target
-          if standard_minimum_cop.nil?
+          if !standard_minimum_cop
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
               message: "Can't find target COP for #{component.name}.",
               object_type: 'CoilCoolingDXTwoSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
-              standard: target_standard
+              standard: target_standard,
+              suppress_suggested_fix: true
             )
+            next
           elsif rated_high_speed_cop < standard_minimum_cop * (1.0 - min_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: comparison_severity,
@@ -1013,16 +1030,7 @@ module OpenstudioStandards
               expected_value: standard_minimum_cop
             )
           end
-          if standard_minimum_cop.nil?
-            result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :warning,
-              message: "Can't find target COP for #{component.name}.",
-              object_type: 'CoilCoolingDXTwoSpeed',
-              object_name: component.name.to_s,
-              check_method: check_method,
-              standard: target_standard
-            )
-          elsif rated_low_speed_cop < standard_minimum_cop * (1.0 - min_pass_pct)
+          if rated_low_speed_cop < standard_minimum_cop * (1.0 - min_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: comparison_severity,
               message: "The low speed COP of #{StandardComparison.display(rated_low_speed_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{min_pass_pct * 100} % below the #{reference_word} value of #{StandardComparison.display(standard_minimum_cop, comparison_mode, digits: 2)} for #{target_standard}.",
@@ -1057,17 +1065,22 @@ module OpenstudioStandards
           rated_cop = component.ratedCOP
 
           # get eff values from standards
-          standard_minimum_cop = std.coil_heating_dx_single_speed_standard_minimum_cop(component)
+          standard_minimum_cop = if packaged_terminal_90_1?(component, target_standard)
+                                   std.coil_heating_dx_single_speed_standard_minimum_cop(component, false, false, true)
+                                 else
+                                   std.coil_heating_dx_single_speed_standard_minimum_cop(component)
+                                 end
 
           # check actual against target
-          if standard_minimum_cop.nil?
+          if !standard_minimum_cop
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
               message: "Can't find target COP for #{component.name}.",
               object_type: 'CoilHeatingDXSingleSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
-              standard: target_standard
+              standard: target_standard,
+              suppress_suggested_fix: true
             )
           elsif rated_cop < standard_minimum_cop * (1.0 - min_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
@@ -1106,14 +1119,15 @@ module OpenstudioStandards
           standard_minimum_thermal_efficiency = std.boiler_hot_water_standard_minimum_thermal_efficiency(component)
 
           # check actual against target
-          if standard_minimum_thermal_efficiency.nil?
+          if !standard_minimum_thermal_efficiency
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
               message: "Can't find target thermal efficiency for #{component.name}.",
               object_type: 'BoilerHotWater',
               object_name: component.name.to_s,
               check_method: check_method,
-              standard: target_standard
+              standard: target_standard,
+              suppress_suggested_fix: true
             )
           elsif nominal_thermal_efficiency < standard_minimum_thermal_efficiency * (1.0 - min_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
@@ -1233,7 +1247,9 @@ module OpenstudioStandards
         end
 
         # check PumpConstantSpeed
-        @model.getPumpConstantSpeeds.sort.each do |component|
+        with_available_pump_flow(
+          @model.getPumpConstantSpeeds.sort, 'PumpConstantSpeed', result, check_method, target_standard
+        ).each do |component|
           # eff values from model
           motor_eff = component.motorEfficiency
 
@@ -1279,7 +1295,9 @@ module OpenstudioStandards
         end
 
         # check PumpVariableSpeed
-        @model.getPumpVariableSpeeds.sort.each do |component|
+        with_available_pump_flow(
+          @model.getPumpVariableSpeeds.sort, 'PumpVariableSpeed', result, check_method, target_standard
+        ).each do |component|
           # eff values from model
           motor_eff = component.motorEfficiency
 
@@ -1352,6 +1370,17 @@ module OpenstudioStandards
     end
     private_class_method :add_capacity_unavailable_flag
 
+    def self.packaged_terminal_90_1?(component, target_standard)
+      return false unless StandardComparison.ashrae_90_1?(target_standard)
+
+      zone_hvac = component.containingZoneHVACComponent
+      return false if zone_hvac.empty?
+
+      zone_hvac.get.to_ZoneHVACPackagedTerminalHeatPump.is_initialized ||
+        zone_hvac.get.to_ZoneHVACPackagedTerminalAirConditioner.is_initialized
+    end
+    private_class_method :packaged_terminal_90_1?
+
     def self.with_available_capacity(components, capacity_method, object_type, result, check_method, target_standard)
       components.reject do |component|
         capacity = OpenstudioStandards::HVAC.public_send(capacity_method, component)
@@ -1379,6 +1408,26 @@ module OpenstudioStandards
       end
     end
     private_class_method :with_available_fan_airflow
+
+    def self.with_available_pump_flow(pumps, object_type, result, check_method, target_standard)
+      pumps.reject do |pump|
+        headered = pump.to_HeaderedPumpsConstantSpeed.is_initialized || pump.to_HeaderedPumpsVariableSpeed.is_initialized
+        flow = headered ? pump.totalRatedFlowRate : pump.ratedFlowRate
+        flow = headered ? pump.autosizedTotalRatedFlowRate : pump.autosizedRatedFlowRate if flow.empty?
+        next false if flow.is_initialized && flow.get > 0
+
+        reason = flow.empty? ? 'unavailable' : 'not positive'
+
+        result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
+          severity: :info,
+          message: "Cannot complete #{check_method} for #{pump.name} because rated or autosized pump flow is #{reason}.",
+          object_type: object_type, object_name: pump.name.to_s,
+          check_method: check_method, standard: target_standard, suppress_suggested_fix: true
+        )
+        true
+      end
+    end
+    private_class_method :with_available_pump_flow
 
     # Check the mechanical system part load efficiencies against a standard
     #
@@ -1863,6 +1912,8 @@ module OpenstudioStandards
             next unless airloop.thermalZones.size > 1.0
           end
 
+          next if with_available_fan_airflow([component], 'FanVariableVolume', result, check_method, target_standard).empty?
+
           # skip of brake horsepower is 0
           next if OpenstudioStandards::HVAC.fan_brake_horsepower(component) < 0.0001 # less than 1 wat
 
@@ -1870,12 +1921,17 @@ module OpenstudioStandards
           model_temp = OpenStudio::Model::Model.new
 
           # get coeficents for fan
-          model_fan_coefs = []
-          model_fan_coefs << component.fanPowerCoefficient1.get
-          model_fan_coefs << component.fanPowerCoefficient2.get
-          model_fan_coefs << component.fanPowerCoefficient3.get
-          model_fan_coefs << component.fanPowerCoefficient4.get
-          model_fan_coefs << component.fanPowerCoefficient5.get
+          coefficients = (1..5).map { |number| component.public_send("fanPowerCoefficient#{number}") }
+          unless coefficients.all?(&:is_initialized)
+            result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :info,
+              message: "Fan part-load coefficients for #{component.name} are unavailable; comparison was not assessed.",
+              object_type: 'FanVariableVolume', object_name: component.name.to_s,
+              check_method: check_method, standard: target_standard, suppress_suggested_fix: true
+            )
+            next
+          end
+          model_fan_coefs = coefficients.map(&:get)
 
           # make model curve
           model_curve = OpenStudio::Model::CurveQuartic.new(model_temp)
@@ -1889,15 +1945,18 @@ module OpenstudioStandards
 
           # get target coefs
           target_fan = OpenStudio::Model::FanVariableVolume.new(model_temp)
-          OpenstudioStandards::HVAC.fan_variable_volume_set_control_type(target_fan, control_type: 'Multi Zone VAV with Static Pressure Setpoint Reset')
-
-          # get coeficents for fan
-          target_fan_coefs = []
-          target_fan_coefs << target_fan.fanPowerCoefficient1.get
-          target_fan_coefs << target_fan.fanPowerCoefficient2.get
-          target_fan_coefs << target_fan.fanPowerCoefficient3.get
-          target_fan_coefs << target_fan.fanPowerCoefficient4.get
-          target_fan_coefs << target_fan.fanPowerCoefficient5.get
+          target_set = OpenstudioStandards::HVAC.fan_variable_volume_set_control_type(target_fan, control_type: 'Multi Zone VAV with Static Pressure Setpoint Reset')
+          target_coefficients = (1..5).map { |number| target_fan.public_send("fanPowerCoefficient#{number}") }
+          unless target_set && target_coefficients.all?(&:is_initialized)
+            result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
+              severity: :info,
+              message: "Fan part-load reference coefficients for #{component.name} are unavailable; comparison was not assessed.",
+              object_type: 'FanVariableVolume', object_name: component.name.to_s,
+              check_method: check_method, standard: target_standard, suppress_suggested_fix: true
+            )
+            next
+          end
+          target_fan_coefs = target_coefficients.map(&:get)
 
           # make model curve
           target_curve = OpenStudio::Model::CurveQuartic.new(model_temp)
@@ -2047,7 +2106,28 @@ module OpenstudioStandards
 
           # Don't check loops with no loads.  These are probably SWH or non-typical loops that can't be checked by simple methods.
           # Heating
+          missing_heater_capacities = []
           if htg_load_w > 0
+            missing_heater_capacities = plant_loop.supplyComponents.filter_map do |component|
+              heater = component.to_WaterHeaterStratified
+              next if heater.empty?
+
+              heater = heater.get
+              next if heater.heater1Capacity.is_initialized || heater.autosizedHeater1Capacity.is_initialized
+
+              heater
+            end
+          end
+          if htg_load_w > 0 && !missing_heater_capacities.empty?
+            missing_heater_capacities.each do |heater|
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :info,
+                message: "Heating capacity for #{plant_loop.name} could not be assessed because heater 1 capacity for #{heater.name} is unavailable.",
+                object_type: 'WaterHeaterStratified', object_name: heater.name.to_s,
+                check_method: check_method, standard: target_standard, suppress_suggested_fix: true
+              )
+            end
+          elsif htg_load_w > 0
             htg_cap_kbtu_per_hr = OpenStudio.convert(htg_cap_w, 'W', 'kBtu/hr').get.round(1)
             htg_load_kbtu_per_hr = OpenStudio.convert(htg_load_w, 'W', 'kBtu/hr').get.round(1)
             if ((htg_cap_w - htg_load_w) / htg_cap_w).abs > max_pct_delta
@@ -2357,18 +2437,26 @@ module OpenstudioStandards
           plant_loop.supplyComponents.each do |component|
             # Get the W/gpm for the pump
             obj_type = component.iddObjectType.valueName.to_s
-            case obj_type
-            when 'OS_Pump_ConstantSpeed'
-              actual_w_per_gpm = OpenstudioStandards::HVAC.pump_get_rated_w_per_gpm(component.to_PumpConstantSpeed.get)
-            when 'OS_Pump_VariableSpeed'
-              actual_w_per_gpm = OpenstudioStandards::HVAC.pump_get_rated_w_per_gpm(component.to_PumpVariableSpeed.get)
-            when 'OS_HeaderedPumps_ConstantSpeed'
-              actual_w_per_gpm = OpenstudioStandards::HVAC.pump_get_rated_w_per_gpm(component.to_HeaderedPumpsConstantSpeed.get)
-            when 'OS_HeaderedPumps_VariableSpeed'
-              actual_w_per_gpm = OpenstudioStandards::HVAC.pump_get_rated_w_per_gpm(component.to_HeaderedPumpsVariableSpeed.get)
-            else
-              next # Skip non-pump objects
+            pump = case obj_type
+                   when 'OS_Pump_ConstantSpeed' then component.to_PumpConstantSpeed.get
+                   when 'OS_Pump_VariableSpeed' then component.to_PumpVariableSpeed.get
+                   when 'OS_HeaderedPumps_ConstantSpeed' then component.to_HeaderedPumpsConstantSpeed.get
+                   when 'OS_HeaderedPumps_VariableSpeed' then component.to_HeaderedPumpsVariableSpeed.get
+                   else
+                     next # Skip non-pump objects
+                   end
+            next if with_available_pump_flow([pump], obj_type, result, check_method, target_standard).empty?
+
+            if pump.ratedPowerConsumption.empty? && pump.autosizedRatedPowerConsumption.empty?
+              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
+                severity: :info,
+                message: "Rated or autosized pump power for #{pump.name} is unavailable; comparison was not assessed.",
+                object_type: obj_type, object_name: pump.name.to_s,
+                check_method: check_method, standard: target_standard, suppress_suggested_fix: true
+              )
+              next
             end
+            actual_w_per_gpm = OpenstudioStandards::HVAC.pump_get_rated_w_per_gpm(pump)
 
             # Compare W/gpm to expected/typical values
             if ((expected_w_per_gpm - actual_w_per_gpm) / actual_w_per_gpm).abs > max_pct_delta
