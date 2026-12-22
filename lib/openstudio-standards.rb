@@ -128,6 +128,8 @@ module OpenstudioStandards
   # QAQC Module
   require_relative 'openstudio-standards/qaqc/qaqc_flag'
   require_relative 'openstudio-standards/qaqc/check_result'
+  require_relative 'openstudio-standards/qaqc/standard_comparison'
+  require_relative 'openstudio-standards/qaqc/simulation_diagnostics'
   require_relative 'openstudio-standards/qaqc/calibration'
   require_relative 'openstudio-standards/qaqc/benchmark'
   require_relative 'openstudio-standards/qaqc/envelope'

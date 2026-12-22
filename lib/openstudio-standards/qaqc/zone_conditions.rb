@@ -157,7 +157,7 @@ module OpenstudioStandards
             if model_clg_min_ip - clg_supply_air_temp_ip > target_clg_delta + max_delta
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "For #{thermal_zone.name} the delta temp between the cooling supply air temp of #{clg_supply_air_temp_ip.round(2)} (F) and the minimum thermostat cooling temp of #{model_clg_min_ip.round(2)} (F) is more than #{max_delta} (F) larger than the expected delta of #{target_clg_delta} (F)",
+                message: "For #{thermal_zone.name} the delta temp between the cooling supply air temp of #{clg_supply_air_temp_ip.round(2)} (F) and the minimum thermostat cooling temp of #{model_clg_min_ip.round(2)} (F) is more than #{max_delta} (F) larger than the typical delta of #{target_clg_delta} (F)",
                 object_type: 'ThermalZone',
                 object_name: thermal_zone.name.to_s,
                 check_method: check_method,
@@ -166,7 +166,7 @@ module OpenstudioStandards
             elsif model_clg_min_ip - clg_supply_air_temp_ip < target_clg_delta - max_delta
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "For #{thermal_zone.name} the delta temp between the cooling supply air temp of #{clg_supply_air_temp_ip.round(2)} (F) and the minimum thermostat cooling temp of #{model_clg_min_ip.round(2)} (F) is more than #{max_delta} (F) smaller than the expected delta of #{target_clg_delta} (F)",
+                message: "For #{thermal_zone.name} the delta temp between the cooling supply air temp of #{clg_supply_air_temp_ip.round(2)} (F) and the minimum thermostat cooling temp of #{model_clg_min_ip.round(2)} (F) is more than #{max_delta} (F) smaller than the typical delta of #{target_clg_delta} (F)",
                 object_type: 'ThermalZone',
                 object_name: thermal_zone.name.to_s,
                 check_method: check_method,

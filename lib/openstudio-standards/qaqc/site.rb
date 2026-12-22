@@ -220,6 +220,8 @@ module OpenstudioStandards
     #   derives the expected climate zone from the weather file's own data (instead of a
     #   user-supplied list of allowed weather files and climate zones) and validates the model's
     #   assigned climate zone string against that same table of definitions.
+    # @note A confirmed mismatch is an error. An unassigned model climate zone is a warning;
+    #   an unavailable weather-derived climate zone is informational.
     # @param category [String] category to bin this check into
     # @param name_only [Boolean] If true, only return the name of this check
     # @return [CheckResult, Array<String>] structured check result or metadata when name_only
@@ -260,7 +262,7 @@ module OpenstudioStandards
           )
         elsif model_climate_zone != expected_climate_zone
           result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-            severity: :warning,
+            severity: :error,
             message: "The model's ASHRAE climate zone is #{model_climate_zone}, but the weather file indicates a climate zone of #{expected_climate_zone}.",
             object_type: 'ClimateZone',
             object_name: @model.getBuilding.name.to_s,

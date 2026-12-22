@@ -4,6 +4,7 @@ module OpenstudioStandards
     # @note No universal standard applies. Optional reference comparisons use the pressure
     #   conversions in OpenstudioStandards::Infiltration (Gowri et al., 2009, doi:10.2172/968203)
     #   or the nominal 4 Pa basis of NIST TN 2221. They are not airtightness-test compliance.
+    #   Design-flow findings for spaces without an outdoor boundary are informational.
     # @param category [String] reporting category
     # @param reference [Hash, nil] explicit symbol-keyed reference: :method ('nist' or
     #   'prototype'), :airtightness_value (m3/h/m2), :pressure (Pa), :area_basis
@@ -25,6 +26,8 @@ module OpenstudioStandards
         afn = !@model.getAirflowNetworkSurfaces.empty?
         schedules = {}
         @model.getSpaces.sort.each do |space|
+          exterior = space.surfaces.any? { |surface| surface.outsideBoundaryCondition == 'Outdoors' }
+          flow_severity = exterior ? :warning : :info
           loads = space.spaceInfiltrationDesignFlowRates.to_a
           loads += space.spaceType.get.spaceInfiltrationDesignFlowRates.to_a if space.spaceType.is_initialized
           loads.uniq! { |load| load.handle.to_s }
@@ -50,7 +53,7 @@ module OpenstudioStandards
               next
             end
             if (flow.zero? && (reference_rate.nil? || !reference_rate.zero?)) || coefficients.all?(&:zero?)
-              controls_flag(result, load, :warning, "#{space.name}: infiltration design flow or all weather coefficients are zero.")
+              controls_flag(result, load, flow_severity, "#{space.name}: infiltration design flow or all weather coefficients are zero.")
             elsif coefficients.any? { |value| value < 0 }
               controls_flag(result, load, :info, "#{space.name}: negative weather coefficients require review of the correlation's validity range; they are not automatically invalid.")
             end
@@ -62,7 +65,7 @@ module OpenstudioStandards
             next if reference_rate.nil? || alternative
 
             if (flow - expected).abs > (expected.abs * tolerance) + 1.0e-9
-              controls_flag(result, load, :warning,
+              controls_flag(result, load, flow_severity,
                             "#{space.name}: nominal infiltration #{flow.round(6)} m3/s differs from the declared #{reference[:method]} reference #{expected.round(6)} m3/s by more than #{tolerance * 100}%. HVAC-on/off objects are compared separately, not added.",
                             actual: flow, expected: expected,
                             fix: 'Confirm the declared nominal method, leakage pressure, area normalization, and intentional door/process infiltration.')
@@ -204,7 +207,7 @@ module OpenstudioStandards
           rates = type.is_initialized ? ventilation_target_rates(type.get, standard) : nil
           if rates.nil?
             controls_flag(result, space, :info, 'Applicable space-type ventilation targets are unavailable; outdoor-air rate comparison was not assessed.',
-                          standard: target_standard)
+                          standard: target_standard, suppress_suggested_fix: true)
             next
           end
           targets = [OpenStudio.convert(rates[:per_person], 'cfm', 'm^3/s').get * space.numberOfPeople,

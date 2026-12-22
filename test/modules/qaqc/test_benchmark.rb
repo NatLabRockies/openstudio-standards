@@ -216,7 +216,7 @@ class TestQAQCBenchmark < Minitest::Test
     benchmark = Sql.new(100.0, 100.0, { 'Heating' => 10.0 }, 8760.0)
     qaqc = OpenstudioStandards::QAQC
     sections = qaqc.create_sections_from_check_results([], model_sql: actual, benchmark_sql: benchmark)
-    table = sections.find { |section| section[:title] == 'Annual Site EUI Benchmark Comparison' }[:tables].first
+    table = sections.find { |section| section[:title] == 'Typical Building EUI Comparison' }[:tables][1]
     assert_equal(OpenStudio::EndUseCategoryType.getValues.size + 1, table[:data].size)
     factor = OpenStudio.convert(1.0, 'GJ/m^2', 'kBtu/ft^2').get
     assert_equal(['Total', format('%.2f', 1.2 * factor), format('%.2f', factor),
@@ -232,17 +232,39 @@ class TestQAQCBenchmark < Minitest::Test
   def test_runner_reports_include_benchmark_comparison_in_both_formats
     actual = Sql.new(100.0, 120.0, { 'Heating' => 10.0 }, 8760.0)
     benchmark = Sql.new(100.0, 100.0, { 'Heating' => 5.0 }, 8760.0)
-    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: OpenStudio::Model::Model.new,
-                                                       sql: actual, benchmark_sql: benchmark)
+    model = OpenStudio::Model::Model.new
+    model.getBuilding.setStandardsBuildingType('Hospital')
+    benchmark_model = OpenStudio::Model::Model.new
+    benchmark_model.getBuilding.setStandardsBuildingType('Office')
+    benchmark_model.getClimateZones.setClimateZone('ASHRAE', '4A')
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(
+      model: model, sql: actual, benchmark_sql: benchmark, benchmark_model: benchmark_model,
+      benchmark_metadata: { building_type: 'SmallOffice', template: '90.1-2013', heating_fuel: 'NaturalGas' }
+    )
     Dir.mktmpdir('qaqc-benchmark-report-') do |dir|
       reports = runner.create_report(output_path: File.join(dir, 'report'), output_format: :both,
                                      reference_standard: '90.1-2019')
       reports.each_value do |path|
         text = File.read(path)
-        assert_includes(text, 'Annual Site EUI Benchmark Comparison')
+        assert_includes(text, 'Typical Building EUI Comparison')
         assert_includes(text, 'Heating')
         assert_includes(text, '20.0%')
+        assert_includes(text, 'SmallOffice')
+        assert_includes(text, '100.00 m2')
+        assert_includes(text, 'ASHRAE: 4A')
+        assert_includes(text, '90.1-2013')
+        assert_includes(text, 'NaturalGas')
+        assert_includes(text, 'Not available')
       end
+      section = OpenstudioStandards::QAQC.create_sections_from_check_results(
+        [], model_sql: actual, benchmark_sql: benchmark
+      ).find { |item| item[:title] == 'Typical Building EUI Comparison' }
+      rows = section[:tables].first[:data].to_h
+      assert_equal('100.00 m2', rows['Total building area (simulation)'])
+      assert_equal('Not available', rows['Building type'])
+      assert_equal('Not available', rows['Standard / template (benchmark input)'])
+      assert_equal('Electricity', rows['Heating energy sources (simulation)'])
+      assert_equal('None reported (or rounded to zero)', rows['Cooling energy sources (simulation)'])
     end
   end
 
@@ -337,6 +359,11 @@ class TestQAQCBenchmark < Minitest::Test
       end
       assert_same(sql, runner.benchmark_sql)
       assert_same(captured[:model], result[:model])
+      assert_same(result[:model], runner.benchmark_model)
+      assert_equal('SmallOffice', runner.benchmark_metadata[:building_type])
+      assert_equal('90.1-2013', runner.benchmark_metadata[:template])
+      assert_equal('Electricity', runner.benchmark_metadata[:heating_fuel])
+      assert_equal('Not explicitly selected', runner.benchmark_metadata[:cooling_fuel])
       assert_equal('90.1-2013', captured[:template])
       assert_equal('Electricity', captured[:options][:heating_fuel])
       refute(captured[:options].key?(:cooling_fuel))
@@ -346,6 +373,9 @@ class TestQAQCBenchmark < Minitest::Test
                    OpenstudioStandards::Weather.model_get_full_weather_file_path(result[:model]).get.to_s)
       assert_equal('ASHRAE 169-2013-4A', captured[:options][:climate_zone])
       assert(source.sqlFile.empty?)
+      runner.benchmark_sql = Sql.new(100, 100, {}, 8760)
+      assert_nil(runner.benchmark_model)
+      assert_empty(runner.benchmark_metadata)
     end
   end
 end

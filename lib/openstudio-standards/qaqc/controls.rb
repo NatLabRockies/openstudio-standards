@@ -346,11 +346,12 @@ module OpenstudioStandards
     end
 
     # @api private
-    def self.controls_flag(result, object, severity, message, actual: nil, expected: nil, fix: nil, standard: nil)
+    def self.controls_flag(result, object, severity, message, actual: nil, expected: nil, fix: nil, standard: nil, suppress_suggested_fix: false)
       result.flags << QAQCFlag.new(severity: severity, message: message,
                                    object_type: object.iddObjectType.valueName.sub(/\AOS_/, '').delete('_'),
                                    object_name: object.name.to_s, check_method: result.check_method,
-                                   actual_value: actual, expected_value: expected, suggested_fix: fix, standard: standard)
+                                   actual_value: actual, expected_value: expected, suggested_fix: fix, standard: standard,
+                                   suppress_suggested_fix: suppress_suggested_fix)
     end
 
     # @api private

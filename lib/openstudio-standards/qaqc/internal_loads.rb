@@ -7,6 +7,8 @@ module OpenstudioStandards
     # @param category [String] reporting category
     # @param template [String] dataset template
     # @param standard_comparison [Boolean] identify the selected standard as the comparison basis
+    # @param comparison_mode [Symbol] :relative or :strict for ASHRAE 90.1
+    # @param strict_tolerance [Numeric] allowed fractional difference for strict matching
     # @param min_pass_pct [Numeric] allowed fractional decrease
     # @param max_pass_pct [Numeric] allowed fractional increase
     # @param name_only [Boolean] return metadata only
@@ -14,9 +16,11 @@ module OpenstudioStandards
     # @standards_reference For ASHRAE 90.1-2013, lighting values are based on Table 9.6.1.
     # @note Uses space-type defaults, which may be standard-derived. This is a reasonableness
     #   screen, not a compliance determination.
-    def self.check_interior_lighting(category, template = '90.1-2019', standard_comparison: false, min_pass_pct: 0.2, max_pass_pct: 0.2, name_only: false)
+    def self.check_interior_lighting(category, template = '90.1-2019', standard_comparison: false, min_pass_pct: 0.2, max_pass_pct: 0.2,
+                                     comparison_mode: :relative, strict_tolerance: StandardComparison::DEFAULT_STRICT_TOLERANCE, name_only: false)
       internal_load_density_check(__method__, 'Interior Lighting Power Density', category, template, :lighting,
-                                  standard_comparison, min_pass_pct, max_pass_pct, name_only)
+                                  standard_comparison, min_pass_pct, max_pass_pct, name_only,
+                                  comparison_mode: comparison_mode, strict_tolerance: strict_tolerance)
     end
 
     # Compare electric equipment power density with typical space-type defaults.
@@ -59,13 +63,18 @@ module OpenstudioStandards
     end
 
     # @api private
-    def self.internal_load_density_check(method, name, category, template, load_type, standard_comparison, min_pct, max_pct, name_only)
+    def self.internal_load_density_check(method, name, category, template, load_type, standard_comparison, min_pct, max_pct, name_only,
+                                         comparison_mode: :relative, strict_tolerance: StandardComparison::DEFAULT_STRICT_TOLERANCE)
       description = "Compare #{name.downcase} with space-type reference values."
       return [name, category, description] if name_only
 
       basis = standard_comparison ? "Standard screening (#{template})" : "Typical building defaults (#{template} dataset)"
       result = CheckResult.new(check_method: method.to_s, name: name, category: category, description: description, reference_basis: basis)
       begin
+        StandardComparison.validate!(comparison_mode, strict_tolerance)
+        if comparison_mode == :strict && !(standard_comparison && StandardComparison.ashrae_90_1?(template))
+          raise ArgumentError, 'Strict matching requires an explicit ASHRAE 90.1 comparison.'
+        end
         raise ArgumentError, 'A dataset template is required.' if template.nil? || template.to_s.empty?
 
         unless [min_pct, max_pct].all? { |value| value.is_a?(Numeric) && value.finite? && value >= 0 }
@@ -74,6 +83,14 @@ module OpenstudioStandards
 
         raise ArgumentError, "Unknown dataset template: #{template}." unless Standard::STANDARDS_LIST.key?(template)
 
+        comparison_severity = :warning
+        if standard_comparison && StandardComparison.ashrae_90_1?(template)
+          result.reference_basis += " - #{StandardComparison.label(comparison_mode, strict_tolerance)}"
+          if comparison_mode == :strict
+            min_pct = max_pct = strict_tolerance
+            comparison_severity = :error
+          end
+        end
         standard = Standard.build(template)
         if standard.standards_data['space_types'].nil?
           result.flags << QAQCFlag.new(severity: :info, check_method: method.to_s,
@@ -118,10 +135,10 @@ module OpenstudioStandards
           next if actual.between?(expected * (1.0 - min_pct), expected * (1.0 + max_pct))
 
           result.flags << QAQCFlag.new(
-            severity: :warning, check_method: method.to_s, object_type: 'SpaceType', object_name: space_type.name.to_s,
+            severity: comparison_severity, check_method: method.to_s, object_type: 'SpaceType', object_name: space_type.name.to_s,
             standard: standard_comparison ? template : nil, actual_value: actual, expected_value: expected,
             suggested_fix: 'Review the affected space-type assignments and load densities; confirm that differences from the reference are intentional.',
-            message: "#{name} for #{space_type.name} is #{actual.round(2)} #{units}, compared with #{expected.round(2)} #{units} from #{basis}."
+            message: "#{name} for #{space_type.name} is #{StandardComparison.display(actual, comparison_mode, digits: 2)} #{units}, compared with #{StandardComparison.display(expected, comparison_mode, digits: 2)} #{units} from #{basis}."
           )
         end
         @model.getSpaces.sort.each do |space|
@@ -172,7 +189,7 @@ module OpenstudioStandards
         else
           display_standard = target_standard
         end
-        result.description = "Check LPD, #{'ventilation rates, ' if include_ventilation}occupant density, plug loads, and equipment loads against #{display_standard} and DOE Prototype buildings."
+        result.description = "Check LPD, #{'ventilation rates, ' if include_ventilation}occupant density, plug loads, and equipment loads against #{display_standard} and typical buildings."
       end
 
       # stop here if only name is requested this is used to populate display name for arguments
@@ -219,7 +236,7 @@ module OpenstudioStandards
           if model_internal_gains_si_kbtu_per_day < target_igain_kbtu_per_day * (1.0 - min_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "The model average of #{OpenStudio.toNeatString(model_internal_gains_si_kbtu_per_day, 2, true)} (kBtu/day) is more than #{min_pass_pct * 100} % below the expected value of #{OpenStudio.toNeatString(target_igain_kbtu_per_day, 2, true)} (kBtu/day) for #{target_standard}.",
+              message: "The model average of #{OpenStudio.toNeatString(model_internal_gains_si_kbtu_per_day, 2, true)} (kBtu/day) is more than #{min_pass_pct * 100} % below the typical value of #{OpenStudio.toNeatString(target_igain_kbtu_per_day, 2, true)} (kBtu/day) for #{target_standard}.",
               object_type: 'Building',
               object_name: @model.getBuilding.name.to_s,
               check_method: check_method,
@@ -230,7 +247,7 @@ module OpenstudioStandards
           elsif model_internal_gains_si_kbtu_per_day > target_igain_kbtu_per_day * (1.0 + max_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "The model average of #{OpenStudio.toNeatString(model_internal_gains_si_kbtu_per_day, 2, true)} (kBtu/day) is more than #{max_pass_pct * 100} % above the expected value of #{OpenStudio.toNeatString(target_igain_kbtu_per_day, 2, true)} k(Btu/day) for #{target_standard}.",
+              message: "The model average of #{OpenStudio.toNeatString(model_internal_gains_si_kbtu_per_day, 2, true)} (kBtu/day) is more than #{max_pass_pct * 100} % above the typical value of #{OpenStudio.toNeatString(target_igain_kbtu_per_day, 2, true)} k(Btu/day) for #{target_standard}.",
               object_type: 'Building',
               object_name: @model.getBuilding.name.to_s,
               check_method: check_method,
@@ -280,7 +297,7 @@ module OpenstudioStandards
               if (oa_method != 'Sum') && (value_count > 1)
                 result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                   severity: :warning,
-                  message: "Outdoor Air Method for #{space_type.name} was #{oa_method}. Expected value was Sum.",
+                  message: "Outdoor Air Method for #{space_type.name} was #{oa_method}. The typical method is Sum.",
                   object_type: 'SpaceType',
                   object_name: space_type.name.to_s,
                   check_method: check_method,
@@ -299,7 +316,7 @@ module OpenstudioStandards
           if model_mech_vent_cfm < target_mech_vent_cfm * (1.0 - min_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "The model mechanical ventilation of  #{OpenStudio.toNeatString(model_mech_vent_cfm, 2, true)} cfm is more than #{min_pass_pct * 100} % below the expected value of #{OpenStudio.toNeatString(target_mech_vent_cfm, 2, true)} cfm for #{target_standard}.",
+              message: "The model mechanical ventilation of  #{OpenStudio.toNeatString(model_mech_vent_cfm, 2, true)} cfm is more than #{min_pass_pct * 100} % below the typical value of #{OpenStudio.toNeatString(target_mech_vent_cfm, 2, true)} cfm for #{target_standard}.",
               object_type: 'Building',
               object_name: @model.getBuilding.name.to_s,
               check_method: check_method,
@@ -310,7 +327,7 @@ module OpenstudioStandards
           elsif model_mech_vent_cfm > target_mech_vent_cfm * (1.0 + max_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "The model mechanical ventilation of #{OpenStudio.toNeatString(model_mech_vent_cfm, 2, true)} cfm is more than #{max_pass_pct * 100} % above the expected value of #{OpenStudio.toNeatString(target_mech_vent_cfm, 2, true)} cfm for #{target_standard}.",
+              message: "The model mechanical ventilation of #{OpenStudio.toNeatString(model_mech_vent_cfm, 2, true)} cfm is more than #{max_pass_pct * 100} % above the typical value of #{OpenStudio.toNeatString(target_mech_vent_cfm, 2, true)} cfm for #{target_standard}.",
               object_type: 'Building',
               object_name: @model.getBuilding.name.to_s,
               check_method: check_method,
@@ -372,7 +389,7 @@ module OpenstudioStandards
             if model_ip < target_ip * (1.0 - min_pass_pct)
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
+                message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
@@ -383,7 +400,7 @@ module OpenstudioStandards
             elsif model_ip > target_ip * (1.0 + max_pass_pct)
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
+                message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
@@ -406,7 +423,7 @@ module OpenstudioStandards
             if model_ip < target_ip * (1.0 - min_pass_pct)
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
+                message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
@@ -417,7 +434,7 @@ module OpenstudioStandards
             elsif model_ip > target_ip * (1.0 + max_pass_pct)
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
+                message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
@@ -440,7 +457,7 @@ module OpenstudioStandards
             if model_ip < target_ip * (1.0 - min_pass_pct)
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
+                message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
@@ -451,7 +468,7 @@ module OpenstudioStandards
             elsif model_ip > target_ip * (1.0 + max_pass_pct)
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
+                message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
@@ -476,7 +493,7 @@ module OpenstudioStandards
             if model_ip < target_ip * (1.0 - min_pass_pct)
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
+                message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
@@ -487,7 +504,7 @@ module OpenstudioStandards
             elsif model_ip > target_ip * (1.0 + max_pass_pct)
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
+                message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
@@ -527,7 +544,7 @@ module OpenstudioStandards
               if (oa_method != 'Sum') && (value_count > 1)
                 result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                   severity: :warning,
-                  message: "Outdoor Air Method for #{space_type.name} was #{oa_method}. Expected value was Sum.",
+                  message: "Outdoor Air Method for #{space_type.name} was #{oa_method}. The typical method is Sum.",
                   object_type: 'SpaceType',
                   object_name: space_type.name.to_s,
                   check_method: check_method,
@@ -568,7 +585,7 @@ module OpenstudioStandards
             if oa_per_person < target_oa_per_person_si * (1.0 - min_pass_pct)
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
+                message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
@@ -577,7 +594,7 @@ module OpenstudioStandards
             elsif oa_per_person > target_oa_per_person_si * (1.0 + max_pass_pct)
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
+                message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
@@ -594,7 +611,7 @@ module OpenstudioStandards
             if oa_total < target_oa_total * (1.0 - min_pass_pct)
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
+                message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{min_pass_pct * 100} % below the typical value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
@@ -603,7 +620,7 @@ module OpenstudioStandards
             elsif oa_total > target_oa_total * (1.0 + max_pass_pct)
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
+                message: "#{load_type} of #{model_ip_neat} (#{target_units}) for #{space_type.name} is more than #{max_pass_pct * 100} % above the typical value of #{target_ip_neat} (#{target_units}) for #{display_standard}.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
@@ -963,7 +980,7 @@ module OpenstudioStandards
       if inst_hrs < expected_hours * (1.0 - min_pass_pct)
         return OpenstudioStandards::QAQC::QAQCFlag.new(
           severity: :warning,
-          message: "#{inst_hrs.round} annual equivalent full load hours for #{schedule_inst.name} in #{space_type.name} is more than #{min_pass_pct * 100} (%) below the typical value of #{expected_hours.round} hours from the DOE Prototype building.",
+          message: "#{inst_hrs.round} annual equivalent full load hours for #{schedule_inst.name} in #{space_type.name} is more than #{min_pass_pct * 100} (%) below the typical value of #{expected_hours.round} hours from the typical building.",
           object_type: 'Schedule',
           object_name: schedule_inst.name.to_s,
           check_method: check_method,
@@ -973,7 +990,7 @@ module OpenstudioStandards
       elsif inst_hrs > expected_hours * (1.0 + max_pass_pct)
         return OpenstudioStandards::QAQC::QAQCFlag.new(
           severity: :warning,
-          message: "#{inst_hrs.round} annual equivalent full load hours for #{schedule_inst.name} in #{space_type.name}  is more than #{max_pass_pct * 100} (%) above the typical value of #{expected_hours.round} hours DOE Prototype building.",
+          message: "#{inst_hrs.round} annual equivalent full load hours for #{schedule_inst.name} in #{space_type.name} is more than #{max_pass_pct * 100} (%) above the typical value of #{expected_hours.round} hours from the typical building.",
           object_type: 'Schedule',
           object_name: schedule_inst.name.to_s,
           check_method: check_method,

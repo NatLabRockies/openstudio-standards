@@ -111,6 +111,30 @@ class TestQAQCVentilation < Minitest::Test
     assert_includes(result.flags.first.message, 'not assessed')
   end
 
+  def test_infiltration_flow_severity_depends_on_each_spaces_outdoor_boundary
+    exterior = space
+    interior = space
+    interior.surfaces.each { |surface| surface.setOutsideBoundaryCondition('Adiabatic') }
+    interior.setSpaceType(exterior.spaceType.get)
+    load = infiltration(exterior)
+    load.setSpaceType(exterior.spaceType.get)
+    flags = run_check(:check_infiltration_inputs).flags.select { |flag| flag.message.include?('design flow or all weather coefficients are zero') }
+    assert_equal(1, flags.size)
+    assert_equal(:info, flags.first.severity)
+    assert_includes(flags.first.message, interior.name.to_s)
+
+    load.setFlowperExteriorSurfaceArea(0.0)
+    flags = run_check(:check_infiltration_inputs).flags.select { |flag| flag.message.include?('design flow or all weather coefficients are zero') }
+    assert_equal(:info, flags.find { |flag| flag.message.include?(interior.name.to_s) }.severity)
+    assert_equal(:warning, flags.find { |flag| flag.message.include?(exterior.name.to_s) }.severity)
+
+    load.setDesignFlowRate(1.0)
+    reference = { method: 'nist', airtightness_value: 3.6, pressure: 4.0, area_basis: '5-sided' }
+    flags = run_check(:check_infiltration_inputs, reference: reference).flags.select { |flag| flag.message.include?('nominal infiltration') }
+    assert_equal(:info, flags.find { |flag| flag.message.include?(interior.name.to_s) }.severity)
+    assert_equal(:warning, flags.find { |flag| flag.message.include?(exterior.name.to_s) }.severity)
+  end
+
   def test_explicit_reference_area_basis_tolerance_and_paired_schedules
     room = space
     first = infiltration(room)
@@ -208,7 +232,12 @@ class TestQAQCVentilation < Minitest::Test
     assert_in_delta(original, inherited.outdoorAirFlowperFloorArea, 1.0e-9)
     other = space
     other.resetSpaceType
-    assert(run_check(:check_outdoor_air_rates).flags.any? { |flag| flag.object_name == other.name.to_s && flag.severity == :info })
+    flags = run_check(:check_outdoor_air_rates).flags
+    missing = flags.find { |flag| flag.object_name == other.name.to_s }
+    assert_equal(:info, missing.severity)
+    assert_nil(missing.suggested_fix)
+    assert_nil(missing.to_h[:suggested_fix])
+    refute_nil(flags.find { |flag| flag.object_name == room.name.to_s }.suggested_fix)
   end
 
   def test_outdoor_air_ach_and_maximum_method

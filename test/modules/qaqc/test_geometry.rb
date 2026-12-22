@@ -68,6 +68,34 @@ class TestQAQCGeometry < Minitest::Test
     assert_empty(check(:check_geometry_boundary_conditions))
   end
 
+  def test_coplanar_roofs_sharing_an_edge_do_not_fail_overlap_checks
+    polygons = [
+      [[0.0, 24.384, 7.3152], [4.572, 19.812, 7.3152], [28.3464, 19.812, 7.3152], [28.3464, 24.384, 7.3152]],
+      [[0.0, 24.384, 7.3152], [0.0, 0.0, 7.3152], [4.572, 4.572, 7.3152], [4.572, 19.812, 7.3152]]
+    ]
+    surfaces = polygons.map.with_index do |vertices, index|
+      space = OpenStudio::Model::Space.new(@model)
+      space.setName("Roof space #{index}")
+      points = OpenStudio::Point3dVector.new
+      vertices.each { |point| points << OpenStudio::Point3d.new(*point) }
+      surface = OpenStudio::Model::Surface.new(points, @model)
+      surface.setSpace(space)
+      surface.setSurfaceType('RoofCeiling')
+      surface.setOutsideBoundaryCondition('Outdoors')
+      surface
+    end
+    qaqc = OpenstudioStandards::QAQC
+    assert_in_delta(0.0, qaqc.send(:geometry_overlap_area, surfaces[0], surfaces[1], 0.01), 1.0e-8)
+    assert_in_delta(0.0, qaqc.send(:geometry_overlap_area, surfaces[1], surfaces[0], 0.01), 1.0e-8)
+
+    projection = qaqc.send(:geometry_project_polygon, qaqc.send(:geometry_world_vertices, surfaces[0]), 0.01)
+    touching = qaqc.send(:geometry_project_on_plane, qaqc.send(:geometry_world_vertices, surfaces[1]), projection, 0.01)
+    assert_in_delta(0.0, qaqc.send(:geometry_uncovered_area, projection[:polygon], [touching, projection[:polygon]], 0.01), 1.0e-8)
+
+    assert_empty(check(:check_surface_matching))
+    refute(check(:check_geometry_boundary_conditions).any? { |flag| flag.message.include?('overlaps') })
+  end
+
   def test_inconsistent_matched_surface_geometry_is_flagged
     first = box('First', 0, 0, 0, 5, 5, 3)
     second = box('Second', 5, 0, 0, 5, 5, 3)

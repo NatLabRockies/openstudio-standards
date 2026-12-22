@@ -3,604 +3,295 @@ module OpenstudioStandards
   module QAQC
     # @!group Envelope
 
-    # Check the envelope conductance against a standard
-    #
-    # @standards_reference ASHRAE 90.1-2013, Table 5.5.2: Building Envelope Requirements, Table
-    #   G2.1.5(b)-(e): Climate zone-specific baseline envelope reflectance values, Section 5.5.3.1.1a:
-    #   (for 'ICC IECC 2015', see Tables R402.1.2 and R402.1.4 Residential Provisions instead)
-    # @param category [String] category to bin this check into
-    # @param target_standard [String] standard template, e.g. '90.1-2013'
-    # @param min_pass_pct [Double] threshold for throwing an error for percent difference
-    # @param max_pass_pct [Double] threshold for throwing an error for percent difference
-    # @param name_only [Boolean] If true, only return the name of this check
-    # @return [CheckResult, Array<String>] structured check result or metadata when name_only
-    # @todo unique tolerance ranges for conductance, reflectance, and shgc
-    def self.check_envelope_conductance(category, target_standard, min_pass_pct: 0.2, max_pass_pct: 0.2, name_only: false)
-      # summary of the check
+    # Check existing exterior constructions against representative standard targets.
+    # @standards_reference ASHRAE 90.1-2013, Table 5.5.2 and Table G2.1.5(b)-(e);
+    #   ICC IECC 2015, Tables R402.1.2 and R402.1.4
+    # @note Opaque construction categories and reflectance targets are screening assumptions.
+    #   Window targets require an identifiable category and applicable reference data.
+    #   Window-to-wall ratio uses the model's exterior wall and vertical glazing areas,
+    #   including space and subsurface multipliers.
+    #   Spaces without a space type use the existing nonresidential assumption.
+    # @param category [String] reporting category
+    # @param target_standard [String] standard template
+    # @param min_pass_pct [Double] allowed fractional decrease in relative mode
+    # @param max_pass_pct [Double] allowed fractional increase in relative mode
+    # @param comparison_mode [Symbol] :relative or :strict for ASHRAE 90.1
+    # @param strict_tolerance [Numeric] allowed fractional difference for strict matching
+    # @param name_only [Boolean] return metadata only
+    # @return [CheckResult, Array<String>] result or metadata
+    def self.check_envelope_conductance(category, target_standard, min_pass_pct: 0.2, max_pass_pct: 0.2,
+                                        comparison_mode: :relative, strict_tolerance: StandardComparison::DEFAULT_STRICT_TOLERANCE, name_only: false)
       result = CheckResult.new(check_method: __method__.to_s)
       result.name = 'Envelope R-Value'
       result.category = category
-      if target_standard == 'ICC IECC 2015'
-        dislay_standard = target_standard
-        result.description = "Check envelope against Table R402.1.2 and R402.1.4 in #{dislay_standard} Residential Provisions."
-      elsif target_standard.include?('90.1-2013')
-        display_standard = "ASHRAE #{target_standard}"
-        result.description = "Check envelope against #{display_standard} Table 5.5.2, Table G2.1.5 b,c,d,e, Section 5.5.3.1.1a. Roof reflectance of 55%, wall reflectance of 30%."
-      else
-        # @todo could add more elsifs if want to dsiplay tables and sections for additional 90.1 standards
-        if target_standard.include?('90.1')
-          display_standard = "ASHRAE #{target_standard}"
-        else
-          display_standard = target_standard
-        end
-        result.description = "Check envelope against #{display_standard}. Roof reflectance of 55%, wall reflectance of 30%."
-      end
-
-      # stop here if only name is requested this is used to populate display name for arguments
-      if name_only == true
-        return [result.name, result.category, result.description]
-      end
-
-      std = Standard.build(target_standard)
-      check_method = 'check_envelope_conductance'
-
-      # list of surface types to identify for each space type for surfaces and sub-surfaces
-      construction_type_array = []
-      construction_type_array << ['ExteriorWall', 'SteelFramed']
-      construction_type_array << ['ExteriorRoof', 'IEAD']
-      construction_type_array << ['ExteriorFloor', 'Mass']
-      construction_type_array << ['ExteriorDoor', 'Swinging']
-      construction_type_array << ['ExteriorWindow', 'Metal framing (all other)']
-      construction_type_array << ['Skylight', 'Glass with Curb']
-      # overhead door doesn't show in list, or glass door
+      display_standard = target_standard.include?('90.1') ? "ASHRAE #{target_standard}" : target_standard
+      result.description = if target_standard == 'ICC IECC 2015'
+                             "Check envelope against Table R402.1.2 and R402.1.4 in #{display_standard} Residential Provisions."
+                           elsif target_standard.include?('90.1-2013')
+                             "Check envelope against #{display_standard} Table 5.5.2, Table G2.1.5 b,c,d,e, Section 5.5.3.1.1a. Roof reflectance of 55%, wall reflectance of 30%."
+                           else
+                             "Check envelope against #{display_standard}. Roof reflectance of 55%, wall reflectance of 30%."
+                           end
+      return [result.name, result.category, result.description] if name_only
 
       begin
-        # loop through all space types used in the model
-        @model.getSpaceTypes.sort.each do |space_type|
-          next if space_type.floorArea <= 0
-
-          space_type_const_properties = {}
-          construction_type_array.each do |const_type|
-            # gather data for exterior wall
-            intended_surface_type = const_type[0]
-            standards_construction_type = const_type[1]
-            space_type_const_properties[intended_surface_type] = {}
-            data = std.space_type_get_construction_properties(space_type, intended_surface_type, standards_construction_type)
-            if data.nil?
-              puts "lookup for #{target_standard},#{intended_surface_type},#{standards_construction_type}"
-              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-                severity: :error,
-                message: "Didn't find construction for #{standards_construction_type} #{intended_surface_type} for #{space_type.name}.",
-                object_type: 'SpaceType',
-                object_name: space_type.name.to_s,
-                check_method: check_method,
-                standard: target_standard
-              )
-            elsif ['ExteriorWall', 'ExteriorFloor', 'ExteriorDoor'].include? intended_surface_type
-              space_type_const_properties[intended_surface_type]['u_value'] = data['assembly_maximum_u_value']
-              space_type_const_properties[intended_surface_type]['reflectance'] = 0.30 # hard coded value
-            elsif intended_surface_type == 'ExteriorRoof'
-              space_type_const_properties[intended_surface_type]['u_value'] = data['assembly_maximum_u_value']
-              space_type_const_properties[intended_surface_type]['reflectance'] = 0.55 # hard coded value
-            else
-              space_type_const_properties[intended_surface_type]['u_value'] = data['assembly_maximum_u_value']
-              space_type_const_properties[intended_surface_type]['shgc'] = data['assembly_maximum_solar_heat_gain_coefficient']
-            end
-          end
-
-          # make array of construction details for surfaces
-          surface_details = []
-          missing_surface_constructions = []
-          sub_surface_details = []
-          missing_sub_surface_constructions = []
-
-          # loop through spaces
-          space_type.spaces.each do |space|
-            space.surfaces.each do |surface|
-              next if surface.outsideBoundaryCondition != 'Outdoors'
-
-              if surface.construction.is_initialized
-                surface_details << { boundary_condition: surface.outsideBoundaryCondition, surface_type: surface.surfaceType, construction: surface.construction.get }
-              else
-                missing_surface_constructions << surface.name.get
-              end
-
-              # make array of construction details for sub_surfaces
-              surface.subSurfaces.each do |sub_surface|
-                if sub_surface.construction.is_initialized
-                  sub_surface_details << { boundary_condition: sub_surface.outsideBoundaryCondition, surface_type: sub_surface.subSurfaceType, construction: sub_surface.construction.get }
-                else
-                  missing_sub_surface_constructions << sub_surface.name.get
-                end
-              end
-            end
-          end
-
-          if !missing_surface_constructions.empty?
-            result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
-              message: "#{missing_surface_constructions.size} surfaces are missing constructions in #{space_type.name}. Spaces and can't be checked.",
-              object_type: 'SpaceType',
-              object_name: space_type.name.to_s,
-              check_method: check_method,
-              standard: target_standard
-            )
-          end
-
-          if !missing_sub_surface_constructions.empty?
-            result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
-              message: "#{missing_sub_surface_constructions.size} sub surfaces are missing constructions in #{space_type.name}. Spaces and can't be checked.",
-              object_type: 'SpaceType',
-              object_name: space_type.name.to_s,
-              check_method: check_method,
-              standard: target_standard
-            )
-          end
-
-          # gather target values for this space type
-          # @todo address support for other surface types e.g. overhead door glass door
-          target_r_value_ip = {}
-          target_reflectance = {}
-          target_u_value_ip = {}
-          target_shgc = {}
-          target_r_value_ip['Wall'] = 1.0 / space_type_const_properties['ExteriorWall']['u_value'].to_f
-          target_reflectance['Wall'] = space_type_const_properties['ExteriorWall']['reflectance'].to_f
-          target_r_value_ip['RoofCeiling'] = 1.0 / space_type_const_properties['ExteriorRoof']['u_value'].to_f
-          target_reflectance['RoofCeiling'] = space_type_const_properties['ExteriorRoof']['reflectance'].to_f
-          target_r_value_ip['Floor'] = 1.0 / space_type_const_properties['ExteriorFloor']['u_value'].to_f
-          target_reflectance['Floor'] = space_type_const_properties['ExteriorFloor']['reflectance'].to_f
-          target_r_value_ip['Door'] = 1.0 / space_type_const_properties['ExteriorDoor']['u_value'].to_f
-          target_reflectance['Door'] = space_type_const_properties['ExteriorDoor']['reflectance'].to_f
-          target_u_value_ip['FixedWindow'] = space_type_const_properties['ExteriorWindow']['u_value'].to_f
-          target_shgc['FixedWindow'] = space_type_const_properties['ExteriorWindow']['shgc'].to_f
-          target_u_value_ip['OperableWindow'] = space_type_const_properties['ExteriorWindow']['u_value'].to_f
-          target_shgc['OperableWindow'] = space_type_const_properties['ExteriorWindow']['shgc'].to_f
-          target_u_value_ip['Skylight'] = space_type_const_properties['Skylight']['u_value'].to_f
-          target_shgc['Skylight'] = space_type_const_properties['Skylight']['shgc'].to_f
-
-          # loop through unique construction array combinations
-          surface_details.uniq.each do |surface_detail|
-            if surface_detail[:construction].thermalConductance.is_initialized
-
-              # don't use intended surface type of construction, look map based on surface type and boundary condition
-              boundary_condition = surface_detail[:boundary_condition]
-              surface_type = surface_detail[:surface_type]
-              intended_surface_type = ''
-              if boundary_condition.to_s == 'Outdoors'
-                case surface_type.to_s
-                when 'Wall'
-                  intended_surface_type = 'ExteriorWall'
-                when 'RoofCeiling'
-                  intended_surface_type = 'ExteriorRoof'
-                when 'Floor'
-                  intended_surface_type = 'ExteriorFloor'
-                end
-              end
-              film_coefficients_r_value = OpenstudioStandards::Constructions.film_coefficients_r_value(intended_surface_type, includes_int_film = true, includes_ext_film = true)
-              thermal_conductance = surface_detail[:construction].thermalConductance.get
-              r_value_with_film = (1 / thermal_conductance) + film_coefficients_r_value
-              source_units = 'm^2*K/W'
-              target_units = 'ft^2*h*R/Btu'
-              r_value_ip = OpenStudio.convert(r_value_with_film, source_units, target_units).get
-              solar_reflectance = surface_detail[:construction].to_LayeredConstruction.get.layers[0].to_OpaqueMaterial.get.solarReflectance.get
-              # @todo check with exterior air wall
-
-              # stop if didn't find values (0 or infinity)
-              next if target_r_value_ip[surface_detail[:surface_type]] < 0.01
-              next if target_r_value_ip[surface_detail[:surface_type]] == Float::INFINITY
-
-              # check r avlues
-              if r_value_ip < target_r_value_ip[surface_detail[:surface_type]] * (1.0 - min_pass_pct)
-                result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-                  severity: :error,
-                  message: "R value of #{r_value_ip.round(2)} (#{target_units}) for #{surface_detail[:construction].name} in #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{target_r_value_ip[surface_detail[:surface_type]].round(2)} (#{target_units}) for #{display_standard}.",
-                  object_type: 'Construction',
-                  object_name: surface_detail[:construction].name.to_s,
-                  check_method: check_method,
-                  standard: target_standard,
-                  actual_value: r_value_ip,
-                  expected_value: target_r_value_ip[surface_detail[:surface_type]]
-                )
-              elsif r_value_ip > target_r_value_ip[surface_detail[:surface_type]] * (1.0 + max_pass_pct)
-                result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-                  severity: :error,
-                  message: "R value of #{r_value_ip.round(2)} (#{target_units}) for #{surface_detail[:construction].name} in #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{target_r_value_ip[surface_detail[:surface_type]].round(2)} (#{target_units}) for #{display_standard}.",
-                  object_type: 'Construction',
-                  object_name: surface_detail[:construction].name.to_s,
-                  check_method: check_method,
-                  standard: target_standard,
-                  actual_value: r_value_ip,
-                  expected_value: target_r_value_ip[surface_detail[:surface_type]]
-                )
-              end
-
-              # check solar reflectance
-              if (solar_reflectance < target_reflectance[surface_detail[:surface_type]] * (1.0 - min_pass_pct)) && (target_standard != 'ICC IECC 2015')
-                result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-                  severity: :error,
-                  message: "Solar Reflectance of #{(solar_reflectance * 100).round} % for #{surface_detail[:construction].name} in #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{(target_reflectance[surface_detail[:surface_type]] * 100).round} %.",
-                  object_type: 'Construction',
-                  object_name: surface_detail[:construction].name.to_s,
-                  check_method: check_method,
-                  standard: target_standard
-                )
-              elsif (solar_reflectance > target_reflectance[surface_detail[:surface_type]] * (1.0 + max_pass_pct)) && (target_standard != 'ICC IECC 2015')
-                result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-                  severity: :error,
-                  message: "Solar Reflectance of #{(solar_reflectance * 100).round} % for #{surface_detail[:construction].name} in #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{(target_reflectance[surface_detail[:surface_type]] * 100).round} %.",
-                  object_type: 'Construction',
-                  object_name: surface_detail[:construction].name.to_s,
-                  check_method: check_method,
-                  standard: target_standard
-                )
-              end
-
-            else
-              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-                severity: :error,
-                message: "Can't calculate R value for #{surface_detail[:construction].name}.",
-                object_type: 'Construction',
-                object_name: surface_detail[:construction].name.to_s,
-                check_method: check_method,
-                standard: target_standard
-              )
-            end
-          end
-
-          # loop through unique construction array combinations
-          sub_surface_details.uniq.each do |sub_surface_detail|
-            if sub_surface_detail[:surface_type] == 'FixedWindow' || sub_surface_detail[:surface_type] == 'OperableWindow' || sub_surface_detail[:surface_type] == 'Skylight'
-              # check for non opaque sub surfaces
-              source_units = 'W/m^2*K'
-              target_units = 'Btu/ft^2*h*R'
-              surface_construction = sub_surface_detail[:construction].to_LayeredConstruction.get
-              u_factor_si = OpenstudioStandards::Constructions.construction_get_conductance(surface_construction)
-              u_factor_ip = OpenStudio.convert(u_factor_si, source_units, target_units).get
-              layers = surface_construction.layers.to_a
-              simple_glazing = layers.size == 1 ? layers.first.to_SimpleGlazing : nil
-              shgc = simple_glazing&.is_initialized ? simple_glazing.get.solarHeatGainCoefficient : nil
-              if shgc.nil?
-                controls_flag(result, surface_construction, :info,
-                              "Assembly SHGC for #{surface_construction.name} is unavailable for this glazing type; solar transmittance is not SHGC and was not compared.",
-                              standard: target_standard)
-              end
-
-              # stop if didn't find values (0 or infinity)
-              next if target_u_value_ip[sub_surface_detail[:surface_type]] < 0.01
-              next if target_u_value_ip[sub_surface_detail[:surface_type]] == Float::INFINITY
-
-              # check u avlues
-              if u_factor_ip < target_u_value_ip[sub_surface_detail[:surface_type]] * (1.0 - min_pass_pct)
-                result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-                  severity: :error,
-                  message: "U value of #{u_factor_ip.round(2)} (#{target_units}) for #{sub_surface_detail[:construction].name} in #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{target_u_value_ip[sub_surface_detail[:surface_type]].round(2)} (#{target_units}) for #{display_standard}.",
-                  object_type: 'Construction',
-                  object_name: sub_surface_detail[:construction].name.to_s,
-                  check_method: check_method,
-                  standard: target_standard,
-                  actual_value: u_factor_ip,
-                  expected_value: target_u_value_ip[sub_surface_detail[:surface_type]]
-                )
-              elsif u_factor_ip > target_u_value_ip[sub_surface_detail[:surface_type]] * (1.0 + max_pass_pct)
-                result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-                  severity: :error,
-                  message: "U value of #{u_factor_ip.round(2)} (#{target_units}) for #{sub_surface_detail[:construction].name} in #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{target_u_value_ip[sub_surface_detail[:surface_type]].round(2)} (#{target_units}) for #{display_standard}.",
-                  object_type: 'Construction',
-                  object_name: sub_surface_detail[:construction].name.to_s,
-                  check_method: check_method,
-                  standard: target_standard,
-                  actual_value: u_factor_ip,
-                  expected_value: target_u_value_ip[sub_surface_detail[:surface_type]]
-                )
-              end
-
-              # check shgc
-              if !shgc.nil? && shgc < target_shgc[sub_surface_detail[:surface_type]] * (1.0 - min_pass_pct)
-                result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-                  severity: :error,
-                  message: "SHGC of #{shgc.round(2)} % for #{sub_surface_detail[:construction].name} in #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{target_shgc[sub_surface_detail[:surface_type]].round(2)} %.",
-                  object_type: 'Construction',
-                  object_name: sub_surface_detail[:construction].name.to_s,
-                  check_method: check_method,
-                  standard: target_standard,
-                  actual_value: shgc,
-                  expected_value: target_shgc[sub_surface_detail[:surface_type]]
-                )
-              elsif !shgc.nil? && shgc > target_shgc[sub_surface_detail[:surface_type]] * (1.0 + max_pass_pct)
-                result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-                  severity: :error,
-                  message: "SHGC of #{shgc.round(2)} % for #{sub_surface_detail[:construction].name} in #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{target_shgc[sub_surface_detail[:surface_type]].round(2)} %.",
-                  object_type: 'Construction',
-                  object_name: sub_surface_detail[:construction].name.to_s,
-                  check_method: check_method,
-                  standard: target_standard,
-                  actual_value: shgc,
-                  expected_value: target_shgc[sub_surface_detail[:surface_type]]
-                )
-              end
-
-            else
-              # check for opaque sub surfaces
-              if sub_surface_detail[:construction].thermalConductance.is_initialized
-
-                # don't use intended surface type of construction, look map based on surface type and boundary condition
-                boundary_condition = sub_surface_detail[:boundary_condition]
-                surface_type = sub_surface_detail[:surface_type]
-                intended_surface_type = ''
-                if boundary_condition.to_s == 'Outdoors' && surface_type.to_s == 'Door'
-                  # @todo add additional intended surface types
-                  intended_surface_type = 'ExteriorDoor'
-                end
-                film_coefficients_r_value = OpenstudioStandards::Constructions.film_coefficients_r_value(intended_surface_type, includes_int_film = true, includes_ext_film = true)
-
-                thermal_conductance = sub_surface_detail[:construction].thermalConductance.get
-                r_value_with_film = (1 / thermal_conductance) + film_coefficients_r_value
-                source_units = 'm^2*K/W'
-                target_units = 'ft^2*h*R/Btu'
-                r_value_ip = OpenStudio.convert(r_value_with_film, source_units, target_units).get
-                solar_reflectance = sub_surface_detail[:construction].to_LayeredConstruction.get.layers[0].to_OpaqueMaterial.get.solarReflectance.get
-                # @todo check what happens with exterior air wall
-
-                # stop if didn't find values (0 or infinity)
-                next if target_r_value_ip[sub_surface_detail[:surface_type]] < 0.01
-                next if target_r_value_ip[sub_surface_detail[:surface_type]] == Float::INFINITY
-
-                # check r avlues
-                if r_value_ip < target_r_value_ip[sub_surface_detail[:surface_type]] * (1.0 - min_pass_pct)
-                  result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-                    severity: :error,
-                    message: "R value of #{r_value_ip.round(2)} (#{target_units}) for #{sub_surface_detail[:construction].name} in #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{target_r_value_ip[sub_surface_detail[:surface_type]].round(2)} (#{target_units}) for #{display_standard}.",
-                    object_type: 'Construction',
-                    object_name: sub_surface_detail[:construction].name.to_s,
-                    check_method: check_method,
-                    standard: target_standard,
-                    actual_value: r_value_ip,
-                    expected_value: target_r_value_ip[sub_surface_detail[:surface_type]]
-                  )
-                elsif r_value_ip > target_r_value_ip[sub_surface_detail[:surface_type]] * (1.0 + max_pass_pct)
-                  result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-                    severity: :error,
-                    message: "R value of #{r_value_ip.round(2)} (#{target_units}) for #{sub_surface_detail[:construction].name} in #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{target_r_value_ip[sub_surface_detail[:surface_type]].round(2)} (#{target_units}) for #{display_standard}.",
-                    object_type: 'Construction',
-                    object_name: sub_surface_detail[:construction].name.to_s,
-                    check_method: check_method,
-                    standard: target_standard,
-                    actual_value: r_value_ip,
-                    expected_value: target_r_value_ip[sub_surface_detail[:surface_type]]
-                  )
-                end
-
-                # check solar reflectance
-                if (solar_reflectance < target_reflectance[sub_surface_detail[:surface_type]] * (1.0 - min_pass_pct)) && (target_standard != 'ICC IECC 2015')
-                  result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-                    severity: :error,
-                    message: "Solar Reflectance of #{(solar_reflectance * 100).round} % for #{sub_surface_detail[:construction].name} in #{space_type.name} is more than #{min_pass_pct * 100} % below the expected value of #{(target_reflectance[sub_surface_detail[:surface_type]] * 100).round} %.",
-                    object_type: 'Construction',
-                    object_name: sub_surface_detail[:construction].name.to_s,
-                    check_method: check_method,
-                    standard: target_standard
-                  )
-                elsif (solar_reflectance > target_reflectance[sub_surface_detail[:surface_type]] * (1.0 + max_pass_pct)) && (target_standard != 'ICC IECC 2015')
-                  result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-                    severity: :error,
-                    message: "Solar Reflectance of #{(solar_reflectance * 100).round} % for #{sub_surface_detail[:construction].name} in #{space_type.name} is more than #{max_pass_pct * 100} % above the expected value of #{(target_reflectance[sub_surface_detail[:surface_type]] * 100).round} %.",
-                    object_type: 'Construction',
-                    object_name: sub_surface_detail[:construction].name.to_s,
-                    check_method: check_method,
-                    standard: target_standard
-                  )
-                end
-
-              else
-                result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-                  severity: :error,
-                  message: "Can't calculate R value for #{sub_surface_detail[:construction].name}.",
-                  object_type: 'Construction',
-                  object_name: sub_surface_detail[:construction].name.to_s,
-                  check_method: check_method,
-                  standard: target_standard
-                )
-              end
-            end
-          end
+        StandardComparison.validate!(comparison_mode, strict_tolerance)
+        if comparison_mode == :strict && !StandardComparison.ashrae_90_1?(target_standard)
+          raise ArgumentError, 'Strict matching requires an ASHRAE 90.1 vintage.'
         end
 
-        # check spaces without space types against Nonresidential for this climate zone
+        severity = :error
+        if StandardComparison.ashrae_90_1?(target_standard)
+          result.reference_basis = "Standard screening (#{target_standard}) - #{StandardComparison.label(comparison_mode, strict_tolerance)}"
+          severity = comparison_mode == :strict ? :error : :warning
+          min_pass_pct = max_pass_pct = strict_tolerance if comparison_mode == :strict
+        end
+        options = { mode: comparison_mode, severity: severity, min: min_pass_pct, max: max_pass_pct, standard: target_standard }
+        std = Standard.build(target_standard)
+        window_ratio = envelope_window_to_wall_ratio(@model)
+        seen = {}
+
         @model.getSpaces.sort.each do |space|
-          unless space.spaceType.is_initialized
+          space_type = space.spaceType.is_initialized ? space.spaceType.get : nil
+          space.surfaces.sort.each do |surface|
+            next unless surface.outsideBoundaryCondition == 'Outdoors'
 
-            # make array of construction details for surfaces
-            surface_details = []
-            missing_surface_constructions = []
-            sub_surface_details = []
-            missing_sub_surface_constructions = []
-
-            space.surfaces.each do |surface|
-              next if surface.outsideBoundaryCondition != 'Outdoors'
-
-              if surface.construction.is_initialized
-                surface_details << { boundary_condition: surface.outsideBoundaryCondition, surface_type: surface.surfaceType, construction: surface.construction.get }
-              else
-                missing_surface_constructions << surface.name.get
+            ([surface] + surface.subSurfaces.to_a).each do |object|
+              type = object.to_SubSurface.is_initialized ? object.to_SubSurface.get.subSurfaceType : surface.surfaceType
+              construction = object.construction
+              if construction.empty?
+                result.flags << QAQCFlag.new(severity: :error, message: "#{object.name} in #{space.name} has no effective construction; it was not assessed.",
+                                             object_type: object.to_SubSurface.is_initialized ? 'SubSurface' : 'Surface',
+                                             object_name: object.name.to_s, check_method: result.check_method, standard: target_standard,
+                                             suggested_fix_override: 'Assign a construction directly or through an applicable default construction set, then rerun the check.')
+                next
               end
+              construction = construction.get
+              key = [space_type.nil? ? space.handle.to_s : space_type.handle.to_s, type, construction.handle.to_s]
+              next if seen[key]
 
-              # make array of construction details for sub_surfaces
-              surface.subSurfaces.each do |sub_surface|
-                if sub_surface.construction.is_initialized
-                  sub_surface_details << { boundary_condition: sub_surface.outsideBoundaryCondition, surface_type: sub_surface.subSurfaceType, construction: sub_surface.construction.get }
-                else
-                  missing_sub_surface_constructions << sub_surface.name.get
-                end
-              end
+              seen[key] = true
+              context = space_type.nil? ? space.name.to_s : space_type.name.to_s
+              envelope_check_construction(result, std, space_type, construction, type, context, window_ratio, options)
             end
-
-            unless missing_surface_constructions.empty?
-              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-                severity: :error,
-                message: "#{missing_surface_constructions.size} surfaces are missing constructions in #{space_type.name}. Spaces and can't be checked.",
-                object_type: 'Space',
-                object_name: space.name.to_s,
-                check_method: check_method,
-                standard: target_standard
-              )
-            end
-
-            unless missing_sub_surface_constructions.empty?
-              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-                severity: :error,
-                message: "#{missing_sub_surface_constructions.size} sub surfaces are missing constructions in #{space_type.name}. Spaces and can't be checked.",
-                object_type: 'Space',
-                object_name: space.name.to_s,
-                check_method: check_method,
-                standard: target_standard
-              )
-            end
-
-            surface_details.uniq.each do |surface_detail|
-              if surface_detail[:construction].thermalConductance.is_initialized
-                # don't use intended surface type of construction, look map based on surface type and boundary condition
-                boundary_condition = surface_detail[:boundary_condition]
-                surface_type = surface_detail[:surface_type]
-                intended_surface_type = ''
-                if boundary_condition.to_s == 'Outdoors'
-                  case surface_type.to_s
-                  when 'Wall'
-                    intended_surface_type = 'ExteriorWall'
-                    standards_construction_type = 'SteelFramed'
-                  when 'RoofCeiling'
-                    intended_surface_type = 'ExteriorRoof'
-                    standards_construction_type = 'IEAD'
-                  when 'Floor'
-                    intended_surface_type = 'ExteriorFloor'
-                    standards_construction_type = 'Mass'
-                  end
-                end
-                film_coefficients_r_value = OpenstudioStandards::Constructions.film_coefficients_r_value(intended_surface_type, includes_int_film = true, includes_ext_film = true)
-                thermal_conductance = surface_detail[:construction].thermalConductance.get
-                r_value_with_film = (1 / thermal_conductance) + film_coefficients_r_value
-                source_units = 'm^2*K/W'
-                target_units = 'ft^2*h*R/Btu'
-                r_value_ip = OpenStudio.convert(r_value_with_film, source_units, target_units).get
-                solar_reflectance = surface_detail[:construction].to_LayeredConstruction.get.layers[0].to_OpaqueMaterial.get.solarReflectance.get
-                # @todo check what happens with exterior air wall
-
-                # calculate target_r_value_ip
-                target_reflectance = nil
-                data = std.model_get_construction_properties(@model, intended_surface_type, standards_construction_type)
-
-                if data.nil?
-                  result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-                    severity: :error,
-                    message: "Didn't find construction for #{standards_construction_type} #{intended_surface_type} for #{space.name}.",
-                    object_type: 'Space',
-                    object_name: space.name.to_s,
-                    check_method: check_method,
-                    standard: target_standard
-                  )
-                  next
-                elsif ['ExteriorWall', 'ExteriorFloor', 'ExteriorDoor'].include? intended_surface_type
-                  assembly_maximum_u_value = data['assembly_maximum_u_value']
-                  target_reflectance = 0.30
-                elsif intended_surface_type == 'ExteriorRoof'
-                  assembly_maximum_u_value = data['assembly_maximum_u_value']
-                  target_reflectance = 0.55
-                else
-                  assembly_maximum_u_value = data['assembly_maximum_u_value']
-                  assembly_maximum_solar_heat_gain_coefficient = data['assembly_maximum_solar_heat_gain_coefficient']
-                end
-                assembly_maximum_r_value_ip = 1 / assembly_maximum_u_value
-
-                # stop if didn't find values (0 or infinity)
-                next if assembly_maximum_r_value_ip < 0.01
-                next if assembly_maximum_r_value_ip == Float::INFINITY
-
-                # check r avlues
-                if r_value_ip < assembly_maximum_r_value_ip * (1.0 - min_pass_pct)
-                  result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-                    severity: :error,
-                    message: "R value of #{r_value_ip.round(2)} (#{target_units}) for #{surface_detail[:construction].name} in #{space.name} is more than #{min_pass_pct * 100} % below the expected value of #{assembly_maximum_r_value_ip.round(2)} (#{target_units}) for #{display_standard}.",
-                    object_type: 'Construction',
-                    object_name: surface_detail[:construction].name.to_s,
-                    check_method: check_method,
-                    standard: target_standard,
-                    actual_value: r_value_ip,
-                    expected_value: assembly_maximum_r_value_ip
-                  )
-                elsif r_value_ip > assembly_maximum_r_value_ip * (1.0 + max_pass_pct)
-                  result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-                    severity: :error,
-                    message: "R value of #{r_value_ip.round(2)} (#{target_units}) for #{surface_detail[:construction].name} in #{space.name} is more than #{max_pass_pct * 100} % above the expected value of #{assembly_maximum_r_value_ip.round(2)} (#{target_units}) for #{display_standard}.",
-                    object_type: 'Construction',
-                    object_name: surface_detail[:construction].name.to_s,
-                    check_method: check_method,
-                    standard: target_standard,
-                    actual_value: r_value_ip,
-                    expected_value: assembly_maximum_r_value_ip
-                  )
-                end
-
-                # check solar reflectance
-                if (solar_reflectance < target_reflectance * (1.0 - min_pass_pct)) && (target_standard != 'ICC IECC 2015')
-                  result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-                    severity: :error,
-                    message: "Solar Reflectance of #{(solar_reflectance * 100).round} % for #{surface_detail[:construction].name} in #{space.name} is more than #{min_pass_pct * 100} % below the expected value of #{(target_reflectance * 100).round} %.",
-                    object_type: 'Construction',
-                    object_name: surface_detail[:construction].name.to_s,
-                    check_method: check_method,
-                    standard: target_standard
-                  )
-                elsif (solar_reflectance > target_reflectance * (1.0 + max_pass_pct)) && (target_standard != 'ICC IECC 2015')
-                  result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-                    severity: :error,
-                    message: "Solar Reflectance of #{(solar_reflectance * 100).round} % for #{surface_detail[:construction].name} in #{space.name} is more than #{max_pass_pct * 100} % above the expected value of #{(target_reflectance * 100).round} %.",
-                    object_type: 'Construction',
-                    object_name: surface_detail[:construction].name.to_s,
-                    check_method: check_method,
-                    standard: target_standard
-                  )
-                end
-              else
-                result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-                  severity: :error,
-                  message: "Can't calculate R value for #{surface_detail[:construction].name}.",
-                  object_type: 'Construction',
-                  object_name: surface_detail[:construction].name.to_s,
-                  check_method: check_method,
-                  standard: target_standard
-                )
-              end
-            end
-
-            sub_surface_details.uniq.each do |sub_surface_detail|
-              # @todo update this so it works for doors and windows
-              result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-                severity: :error,
-                message: "Not setup to check sub-surfaces of spaces without space types. Can't check properties for #{sub_surface_detail[:construction].name}.",
-                object_type: 'Construction',
-                object_name: sub_surface_detail[:construction].name.to_s,
-                check_method: check_method,
-                standard: target_standard
-              )
-            end
-
           end
         end
       rescue StandardError => e
-        # brief description of ruby error
         result.fail!(e)
+        result.flags << QAQCFlag.new(severity: :info, message: e.backtrace.join("\n"), check_method: result.check_method) if @error_backtrace
+      end
+      result
+    end
 
-        # backtrace of ruby error for diagnostic use
-        if @error_backtrace
-          result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-            severity: :info,
-            message: e.backtrace.join("\n").to_s,
-            check_method: check_method
-          )
+    # @api private
+    def self.envelope_window_to_wall_ratio(model)
+      wall_area = 0.0
+      window_area = 0.0
+      model.getSpaces.each do |space|
+        space.surfaces.each do |surface|
+          next unless surface.surfaceType == 'Wall' && surface.outsideBoundaryCondition == 'Outdoors'
+
+          wall_area += surface.grossArea * space.multiplier
+          surface.subSurfaces.each do |opening|
+            next unless ['FixedWindow', 'OperableWindow', 'GlassDoor'].include?(opening.subSurfaceType)
+
+            window_area += opening.grossArea * opening.multiplier * space.multiplier
+          end
         end
       end
+      wall_area.positive? ? 100.0 * window_area / wall_area : nil
+    end
 
-      return result
+    # @api private
+    def self.envelope_window_reference(std, space_type, construction, type, ratio, standard)
+      records = std.standards_data['construction_properties']
+      return [nil, 'reference construction data is unavailable'] unless records.respond_to?(:select)
+
+      categories = records.select { |row| row['intended_surface_type'] == 'ExteriorWindow' }.map { |row| row['standards_construction_type'] }.uniq
+      window_kind = type == 'FixedWindow' ? 'Fixed' : 'Operable'
+      information = @model.getStandardsInformationConstructions.find { |item| item.construction == construction }
+      frame = information&.fenestrationFrameType
+      frame = frame.get if !frame.nil? && frame.is_initialized
+      frame = nil if !frame.nil? && !frame.is_a?(String)
+      fenestration = information&.fenestrationType
+      fenestration = fenestration.get if !fenestration.nil? && fenestration.is_initialized
+      category = if categories.include?(window_kind)
+                   window_kind
+                 elsif categories.include?("Metal framing, #{window_kind.downcase}")
+                   if ['Metal Framing', 'Metal Framing with Thermal Break'].include?(frame)
+                     "Metal framing, #{window_kind.downcase}"
+                   elsif frame == 'Non-Metal Framing'
+                     'Nonmetal framing, all'
+                   end
+                 elsif categories.include?('Nonmetal framing (all)')
+                   if frame == 'Non-Metal Framing'
+                     'Nonmetal framing (all)'
+                   elsif ['Metal Framing', 'Metal Framing with Thermal Break'].include?(frame) && fenestration == 'Curtain Wall'
+                     'Metal framing (curtainwall/storefront)'
+                   end
+                 elsif categories == ['Any Vertical Glazing']
+                   'Any Vertical Glazing'
+                 end
+      return [nil, 'the required framing category (including curtain wall or storefront where applicable) is not identifiable from the construction'] if category.nil?
+
+      building_category = if !space_type.nil? && !std.space_type_get_standards_data(space_type).nil? &&
+                             std.space_type_get_standards_data(space_type)['is_residential'] == 'Yes'
+                            'Residential'
+                          else
+                            'Nonresidential'
+                          end
+      climate = std.model_get_building_properties(@model)['climate_zone']
+      climate_set = std.model_find_climate_zone_set(@model, climate)
+      return [nil, 'the climate-zone reference is unavailable'] if climate_set.nil? || climate_set.empty?
+
+      candidates = records.select do |row|
+        (!row.key?('template') || row['template'] == standard || row['template'] == 'Any') &&
+          row['intended_surface_type'] == 'ExteriorWindow' && row['standards_construction_type'] == category &&
+          (row['building_category'] == building_category || row['building_category'] == 'Any')
+      end
+      matching = candidates.select { |row| row['climate_zone_set'] == climate_set }
+      if matching.empty? && climate_set.match?(/[ABC]\z/)
+        matching = candidates.select { |row| row['climate_zone_set'] == climate_set[0...-1] }
+      end
+      return [nil, "no #{category} reference was found for #{climate_set} and #{building_category}"] if matching.empty?
+
+      if matching.any? { |row| !row['orientation'].nil? || !row['minimum_projection_factor'].nil? || !row['maximum_projection_factor'].nil? }
+        return [nil, "the #{category} reference requires orientation or projection-factor applicability"]
+      end
+
+      if matching.any? { |row| !row['minimum_percent_of_surface'].nil? || !row['maximum_percent_of_surface'].nil? }
+        return [nil, 'the window-to-wall ratio is unavailable'] if ratio.nil?
+
+        matching = matching.select do |row|
+          (row['minimum_percent_of_surface'].nil? || ratio >= row['minimum_percent_of_surface'].to_f) &&
+            (row['maximum_percent_of_surface'].nil? || ratio <= row['maximum_percent_of_surface'].to_f)
+        end
+      end
+      return [nil, "no #{category} reference applies to the model's window-to-wall ratio"] if matching.empty?
+
+      values = matching.map { |row| [row['assembly_maximum_u_value'], row['assembly_maximum_solar_heat_gain_coefficient']] }.uniq
+      return [nil, "multiple #{category} references apply"] unless values.size == 1
+
+      [matching.first, nil]
+    end
+
+    # @api private
+    def self.envelope_check_construction(result, std, space_type, construction, type, context, window_ratio, options)
+      types = {
+        'Wall' => ['ExteriorWall', 'SteelFramed', 0.30],
+        'RoofCeiling' => ['ExteriorRoof', 'IEAD', 0.55],
+        'Floor' => ['ExteriorFloor', 'Mass', 0.30],
+        'Door' => ['ExteriorDoor', 'Swinging', 0.30],
+        'Skylight' => ['Skylight', 'Glass with Curb', nil]
+      }
+      window = ['FixedWindow', 'OperableWindow'].include?(type)
+      entry = types[type]
+      unless window || entry
+        envelope_unassessed(result, construction, "#{type} construction comparison is not supported", options[:standard])
+        return
+      end
+      if window
+        data, reason = envelope_window_reference(std, space_type, construction, type, window_ratio, options[:standard])
+      else
+        intended, construction_type, = entry
+        climate = std.model_get_building_properties(@model)['climate_zone']
+        climate_set = std.model_find_climate_zone_set(@model, climate)
+        data = if climate_set.nil? || climate_set.empty?
+                 nil
+               elsif space_type.nil?
+                 std.model_get_construction_properties(@model, intended, construction_type, 'Nonresidential')
+               else
+                 std.space_type_get_construction_properties(space_type, intended, construction_type)
+               end
+        reason = if climate_set.nil? || climate_set.empty?
+                   'the climate-zone reference is unavailable'
+                 elsif data.nil?
+                   "no #{construction_type} #{intended} reference was found"
+                 end
+      end
+      if data.nil?
+        envelope_unassessed(result, construction, "#{type} construction #{construction.name} in #{context}: #{reason}", options[:standard])
+        return
+      end
+      target_u = data['assembly_maximum_u_value']
+      unless target_u.is_a?(Numeric) && target_u.finite? && target_u.positive?
+        envelope_unassessed(result, construction, "#{type} in #{context}: reference U value is unavailable", options[:standard])
+        return
+      end
+
+      glazing = window || type == 'Skylight'
+      if glazing
+        layered = construction.to_LayeredConstruction
+        if layered.empty?
+          envelope_unassessed(result, construction, "#{type} in #{context}: glazing construction is not layered", options[:standard])
+          return
+        end
+        layers = layered.get.layers.to_a
+        u_si = OpenstudioStandards::Constructions.construction_get_conductance(layered.get)
+        u_ip = OpenStudio.convert(u_si, 'W/m^2*K', 'Btu/ft^2*h*R').get
+        envelope_compare_value(result, construction, 'U value', u_ip, target_u, 'Btu/ft^2*h*R', context, options)
+        simple = layers.size == 1 ? layers.first.to_SimpleGlazing : nil
+        if simple.nil? || simple.empty?
+          envelope_unassessed(result, construction, "Assembly SHGC for #{construction.name} is unavailable for this glazing type; solar transmittance is not SHGC", options[:standard])
+        elsif data['assembly_maximum_solar_heat_gain_coefficient'].is_a?(Numeric) &&
+              data['assembly_maximum_solar_heat_gain_coefficient'].finite? &&
+              data['assembly_maximum_solar_heat_gain_coefficient'].positive?
+          envelope_compare_value(result, construction, 'SHGC', simple.get.solarHeatGainCoefficient,
+                                 data['assembly_maximum_solar_heat_gain_coefficient'], nil, context, options)
+        else
+          envelope_unassessed(result, construction, "#{type} in #{context}: reference SHGC is unavailable", options[:standard])
+        end
+      else
+        conductance = construction.thermalConductance
+        if conductance.empty? || conductance.get <= 0
+          result.flags << QAQCFlag.new(severity: :error, message: "Can't calculate R value for #{construction.name}.",
+                                       object_type: 'Construction', object_name: construction.name.to_s,
+                                       check_method: result.check_method, standard: options[:standard])
+          return
+        end
+        film = OpenstudioStandards::Constructions.film_coefficients_r_value(entry[0], true, true)
+        r_ip = OpenStudio.convert((1.0 / conductance.get) + film, 'm^2*K/W', 'ft^2*h*R/Btu').get
+        envelope_compare_value(result, construction, 'R value', r_ip, 1.0 / target_u, 'ft^2*h*R/Btu', context, options)
+        return if options[:standard] == 'ICC IECC 2015'
+
+        layered = construction.to_LayeredConstruction
+        material = nil
+        material = layered.get.layers.first.to_OpaqueMaterial if layered.is_initialized && !layered.get.layers.empty?
+        if material.nil? || material.empty? || material.get.solarReflectance.empty?
+          envelope_unassessed(result, construction, "Solar reflectance for #{construction.name} is unavailable", options[:standard])
+        else
+          envelope_compare_value(result, construction, 'Solar Reflectance', material.get.solarReflectance.get * 100,
+                                 entry[2] * 100, '%', context, options)
+        end
+      end
+    end
+
+    # @api private
+    def self.envelope_unassessed(result, construction, reason, standard)
+      result.flags << QAQCFlag.new(severity: :info, message: "#{reason}; comparison was not assessed.",
+                                   object_type: 'Construction', object_name: construction.name.to_s,
+                                   check_method: result.check_method, standard: standard, suppress_suggested_fix: true)
+    end
+
+    # @api private
+    def self.envelope_compare_value(result, construction, label, actual, expected, units, context, options)
+      return unless expected.is_a?(Numeric) && expected.finite? && expected.positive?
+
+      if actual < expected * (1.0 - options[:min])
+        direction = 'below'
+        tolerance = options[:min]
+      elsif actual > expected * (1.0 + options[:max])
+        direction = 'above'
+        tolerance = options[:max]
+      else
+        return
+      end
+      unit_text = units.nil? ? '' : " (#{units})"
+      reference = options[:mode] == :strict ? 'expected' : 'typical'
+      message = "#{label} of #{StandardComparison.display(actual, options[:mode], digits: 2)}#{unit_text} for #{construction.name} in #{context} is more than #{tolerance * 100} % #{direction} the #{reference} value of #{StandardComparison.display(expected, options[:mode], digits: 2)}#{unit_text}."
+      result.flags << QAQCFlag.new(severity: options[:severity], message: message, object_type: 'Construction',
+                                   object_name: construction.name.to_s, check_method: result.check_method,
+                                   standard: options[:standard], actual_value: actual, expected_value: expected)
     end
 
     # Reviews exterior geometric shade transparency and reflectance availability.

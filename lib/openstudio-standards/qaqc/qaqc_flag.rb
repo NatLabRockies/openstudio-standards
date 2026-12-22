@@ -50,7 +50,7 @@ module OpenstudioStandards
         'check_simultaneous_heating_and_cooling' => 'Several factors can cause simultaneous heating and cooling. Review overlap or interaction between heating and cooling zone setpoint schedules on the same loop. Incorrect zone loads or high dehumidification loads can cause unintended terminal operation. It may also reflect an inefficient HVAC design, such as perimeter and core zones sharing a loop.',
         'check_hvac_equipment_part_load_ratios' => 'Review design-day alignment with the weather file and the heating and cooling equipment oversizing factors. Continued low part-load ratios may indicate oversized equipment.',
         'check_heating_cooling_peak_demand' => 'First verify that the benchmark model reasonably matches building size, type, location, operational schedules, and fuel mix. If large differences remain, review HVAC system simulation for potential model issues.',
-        'check_envelope_conductance' => 'Modify or replace constructions to match the intended standard values using methods in the Constructions module.',
+        'check_envelope_conductance' => 'Review construction properties and their reference targets. Confirm differences are intentional, or adjust constructions if exact matching is required.',
         'check_exterior_shade_properties' => 'Review the shade construction reflectance and transmittance schedules. Provide explicit properties rather than relying on unsupported or default assumptions, and confirm that a fully transparent or always-active schedule is intentional.',
         'check_thermal_mass' => 'Modify or replace internal-mass objects in each affected space.',
         'check_thermal_bridging' => 'Modern standards commonly require thermal-bridge effects to be represented. Determine whether the model constructions already account for thermal bridging. If not, use the tbd gem to apply thermal bridging to model constructions.',
@@ -84,10 +84,12 @@ module OpenstudioStandards
       attr_reader :severity, :message, :object_type, :object_name, :check_method,
                   :standard, :actual_value, :expected_value, :report_group
 
-      # Returns the check-specific remediation text, falling back to a flag-specific fix.
+      # Returns contextual remediation, then check-specific guidance, then the flag's default.
       # @return [String, nil] suggested remediation
       def suggested_fix
-        SUGGESTED_FIXES.fetch(check_method, @suggested_fix)
+        return nil if @suppress_suggested_fix
+
+        @suggested_fix_override || SUGGESTED_FIXES.fetch(check_method, @suggested_fix)
       end
 
       # @param severity [Symbol, String] one of :error, :warning, :info (see SEVERITIES); required
@@ -99,6 +101,8 @@ module OpenstudioStandards
       # @param actual_value [Numeric] the value found in the model
       # @param expected_value [Numeric] the value expected by the standard or typical practice
       # @param suggested_fix [String] actionable guidance for resolving the issue
+      # @param suggested_fix_override [String, nil] contextual guidance that takes precedence over check-level guidance
+      # @param suppress_suggested_fix [Boolean] suppress check-level and flag-specific guidance
       # @param report_group [String, nil] shared issue description for grouping similar HTML findings;
       #   use the same description only for findings representing the same condition
       # @raise [ArgumentError] if severity is nil or not one of SEVERITIES, or if message is nil/empty
@@ -106,7 +110,8 @@ module OpenstudioStandards
       #   arguments (e.g. `severity:` without a default) to stay parseable under this gem's
       #   required_ruby_version; see openstudio-standards.gemspec.
       def initialize(severity: nil, message: nil, object_type: nil, object_name: nil, check_method: nil,
-                     standard: nil, actual_value: nil, expected_value: nil, suggested_fix: nil, report_group: nil)
+                     standard: nil, actual_value: nil, expected_value: nil, suggested_fix: nil, suggested_fix_override: nil,
+                     suppress_suggested_fix: false, report_group: nil)
         raise ArgumentError, 'QAQCFlag requires a severity.' if severity.nil?
         raise ArgumentError, 'QAQCFlag message cannot be nil or empty.' if message.nil? || message.to_s.strip.empty?
 
@@ -123,6 +128,8 @@ module OpenstudioStandards
         @actual_value = actual_value
         @expected_value = expected_value
         @suggested_fix = suggested_fix
+        @suggested_fix_override = suggested_fix_override
+        @suppress_suggested_fix = suppress_suggested_fix
         @report_group = report_group
       end
 
@@ -132,7 +139,7 @@ module OpenstudioStandards
       # @return [String] the rendered flag text
       def to_s
         text = "[#{@severity.to_s.upcase}] #{@message}"
-        text += " Suggested fix: #{@suggested_fix}" unless @suggested_fix.nil? || @suggested_fix.to_s.strip.empty?
+        text += " Suggested fix: #{suggested_fix}" unless suggested_fix.nil? || suggested_fix.to_s.strip.empty?
         text
       end
 
@@ -149,7 +156,7 @@ module OpenstudioStandards
           standard: @standard,
           actual_value: @actual_value,
           expected_value: @expected_value,
-          suggested_fix: @suggested_fix
+          suggested_fix: suggested_fix
         }
       end
 
@@ -164,7 +171,8 @@ module OpenstudioStandards
         new(
           severity: :error,
           message: "Error prevented QAQC check from running (#{exception}).",
-          check_method: check_method
+          check_method: check_method,
+          suggested_fix_override: 'Review the exception and rerun with error_backtrace: true for diagnostics. Correct the underlying input or check implementation and rerun the check. The check did not establish whether the model passes.'
         )
       end
     end

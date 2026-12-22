@@ -80,8 +80,10 @@ class TestSite < Minitest::Test
   def test_check_climate_zone_matches_weather_file_flags_mismatch
     model = build_model
     @weather.model_set_climate_zone(model, 'ASHRAE 169-2013-2A')
-    flags = flags_from(@qaqc.check_climate_zone_matches_weather_file('Site'))
+    result = @qaqc.check_climate_zone_matches_weather_file('Site')
+    flags = flags_from(result)
     assert_equal(1, flags.size)
+    assert_equal(:error, result.flags.first.severity)
     assert(flags.first.include?('ASHRAE 169-2013-2A'))
     assert(flags.first.include?('ASHRAE 169-2013-4A'))
   end
@@ -89,9 +91,20 @@ class TestSite < Minitest::Test
   def test_check_climate_zone_matches_weather_file_flags_unassigned_climate_zone
     model = build_model
     model.getClimateZones.clear
-    flags = flags_from(@qaqc.check_climate_zone_matches_weather_file('Site'))
+    result = @qaqc.check_climate_zone_matches_weather_file('Site')
+    flags = flags_from(result)
     assert_equal(1, flags.size)
+    assert_equal(:warning, result.flags.first.severity)
     assert(flags.first.include?('has not been defined'))
+  end
+
+  def test_check_climate_zone_matches_weather_file_reports_unavailable_weather_zone
+    build_model
+    @weather.stub(:model_get_climate_zone_from_weather_file, '') do
+      result = @qaqc.check_climate_zone_matches_weather_file('Site')
+      assert_equal(1, result.flags.size)
+      assert_equal(:info, result.flags.first.severity)
+    end
   end
 
   def test_check_weather_file_anomalies_passes_for_clean_weather_file

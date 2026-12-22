@@ -33,9 +33,16 @@ module OpenstudioStandards
     #   runner.run_benchmark(building_type: 'SmallOffice', template: '90.1-2013')
     #   runner.run_checklist(:qc_benchmark, target_standard: '90.1-2013')
     #   runner.create_report(output_path: 'qaqc.html', output_format: :both, reference_standard: '90.1-2013')
+    #
+    # @example Inspecting a failed simulation without SQL
+    #   runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: model, err_path: 'run/eplusout.err')
+    #   runner.run_checklist(:qc_basic)
     # @note Benchmark simulation is explicitly requested with {#run_benchmark}; alternatively,
     #   a separately simulated benchmark SQL can be supplied. The caller must supply annual
     #   results for the correct model.
+    # @note The Appendix G system-type screen is not included in the checklists. Request it
+    #   explicitly with `run_check(:check_hvac_system_type, 'HVAC', '90.1-2019')` for an
+    #   Appendix G baseline model. It is not a full Appendix G compliance assessment.
     class QAQCRunner
       # Names of check methods that, per direct inspection of their implementation, require a
       # completed annual simulation (i.e. a connected `@sql` file, or a `@model` with
@@ -73,11 +80,12 @@ module OpenstudioStandards
         :check_eui, :check_eui_by_end_use, :check_air_loop_temperatures, :check_plant_loop_temperatures,
         :check_simultaneous_heating_and_cooling, :check_hvac_equipment_part_load_ratios,
         :check_unmet_hours, :check_hvac_capacity, :check_calibration,
-        :check_heating_cooling_peak_demand, :check_annual_lighting_use
+        :check_heating_cooling_peak_demand, :check_annual_lighting_use, :check_energyplus_diagnostics
       ].freeze
       BENCHMARK_EUI_CHECKS = [:check_eui, :check_eui_by_end_use, :check_benchmark_eui_comparison,
                               :check_heating_cooling_peak_demand].freeze
       ALIGNMENT_CHECKS = [:check_envelope_conductance, :check_hvac_efficiency].freeze
+      NUMERIC_STANDARD_COMPARISONS = [:check_envelope_conductance, :check_hvac_efficiency, :check_interior_lighting].freeze
       GENERAL_MODEL_CHECKS = [
         :check_ground_temperatures_set, :check_space_enclosure, :check_surface_matching,
         :check_geometry_boundary_conditions, :check_upper_floor_boundaries, :check_surface_geometry,
@@ -105,31 +113,66 @@ module OpenstudioStandards
       ].freeze
       CHECKLISTS = ['qa', 'qc', 'qc_basic', 'qc_benchmark', 'ashrae_90_1', 'calibration'].freeze
 
-      attr_reader :model, :sql, :error_backtrace, :utility_name
+      attr_reader :model, :sql, :error_backtrace, :utility_name, :comparison_mode, :strict_tolerance
       # @return [OpenStudio::SqlFile, nil] simulated benchmark results
-      attr_accessor :benchmark_sql
+      attr_reader :benchmark_sql
+      # @return [OpenStudio::Model::Model, nil] model corresponding to benchmark results
+      attr_reader :benchmark_model
+      # @return [Hash] known benchmark simulation inputs
+      attr_reader :benchmark_metadata
+      # @return [String, nil] explicitly supplied EnergyPlus error-file path
+      attr_accessor :err_path
 
       # @param model [OpenStudio::Model::Model] the model to check; required
       # @param sql [OpenStudio::SqlFile, nil] the completed annual simulation's sql file, if available
       # @param benchmark_sql [OpenStudio::SqlFile, nil] externally simulated benchmark results
+      # @param benchmark_model [OpenStudio::Model::Model, nil] model corresponding to benchmark_sql
+      # @param benchmark_metadata [Hash] known inputs for the corresponding benchmark simulation,
+      #   not the model under review; unavailable fields are shown as such in reports.
+      #   Keys may include :building_type, :template, :hvac_system_type, :hvac_delivery_type,
+      #   :heating_fuel, :cooling_fuel, and :service_water_heating_fuel
+      # @param err_path [String, nil] EnergyPlus error file, including for a failed run without SQL
       # @param error_backtrace [Boolean] whether checks should include Ruby backtraces (as :info
       #   severity flags) when they rescue an exception
       # @param utility_name [String, nil] optional utility name, used by a few checks (e.g.
       #   `check_supply_air_and_thermostat_temperature_difference`) to customize messages when a
       #   utility-specific tolerance applies
+      # @param comparison_mode [Symbol] :relative or :strict for 90.1 numeric comparisons
+      # @param strict_tolerance [Numeric] allowed fractional difference from a strict target
       # @raise [ArgumentError] if model is nil
-      def initialize(model: nil, sql: nil, benchmark_sql: nil, error_backtrace: false, utility_name: nil)
+      def initialize(model: nil, sql: nil, benchmark_sql: nil, benchmark_model: nil, benchmark_metadata: {}, err_path: nil,
+                     error_backtrace: false, utility_name: nil, comparison_mode: :relative,
+                     strict_tolerance: StandardComparison::DEFAULT_STRICT_TOLERANCE)
         raise ArgumentError, 'QAQCRunner requires a model.' if model.nil?
+        raise ArgumentError, 'Benchmark metadata must be a hash.' unless benchmark_metadata.is_a?(Hash)
+
+        StandardComparison.validate!(comparison_mode, strict_tolerance)
 
         @model = model
         @sql = sql
         @benchmark_sql = benchmark_sql
+        @benchmark_model = benchmark_model
+        @benchmark_metadata = benchmark_metadata.dup
+        @err_path = err_path
         @error_backtrace = error_backtrace
         @utility_name = utility_name
+        @comparison_mode = comparison_mode
+        @strict_tolerance = strict_tolerance
 
         @check_results = []
 
         sync_context!
+      end
+
+      # Replaces benchmark results and clears metadata associated with the previous benchmark.
+      # @param sql [OpenStudio::SqlFile, nil] new benchmark SQL
+      # @return [void]
+      def benchmark_sql=(sql)
+        unless @benchmark_sql.equal?(sql)
+          @benchmark_model = nil
+          @benchmark_metadata = {}
+        end
+        @benchmark_sql = sql
       end
 
       # Replaces the sql file this runner uses for subsequent checks (e.g. after a new simulation
@@ -143,19 +186,25 @@ module OpenstudioStandards
       end
 
       # Replaces the model this runner uses for subsequent checks and re-syncs context onto
-      # {OpenstudioStandards::QAQC}. Replacing it clears the weather-specific benchmark SQL.
+      # {OpenstudioStandards::QAQC}. Replacing it clears the benchmark results, metadata, and explicit error-file path.
+      # Supply matching simulation SQL for the new model before running post-simulation checks.
       #
       # @param model [OpenStudio::Model::Model]
       # @return [void]
       def model=(model)
-        @benchmark_sql = nil unless @model.equal?(model)
+        unless @model.equal?(model)
+          self.benchmark_sql = nil
+          @benchmark_model = nil
+          @benchmark_metadata = {}
+          @err_path = nil
+        end
         @model = model
         sync_context!
       end
 
-      # Explicitly builds and simulates a benchmark and stores its SQL for subsequent checks.
+      # Explicitly builds and simulates a benchmark and stores its model, inputs, and SQL.
       #
-      # @param building_type [String, nil] DOE prototype building type
+      # @param building_type [String, nil] typical building type
       # @param template [String, nil] registered 90.1 template for Create Typical
       # @param run_parent [String, nil] existing directory for the new unique run directory
       # @param hvac_system_type [String, nil] Create Typical HVAC system type
@@ -167,13 +216,21 @@ module OpenstudioStandards
       # @raise [ArgumentError, RuntimeError] when the benchmark cannot be built or simulated
       def run_benchmark(building_type: nil, template: nil, run_parent: nil, hvac_system_type: nil,
                         hvac_delivery_type: nil, heating_fuel: nil, cooling_fuel: nil, service_water_heating_fuel: nil)
-        @benchmark_sql = nil
+        self.benchmark_sql = nil
+        @benchmark_model = nil
+        @benchmark_metadata = {}
         result = OpenstudioStandards::QAQC.create_and_run_benchmark(
           @model, building_type: building_type, template: template, run_parent: run_parent,
                   hvac_system_type: hvac_system_type, hvac_delivery_type: hvac_delivery_type,
                   heating_fuel: heating_fuel, cooling_fuel: cooling_fuel, service_water_heating_fuel: service_water_heating_fuel
         )
         @benchmark_sql = result.fetch(:sql)
+        @benchmark_model = result.fetch(:model)
+        @benchmark_metadata = {
+          building_type: building_type, template: template, hvac_system_type: hvac_system_type,
+          hvac_delivery_type: hvac_delivery_type, heating_fuel: heating_fuel, cooling_fuel: cooling_fuel,
+          service_water_heating_fuel: service_water_heating_fuel
+        }.transform_values { |value| value.nil? ? 'Not explicitly selected' : value }
         result
       end
 
@@ -227,6 +284,18 @@ module OpenstudioStandards
         end
 
         sync_context!
+        comparison_target = method_name == 'check_interior_lighting' && args.empty? ? '90.1-2019' : args.first
+        if NUMERIC_STANDARD_COMPARISONS.include?(method_name.to_sym) && StandardComparison.ashrae_90_1?(comparison_target) &&
+           (method_name != 'check_interior_lighting' || kwargs[:standard_comparison])
+          if (kwargs.key?(:comparison_mode) && kwargs[:comparison_mode] != @comparison_mode) ||
+             (kwargs.key?(:strict_tolerance) && kwargs[:strict_tolerance] != @strict_tolerance)
+            raise ArgumentError, 'Configure the 90.1 comparison mode and tolerance on the runner, not individual checks.'
+          end
+
+          kwargs[:comparison_mode] = @comparison_mode
+          kwargs[:strict_tolerance] = @strict_tolerance
+        end
+        kwargs[:err_path] = @err_path if method_name == 'check_energyplus_diagnostics' && !kwargs.key?(:err_path) && !@err_path.nil?
         if BENCHMARK_EUI_CHECKS.include?(method_name.to_sym)
           kwargs[:benchmark_sql] = @benchmark_sql unless kwargs.key?(:benchmark_sql)
           if kwargs[:benchmark_sql].nil? || !kwargs[:benchmark_sql].connectionOpen
@@ -407,12 +476,16 @@ module OpenstudioStandards
         raise ArgumentError, 'A connected model SQL file is required for the benchmark report.' if !@benchmark_sql.nil? && !sql_available?
 
         base = extension.empty? ? output_path : output_path[0...-extension.length]
+        comparison_label = StandardComparison.label(@comparison_mode, @strict_tolerance)
         sections = if @benchmark_sql.nil?
-                     OpenstudioStandards::QAQC.create_sections_from_check_results(check_results, model: @model, reference_standard: reference_standard)
+                     OpenstudioStandards::QAQC.create_sections_from_check_results(check_results, model: @model, reference_standard: reference_standard,
+                                                                                                 standard_comparison: comparison_label)
                    else
                      OpenstudioStandards::QAQC.create_sections_from_check_results(
                        check_results, model_sql: @sql, benchmark_sql: @benchmark_sql,
-                                      model: @model, reference_standard: reference_standard
+                                      model: @model, reference_standard: reference_standard,
+                                      benchmark_model: @benchmark_model, benchmark_metadata: @benchmark_metadata,
+                                      standard_comparison: comparison_label
                      )
                    end
         paths = {}
@@ -435,6 +508,7 @@ module OpenstudioStandards
         method = method_name.to_sym
         return :post_simulation if POST_SIMULATION_CHECKS.include?(method) || method == :check_benchmark_eui_comparison
         return :post_simulation if method == :check_internal_loads && args.first == 'ICC IECC 2015'
+        return :pre_simulation if method == :check_hvac_system_type
         return :pre_simulation if default_check_specs.any? { |spec| spec[:method] == method }
 
         nil
@@ -444,6 +518,12 @@ module OpenstudioStandards
       # @return [String] comparison basis, or an explicit unknown label
       def self.reference_basis(method_name, args = [], kwargs = {})
         method = method_name.to_sym
+        if method == :check_hvac_efficiency
+          dataset = args.first || 'not specified'
+          return "Standard screening (#{dataset})" if kwargs[:standard_comparison]
+
+          return "Standard-derived reference (#{dataset}; reasonableness screen)"
+        end
         if [:check_interior_lighting, :check_electric_equipment, :check_gas_equipment, :check_occupancy,
             :check_internal_loads_schedules, :check_hvac_part_load_efficiency].include?(method)
           dataset = args.first
@@ -457,6 +537,8 @@ module OpenstudioStandards
         return 'Mixed comparison sources' if method == :check_internal_loads
         return 'Benchmark comparison' if BENCHMARK_EUI_CHECKS.include?(method) || method == :check_heating_cooling_peak_demand
         return 'Measured utility data' if method == :check_calibration
+        return 'EnergyPlus simulation diagnostics' if method == :check_energyplus_diagnostics
+        return 'Appendix G baseline system-type screen' if method == :check_hvac_system_type
         return 'Standard screening' if ALIGNMENT_CHECKS.include?(method)
         return 'General model validation' if GENERAL_MODEL_CHECKS.include?(method)
         return 'Weather data / model consistency' if WEATHER_CHECKS.include?(method)
@@ -472,6 +554,7 @@ module OpenstudioStandards
       def self.default_check_specs(target_standard = nil)
         specs = []
         defaults_template = target_standard || '90.1-2019'
+        specs << { method: :check_energyplus_diagnostics, category: 'Simulation Diagnostics', requires_sql: false }
         specs << { method: :check_site_location_matches_weather_file, category: 'Site', args: [] }
         specs << { method: :check_design_day_weather_file_alignment, category: 'Site', args: [] }
         specs << { method: :check_climate_zone_matches_weather_file, category: 'Site', args: [] }
@@ -519,7 +602,6 @@ module OpenstudioStandards
         specs << { method: :check_service_hot_water, category: 'Service Water Heating', args: [target_standard] }
         specs << { method: :check_air_loop_temperatures, category: 'HVAC', args: [] }
         specs << { method: :check_air_loop_fan_power, category: 'HVAC', args: [target_standard] }
-        specs << { method: :check_hvac_system_type, category: 'HVAC', args: [target_standard] }
         specs << { method: :check_hvac_capacity, category: 'HVAC', args: [target_standard] }
         specs << { method: :check_hvac_efficiency, category: 'HVAC', args: [target_standard] }
         specs << { method: :check_hvac_part_load_efficiency, category: 'HVAC', args: [target_standard] }
@@ -551,7 +633,8 @@ module OpenstudioStandards
       # @return [Array<Hash>] {#run_checks} specs with phase, purposes, and prerequisites
       # @raise [ArgumentError] for an unknown checklist or invalid target standard
       # @note ASHRAE 90.1 alignment includes envelope, interior lighting, and HVAC efficiency
-      #   reasonableness checks with their existing tolerances. It is not a compliance assessment.
+      #   screens. The runner's comparison mode controls their tolerance and finding severity;
+      #   neither mode is a compliance assessment.
       # @note The EUI and peak-demand comparisons require a connected, separately simulated benchmark SQL.
       def self.checklist_specs(checklist, target_standard: nil)
         name = checklist.to_s
@@ -566,8 +649,9 @@ module OpenstudioStandards
         specs = default_check_specs(target_standard).map do |spec|
           method = spec[:method]
           post_simulation = check_phase(method, spec.fetch(:args, [])) == :post_simulation
+          needs_sql = post_simulation && method != :check_energyplus_diagnostics
           prerequisites = [:model]
-          prerequisites << :simulation_sql if post_simulation
+          prerequisites << :simulation_sql if needs_sql
           prerequisites << :model_sql if MODEL_SQL_CHECKS.include?(method)
           prerequisites << :utility_bills if method == :check_calibration
           prerequisites << :benchmark_sql if BENCHMARK_EUI_CHECKS.include?(method)
@@ -575,7 +659,7 @@ module OpenstudioStandards
           purposes << :standards_alignment if ALIGNMENT_CHECKS.include?(method)
           purposes << :benchmark_comparison if BENCHMARK_EUI_CHECKS.include?(method)
           spec.merge(phase: post_simulation ? :post_simulation : :pre_simulation,
-                     purposes: purposes, prerequisites: prerequisites, requires_sql: post_simulation)
+                     purposes: purposes, prerequisites: prerequisites, requires_sql: needs_sql)
         end
 
         if name == 'ashrae_90_1'
@@ -583,6 +667,8 @@ module OpenstudioStandards
           lighting[:kwargs] = { standard_comparison: true }
           lighting[:purposes] = lighting[:purposes] + [:standards_alignment]
           lighting[:requires_standard] = true
+          efficiency = specs.find { |spec| spec[:method] == :check_hvac_efficiency }
+          efficiency[:kwargs] = { standard_comparison: true }
         end
 
         specs.select do |spec|
@@ -608,7 +694,8 @@ module OpenstudioStandards
         flag = QAQCFlag.new(
           severity: :info,
           message: "Skipped #{method_name}: #{reason}",
-          check_method: method_name
+          check_method: method_name,
+          suppress_suggested_fix: true
         )
         result = CheckResult.new(check_method: method_name, name: method_name, category: category,
                                  description: "#{method_name} (skipped)", flags: [flag], skip_reason: reason)

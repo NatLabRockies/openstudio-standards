@@ -99,11 +99,11 @@ class TestQAQC < Minitest::Test
     assert_includes(html, '<html lang="en">')
     assert_includes(html, "Reference standard: #{target_standard}")
     assert_includes(html, 'Time (s)')
-    assert_includes(html, 'Annual Site EUI Benchmark Comparison')
+    assert_includes(html, 'Typical Building EUI Comparison')
     markdown = File.read(reports[:markdown])
-    assert_includes(markdown, 'Pre-simulation checks')
-    assert_includes(markdown, 'Post-simulation checks')
-    assert_includes(markdown, 'Annual Site EUI Benchmark Comparison')
+    assert_includes(markdown, 'Pre-Simulation Checks')
+    assert_includes(markdown, 'Post-Simulation Checks')
+    assert_includes(markdown, 'Typical Building EUI Comparison')
     runner.check_results.each do |result|
       check_name = result.name
       assert_includes(html, ERB::Util.html_escape(check_name))

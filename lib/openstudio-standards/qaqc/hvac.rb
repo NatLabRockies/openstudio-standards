@@ -12,6 +12,8 @@ module OpenstudioStandards
     # @note This is a general modeling consistency check, not a direct code compliance check:
     #   it compares sizing inputs against operating setpoints/schedules within the model itself,
     #   so no ASHRAE 90.1 (or other standard) section or table applies.
+    # @note Missing supply-node temperature or flow timeseries cannot establish an operating
+    #   temperature issue, so those findings do not suggest changes to the plant loop.
     # @param category [String] category to bin this check into
     # @param max_sizing_temp_delta [Double] threshold for throwing an error for design sizing temperatures
     # @param max_operating_temp_delta [Double] threshold for throwing an error on operating temperatures
@@ -356,7 +358,7 @@ module OpenstudioStandards
             if ((expected_w_per_cfm - actual_w_per_cfm) / actual_w_per_cfm).abs > max_pct_delta
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "For #{component.name} on #{air_loop.name}, the actual fan power of #{actual_w_per_cfm.round(1)} W/cfm is more than #{(max_pct_delta * 100.0).round(2)}% different from the expected #{expected_w_per_cfm} W/cfm.",
+                message: "For #{component.name} on #{air_loop.name}, the actual fan power of #{actual_w_per_cfm.round(1)} W/cfm is more than #{(max_pct_delta * 100.0).round(2)}% different from the typical #{expected_w_per_cfm} W/cfm.",
                 object_type: obj_type,
                 object_name: component.name.to_s,
                 check_method: check_method,
@@ -524,7 +526,7 @@ module OpenstudioStandards
           chiller_max_flow_rate_min_warning = sizing_benchmarks['chiller_max_flow_rate']['min_warning']
           chiller_max_flow_rate_max_warning = sizing_benchmarks['chiller_max_flow_rate']['max_warning']
           chiller_max_flow_rate_max_error = sizing_benchmarks['chiller_max_flow_rate']['max_error']
-          chiller_max_flow_rate_units_ip = options['chiller_max_flow_rate']['units']
+          chiller_max_flow_rate_units_ip = sizing_benchmarks['chiller_max_flow_rate']['units']
 
           # get capacity of loop (not individual chiller but entire loop)
           total_cooling_capacity_w = OpenstudioStandards::HVAC.plant_loop_total_cooling_capacity(plant_loop)
@@ -811,32 +813,41 @@ module OpenstudioStandards
       return result
     end
 
-    # Check the mechanical system efficiencies against a standard
+    # Compare mechanical system efficiencies with a standard-derived reference.
     #
-    # @note This check raises :error severity flags, since equipment efficiency below the
-    #   standard minimum is a direct standards compliance issue.
+    # @note Relative comparisons are warnings; strict comparisons screen for matching values.
+    #   Neither mode is a compliance determination.
     # @standards_reference ASHRAE 90.1-2013, Section 6.8.1 "Minimum Efficiency Requirements" (the
     #   code's existing "Tables 6.8.1 A-K" notation refers to the per-equipment-type subtables in
     #   this section, e.g. chillers, unitary/split-system AC and heat pumps, boilers, fans, and pumps)
     # @param category [String] category to bin this check into
     # @param target_standard [String] standard template, e.g. '90.1-2013'; see ASHRAE 90.1
     #   Tables 6.8.1 A-K for the component minimum efficiency requirements this check uses
-    # @param min_pass_pct [Double] threshold for throwing an error for percent difference
-    # @param max_pass_pct [Double] threshold for throwing an error for percent difference
+    # @param standard_comparison [Boolean] explicitly screen against a 90.1 target
+    # @param comparison_mode [Symbol] :relative or :strict for ASHRAE 90.1
+    # @param strict_tolerance [Numeric] allowed fractional difference for strict matching
+    # @param min_pass_pct [Double] allowed fractional decrease from the reference
+    # @param max_pass_pct [Double] allowed fractional increase from the reference
     # @param name_only [Boolean] If true, only return the name of this check
     # @return [CheckResult, Array<String>] structured check result or metadata when name_only
-    def self.check_hvac_efficiency(category, target_standard, min_pass_pct: 0.3, max_pass_pct: 0.3, name_only: false)
+    def self.check_hvac_efficiency(category, target_standard, standard_comparison: false, min_pass_pct: 0.3, max_pass_pct: 0.3,
+                                   comparison_mode: :relative, strict_tolerance: StandardComparison::DEFAULT_STRICT_TOLERANCE, name_only: false)
       component_type_array = ['ChillerElectricEIR', 'CoilCoolingDXSingleSpeed', 'CoilCoolingDXTwoSpeed', 'CoilHeatingDXSingleSpeed', 'BoilerHotWater', 'FanConstantVolume', 'FanVariableVolume', 'PumpConstantSpeed', 'PumpVariableSpeed']
 
       # summary of the check
       result = CheckResult.new(check_method: __method__.to_s)
       result.name = 'Mechanical System Efficiency'
       result.category = category
+      result.reference_basis = if standard_comparison || comparison_mode == :strict
+                                 "Standard screening (#{target_standard})"
+                               else
+                                 "Standard-derived reference (#{target_standard}; reasonableness screen)"
+                               end
 
       if target_standard.include?('90.1-2013')
-        result.description = "Check against #{target_standard} Tables 6.8.1 A-K for the following component types: #{component_type_array.join(', ')}."
+        result.description = "Compare with #{target_standard} Tables 6.8.1 A-K for the following component types: #{component_type_array.join(', ')}. This is not a compliance determination."
       else
-        result.description = "Check against #{target_standard} for the following component types: #{component_type_array.join(', ')}."
+        result.description = "Compare with #{target_standard} reference values for the following component types: #{component_type_array.join(', ')}. This is not a compliance determination."
       end
 
       # stop here if only name is requested this is used to populate display name for arguments
@@ -844,10 +855,24 @@ module OpenstudioStandards
         return [result.name, result.category, result.description]
       end
 
-      std = Standard.build(target_standard)
       check_method = 'check_hvac_efficiency'
 
       begin
+        StandardComparison.validate!(comparison_mode, strict_tolerance)
+        if comparison_mode == :strict && !StandardComparison.ashrae_90_1?(target_standard)
+          raise ArgumentError, 'Strict matching requires an ASHRAE 90.1 vintage.'
+        end
+        if standard_comparison && !(target_standard.is_a?(String) && /\A90\.1-\d{4}\z/.match?(target_standard) && Standard::STANDARDS_LIST.key?(target_standard))
+          raise ArgumentError, 'Explicit standard comparison requires a registered ASHRAE 90.1 vintage.'
+        end
+
+        if StandardComparison.ashrae_90_1?(target_standard)
+          result.reference_basis += " - #{StandardComparison.label(comparison_mode, strict_tolerance)}"
+        end
+        std = Standard.build(target_standard)
+        comparison_severity = comparison_mode == :strict ? :error : :warning
+        reference_word = standard_comparison || comparison_mode == :strict ? 'expected' : 'typical'
+        min_pass_pct = max_pass_pct = strict_tolerance if comparison_mode == :strict
         # check ChillerElectricEIR objects (will also have curve check in different script)
         with_available_capacity(
           @model.getChillerElectricEIRs.sort, :chiller_electric_get_capacity, 'ChillerElectricEIR',
@@ -862,7 +887,7 @@ module OpenstudioStandards
           # check actual against target
           if standard_minimum_full_load_efficiency.nil?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
+              severity: :warning,
               message: "Can't find target full load efficiency for #{component.name}.",
               object_type: 'ChillerElectricEIR',
               object_name: component.name.to_s,
@@ -871,8 +896,8 @@ module OpenstudioStandards
             )
           elsif reference_cop < standard_minimum_full_load_efficiency * (1.0 - min_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
-              message: "COP of #{reference_cop.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_full_load_efficiency.round(2)}.",
+              severity: comparison_severity,
+              message: "COP of #{StandardComparison.display(reference_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{min_pass_pct * 100} % below the #{reference_word} value of #{StandardComparison.display(standard_minimum_full_load_efficiency, comparison_mode, digits: 2)}.",
               object_type: 'ChillerElectricEIR',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -882,8 +907,8 @@ module OpenstudioStandards
             )
           elsif reference_cop > standard_minimum_full_load_efficiency * (1.0 + max_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
-              message: "COP  of #{reference_cop.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_full_load_efficiency.round(2)}.",
+              severity: comparison_severity,
+              message: "COP  of #{StandardComparison.display(reference_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{max_pass_pct * 100} % above the #{reference_word} value of #{StandardComparison.display(standard_minimum_full_load_efficiency, comparison_mode, digits: 2)}.",
               object_type: 'ChillerElectricEIR',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -908,7 +933,7 @@ module OpenstudioStandards
           # check actual against target
           if standard_minimum_cop.nil?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
+              severity: :warning,
               message: "Can't find target COP for #{component.name}.",
               object_type: 'CoilCoolingDXSingleSpeed',
               object_name: component.name.to_s,
@@ -917,8 +942,8 @@ module OpenstudioStandards
             )
           elsif rated_cop < standard_minimum_cop * (1.0 - min_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
-              message: "The COP of #{rated_cop.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_cop.round(2)} for #{target_standard}.",
+              severity: comparison_severity,
+              message: "The COP of #{StandardComparison.display(rated_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{min_pass_pct * 100} % below the #{reference_word} value of #{StandardComparison.display(standard_minimum_cop, comparison_mode, digits: 2)} for #{target_standard}.",
               object_type: 'CoilCoolingDXSingleSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -928,8 +953,8 @@ module OpenstudioStandards
             )
           elsif rated_cop > standard_minimum_cop * (1.0 + max_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
-              message: "The COP of  #{rated_cop.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_cop.round(2)} for #{target_standard}.",
+              severity: comparison_severity,
+              message: "The COP of  #{StandardComparison.display(rated_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{max_pass_pct * 100} % above the #{reference_word} value of #{StandardComparison.display(standard_minimum_cop, comparison_mode, digits: 2)} for #{target_standard}.",
               object_type: 'CoilCoolingDXSingleSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -955,7 +980,7 @@ module OpenstudioStandards
           # check actual against target
           if standard_minimum_cop.nil?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
+              severity: :warning,
               message: "Can't find target COP for #{component.name}.",
               object_type: 'CoilCoolingDXTwoSpeed',
               object_name: component.name.to_s,
@@ -964,8 +989,8 @@ module OpenstudioStandards
             )
           elsif rated_high_speed_cop < standard_minimum_cop * (1.0 - min_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
-              message: "The high speed COP of #{rated_high_speed_cop.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_cop.round(2)} for #{target_standard}.",
+              severity: comparison_severity,
+              message: "The high speed COP of #{StandardComparison.display(rated_high_speed_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{min_pass_pct * 100} % below the #{reference_word} value of #{StandardComparison.display(standard_minimum_cop, comparison_mode, digits: 2)} for #{target_standard}.",
               object_type: 'CoilCoolingDXTwoSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -975,8 +1000,8 @@ module OpenstudioStandards
             )
           elsif rated_high_speed_cop > standard_minimum_cop * (1.0 + max_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
-              message: "The high speed COP of  #{rated_high_speed_cop.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_cop.round(2)} for #{target_standard}.",
+              severity: comparison_severity,
+              message: "The high speed COP of  #{StandardComparison.display(rated_high_speed_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{max_pass_pct * 100} % above the #{reference_word} value of #{StandardComparison.display(standard_minimum_cop, comparison_mode, digits: 2)} for #{target_standard}.",
               object_type: 'CoilCoolingDXTwoSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -987,7 +1012,7 @@ module OpenstudioStandards
           end
           if standard_minimum_cop.nil?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
+              severity: :warning,
               message: "Can't find target COP for #{component.name}.",
               object_type: 'CoilCoolingDXTwoSpeed',
               object_name: component.name.to_s,
@@ -996,8 +1021,8 @@ module OpenstudioStandards
             )
           elsif rated_low_speed_cop < standard_minimum_cop * (1.0 - min_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
-              message: "The low speed COP of #{rated_low_speed_cop.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_cop.round(2)} for #{target_standard}.",
+              severity: comparison_severity,
+              message: "The low speed COP of #{StandardComparison.display(rated_low_speed_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{min_pass_pct * 100} % below the #{reference_word} value of #{StandardComparison.display(standard_minimum_cop, comparison_mode, digits: 2)} for #{target_standard}.",
               object_type: 'CoilCoolingDXTwoSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -1007,8 +1032,8 @@ module OpenstudioStandards
             )
           elsif rated_low_speed_cop > standard_minimum_cop * (1.0 + max_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
-              message: "The low speed COP of  #{rated_low_speed_cop.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_cop.round(2)} for #{target_standard}.",
+              severity: comparison_severity,
+              message: "The low speed COP of  #{StandardComparison.display(rated_low_speed_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{max_pass_pct * 100} % above the #{reference_word} value of #{StandardComparison.display(standard_minimum_cop, comparison_mode, digits: 2)} for #{target_standard}.",
               object_type: 'CoilCoolingDXTwoSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -1034,7 +1059,7 @@ module OpenstudioStandards
           # check actual against target
           if standard_minimum_cop.nil?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
+              severity: :warning,
               message: "Can't find target COP for #{component.name}.",
               object_type: 'CoilHeatingDXSingleSpeed',
               object_name: component.name.to_s,
@@ -1043,8 +1068,8 @@ module OpenstudioStandards
             )
           elsif rated_cop < standard_minimum_cop * (1.0 - min_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
-              message: "The COP of #{rated_cop.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_cop.round(2)} for #{target_standard}.",
+              severity: comparison_severity,
+              message: "The COP of #{StandardComparison.display(rated_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{min_pass_pct * 100} % below the #{reference_word} value of #{StandardComparison.display(standard_minimum_cop, comparison_mode, digits: 2)} for #{target_standard}.",
               object_type: 'CoilHeatingDXSingleSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -1054,8 +1079,8 @@ module OpenstudioStandards
             )
           elsif rated_cop > standard_minimum_cop * (1.0 + max_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
-              message: "The COP of  #{rated_cop.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_cop.round(2)}. for #{target_standard}",
+              severity: comparison_severity,
+              message: "The COP of  #{StandardComparison.display(rated_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{max_pass_pct * 100} % above the #{reference_word} value of #{StandardComparison.display(standard_minimum_cop, comparison_mode, digits: 2)}. for #{target_standard}",
               object_type: 'CoilHeatingDXSingleSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -1080,7 +1105,7 @@ module OpenstudioStandards
           # check actual against target
           if standard_minimum_thermal_efficiency.nil?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
+              severity: :warning,
               message: "Can't find target thermal efficiency for #{component.name}.",
               object_type: 'BoilerHotWater',
               object_name: component.name.to_s,
@@ -1089,8 +1114,8 @@ module OpenstudioStandards
             )
           elsif nominal_thermal_efficiency < standard_minimum_thermal_efficiency * (1.0 - min_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
-              message: "Nominal thermal efficiency of #{nominal_thermal_efficiency.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_thermal_efficiency.round(2)} for #{target_standard}.",
+              severity: comparison_severity,
+              message: "Nominal thermal efficiency of #{StandardComparison.display(nominal_thermal_efficiency, comparison_mode, digits: 2)} for #{component.name} is more than #{min_pass_pct * 100} % below the #{reference_word} value of #{StandardComparison.display(standard_minimum_thermal_efficiency, comparison_mode, digits: 2)} for #{target_standard}.",
               object_type: 'BoilerHotWater',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -1100,8 +1125,8 @@ module OpenstudioStandards
             )
           elsif nominal_thermal_efficiency > standard_minimum_thermal_efficiency * (1.0 + max_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
-              message: "Nominal thermal efficiency of  #{nominal_thermal_efficiency.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_thermal_efficiency.round(2)} for #{target_standard}.",
+              severity: comparison_severity,
+              message: "Nominal thermal efficiency of  #{StandardComparison.display(nominal_thermal_efficiency, comparison_mode, digits: 2)} for #{component.name} is more than #{max_pass_pct * 100} % above the #{reference_word} value of #{StandardComparison.display(standard_minimum_thermal_efficiency, comparison_mode, digits: 2)} for #{target_standard}.",
               object_type: 'BoilerHotWater',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -1126,7 +1151,7 @@ module OpenstudioStandards
           # check actual against target
           if standard_minimum_motor_efficiency_and_size.nil?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
+              severity: :warning,
               message: "Can't find target motor efficiency for #{component.name}.",
               object_type: 'FanConstantVolume',
               object_name: component.name.to_s,
@@ -1135,8 +1160,8 @@ module OpenstudioStandards
             )
           elsif motor_eff < standard_minimum_motor_efficiency_and_size * (1.0 - min_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
-              message: "Motor efficiency of #{motor_eff.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_motor_efficiency_and_size.round(2)} for #{target_standard}.",
+              severity: comparison_severity,
+              message: "Motor efficiency of #{StandardComparison.display(motor_eff, comparison_mode, digits: 2)} for #{component.name} is more than #{min_pass_pct * 100} % below the #{reference_word} value of #{StandardComparison.display(standard_minimum_motor_efficiency_and_size, comparison_mode, digits: 2)} for #{target_standard}.",
               object_type: 'FanConstantVolume',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -1146,8 +1171,8 @@ module OpenstudioStandards
             )
           elsif motor_eff > standard_minimum_motor_efficiency_and_size * (1.0 + max_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
-              message: "Motor efficiency of #{motor_eff.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_motor_efficiency_and_size.round(2)} for #{target_standard}.",
+              severity: comparison_severity,
+              message: "Motor efficiency of #{StandardComparison.display(motor_eff, comparison_mode, digits: 2)} for #{component.name} is more than #{max_pass_pct * 100} % above the #{reference_word} value of #{StandardComparison.display(standard_minimum_motor_efficiency_and_size, comparison_mode, digits: 2)} for #{target_standard}.",
               object_type: 'FanConstantVolume',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -1172,7 +1197,7 @@ module OpenstudioStandards
           # check actual against target
           if standard_minimum_motor_efficiency_and_size.nil?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
+              severity: :warning,
               message: "Can't find target motor efficiency for #{component.name}.",
               object_type: 'FanVariableVolume',
               object_name: component.name.to_s,
@@ -1181,8 +1206,8 @@ module OpenstudioStandards
             )
           elsif motor_eff < standard_minimum_motor_efficiency_and_size * (1.0 - min_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
-              message: "Motor efficiency of #{motor_eff.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_motor_efficiency_and_size.round(2)} for #{target_standard}.",
+              severity: comparison_severity,
+              message: "Motor efficiency of #{StandardComparison.display(motor_eff, comparison_mode, digits: 2)} for #{component.name} is more than #{min_pass_pct * 100} % below the #{reference_word} value of #{StandardComparison.display(standard_minimum_motor_efficiency_and_size, comparison_mode, digits: 2)} for #{target_standard}.",
               object_type: 'FanVariableVolume',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -1192,8 +1217,8 @@ module OpenstudioStandards
             )
           elsif motor_eff > standard_minimum_motor_efficiency_and_size * (1.0 + max_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
-              message: "Motor efficiency of #{motor_eff.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_motor_efficiency_and_size.round(2)} for #{target_standard}.",
+              severity: comparison_severity,
+              message: "Motor efficiency of #{StandardComparison.display(motor_eff, comparison_mode, digits: 2)} for #{component.name} is more than #{max_pass_pct * 100} % above the #{reference_word} value of #{StandardComparison.display(standard_minimum_motor_efficiency_and_size, comparison_mode, digits: 2)} for #{target_standard}.",
               object_type: 'FanVariableVolume',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -1218,7 +1243,7 @@ module OpenstudioStandards
           # check actual against target
           if standard_minimum_motor_efficiency_and_size.nil?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
+              severity: :warning,
               message: "Can't find target motor efficiency for #{component.name}.",
               object_type: 'PumpConstantSpeed',
               object_name: component.name.to_s,
@@ -1227,8 +1252,8 @@ module OpenstudioStandards
             )
           elsif motor_eff < standard_minimum_motor_efficiency_and_size * (1.0 - min_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
-              message: "Motor efficiency of #{motor_eff.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_motor_efficiency_and_size.round(2)} for #{target_standard}.",
+              severity: comparison_severity,
+              message: "Motor efficiency of #{StandardComparison.display(motor_eff, comparison_mode, digits: 2)} for #{component.name} is more than #{min_pass_pct * 100} % below the #{reference_word} value of #{StandardComparison.display(standard_minimum_motor_efficiency_and_size, comparison_mode, digits: 2)} for #{target_standard}.",
               object_type: 'PumpConstantSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -1238,8 +1263,8 @@ module OpenstudioStandards
             )
           elsif motor_eff > standard_minimum_motor_efficiency_and_size * (1.0 + max_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
-              message: "Motor efficiency of #{motor_eff.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_motor_efficiency_and_size.round(2)} for #{target_standard}.",
+              severity: comparison_severity,
+              message: "Motor efficiency of #{StandardComparison.display(motor_eff, comparison_mode, digits: 2)} for #{component.name} is more than #{max_pass_pct * 100} % above the #{reference_word} value of #{StandardComparison.display(standard_minimum_motor_efficiency_and_size, comparison_mode, digits: 2)} for #{target_standard}.",
               object_type: 'PumpConstantSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -1264,7 +1289,7 @@ module OpenstudioStandards
           # check actual against target
           if standard_minimum_motor_efficiency_and_size.nil?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
+              severity: :warning,
               message: "Can't find target motor efficiency for #{component.name}.",
               object_type: 'PumpVariableSpeed',
               object_name: component.name.to_s,
@@ -1273,8 +1298,8 @@ module OpenstudioStandards
             )
           elsif motor_eff < standard_minimum_motor_efficiency_and_size * (1.0 - min_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
-              message: "Motor efficiency of #{motor_eff.round(2)} for #{component.name} is more than #{min_pass_pct * 100} % below the expected value of #{standard_minimum_motor_efficiency_and_size.round(2)} for #{target_standard}.",
+              severity: comparison_severity,
+              message: "Motor efficiency of #{StandardComparison.display(motor_eff, comparison_mode, digits: 2)} for #{component.name} is more than #{min_pass_pct * 100} % below the #{reference_word} value of #{StandardComparison.display(standard_minimum_motor_efficiency_and_size, comparison_mode, digits: 2)} for #{target_standard}.",
               object_type: 'PumpVariableSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -1284,8 +1309,8 @@ module OpenstudioStandards
             )
           elsif motor_eff > standard_minimum_motor_efficiency_and_size * (1.0 + max_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :error,
-              message: "Motor efficiency of #{motor_eff.round(2)} for #{component.name} is more than #{max_pass_pct * 100} % above the expected value of #{standard_minimum_motor_efficiency_and_size.round(2)} for #{target_standard}.",
+              severity: comparison_severity,
+              message: "Motor efficiency of #{StandardComparison.display(motor_eff, comparison_mode, digits: 2)} for #{component.name} is more than #{max_pass_pct * 100} % above the #{reference_word} value of #{StandardComparison.display(standard_minimum_motor_efficiency_and_size, comparison_mode, digits: 2)} for #{target_standard}.",
               object_type: 'PumpVariableSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -1427,7 +1452,8 @@ module OpenstudioStandards
                 object_type: 'ChillerElectricEIR',
                 object_name: component.name.to_s,
                 check_method: check_method,
-                standard: target_standard
+                standard: target_standard,
+                suppress_suggested_fix: true
               )
               next # don't go past here
             end
@@ -1447,7 +1473,8 @@ module OpenstudioStandards
                 object_type: 'ChillerElectricEIR',
                 object_name: component.name.to_s,
                 check_method: check_method,
-                standard: target_standard
+                standard: target_standard,
+                suppress_suggested_fix: true
               )
               next # don't go past here
             end
@@ -1464,7 +1491,8 @@ module OpenstudioStandards
               object_type: 'ChillerElectricEIR',
               object_name: component.name.to_s,
               check_method: check_method,
-              standard: target_standard
+              standard: target_standard,
+              suppress_suggested_fix: true
             )
             next # don't go past here in loop if can't find curve
           end
@@ -1481,11 +1509,13 @@ module OpenstudioStandards
               object_type: 'ChillerElectricEIR',
               object_name: component.name.to_s,
               check_method: check_method,
-              standard: target_standard
+              standard: target_standard,
+              suppress_suggested_fix: true
             )
             next # don't go past here in loop if can't find curve
           end
-          temp_curve = std.model_add_curve(model_temp, target_curve_name)
+          temp_curve = part_load_reference_curve(std, model_temp, target_curve_name, component, 'ChillerElectricEIR', result, target_standard)
+          next if temp_curve.nil?
 
           target_curve_40_pct = temp_curve.evaluate(0.4)
           target_curve_80_pct = temp_curve.evaluate(0.8)
@@ -1563,7 +1593,7 @@ module OpenstudioStandards
           model_temp = OpenStudio::Model::Model.new
 
           # create temp curve
-          target_curve_name = ac_props['cool_eir_fflow']
+          target_curve_name = ac_props.nil? ? nil : ac_props['cool_eir_fflow']
           if target_curve_name.nil?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
@@ -1571,11 +1601,14 @@ module OpenstudioStandards
               object_type: 'CoilCoolingDXSingleSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
-              standard: target_standard
+              standard: target_standard,
+              suppress_suggested_fix: true
             )
             next # don't go past here in loop if can't find curve
           end
-          temp_curve = std.model_add_curve(model_temp, target_curve_name)
+          temp_curve = part_load_reference_curve(std, model_temp, target_curve_name, component, 'CoilCoolingDXSingleSpeed', result, target_standard)
+          next if temp_curve.nil?
+
           target_curve_40_pct = temp_curve.evaluate(0.4)
           target_curve_80_pct = temp_curve.evaluate(0.8)
 
@@ -1648,7 +1681,7 @@ module OpenstudioStandards
           model_temp = OpenStudio::Model::Model.new
 
           # create temp curve
-          target_curve_name = ac_props['cool_eir_fflow']
+          target_curve_name = ac_props.nil? ? nil : ac_props['cool_eir_fflow']
           if target_curve_name.nil?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
@@ -1656,11 +1689,14 @@ module OpenstudioStandards
               object_type: 'CoilCoolingDXTwoSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
-              standard: target_standard
+              standard: target_standard,
+              suppress_suggested_fix: true
             )
             next # don't go past here in loop if can't find curve
           end
-          temp_curve = std.model_add_curve(model_temp, target_curve_name)
+          temp_curve = part_load_reference_curve(std, model_temp, target_curve_name, component, 'CoilCoolingDXTwoSpeed', result, target_standard)
+          next if temp_curve.nil?
+
           target_curve_40_pct = temp_curve.evaluate(0.4)
           target_curve_80_pct = temp_curve.evaluate(0.8)
 
@@ -1745,24 +1781,13 @@ module OpenstudioStandards
               object_type: 'CoilHeatingDXSingleSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
-              standard: target_standard
+              standard: target_standard,
+              suppress_suggested_fix: true
             )
             next # don't go past here in loop if can't find curve
           end
-          temp_curve = std.model_add_curve(model_temp, target_curve_name)
-
-          # Ensure that the curve was found in standards before attempting to evaluate
-          if temp_curve.nil?
-            result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
-              severity: :warning,
-              message: "Can't find coefficients of curve called #{target_curve_name} for #{component.name}, cannot check part-load performance.",
-              object_type: 'CoilHeatingDXSingleSpeed',
-              object_name: component.name.to_s,
-              check_method: check_method,
-              standard: target_standard
-            )
-            next
-          end
+          temp_curve = part_load_reference_curve(std, model_temp, target_curve_name, component, 'CoilHeatingDXSingleSpeed', result, target_standard)
+          next if temp_curve.nil?
 
           target_curve_40_pct = temp_curve.evaluate(0.4)
           target_curve_80_pct = temp_curve.evaluate(0.8)
@@ -1935,6 +1960,20 @@ module OpenstudioStandards
 
       return result
     end
+
+    # @api private
+    def self.part_load_reference_curve(standard, model, name, component, object_type, result, target_standard)
+      curve = standard.model_add_curve(model, name)
+      if curve.nil?
+        result.flags << QAQCFlag.new(
+          severity: :warning, check_method: result.check_method, standard: target_standard,
+          object_type: object_type, object_name: component.name.to_s, suppress_suggested_fix: true,
+          message: "Can't find coefficients of curve called #{name} for #{component.name}, cannot check part-load performance."
+        )
+      end
+      curve
+    end
+    private_class_method :part_load_reference_curve
 
     # Check primary plant loop heating and cooling equipment capacity against coil loads to find equipment that is significantly oversized or undersized.
     #
@@ -2157,7 +2196,8 @@ module OpenstudioStandards
               message: "No supply node temperature timeseries found for '#{plant_loop.name}'",
               object_type: 'PlantLoop',
               object_name: plant_loop.name.to_s,
-              check_method: check_method
+              check_method: check_method,
+              suppress_suggested_fix: true
             )
             next
           else
@@ -2171,10 +2211,11 @@ module OpenstudioStandards
           if supply_flow_timeseries.empty?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "No supply node temperature timeseries found for '#{plant_loop.name}'",
+              message: "No supply node flow rate timeseries found for '#{plant_loop.name}'",
               object_type: 'PlantLoop',
               object_name: plant_loop.name.to_s,
-              check_method: check_method
+              check_method: check_method,
+              suppress_suggested_fix: true
             )
             next
           else
@@ -2332,7 +2373,7 @@ module OpenstudioStandards
               else
                 result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                   severity: :warning,
-                  message: "For #{component.name} on #{plant_loop.name}, the actual pumping power of #{actual_w_per_gpm.round(1)} W/gpm is more than #{(max_pct_delta * 100.0).round(2)}% different from the expected #{expected_w_per_gpm} W/gpm for a #{loop_type} plant loop.",
+                  message: "For #{component.name} on #{plant_loop.name}, the actual pumping power of #{actual_w_per_gpm.round(1)} W/gpm is more than #{(max_pct_delta * 100.0).round(2)}% different from the typical #{expected_w_per_gpm} W/gpm for a #{loop_type} plant loop.",
                   object_type: obj_type,
                   object_name: component.name.to_s,
                   check_method: check_method,

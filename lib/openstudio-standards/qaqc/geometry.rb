@@ -384,7 +384,8 @@ module OpenstudioStandards
     def self.geometry_uncovered_area(polygon, others, tolerance)
       remaining = [polygon]
       others.each do |other|
-        remaining = remaining.flat_map { |part| OpenStudio.subtract(part, [other], tolerance) }
+        # OpenStudio may return empty pieces when polygons share an edge.
+        remaining = remaining.flat_map { |part| OpenStudio.subtract(part, [other], tolerance) }.reject(&:empty?)
       end
       remaining.sum { |part| geometry_polygon_area(part) }
     end

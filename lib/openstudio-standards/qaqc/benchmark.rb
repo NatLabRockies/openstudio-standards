@@ -5,7 +5,7 @@ module OpenstudioStandards
     # Creates and simulates a benchmark using DOE prototype geometry and Create Typical.
     #
     # @param model [OpenStudio::Model::Model] model whose weather and climate zone are used
-    # @param building_type [String, nil] DOE prototype building type, e.g. 'SmallOffice'
+    # @param building_type [String, nil] typical building type, e.g. 'SmallOffice'
     # @param template [String, nil] registered 90.1 template, e.g. '90.1-2013'
     # @param run_parent [String, nil] existing directory for a new unique simulation directory
     # @param hvac_system_type [String, nil] Create Typical HVAC system type
@@ -175,7 +175,7 @@ module OpenstudioStandards
         energy = fuels.inject(0.0) { |sum, fuel| sum + end_uses.get.getEndUse(fuel, category) }
         values[category.valueDescription] = energy * factor
       end
-      { total: total.get * factor, end_uses: values }
+      { total: total.get * factor, end_uses: values, area_m2: area.get }
     end
   end
 end
