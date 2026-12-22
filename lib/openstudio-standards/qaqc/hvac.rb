@@ -13,7 +13,7 @@ module OpenstudioStandards
     #   it compares sizing inputs against operating setpoints/schedules within the model itself,
     #   so no ASHRAE 90.1 (or other standard) section or table applies.
     # @note Missing supply-node temperature or flow timeseries cannot establish an operating
-    #   temperature issue, so those findings do not suggest changes to the plant loop.
+    #   temperature issue, so those findings do not suggest changes to the air loop.
     # @param category [String] category to bin this check into
     # @param max_sizing_temp_delta [Double] threshold for throwing an error for design sizing temperatures
     # @param max_operating_temp_delta [Double] threshold for throwing an error on operating temperatures
@@ -36,7 +36,7 @@ module OpenstudioStandards
       begin
         # get the weather file run period (as opposed to design day run period)
         ann_env_pd = nil
-        @sql = @model.sqlFile.get
+        @sql ||= @model.sqlFile.get
         @sql.availableEnvPeriods.each do |env_pd|
           env_type = @sql.environmentType(env_pd)
           if env_type.is_initialized && (env_type.get == OpenStudio::EnvironmentType.new('WeatherRunPeriod'))
@@ -49,10 +49,11 @@ module OpenstudioStandards
         if ann_env_pd.nil?
           result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :warning,
-            message: 'Cannot find the annual simulation run period, cannot check equipment part load ratios.',
+            message: 'Cannot find the annual simulation run period, cannot check air loop temperatures.',
             object_type: 'Model',
             object_name: @model.getBuilding.name.to_s,
-            check_method: check_method
+            check_method: check_method,
+            suppress_suggested_fix: true
           )
           return result
         end
@@ -216,7 +217,8 @@ module OpenstudioStandards
               message: "No supply node temperature timeseries found for '#{air_loop.name}'",
               object_type: 'AirLoopHVAC',
               object_name: air_loop.name.to_s,
-              check_method: check_method
+              check_method: check_method,
+              suppress_suggested_fix: true
             )
             next
           else
@@ -230,10 +232,11 @@ module OpenstudioStandards
           if supply_flow_timeseries.empty?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "No supply node temperature timeseries found for '#{air_loop.name}'",
+              message: "No supply node flow rate timeseries found for '#{air_loop.name}'",
               object_type: 'AirLoopHVAC',
               object_name: air_loop.name.to_s,
-              check_method: check_method
+              check_method: check_method,
+              suppress_suggested_fix: true
             )
             next
           else
@@ -1458,7 +1461,7 @@ module OpenstudioStandards
               next # don't go past here
             end
           elsif search_criteria['cooling_type'] == 'WaterCooled'
-            chiller_air_cooled_condenser_types.each do |compressor_type|
+            chiller_water_cooled_compressor_types.each do |compressor_type|
               if component.name.to_s.include?(compressor_type)
                 search_criteria['compressor_type'] = compressor_type
                 next
@@ -1484,6 +1487,10 @@ module OpenstudioStandards
           capacity_w = OpenstudioStandards::HVAC.chiller_electric_get_capacity(component)
           capacity_tons = OpenStudio.convert(capacity_w, 'W', 'ton').get
           chlr_props = std.model_find_object(std.standards_data['chillers'], search_criteria, capacity_tons, Date.today)
+          if chlr_props.nil? && search_criteria.key?('compliance_path')
+            search_criteria.delete('compliance_path')
+            chlr_props = std.model_find_object(std.standards_data['chillers'], search_criteria, capacity_tons, Date.today)
+          end
           if chlr_props.nil?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
@@ -1502,6 +1509,12 @@ module OpenstudioStandards
 
           # create temp curve
           target_curve_name = chlr_props['eirfplr']
+          if target_curve_name.nil? && std.is_a?(ASHRAE901)
+            target_curve_name = std.chiller_electric_eir_get_eir_f_plr_curve_name(
+              component, search_criteria['compressor_type'], search_criteria['cooling_type'],
+              capacity_tons, search_criteria['compliance_path']
+            )
+          end
           if target_curve_name.nil?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,

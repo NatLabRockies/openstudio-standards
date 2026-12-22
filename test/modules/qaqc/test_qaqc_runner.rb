@@ -95,6 +95,107 @@ class TestQAQCRunner < Minitest::Test
     refute(runner.sql_available?)
   end
 
+  def test_prepare_simulation_outputs_is_explicit_and_idempotent
+    air_loop = OpenStudio::Model::AirLoopHVAC.new(@model)
+    plant_loop = OpenStudio::Model::PlantLoop.new(@model)
+    boiler = OpenStudio::Model::BoilerHotWater.new(@model)
+    chiller = OpenStudio::Model::ChillerElectricEIR.new(@model)
+    tower = OpenStudio::Model::CoolingTowerSingleSpeed.new(@model)
+    cooling_coil = OpenStudio::Model::CoilCoolingDXSingleSpeed.new(@model)
+    heating_coil = OpenStudio::Model::CoilHeatingElectric.new(@model)
+    terminal = OpenStudio::Model::AirTerminalSingleDuctVAVReheat.new(@model, @model.alwaysOnDiscreteSchedule, heating_coil)
+    wildcard = OpenStudio::Model::OutputVariable.new('system node temperature', @model)
+    wildcard.setReportingFrequency('Timestep')
+    scheduled = OpenStudio::Model::OutputVariable.new('Boiler Part Load Ratio', @model)
+    scheduled.setKeyValue(boiler.nameString)
+    scheduled.setSchedule(@model.alwaysOnDiscreteSchedule)
+    wrong_frequency = OpenStudio::Model::OutputVariable.new('Chiller Part Load Ratio', @model)
+    wrong_frequency.setKeyValue(chiller.nameString)
+    wrong_frequency.setReportingFrequency('Daily')
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
+    assert_equal(3, @model.getOutputVariables.size)
+
+    added = runner.prepare_simulation_outputs
+    tuples = added.map { |output| [output.variableName, output.reportingFrequency, output.keyValue] }
+    [air_loop, plant_loop].each do |loop|
+      assert_includes(tuples, ['System Node Standard Density Volume Flow Rate', 'Timestep', loop.supplyOutletNode.nameString])
+    end
+    refute(tuples.any? { |variable, _, _| variable == 'System Node Temperature' })
+    [
+      ['Boiler Part Load Ratio', boiler], ['Chiller Part Load Ratio', chiller],
+      ['Cooling Tower Fan Electric Power', tower], ['Cooling Coil Total Cooling Rate', cooling_coil],
+      ['Heating Coil Heating Rate', heating_coil], ['Heating Coil Air Heating Rate', heating_coil]
+    ].each do |variable, component|
+      assert_includes(tuples, [variable, 'Hourly', component.nameString])
+    end
+    assert_includes(tuples, ['Zone Air Terminal Sensible Cooling Rate', 'Hourly', "ADU #{terminal.nameString}"])
+    assert_empty(runner.prepare_simulation_outputs)
+    assert_equal(3 + added.size, @model.getOutputVariables.size)
+    wildcard.remove
+    node_temperatures = runner.prepare_simulation_outputs
+    assert_equal(2, node_temperatures.size)
+    assert_equal([air_loop, plant_loop].map { |loop| loop.supplyOutletNode.nameString }.sort,
+                 node_temperatures.map(&:keyValue).sort)
+    assert(node_temperatures.all? { |output| output.variableName == 'System Node Temperature' && output.reportingFrequency == 'Timestep' })
+  end
+
+  def test_air_loop_missing_timeseries_uses_runner_sql_and_has_no_fix
+    missing_temperature = OpenStudio::Model::AirLoopHVAC.new(@model)
+    missing_temperature.setName('Missing air temperature')
+    missing_flow = OpenStudio::Model::AirLoopHVAC.new(@model)
+    missing_flow.setName('Missing air flow')
+    flow_node = missing_flow.supplyOutletNode.nameString
+    sql = Object.new
+    sql.define_singleton_method(:connectionOpen) { true }
+    sql.define_singleton_method(:availableEnvPeriods) { ['Annual'] }
+    sql.define_singleton_method(:environmentType) { |_| OpenStudio::OptionalEnvironmentType.new(OpenStudio::EnvironmentType.new('WeatherRunPeriod')) }
+    present_series = Struct.new(:get) do
+      def empty?
+        false
+      end
+    end.new(Struct.new(:samples) { alias_method :values, :samples }.new([20.0]))
+    sql.define_singleton_method(:timeSeries) do |_period, _frequency, variable, node|
+      variable == 'System Node Temperature' && node == flow_node ? present_series : OpenStudio::OptionalTimeSeries.new
+    end
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model, sql: sql)
+    result = runner.run_check(:check_air_loop_temperatures, 'HVAC')
+    assert_equal(:findings, result.status, result.execution_error)
+    temperature_flag = result.flags.find { |flag| flag.object_name == 'Missing air temperature' }
+    flow_flag = result.flags.find { |flag| flag.object_name == 'Missing air flow' }
+    assert_includes(temperature_flag.message, 'No supply node temperature timeseries')
+    assert_includes(flow_flag.message, 'No supply node flow rate timeseries')
+    [temperature_flag, flow_flag].each { |flag| assert_nil(flag.suggested_fix) }
+  end
+
+  def test_part_load_chiller_uses_ashrae_curve_selector
+    standard = Standard.build('90.1-2019')
+    ['AirCooled', 'WaterCooled'].each do |cooling_type|
+      chiller = OpenStudio::Model::ChillerElectricEIR.new(@model)
+      chiller.setName("#{cooling_type} Chiller")
+      chiller.setCondenserType(cooling_type)
+      chiller.setReferenceCapacity(500_000.0)
+      chiller.additionalProperties.setFeature('compressor_type', 'Centrifugal') if cooling_type == 'WaterCooled'
+      curve = OpenStudio::Model::CurveQuadratic.new(@model)
+      curve.setCoefficient1Constant(10.0)
+      curve.setCoefficient2x(0.0)
+      curve.setCoefficient3xPOW2(0.0)
+      chiller.setElectricInputToCoolingOutputRatioFunctionOfPLR(curve)
+    end
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
+    result = runner.run_check(:check_hvac_part_load_efficiency, 'HVAC', '90.1-2019')
+    assert_equal(:findings, result.status, result.execution_error)
+    ['AirCooled Chiller', 'WaterCooled Chiller'].each do |name|
+      flags = result.flags.select { |flag| flag.object_name == name }
+      assert_equal(2, flags.size, flags.map(&:message).join('; '))
+      assert(flags.all? { |flag| flag.message.include?('typical value') && flag.severity == :warning })
+    end
+
+    standard.stub(:chiller_electric_eir_get_eir_f_plr_curve_name, nil) do
+      missing = Standard.stub(:build, standard) { runner.run_check(:check_hvac_part_load_efficiency, 'HVAC', '90.1-2019') }
+      assert_equal(2, missing.flags.count { |flag| flag.message.include?("Can't find target eirfplr curve") && flag.suggested_fix.nil? })
+    end
+  end
+
   def test_split_load_checks_compare_space_type_values_and_identify_their_basis
     model = OpenStudio::Model::Model.new
     points = OpenStudio::Point3dVector.new

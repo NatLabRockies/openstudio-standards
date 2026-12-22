@@ -27,6 +27,8 @@ module OpenstudioStandards
     # @example Running named checklists before and after a simulation
     #   runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: model)
     #   runner.run_checklist(:qa, target_standard: '90.1-2013')
+    #   runner.prepare_simulation_outputs
+    #   # Simulate the prepared model and open its annual SQL as `sql`.
     #   model.setSqlFile(sql)
     #   runner.sql = sql
     #   runner.run_checklist(:qc_basic, target_standard: '90.1-2013')
@@ -200,6 +202,57 @@ module OpenstudioStandards
         end
         @model = model
         sync_context!
+      end
+
+      # Adds the output variables used by the HVAC temperature, equipment part-load, and
+      # simultaneous heating/cooling checks. Call after HVAC is built and before simulation.
+      # Existing unrestricted requests with the same frequency and matching key (or `*`) are
+      # reused. This changes the model but does not run a simulation or update existing SQL.
+      #
+      # @return [Array<OpenStudio::Model::OutputVariable>] newly added requests
+      # @raise [RuntimeError] if a request cannot be configured
+      def prepare_simulation_outputs
+        requests = []
+        (@model.getAirLoopHVACs + @model.getPlantLoops).each do |loop|
+          ['System Node Temperature', 'System Node Standard Density Volume Flow Rate'].each do |variable|
+            requests << [variable, 'Timestep', loop.supplyOutletNode.nameString]
+          end
+        end
+
+        equipment = {
+          'Boiler Part Load Ratio' => @model.getBoilerHotWaters,
+          'Chiller Part Load Ratio' => @model.getChillerElectricEIRs,
+          'Cooling Tower Fan Electric Power' => @model.getCoolingTowerSingleSpeeds + @model.getCoolingTowerTwoSpeeds + @model.getCoolingTowerVariableSpeeds,
+          'Cooling Coil Total Cooling Rate' => @model.getCoilCoolingDXSingleSpeeds + @model.getCoilCoolingDXTwoSpeeds + @model.getCoilCoolingDXVariableSpeeds,
+          'Heating Coil Heating Rate' => @model.getCoilHeatingGass + @model.getCoilHeatingElectrics + @model.getCoilHeatingDXSingleSpeeds
+        }
+        equipment.each do |variable, components|
+          components.each { |component| requests << [variable, 'Hourly', component.nameString] }
+        end
+        @model.getAirTerminalSingleDuctVAVReheats.each do |terminal|
+          ['Heating Coil Heating Rate', 'Heating Coil Air Heating Rate'].each do |variable|
+            requests << [variable, 'Hourly', terminal.reheatCoil.nameString]
+          end
+          requests << ['Zone Air Terminal Sensible Cooling Rate', 'Hourly', "ADU #{terminal.nameString}"]
+        end
+
+        existing = @model.getOutputVariables.select { |output| output.schedule.empty? }.map do |output|
+          [output.variableName.downcase, output.reportingFrequency.downcase, output.keyValue.downcase]
+        end
+        added = []
+        requests.uniq.each do |variable, frequency, key|
+          normalized = [variable.downcase, frequency.downcase, key.downcase]
+          next if existing.include?(normalized) || existing.include?([normalized[0], normalized[1], '*'])
+
+          output = OpenStudio::Model::OutputVariable.new(variable, @model)
+          unless output.setReportingFrequency(frequency) && output.setKeyValue(key)
+            output.remove
+            raise "Could not configure QAQC output request for #{variable}, #{frequency}, #{key}."
+          end
+          existing << normalized
+          added << output
+        end
+        added
       end
 
       # Explicitly builds and simulates a benchmark and stores its model, inputs, and SQL.
