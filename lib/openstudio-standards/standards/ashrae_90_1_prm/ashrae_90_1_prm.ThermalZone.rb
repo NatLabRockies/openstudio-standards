@@ -217,12 +217,12 @@ class ASHRAE901PRM < Standard
       eligible_keywords.any? { |keyword| standards_space_type.include?(keyword) }
     end
     unless eligible_types
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.ashrae_90_1_prm.ThermalZone', "Heated-only zone #{thermal_zone.name} has spaces that are not storage, stairwell, vestibule, electrical/mechanical or restroom; it is served by the main baseline system.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.ThermalZone', "Heated-only zone #{thermal_zone.name} has spaces that are not storage, stairwell, vestibule, electrical/mechanical or restroom; it is served by the main baseline system.")
       return false
     end
 
     if thermal_zone_exchanges_air_with_cooled_zone?(thermal_zone)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.ashrae_90_1_prm.ThermalZone', "Heated-only zone #{thermal_zone.name} exhausts air from or transfers air to a mechanically cooled zone; it is served by the main baseline system.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.ThermalZone', "Heated-only zone #{thermal_zone.name} exhausts air from or transfers air to a mechanically cooled zone; it is served by the main baseline system.")
       return false
     end
 
