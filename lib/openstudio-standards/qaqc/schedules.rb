@@ -3,6 +3,89 @@ module OpenstudioStandards
   module QAQC
     # @!group Schedules
 
+    # Check schedule values against declared limits and their assigned uses.
+    # @note General input consistency, not a standards requirement. OpenStudio rejects NaN
+    #   and infinite values, but permits range/discrete violations and edits to in-use limits.
+    # @param category [String] reporting category
+    # @param name_only [Boolean] return metadata only
+    # @return [CheckResult, Array<String>] result or metadata
+    def self.check_schedule_validity(category, name_only: false)
+      controls_check(__method__, 'Schedule Values and Types', category,
+                     'Review schedule ranges, discrete values, and type limits against assigned uses.', name_only) do |result|
+        registry = OpenStudio::Model::ScheduleTypeRegistry.instance
+        @model.getSchedules.sort.each do |schedule|
+          types = schedule.sources.flat_map do |source|
+            @model.getModelObject(source.handle).get.getScheduleTypeKeys(schedule).map do |key|
+              registry.getScheduleType(key.className, key.scheduleDisplayName)
+            end
+          end
+          limits = schedule.scheduleTypeLimits
+          if limits.empty? && types.empty?
+            controls_flag(result, schedule, :info, 'No schedule type limits or recognized uses are available; schedule range and units were not assessed.',
+                          suppress_suggested_fix: true)
+            next
+          end
+          unless limits.empty?
+            incompatible = types.reject { |type| OpenStudio::Model.isCompatible(type, limits.get) }
+            unless incompatible.empty?
+              uses = incompatible.map { |type| "#{type.className} #{type.scheduleDisplayName}" }.uniq.join(', ')
+              controls_flag(result, schedule, :error, "Schedule type limits (units #{limits.get.unitType}) are incompatible with assigned uses: #{uses}.",
+                            fix: 'Restore type limits and schedule units appropriate to the assigned components.')
+            end
+          end
+          lower = types.map(&:lowerLimitValue).select(&:is_initialized).map(&:get)
+          upper = types.map(&:upperLimitValue).select(&:is_initialized).map(&:get)
+          discrete = types.any? { |type| !type.isContinuous }
+          unless limits.empty?
+            lower << limits.get.lowerLimitValue.get if limits.get.lowerLimitValue.is_initialized
+            upper << limits.get.upperLimitValue.get if limits.get.upperLimitValue.is_initialized
+            discrete ||= limits.get.numericType.is_initialized && limits.get.numericType.get.casecmp('Discrete').zero?
+          end
+          values = schedule_validation_values(schedule)
+          if values.nil? || values.empty?
+            controls_flag(result, schedule, :info, 'Schedule value validation supports nonempty constant, ruleset, interval, and constant-compact schedules; these values were not assessed.',
+                          suppress_suggested_fix: true)
+            next
+          end
+          minimum = lower.max
+          maximum = upper.min
+          bad = values.select { |value| (!minimum.nil? && value < minimum) || (!maximum.nil? && value > maximum) }
+          unless bad.empty?
+            controls_flag(result, schedule, :error, "Schedule values #{bad.minmax.join(' to ')} violate applicable limits #{minimum || 'unbounded'} to #{maximum || 'unbounded'}.",
+                          actual: bad.minmax, expected: [minimum, maximum],
+                          fix: 'Correct the schedule values or verify the declared limits and assigned schedule role.')
+          end
+          if discrete && values.any? { |value| value != value.round }
+            controls_flag(result, schedule, :error, 'A discrete schedule contains noninteger values.',
+                          fix: 'Use integer control values consistent with the schedule type.')
+          end
+        end
+      end
+    end
+
+    # @api private
+    def self.schedule_validation_values(schedule)
+      return [schedule.to_ScheduleConstant.get.value] if schedule.to_ScheduleConstant.is_initialized
+      return schedule.to_ScheduleInterval.get.timeSeries.values.to_a if schedule.to_ScheduleInterval.is_initialized
+
+      compact = schedule.to_ScheduleCompact
+      return [compact.get.constantValue.get] if compact.is_initialized && compact.get.isConstantValue
+
+      ruleset = schedule.to_ScheduleRuleset
+      return nil if ruleset.empty?
+
+      ruleset = ruleset.get
+      days = [ruleset.defaultDaySchedule] + ruleset.scheduleRules.map(&:daySchedule)
+      ['SummerDesignDay', 'WinterDesignDay', 'Holiday', 'CustomDay1', 'CustomDay2'].each do |type|
+        next if ruleset.public_send("is#{type}ScheduleDefaulted")
+
+        getter = "#{type[0].downcase}#{type[1..]}Schedule"
+        days << ruleset.public_send(getter)
+      end
+      days.uniq { |day| day.handle.to_s }.flat_map { |day| day.values.to_a }
+    end
+    private_class_method :schedule_validation_values
+
     # Check that the lighting, equipment, and HVAC setpoint schedules coordinate with the occupancy schedules.
     # This is defined as having start and end times within the specified number of hours away from the occupancy schedule.
     #

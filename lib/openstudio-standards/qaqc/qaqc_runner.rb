@@ -89,6 +89,7 @@ module OpenstudioStandards
       ALIGNMENT_CHECKS = [:check_envelope_conductance, :check_hvac_efficiency].freeze
       NUMERIC_STANDARD_COMPARISONS = [:check_envelope_conductance, :check_hvac_efficiency, :check_interior_lighting].freeze
       GENERAL_MODEL_CHECKS = [
+        :check_run_configuration, :check_calendar_schedule_coverage, :check_schedule_validity,
         :check_ground_temperatures_set, :check_space_enclosure, :check_surface_matching,
         :check_geometry_boundary_conditions, :check_upper_floor_boundaries, :check_surface_geometry,
         :check_subsurface_geometry, :check_space_assignments, :check_space_dimensions,
@@ -204,14 +205,51 @@ module OpenstudioStandards
         sync_context!
       end
 
-      # Adds the output variables used by the HVAC temperature, equipment part-load, and
-      # simultaneous heating/cooling checks. Call after HVAC is built and before simulation.
+      # Prepares SQL, summary reports, hourly heating/cooling meters, and the output variables
+      # used by the HVAC temperature, equipment part-load, and simultaneous heating/cooling
+      # checks. Call after HVAC is built and before simulation.
       # Existing unrestricted requests with the same frequency and matching key (or `*`) are
-      # reused. This changes the model but does not run a simulation or update existing SQL.
+      # reused. Existing summary reports and other meter requests are preserved, including
+      # the forward translator's AllSummary default for an empty summary-report list.
+      # This changes the model but does not run a simulation or update existing SQL.
       #
-      # @return [Array<OpenStudio::Model::OutputVariable>] newly added requests
+      # @return [Array<OpenStudio::Model::OutputVariable>] newly added variable requests;
+      #   SQL, summary-report, and meter configuration changes are not included
       # @raise [RuntimeError] if a request cannot be configured
       def prepare_simulation_outputs
+        unless @model.getOutputSQLite.setOptionType('SimpleAndTabular')
+          raise 'Could not configure QAQC SimpleAndTabular SQL output.'
+        end
+
+        summaries = @model.getOutputTableSummaryReports
+        existing_reports = summaries.summaryReports.to_a.map(&:downcase)
+        required_reports = if existing_reports.empty?
+                             ['AllSummary']
+                           elsif existing_reports.intersect?(['allsummary', 'allsummaryandmonthly'])
+                             []
+                           else
+                             ['HVACSizingSummary', 'SystemSummary', 'AnnualBuildingUtilityPerformanceSummary']
+                           end
+        required_reports.each do |report|
+          next if existing_reports.include?(report.downcase)
+          raise "Could not configure QAQC summary report #{report}." unless summaries.addSummaryReport(report)
+        end
+
+        ['Heating', 'Cooling'].each do |end_use|
+          covered = @model.getOutputMeters.any? do |meter|
+            ['*', "#{end_use.downcase}:*"].include?(meter.nameString.downcase) &&
+              meter.reportingFrequency.casecmp('Hourly').zero? && !meter.cumulative && !meter.meterFileOnly
+          end
+          next if covered
+
+          meter = OpenStudio::Model::OutputMeter.new(@model)
+          unless meter.setName("#{end_use}:*").is_initialized && meter.setReportingFrequency('Hourly') &&
+                 meter.setCumulative(false) && meter.setMeterFileOnly(false)
+            meter.remove
+            raise "Could not configure QAQC hourly #{end_use} meter request."
+          end
+        end
+
         requests = []
         (@model.getAirLoopHVACs + @model.getPlantLoops).each do |loop|
           ['System Node Temperature', 'System Node Standard Density Volume Flow Rate'].each do |variable|
@@ -608,6 +646,9 @@ module OpenstudioStandards
         specs = []
         defaults_template = target_standard || '90.1-2019'
         specs << { method: :check_energyplus_diagnostics, category: 'Simulation Diagnostics', requires_sql: false }
+        specs << { method: :check_run_configuration, category: 'Simulation Configuration' }
+        specs << { method: :check_calendar_schedule_coverage, category: 'Schedules' }
+        specs << { method: :check_schedule_validity, category: 'Schedules' }
         specs << { method: :check_site_location_matches_weather_file, category: 'Site', args: [] }
         specs << { method: :check_design_day_weather_file_alignment, category: 'Site', args: [] }
         specs << { method: :check_climate_zone_matches_weather_file, category: 'Site', args: [] }

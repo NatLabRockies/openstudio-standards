@@ -26,6 +26,9 @@ module OpenstudioStandards
       SEVERITIES = [:error, :warning, :info].freeze
 
       SUGGESTED_FIXES = {
+        'check_run_configuration' => 'Review SimulationControl, ensuring intended run modes and YearDescription are correct.',
+        'check_calendar_schedule_coverage' => 'Ensure calendar schedules cover the simulation period. Align leap-day handling and interval timestamp with the model and run period.',
+        'check_schedule_validity' => 'Ensure schedules have a ScheduleTypeLimits assigned.',
         'check_site_location_matches_weather_file' => 'Choose a weather file closer to the site, if doing so will not compromise temporal matching. Use the model_set_building_location method in the weather module to set the new weather file.',
         'check_design_day_weather_file_alignment' => 'Locate the .ddy file associated with the weather file. If it is not available, calculate it from the weather file. Use the model_set_design_days method in the weather module to set new design days. All models need annual dry-bulb heating and cooling design-day conditions. If the building uses water-based heat rejection, a wet-bulb design day is also necessary. Monthly cooling design days are recommended where peak cooling is driven by solar gain rather than just temperature. High-wind design days are recommended for winter conditions, particularly at elevation.',
         'check_climate_zone_matches_weather_file' => 'Determine the ASHRAE climate zone from ASHRAE Standard 169 based on the building location. Use the model_set_climate_zone method in the weather module to set the model climate zone.',

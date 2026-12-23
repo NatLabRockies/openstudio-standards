@@ -116,6 +116,10 @@ class TestQAQCRunner < Minitest::Test
     assert_equal(3, @model.getOutputVariables.size)
 
     added = runner.prepare_simulation_outputs
+    assert_equal('SimpleAndTabular', @model.getOutputSQLite.optionType)
+    assert_equal(['AllSummary'], @model.getOutputTableSummaryReports.summaryReports.to_a)
+    assert_equal(['Cooling:*', 'Heating:*'], @model.getOutputMeters.map(&:nameString).sort)
+    assert_empty(runner.check_results)
     tuples = added.map { |output| [output.variableName, output.reportingFrequency, output.keyValue] }
     [air_loop, plant_loop].each do |loop|
       assert_includes(tuples, ['System Node Standard Density Volume Flow Rate', 'Timestep', loop.supplyOutletNode.nameString])
@@ -137,6 +141,48 @@ class TestQAQCRunner < Minitest::Test
     assert_equal([air_loop, plant_loop].map { |loop| loop.supplyOutletNode.nameString }.sort,
                  node_temperatures.map(&:keyValue).sort)
     assert(node_temperatures.all? { |output| output.variableName == 'System Node Temperature' && output.reportingFrequency == 'Timestep' })
+    @model.getOutputSQLite.setOptionType('Simple')
+    @model.getOutputTableSummaryReports.remove
+    @model.getOutputMeters.each(&:remove)
+    summaries = @model.getOutputTableSummaryReports
+    summaries.addSummaryReport('EnvelopeSummary')
+    summaries.addSummaryReport('SystemSummary')
+    daily = OpenStudio::Model::OutputMeter.new(@model)
+    daily.setName('Heating:*')
+    daily.setReportingFrequency('Daily')
+    cumulative = OpenStudio::Model::OutputMeter.new(@model)
+    cumulative.setName('Cooling:*')
+    cumulative.setReportingFrequency('Hourly')
+    cumulative.setCumulative(true)
+    file_only = OpenStudio::Model::OutputMeter.new(@model)
+    file_only.setName('*')
+    file_only.setReportingFrequency('Hourly')
+    file_only.setMeterFileOnly(true)
+    assert_empty(runner.prepare_simulation_outputs)
+    assert_equal('SimpleAndTabular', @model.getOutputSQLite.optionType)
+    assert_equal(['EnvelopeSummary', 'SystemSummary', 'HVACSizingSummary', 'AnnualBuildingUtilityPerformanceSummary'].sort,
+                 summaries.summaryReports.to_a.sort)
+    assert_equal('Daily', daily.reportingFrequency)
+    assert(cumulative.cumulative)
+    assert(file_only.meterFileOnly)
+    meters = @model.getOutputMeters.select do |meter|
+      meter.reportingFrequency == 'Hourly' && !meter.cumulative && !meter.meterFileOnly
+    end
+    assert_equal(['Cooling:*', 'Heating:*'], meters.map(&:nameString).sort)
+    before = @model.to_s
+    assert_empty(runner.prepare_simulation_outputs)
+    assert_equal(before, @model.to_s)
+    summaries.remove
+    @model.getOutputMeters.each(&:remove)
+    summaries = @model.getOutputTableSummaryReports
+    summaries.addSummaryReport('AllSummaryAndMonthly')
+    meter = OpenStudio::Model::OutputMeter.new(@model)
+    meter.setName('*')
+    meter.setReportingFrequency('Hourly')
+    meter.setMeterFileOnly(false)
+    assert_empty(runner.prepare_simulation_outputs)
+    assert_equal(['AllSummaryAndMonthly'], summaries.summaryReports.to_a)
+    assert_equal([meter.handle], @model.getOutputMeters.map(&:handle))
   end
 
   def test_air_loop_missing_timeseries_uses_runner_sql_and_has_no_fix
