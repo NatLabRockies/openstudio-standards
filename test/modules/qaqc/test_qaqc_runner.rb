@@ -185,7 +185,7 @@ class TestQAQCRunner < Minitest::Test
     assert_equal([meter.handle], @model.getOutputMeters.map(&:handle))
   end
 
-  def test_air_loop_missing_timeseries_uses_runner_sql_and_has_no_fix
+  def test_air_loop_missing_timeseries_uses_runner_sql_and_has_specific_fixes
     missing_temperature = OpenStudio::Model::AirLoopHVAC.new(@model)
     missing_temperature.setName('Missing air temperature')
     missing_flow = OpenStudio::Model::AirLoopHVAC.new(@model)
@@ -208,9 +208,11 @@ class TestQAQCRunner < Minitest::Test
     assert_equal(:findings, result.status, result.execution_error)
     temperature_flag = result.flags.find { |flag| flag.object_name == 'Missing air temperature' }
     flow_flag = result.flags.find { |flag| flag.object_name == 'Missing air flow' }
-    assert_includes(temperature_flag.message, 'No supply node temperature timeseries')
-    assert_includes(flow_flag.message, 'No supply node flow rate timeseries')
-    [temperature_flag, flow_flag].each { |flag| assert_nil(flag.suggested_fix) }
+    assert_includes(temperature_flag.message, 'No supply-node temperature time series')
+    assert_includes(flow_flag.message, 'No supply-node flow-rate time series')
+    assert_includes(temperature_flag.fix, 'supply-node temperature time series')
+    assert_includes(flow_flag.fix, 'supply-node flow-rate time series')
+    [temperature_flag, flow_flag].each { |flag| assert_includes(flag.fix, 'prepare_simulation_outputs') }
   end
 
   def test_part_load_chiller_uses_ashrae_curve_selector
@@ -238,7 +240,7 @@ class TestQAQCRunner < Minitest::Test
 
     standard.stub(:chiller_electric_eir_get_eir_f_plr_curve_name, nil) do
       missing = Standard.stub(:build, standard) { runner.run_check(:check_hvac_part_load_efficiency, 'HVAC', '90.1-2019') }
-      assert_equal(2, missing.flags.count { |flag| flag.message.include?("Can't find target eirfplr curve") && flag.suggested_fix.nil? })
+      assert_equal(2, missing.flags.count { |flag| flag.message.include?("Can't find target eirfplr curve") && flag.fix.include?('reference record') })
     end
   end
 
@@ -265,7 +267,7 @@ class TestQAQCRunner < Minitest::Test
       assert_equal(:findings, lighting.status)
       assert_equal(0.0, lighting.flags.first.expected_value)
       assert_includes(lighting.reference_basis, 'Typical building defaults (90.1-2019 dataset)')
-      refute_nil(lighting.flags.first.suggested_fix)
+      refute_nil(lighting.flags.first.fix)
       standard = runner.run_check(:check_interior_lighting, 'Interior Lighting', '90.1-2013', standard_comparison: true)
       assert_equal('Standard screening (90.1-2013) - relative reference', standard.reference_basis)
       assert_equal('90.1-2013', standard.flags.first.standard)
@@ -398,7 +400,7 @@ class TestQAQCRunner < Minitest::Test
     end
   end
 
-  def test_part_load_missing_reference_has_no_fix_but_curve_deviation_does
+  def test_part_load_missing_reference_has_data_guidance_and_curve_deviation_has_model_guidance
     chiller = OpenStudio::Model::ChillerElectricEIR.new(@model)
     chiller.setName('Missing chiller curve')
     chiller.setCondenserType('AirCooled')
@@ -440,16 +442,17 @@ class TestQAQCRunner < Minitest::Test
       flag = result.flags.find { |item| item.object_name == name }
       refute_nil(flag, name)
       assert_equal(:warning, flag.severity)
-      assert_nil(flag.suggested_fix)
-      assert_nil(flag.to_h[:suggested_fix])
+      assert_includes(flag.fix, 'referenc')
+      refute_includes(flag.fix, 'model_apply_hvac_efficiency_standard')
+      assert_equal(flag.fix, flag.to_h[:fix])
     end
     deviation = result.flags.find { |flag| flag.object_name == 'Different curve' }
     refute_nil(deviation)
-    assert_includes(deviation.suggested_fix, 'model_apply_hvac_efficiency_standard')
+    assert_includes(deviation.fix, 'model_apply_hvac_efficiency_standard')
     sections = OpenstudioStandards::QAQC.create_sections_from_check_results([result])
     table = sections.flat_map { |section| section[:tables] }.find { |item| item[:title].include?('Mechanical System Part Load Efficiency') }
     ['Missing chiller curve', 'Missing record', 'Missing coefficients'].each do |name|
-      assert_nil(table[:data].find { |row| row[2] == name }.last)
+      assert_equal(result.flags.find { |flag| flag.object_name == name }.fix, table[:data].find { |row| row[2] == name }.last)
     end
     refute_nil(table[:data].find { |row| row[2] == 'Different curve' }.last)
     Dir.mktmpdir('qaqc-missing-curves-') do |dir|
@@ -462,7 +465,7 @@ class TestQAQCRunner < Minitest::Test
     end
   end
 
-  def test_plant_loop_missing_timeseries_has_no_fix_but_sizing_mismatch_does
+  def test_plant_loop_missing_timeseries_has_output_guidance_and_sizing_mismatch_has_model_guidance
     missing_temperature = OpenStudio::Model::PlantLoop.new(@model)
     missing_temperature.setName('Missing temperature')
     missing_temperature.sizingPlant.setLoopType('Heating')
@@ -493,21 +496,21 @@ class TestQAQCRunner < Minitest::Test
     runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model, sql: sql)
     result = runner.run_check(:check_plant_loop_temperatures, 'HVAC')
     assert_equal(:findings, result.status, result.execution_error)
-    temperature_flag = result.flags.find { |flag| flag.message.include?('No supply node temperature timeseries') }
-    flow_flag = result.flags.find { |flag| flag.message.include?('No supply node flow rate timeseries') }
+    temperature_flag = result.flags.find { |flag| flag.message.include?('No supply-node temperature time series') }
+    flow_flag = result.flags.find { |flag| flag.message.include?('No supply-node flow-rate time series') }
     [temperature_flag, flow_flag].each do |flag|
       refute_nil(flag)
       assert_equal(:warning, flag.severity)
-      assert_nil(flag.suggested_fix)
-      assert_nil(flag.to_h[:suggested_fix])
+      assert_includes(flag.fix, 'Prepare the QAQC simulation outputs')
+      assert_equal(flag.fix, flag.to_h[:fix])
     end
     mismatch = result.flags.find { |flag| flag.message.include?('sizing uses') }
     refute_nil(mismatch)
-    assert_includes(mismatch.suggested_fix, 'plant-loop setpoint managers')
+    assert_includes(mismatch.fix, 'plant-loop setpoint managers')
     sections = OpenstudioStandards::QAQC.create_sections_from_check_results([result])
     table = sections.flat_map { |section| section[:tables] }.find { |item| item[:title].include?('Plant Loop Temperatures') }
     [temperature_flag, flow_flag].each do |flag|
-      assert_nil(table[:data].find { |row| row.include?(flag.message) }.last)
+      assert_equal(flag.fix, table[:data].find { |row| row.include?(flag.message) }.last)
     end
     refute_nil(table[:data].find { |row| row.include?(mismatch.message) }.last)
 
@@ -517,10 +520,10 @@ class TestQAQCRunner < Minitest::Test
       [temperature_flag, flow_flag].each do |flag|
         row = html.css('tr').find { |item| item.xpath('./td').any? { |cell| cell.text.strip == flag.message } }
         refute_nil(row)
-        assert_equal(3, row.xpath('./td').size)
-        assert_empty(row.ancestors('tr').first.xpath('./td').last.text.strip)
+        assert_equal(flag.fix, row.xpath('./td').last.text.strip)
         markdown_row = File.readlines(paths[:markdown]).find { |line| line.include?(ERB::Util.html_escape(flag.message)) }
         refute_nil(markdown_row)
+        assert_includes(markdown_row, flag.fix)
         refute_includes(markdown_row, 'plant-loop setpoint managers')
       end
     end
@@ -537,7 +540,7 @@ class TestQAQCRunner < Minitest::Test
     assert_equal('ThermalZone', flag.object_type)
     assert_equal('Plenum Zone', flag.object_name)
     assert_equal('check_plenum_loads', flag.check_method)
-    refute_nil(flag.suggested_fix)
+    refute_nil(flag.fix)
   end
 
   def test_run_check_skips_sql_required_check_when_sql_missing
@@ -554,23 +557,22 @@ class TestQAQCRunner < Minitest::Test
     assert_nil(returned_result.elapsed_seconds)
   end
 
-  def test_missing_data_skips_have_no_suggested_fix_in_reports_or_exports
+  def test_prerequisite_skips_have_no_fix_in_reports_or_exports
     runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
     runner.run_check(:check_eui, 'Energy', '90.1-2019')
     runner.run_checklist(:calibration, target_standard: '90.1-2019')
-    runner.run_check(:check_energyplus_diagnostics, 'Diagnostics', err_path: 'missing.err')
     envelope = runner.class.checklist_specs(:qa).find { |spec| spec[:method] == :check_envelope_conductance }
     runner.run_checks([envelope])
     assert(runner.check_results.all? { |result| result.status == :skipped })
     runner.all_flags.each do |flag|
-      assert_nil(flag.suggested_fix)
-      assert_nil(flag.to_h[:suggested_fix])
-      refute_includes(flag.to_s, 'Suggested fix:')
+      assert_nil(flag.fix)
+      assert_nil(flag.to_h[:fix])
+      refute_includes(flag.to_s, 'Fix:')
     end
-    assert(JSON.parse(runner.export_json)['checks'].all? { |check| check['flags'].all? { |flag| flag['suggested_fix'].nil? } })
-    assert(CSV.parse(runner.export_csv, headers: true).all? { |row| row['suggested_fix'].nil? })
+    assert(JSON.parse(runner.export_json)['checks'].all? { |check| check['flags'].all? { |flag| flag['fix'].nil? } })
+    assert(CSV.parse(runner.export_csv, headers: true).all? { |row| row['fix'].nil? })
     sections = OpenstudioStandards::QAQC.create_sections_from_check_results(runner.check_results)
-    detail_tables = sections.flat_map { |section| section[:tables] }.select { |table| table[:header].include?('Suggested fix') }
+    detail_tables = sections.flat_map { |section| section[:tables] }.select { |table| table[:header].include?('Fix') }
     refute_empty(detail_tables)
     assert(detail_tables.all? { |table| table[:data].all? { |row| row.last.nil? } })
     Dir.mktmpdir('qaqc-skipped-fix-') do |dir|
@@ -864,6 +866,7 @@ class TestQAQCRunner < Minitest::Test
     assert(runner.check_results.all? { |result| (result.status == :skipped) })
     diagnostics, other = runner.check_results.partition { |result| result.check_method == 'check_energyplus_diagnostics' }
     assert_includes(diagnostics.first.skip_reason, 'No error-file path')
+    assert_includes(diagnostics.first.flags.first.fix, 'Supply err_path')
     assert(other.flat_map(&:flags).all? { |flag| flag.message.include?('completed annual simulation') })
     assert_equal(results, runner.check_results)
   end
@@ -890,6 +893,8 @@ class TestQAQCRunner < Minitest::Test
       assert_equal([18, 7, 1], result.details.values_at(:warning_count, :severe_count, :fatal_count))
       assert_equal(2, result.flags.count { |flag| flag.object_type == 'EnergyPlus Severe' })
       assert_equal(1, result.flags.count { |flag| flag.object_type == 'EnergyPlus Fatal' })
+      assert(result.flags.all? { |flag| !flag.fix.to_s.empty? })
+      assert_includes(result.flags.find { |flag| flag.object_type == 'EnergyPlus Fatal' }.fix, 'severe or fatal diagnostic')
       assert_equal(err_path, JSON.parse(runner.export_json)['checks'].first['details']['source'])
 
       paths = runner.create_report(output_path: File.join(dir, 'report.html'), output_format: :both)
@@ -902,6 +907,10 @@ class TestQAQCRunner < Minitest::Test
       ['First instance details', 'Second instance details', 'Fatal details'].each do |text|
         assert_includes(html, text)
         assert_includes(markdown, text)
+      end
+      result.flags.map(&:fix).uniq.each do |fix|
+        assert_includes(html, ERB::Util.html_escape(fix))
+        assert_includes(markdown, fix)
       end
     end
   end
@@ -920,10 +929,18 @@ class TestQAQCRunner < Minitest::Test
       assert_equal(:skipped, missing.status)
       assert_includes(missing.skip_reason, 'not found')
       assert_nil(missing.details[:warning_count])
+      assert_includes(missing.flags.first.fix, 'error-file path')
       File.stub(:foreach, ->(*_args, **_kwargs) { raise Errno::EACCES, 'error file' }) do
         unreadable = runner.run_check(:check_energyplus_diagnostics, 'Simulation Diagnostics', err_path: path)
         assert_equal(:skipped, unreadable.status)
         assert_includes(unreadable.skip_reason, 'could not be read')
+        assert_includes(unreadable.flags.first.fix, 'read permissions')
+        [missing, unreadable].each do |check|
+          sections = OpenstudioStandards::QAQC.create_sections_from_check_results([check])
+          table = sections.find { |section| section[:title] == 'EnergyPlus Simulation Diagnostics' }[:tables].last
+          assert_equal(check.flags.map(&:message), table[:data].map { |row| row[3] })
+          assert_equal(check.flags.map(&:fix), table[:data].map(&:last))
+        end
       end
       File.write(path, "   ** Severe  ** Incomplete run\n   **   ~~~   ** More details\n")
       incomplete = runner.run_check(:check_energyplus_diagnostics, 'Simulation Diagnostics')
@@ -961,6 +978,11 @@ class TestQAQCRunner < Minitest::Test
     assert(runner.check_results.last.status == :skipped)
     assert_includes(runner.all_flags.last.message, 'requires utility bills')
     assert_includes(runner.all_flags.last.message, 'completed annual simulation')
+
+    result = runner.run_check(:check_calibration, 'Calibration', requires_sql: false)
+    assert_equal(:findings, result.status, result.execution_error)
+    assert_includes(result.flags.first.message, 'calibration could not be assessed')
+    refute_empty(result.flags.first.fix)
   end
 
   def test_benchmark_checklist_extends_basic_and_reports_missing_sql
@@ -1096,7 +1118,7 @@ class TestQAQCRunner < Minitest::Test
     assert_equal(:findings, result.status, result.execution_error)
     assert_equal(['Missing Boiler', 'Missing Single', 'Missing Two', 'Nil Single', 'Valid Single'], result.flags.map(&:object_name).sort)
     unavailable = result.flags.reject { |flag| flag.object_name == 'Valid Single' }
-    assert(unavailable.all? { |flag| flag.severity == :warning && flag.suggested_fix.nil? })
+    assert(unavailable.all? { |flag| flag.severity == :warning && flag.fix.include?('reference') })
     assert_in_delta(3.0, result.flags.find { |flag| flag.object_name == 'Valid Single' }.expected_value, 0.0001)
   end
 
@@ -1135,7 +1157,7 @@ class TestQAQCRunner < Minitest::Test
     result = runner.run_check(:check_plant_loop_capacity, 'HVAC', '90.1-2019')
     assert_equal(:findings, result.status, result.execution_error)
     assert_equal(:info, result.flags.first.severity)
-    assert_nil(result.flags.first.suggested_fix)
+    assert_includes(result.flags.first.fix, 'heater 1 capacity')
   end
 
   def test_fan_checks_handle_missing_airflow_and_optional_coefficients
@@ -1159,12 +1181,12 @@ class TestQAQCRunner < Minitest::Test
     refute_equal(:execution_error, power.status, power.execution_error)
     missing_flag = power.flags.find { |flag| flag.object_name == 'Unsized Fan' }
     assert_equal(:info, missing_flag.severity)
-    assert_nil(missing_flag.suggested_fix)
+    assert_includes(missing_flag.fix, 'design airflow')
     part_load = runner.run_check(:check_hvac_part_load_efficiency, 'HVAC', '90.1-2019')
     refute_equal(:execution_error, part_load.status, part_load.execution_error)
     coefficient_flag = part_load.flags.find { |flag| flag.object_name == 'Missing Fan Coefficient' }
     assert_equal(:info, coefficient_flag.severity)
-    assert_nil(coefficient_flag.suggested_fix)
+    assert_includes(coefficient_flag.fix, 'polynomial coefficients')
   end
 
   def test_pump_checks_report_unavailable_flow_and_power
@@ -1226,7 +1248,7 @@ class TestQAQCRunner < Minitest::Test
     flag = result.flags.find { |item| item.object_name == 'Fan With Missing Reference' }
     assert_equal(:info, flag.severity)
     assert_includes(flag.message, 'reference coefficients')
-    assert_nil(flag.suggested_fix)
+    assert_includes(flag.fix, 'reference')
   end
 
   def test_fan_and_pump_power_describe_typical_references
@@ -1376,6 +1398,8 @@ class TestQAQCRunner < Minitest::Test
       flag = OpenstudioStandards::QAQC.space_load_instance_schedule_check(lights, 1000.0, std: Object.new)
       assert_includes(flag.message, 'typical building')
       refute_includes(flag.message, 'DOE Prototype')
+      assert_equal('check_internal_loads_schedules', flag.check_method)
+      refute_empty(flag.fix)
     end
     description = OpenstudioStandards::QAQC.check_internal_loads('Loads', '90.1-2013', name_only: true).last
     assert_includes(description, 'typical buildings')
@@ -1434,11 +1458,15 @@ class TestQAQCRunner < Minitest::Test
     parsed = JSON.parse(json_text)
     assert_equal(1, parsed['metadata']['total_flags'])
     assert_equal('ThermalZone', parsed['checks'].first['flags'].first['object_type'])
+    fields = ['severity', 'message', 'object_type', 'object_name', 'check_method', 'standard', 'actual_value', 'expected_value', 'fix']
+    assert_equal(fields, parsed['checks'].first['flags'].first.keys)
 
     csv_text = runner.export_csv
     lines = csv_text.lines
     assert_includes(lines[0], 'check_name,category,reference_basis,status,description,skip_reason,execution_error,elapsed_seconds,severity')
     assert_includes(lines[1], 'ThermalZone')
+    assert_equal(['check_name', 'category', 'reference_basis', 'status', 'description', 'skip_reason', 'execution_error', 'elapsed_seconds'] + fields,
+                 CSV.parse(csv_text, headers: true).headers)
   end
 
   def test_export_json_and_csv_write_to_file_when_path_given
@@ -1609,7 +1637,7 @@ class TestQAQCStructuredResults < Minitest::Test
      ['Room 5', 'Other issue', 'Fix C', nil],
      ['Room 6', 'Other issue', nil, nil]].each do |name, message, fix, group|
       flags << QAQC::QAQCFlag.new(severity: :warning, message: message, object_type: 'Space', object_name: name,
-                                  suggested_fix_override: fix, report_group: group)
+                                  fix: fix, report_group: group)
     end
     sections = QAQC.create_sections_from_check_results([check('Grouping', flags)])
     Dir.mktmpdir('qaqc-grouped-fixes-') do |dir|
@@ -1628,7 +1656,7 @@ class TestQAQCStructuredResults < Minitest::Test
       rows = table.xpath('./tbody/tr')
       assert_equal(['Fix <A>', 'Fix B', 'Fix C', ''], rows.map { |row| row.xpath('./td').last.text.strip })
       assert_equal(2, File.read(md_path).scan('Fix &lt;A&gt;').size)
-      assert_equal(flags.map(&:suggested_fix), JSON.parse(QAQC.create_json_from_check_results([check('Grouping', flags)]))['checks'].first['flags'].map { |flag| flag['suggested_fix'] })
+      assert_equal(flags.map(&:fix), JSON.parse(QAQC.create_json_from_check_results([check('Grouping', flags)]))['checks'].first['flags'].map { |flag| flag['fix'] })
     end
   end
 
@@ -1642,7 +1670,27 @@ class TestQAQCStructuredResults < Minitest::Test
     end
   end
 
-  def test_check_method_suggested_fix_is_exported
+  def test_fix_uses_check_default_only_when_blank_and_can_be_suppressed
+    default = QAQC::QAQCFlag::DEFAULT_FIXES.fetch('check_run_configuration')
+    [
+      [{ fix: 'Specific fix' }, 'Specific fix'],
+      [{ fix: " \t" }, default],
+      [{ fix: nil }, default],
+      [{ fix: '' }, default],
+      [{ fix: 'Specific fix', suppress_fix: true }, nil]
+    ].each do |arguments, expected|
+      flag = QAQC::QAQCFlag.new(severity: :warning, message: 'Failure', check_method: 'check_run_configuration', **arguments)
+      if expected.nil?
+        assert_nil(flag.fix)
+        assert_nil(flag.to_h[:fix])
+      else
+        assert_equal(expected, flag.fix)
+        assert_equal(expected, flag.to_h[:fix])
+      end
+    end
+  end
+
+  def test_check_method_fix_is_exported
     flag = QAQC::QAQCFlag.new(
       severity: :warning,
       message: 'Weather file mismatch',
@@ -1655,7 +1703,7 @@ class TestQAQCStructuredResults < Minitest::Test
       flags: [flag]
     )
     sections = QAQC.create_sections_from_check_results([result])
-    assert_includes(flag.suggested_fix, 'model_set_building_location')
+    assert_includes(flag.fix, 'model_set_building_location')
 
     Dir.mktmpdir('qaqc-fix-') do |dir|
       html = File.join(dir, 'review.html')
@@ -1672,13 +1720,13 @@ class TestQAQCStructuredResults < Minitest::Test
     runner = QAQC::QAQCRunner.new(model: OpenStudio::Model::Model.new)
     result = runner.run_check(:check_surface_matching, 'Geometry', tolerance: -1)
     assert_equal(:execution_error, result.status)
-    fix = result.flags.first.suggested_fix
+    fix = result.flags.first.fix
     assert_includes(fix, 'exception')
     refute_includes(fix, 'Visualize the model')
-    assert_equal(fix, result.flags.first.to_h[:suggested_fix])
+    assert_equal(fix, result.flags.first.to_h[:fix])
     assert_includes(result.flags.first.to_s, fix)
-    assert_equal(fix, JSON.parse(runner.export_json)['checks'].first['flags'].first['suggested_fix'])
-    assert_equal(fix, CSV.parse(runner.export_csv, headers: true).first['suggested_fix'])
+    assert_equal(fix, JSON.parse(runner.export_json)['checks'].first['flags'].first['fix'])
+    assert_equal(fix, CSV.parse(runner.export_csv, headers: true).first['fix'])
     Dir.mktmpdir('qaqc-exception-fix-') do |dir|
       paths = runner.create_report(output_format: :both, output_path: File.join(dir, 'report'))
       assert_includes(File.read(paths[:html]), fix)
@@ -1715,8 +1763,8 @@ class TestQAQCStructuredResults < Minitest::Test
     flag = result.flags.find { |item| item.message.include?('reference was found') }
     refute_nil(flag)
     assert_equal(:info, flag.severity)
-    assert_nil(flag.suggested_fix)
-    assert_nil(flag.to_h[:suggested_fix])
+    assert_includes(flag.fix, 'applicable reference record')
+    assert_equal(flag.fix, flag.to_h[:fix])
     Dir.mktmpdir('qaqc-construction-fix-') do |dir|
       runner.create_report(output_format: :both, output_path: File.join(dir, 'report')).each_value do |path|
         assert_includes(File.read(path), 'comparison was not assessed')

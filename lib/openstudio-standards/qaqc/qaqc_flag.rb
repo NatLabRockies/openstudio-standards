@@ -15,7 +15,7 @@ module OpenstudioStandards
     #     standard: '90.1-2013',
     #     actual_value: 2.8,
     #     expected_value: 3.3,
-    #     suggested_fix: 'Increase the chiller reference COP to meet the standard minimum efficiency.'
+    #     fix: 'Increase the chiller reference COP to meet the standard minimum efficiency.'
     #   )
     #   result.flags << flag
     class QAQCFlag
@@ -25,10 +25,10 @@ module OpenstudioStandards
       # :info    - informational; model is valid but the condition is worth noting
       SEVERITIES = [:error, :warning, :info].freeze
 
-      SUGGESTED_FIXES = {
-        'check_run_configuration' => 'Review SimulationControl, ensuring intended run modes and YearDescription are correct.',
-        'check_calendar_schedule_coverage' => 'Ensure calendar schedules cover the simulation period. Align leap-day handling and interval timestamp with the model and run period.',
-        'check_schedule_validity' => 'Ensure schedules have a ScheduleTypeLimits assigned.',
+      DEFAULT_FIXES = {
+        'check_run_configuration' => 'Review SimulationControl and YearDescription to ensure that the intended run modes and calendar settings are correct.',
+        'check_calendar_schedule_coverage' => 'Ensure calendar schedules cover the simulation period. Align leap-day handling and interval timestamps with the model and run period.',
+        'check_schedule_validity' => 'Ensure that each schedule has an appropriate ScheduleTypeLimits object assigned.',
         'check_site_location_matches_weather_file' => 'Choose a weather file closer to the site, if doing so will not compromise temporal matching. Use the model_set_building_location method in the weather module to set the new weather file.',
         'check_design_day_weather_file_alignment' => 'Locate the .ddy file associated with the weather file. If it is not available, calculate it from the weather file. Use the model_set_design_days method in the weather module to set new design days. All models need annual dry-bulb heating and cooling design-day conditions. If the building uses water-based heat rejection, a wet-bulb design day is also necessary. Monthly cooling design days are recommended where peak cooling is driven by solar gain rather than just temperature. High-wind design days are recommended for winter conditions, particularly at elevation.',
         'check_climate_zone_matches_weather_file' => 'Determine the ASHRAE climate zone from ASHRAE Standard 169 based on the building location. Use the model_set_climate_zone method in the weather module to set the model climate zone.',
@@ -51,7 +51,7 @@ module OpenstudioStandards
         'check_plant_loop_temperatures' => 'Ensure the design days are appropriate for the site. Review plant-loop setpoint managers and match them with plant-loop design-sizing temperature assumptions. Review equipment sizing inputs to ensure adequate capacity at peak load.',
         'check_pump_power' => 'Check pump design-sizing inputs, including design flow, pump efficiency, and motor efficiency. Pump findings are often related to larger plant-loop component control and sizing issues; review those first.',
         'check_simultaneous_heating_and_cooling' => 'Several factors can cause simultaneous heating and cooling. Review overlap or interaction between heating and cooling zone setpoint schedules on the same loop. Incorrect zone loads or high dehumidification loads can cause unintended terminal operation. It may also reflect an inefficient HVAC design, such as perimeter and core zones sharing a loop.',
-        'check_hvac_equipment_part_load_ratios' => 'Review design-day alignment with the weather file and the heating and cooling equipment oversizing factors. Continued low part-load ratios may indicate oversized equipment.',
+        'check_hvac_equipment_part_load_ratios' => 'Review design capacity, staging, operating schedules, and sampled loads before changing equipment sizing. Confirm that design days and sizing factors are appropriate; low or high part-load ratios alone do not establish incorrect sizing.',
         'check_heating_cooling_peak_demand' => 'First verify that the benchmark model reasonably matches building size, type, location, operational schedules, and fuel mix. If large differences remain, review HVAC system simulation for potential model issues.',
         'check_envelope_conductance' => 'Review construction properties and their reference targets. Confirm differences are intentional, or adjust constructions if exact matching is required.',
         'check_exterior_shade_properties' => 'Review the shade construction reflectance and transmittance schedules. Provide explicit properties rather than relying on unsupported or default assumptions, and confirm that a fully transparent or always-active schedule is intentional.',
@@ -80,20 +80,11 @@ module OpenstudioStandards
         'check_plenum_loads' => 'Remove people and lighting from identified plenum spaces, or reclassify a space as occupied when it is intentionally accessible and conditioned.',
         'check_supply_air_and_thermostat_temperature_difference' => 'Align air-loop operating temperatures, zone thermostat setpoints, sizing temperatures, and setpoint-manager inputs. Remove unintended differences that are not required for humidity control, reheat, or another documented process.',
         'check_occupied_zones_conditioned' => 'Assign a thermostat and heating/cooling setpoints to occupied zones unless the zone is intentionally unconditioned or naturally ventilated.',
-        'check_unmet_hours' => 'Many factors can cause unmet hours. Distinguish occupied from unoccupied unmet hours. Residual occupancy outside the intended HVAC operation may represent unmet hours. HVAC cycling within a few degrees of setpoint may also trigger unmet hours even if the deviation is small; increase the unmet-hours tolerance if appropriate. If large, severe deviations remain during occupied periods, review HVAC capacity, sizing inputs, and controls.',
-        'extract_simulation_results' => 'Failure to extract results likely indicates a simulation failure. Verify that the energy simulation completed and that all paths are correct.'
+        'check_unmet_hours' => 'Many factors can cause unmet hours. Distinguish occupied from unoccupied unmet hours. Residual occupancy outside the intended HVAC operation may represent unmet hours. HVAC cycling within a few degrees of setpoint may also trigger unmet hours even if the deviation is small; increase the unmet-hours tolerance if appropriate. If large, severe deviations remain during occupied periods, review HVAC capacity, sizing inputs, and controls.'
       }.freeze
 
       attr_reader :severity, :message, :object_type, :object_name, :check_method,
-                  :standard, :actual_value, :expected_value, :report_group
-
-      # Returns contextual remediation, then check-specific guidance, then the flag's default.
-      # @return [String, nil] suggested remediation
-      def suggested_fix
-        return nil if @suppress_suggested_fix
-
-        @suggested_fix_override || SUGGESTED_FIXES.fetch(check_method, @suggested_fix)
-      end
+                  :standard, :actual_value, :expected_value, :report_group, :fix
 
       # @param severity [Symbol, String] one of :error, :warning, :info (see SEVERITIES); required
       # @param message [String] human-readable description of the issue; required
@@ -103,9 +94,8 @@ module OpenstudioStandards
       # @param standard [String] the standard template the check was run against, e.g. '90.1-2013'
       # @param actual_value [Numeric] the value found in the model
       # @param expected_value [Numeric] the value expected by the standard or typical practice
-      # @param suggested_fix [String] actionable guidance for resolving the issue
-      # @param suggested_fix_override [String, nil] contextual guidance that takes precedence over check-level guidance
-      # @param suppress_suggested_fix [Boolean] suppress check-level and flag-specific guidance
+      # @param fix [String, nil] failure-specific remediation; blank values inherit check-level guidance
+      # @param suppress_fix [Boolean] leave remediation blank, including check-level guidance
       # @param report_group [String, nil] shared issue description for grouping similar HTML findings;
       #   use the same description only for findings representing the same condition
       # @raise [ArgumentError] if severity is nil or not one of SEVERITIES, or if message is nil/empty
@@ -113,8 +103,7 @@ module OpenstudioStandards
       #   arguments (e.g. `severity:` without a default) to stay parseable under this gem's
       #   required_ruby_version; see openstudio-standards.gemspec.
       def initialize(severity: nil, message: nil, object_type: nil, object_name: nil, check_method: nil,
-                     standard: nil, actual_value: nil, expected_value: nil, suggested_fix: nil, suggested_fix_override: nil,
-                     suppress_suggested_fix: false, report_group: nil)
+                     standard: nil, actual_value: nil, expected_value: nil, fix: nil, suppress_fix: false, report_group: nil)
         raise ArgumentError, 'QAQCFlag requires a severity.' if severity.nil?
         raise ArgumentError, 'QAQCFlag message cannot be nil or empty.' if message.nil? || message.to_s.strip.empty?
 
@@ -130,19 +119,19 @@ module OpenstudioStandards
         @standard = standard
         @actual_value = actual_value
         @expected_value = expected_value
-        @suggested_fix = suggested_fix
-        @suggested_fix_override = suggested_fix_override
-        @suppress_suggested_fix = suppress_suggested_fix
+        @fix = unless suppress_fix
+                 [fix, DEFAULT_FIXES[check_method]].find { |text| !text.nil? && !text.to_s.strip.empty? }
+               end
         @report_group = report_group
       end
 
       # Renders the flag as a plain string with a leading severity tag, e.g. "[ERROR] message text".
-      # A suggested fix, if present, is appended as a separate sentence.
+      # A fix, if present, is appended as a separate sentence.
       #
       # @return [String] the rendered flag text
       def to_s
         text = "[#{@severity.to_s.upcase}] #{@message}"
-        text += " Suggested fix: #{suggested_fix}" unless suggested_fix.nil? || suggested_fix.to_s.strip.empty?
+        text += " Fix: #{fix}" unless fix.nil? || fix.to_s.strip.empty?
         text
       end
 
@@ -159,7 +148,7 @@ module OpenstudioStandards
           standard: @standard,
           actual_value: @actual_value,
           expected_value: @expected_value,
-          suggested_fix: suggested_fix
+          fix: fix
         }
       end
 
@@ -175,7 +164,7 @@ module OpenstudioStandards
           severity: :error,
           message: "Error prevented QAQC check from running (#{exception}).",
           check_method: check_method,
-          suggested_fix_override: 'Review the exception and rerun with error_backtrace: true for diagnostics. Correct the underlying input or check implementation and rerun the check. The check did not establish whether the model passes.'
+          fix: 'Review the exception and rerun with error_backtrace: true for diagnostics. Correct the underlying input or check implementation and rerun the check. The check did not establish whether the model passes.'
         )
       end
     end

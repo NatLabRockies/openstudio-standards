@@ -258,7 +258,7 @@ class TestQAQCEnvelopeProperties < Minitest::Test
 
     missing_frame = envelope_check('90.1-2013').flags.find { |flag| flag.message.include?('framing category') }
     assert_equal(:info, missing_frame.severity)
-    assert_nil(missing_frame.suggested_fix)
+    assert_includes(missing_frame.fix, 'construction classification')
     glazing.standardsInformation.setFenestrationFrameType('Metal Framing')
     metal = envelope_check('90.1-2013').flags.find { |flag| flag.message.start_with?('U value of') && flag.object_name == glazing.name.to_s }
     assert_in_delta(0.6, metal.expected_value, 0.00001)
@@ -313,7 +313,7 @@ class TestQAQCEnvelopeProperties < Minitest::Test
     oversized = envelope_check
     flag = oversized.flags.find { |finding| finding.message.include?('window-to-wall ratio') }
     assert_equal(:info, flag.severity)
-    assert_nil(flag.suggested_fix)
+    assert_includes(flag.fix, 'applicable reference record')
     refute(oversized.flags.any? { |finding| finding.object_name == glazing.name.to_s && finding.message.start_with?('U value of') })
   end
 
@@ -326,7 +326,7 @@ class TestQAQCEnvelopeProperties < Minitest::Test
     assert_equal(:error, flag.severity)
     assert_includes(flag.message, 'no effective construction')
     assert_includes(flag.message, room.name.to_s)
-    assert_includes(flag.suggested_fix, 'default construction set')
+    assert_includes(flag.fix, 'default construction set')
   end
 
   def test_missing_climate_zone_does_not_abort_the_check

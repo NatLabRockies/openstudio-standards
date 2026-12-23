@@ -23,11 +23,11 @@ module OpenstudioStandards
                           fix: 'Enable the simulation mode or sizing calculations intended for this model.')
           end
           if control.doSystemSizingCalculation && !control.doZoneSizingCalculation
-            controls_flag(result, control, :error, 'System sizing is enabled but zone sizing is disabled.',
+            controls_flag(result, control, :error, 'System sizing is enabled, but zone sizing is disabled.',
                           fix: 'Enable zone sizing when requesting system sizing.')
           end
           if sizing && @model.getSizingPeriods.empty?
-            controls_flag(result, control, :error, 'Sizing calculations are enabled but no sizing periods are defined.',
+            controls_flag(result, control, :error, 'Sizing calculations are enabled, but no sizing periods are defined.',
                           fix: 'Provide the design days or weather-file sizing periods required for the requested sizing calculations.')
           end
         end
@@ -37,7 +37,7 @@ module OpenstudioStandards
 
         path = OpenstudioStandards::Weather.model_get_full_weather_file_path(@model)
         if path.empty? || !File.file?(path.get.to_s)
-          simulation_flag(result, :error, 'Weather-file simulation or sizing is enabled but the assigned weather file is unavailable.',
+          simulation_flag(result, :error, 'Weather-file simulation or sizing is enabled, but the assigned weather file is unavailable.',
                           fix: 'Assign an accessible EPW file before running the weather-file simulation.')
           next
         end
@@ -86,7 +86,7 @@ module OpenstudioStandards
                      'Review external schedule files, record coverage, leap days, and sampling intervals.', name_only) do |result|
         dates = simulation_run_dates
         if dates.nil?
-          simulation_flag(result, :info, 'Invalid run-period dates prevent schedule coverage assessment.', unassessed: true)
+          simulation_flag(result, :info, 'Invalid run-period dates prevent schedule coverage assessment.', fix: 'Correct the invalid run-period dates before assessing schedule coverage; preserve an intentional short or wrapping simulation period.')
           next
         end
         @model.getScheduleFiles.sort.each { |schedule| simulation_schedule_file_coverage(schedule, dates, result) }
@@ -100,7 +100,7 @@ module OpenstudioStandards
           finish = series.dateTimes.to_a.last
           if finish.nil?
             controls_flag(result, schedule, :info, 'The interval schedule has no timestamps; coverage was not assessed.',
-                          suppress_suggested_fix: true)
+                          fix: 'Populate the interval schedule with valid timestamps covering the intended simulation period before rerunning coverage checks.')
             next
           end
           year = dates.first.year
@@ -117,7 +117,7 @@ module OpenstudioStandards
           next if first <= dates.first.to_datetime && last >= (dates.last + 1).to_datetime
 
           controls_flag(result, schedule, :warning, 'Interval schedule timestamps do not cover the requested run dates; out-of-range values may be used.',
-                        fix: 'Review interval schedule timestamps and its intentional out-of-range behavior.')
+                        fix: 'Review the interval schedule timestamps and the schedule\'s intended out-of-range behavior.')
         end
       end
     end
@@ -149,8 +149,8 @@ module OpenstudioStandards
     # @api private
     def self.simulation_flag(result, severity, message, fix: nil, unassessed: false)
       result.flags << QAQCFlag.new(severity: severity, message: message, object_type: 'Model',
-                                   check_method: result.check_method, suggested_fix: fix,
-                                   suppress_suggested_fix: unassessed)
+                                   check_method: result.check_method, fix: fix,
+                                   suppress_fix: unassessed)
     end
     private_class_method :simulation_flag
 
@@ -176,17 +176,17 @@ module OpenstudioStandards
       if simulation_weather_run? && [8760, 8784].include?(hours)
         leap = dates.any?(&:leap?)
         if hours == 8784 && !leap
-          controls_flag(result, schedule, :warning, 'The schedule declares 8784 hours but the model calendar is non-leap; EnergyPlus does not skip the extra February 29 data.',
+          controls_flag(result, schedule, :warning, 'The schedule declares 8784 hours, but the model calendar is non-leap; EnergyPlus does not skip the extra February 29 data.',
                         fix: 'Align the file data and declared hours with the simulation calendar.')
         elsif hours == 8760 && (dates.first..dates.last).any? { |date| date.month == 2 && date.day == 29 }
-          controls_flag(result, schedule, :warning, 'The run includes February 29 but the schedule declares only 8760 hours.',
+          controls_flag(result, schedule, :warning, 'The run includes February 29, but the schedule declares only 8760 hours.',
                         fix: 'Confirm and align leap-day handling in the schedule file and model calendar.')
         end
       end
       separator = { 'Comma' => ',', 'Tab' => "\t", 'Semicolon' => ';' }[schedule.columnSeparator]
       if separator.nil? || minutes <= 0
         controls_flag(result, schedule, :info, 'Schedule file record coverage was not assessed for this separator or interval.',
-                      suppress_suggested_fix: true)
+                      fix: 'Verify file record coverage separately for this separator or interval, or supply a supported delimited file with a valid positive sampling interval.')
         return
       end
       count = 0
@@ -208,7 +208,7 @@ module OpenstudioStandards
                       fix: 'Correct the schedule column selection or missing records.')
       end
     rescue CSV::MalformedCSVError, Encoding::InvalidByteSequenceError, Encoding::UndefinedConversionError => e
-      controls_flag(result, schedule, :error, "Cannot read external schedule records: #{e.message}",
+      controls_flag(result, schedule, :error, "Cannot read external schedule records: #{e.message}.",
                     fix: 'Correct the file encoding or delimited-data format.')
     end
     private_class_method :simulation_schedule_file_coverage

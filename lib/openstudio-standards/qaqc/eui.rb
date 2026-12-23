@@ -87,7 +87,7 @@ module OpenstudioStandards
             severity: :warning, check_method: result.check_method, object_type: 'EndUse', object_name: end_use,
             actual_value: actual, expected_value: benchmark,
             message: "#{end_use} peak hourly energy input is #{actual.round(2)} kW versus #{benchmark.round(2)} kW for the benchmark, outside the #{(tolerance * 100).round(1)}% tolerance. These are independent whole-building peaks, not delivered loads or area-normalized values.",
-            suggested_fix: 'Review building size, fuel mix, schedules, equipment operation, and benchmark similarity.'
+            fix: 'Review building size, fuel mix, schedules, equipment operation, and benchmark similarity.'
           )
         end
       end
@@ -139,7 +139,7 @@ module OpenstudioStandards
           severity: :warning, check_method: result.check_method, object_type: 'EndUse', object_name: 'Interior Lighting',
           actual_value: fraction, expected_value: minimum_fraction,
           message: "Annual interior-lighting electricity is #{actual_gj.round(2)} GJ, #{(fraction * 100).round(1)}% of #{design_gj.round(2)} GJ at continuous design power; this is below #{(minimum_fraction * 100).round(1)}%.",
-          suggested_fix: 'Review interior-lighting schedules, controls, design loads, and whether low operating hours are intentional.'
+          fix: 'Review interior-lighting schedules, controls, design loads, and whether low operating hours are intentional.'
         )
       end
     end
@@ -147,7 +147,8 @@ module OpenstudioStandards
     # @api private
     def self.qaqc_unavailable(result, object_name, message)
       result.flags << QAQCFlag.new(severity: :info, check_method: result.check_method,
-                                   object_type: 'EndUse', object_name: object_name, message: message)
+                                   object_type: 'EndUse', object_name: object_name, message: message,
+                                   fix: 'Resolve the missing or invalid input or simulation data identified in this finding, then rerun the comparison. Do not interpret unavailable results as zero.')
     end
 
     # @api private

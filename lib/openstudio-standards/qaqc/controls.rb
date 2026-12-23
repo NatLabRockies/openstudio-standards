@@ -138,7 +138,7 @@ module OpenstudioStandards
 
           optional = load.to_People.is_initialized ? load.to_People.get.numberofPeopleSchedule : load.schedule
           if optional.empty?
-            controls_flag(result, load, :warning, 'Assigned internal load has no schedule; sizing-day gains could not be assessed.')
+            controls_flag(result, load, :warning, 'Assigned internal load has no schedule; sizing-day gains could not be assessed.', fix: 'Assign an internal-load schedule with sizing-day profiles appropriate to the intended summer and winter design conditions.')
             next
           end
           schedules[optional.get.handle.to_s] = optional.get
@@ -147,7 +147,7 @@ module OpenstudioStandards
           ruleset = schedule.to_ScheduleRuleset
           constant = schedule.to_ScheduleConstant
           if ruleset.empty? && constant.empty?
-            controls_flag(result, schedule, :info, 'Sizing-day load check supports ScheduleRuleset and ScheduleConstant only; this schedule was not assessed.')
+            controls_flag(result, schedule, :info, 'Sizing-day load check supports ScheduleRuleset and ScheduleConstant only; this schedule was not assessed.', fix: 'Review sizing-day values separately for this schedule type, or use a supported constant or ruleset schedule without changing intended gains.')
             next
           end
           [['Summer', summer_value], ['Winter', winter_value]].each do |season, expected|
@@ -164,12 +164,12 @@ module OpenstudioStandards
               values = [constant.get.value]
             end
             if values.empty?
-              controls_flag(result, schedule, :warning, "#{season} sizing-day profile is empty; internal gains could not be assessed.")
+              controls_flag(result, schedule, :warning, "#{season} sizing-day profile is empty; internal gains could not be assessed.", fix: 'Populate the missing seasonal sizing-day profile with the intended design internal gains.')
             elsif values.any? { |value| (value - expected).abs > tolerance + 1.0e-9 }
               controls_flag(result, schedule, :warning,
                             "#{season} sizing-day load fractions range from #{values.min} to #{values.max}; expected #{expected} within #{tolerance}.",
                             actual: values.minmax, expected: expected,
-                            fix: 'Review explicit design-day profiles and any intentional process-load or occupancy exceptions.')
+                            fix: 'Review the affected seasonal sizing-day load fractions against the expected design gains, preserving documented process or occupancy exceptions.')
             end
           end
         end
@@ -296,7 +296,7 @@ module OpenstudioStandards
           elsif values.max > maximum_fraction
             controls_flag(result, terminal, :warning, "Effective minimum airflow fraction reaches #{values.max.round(3)}; review values above #{maximum_fraction}.",
                           actual: values.max, expected: maximum_fraction,
-                          fix: 'Confirm ventilation, controls, reheat, pressurization, and applicable standards exceptions.')
+                          fix: 'Confirm ventilation, controls, reheat, pressurization, and applicable exceptions to the standards.')
           end
         end
       end
@@ -318,7 +318,7 @@ module OpenstudioStandards
 
         site = @model.getSite
         if site.isElevationDefaulted
-          controls_flag(result, site, :info, 'Site elevation is defaulted; combustion altitude suitability was not assessed.')
+          controls_flag(result, site, :info, 'Site elevation is defaulted; combustion altitude suitability was not assessed.', fix: 'Set and verify the model elevation.')
           next
         end
         next unless site.elevation > elevation_threshold
@@ -346,12 +346,12 @@ module OpenstudioStandards
     end
 
     # @api private
-    def self.controls_flag(result, object, severity, message, actual: nil, expected: nil, fix: nil, standard: nil, suppress_suggested_fix: false)
+    def self.controls_flag(result, object, severity, message, actual: nil, expected: nil, fix: nil, standard: nil, suppress_fix: false)
       result.flags << QAQCFlag.new(severity: severity, message: message,
                                    object_type: object.iddObjectType.valueName.sub(/\AOS_/, '').delete('_'),
                                    object_name: object.name.to_s, check_method: result.check_method,
-                                   actual_value: actual, expected_value: expected, suggested_fix: fix, standard: standard,
-                                   suppress_suggested_fix: suppress_suggested_fix)
+                                   actual_value: actual, expected_value: expected, fix: fix, standard: standard,
+                                   suppress_fix: suppress_fix)
     end
 
     # @api private
@@ -366,13 +366,17 @@ module OpenstudioStandards
     def self.controls_thermostat_schedules(zone, result)
       thermostat = zone.thermostatSetpointDualSetpoint
       if thermostat.empty?
-        controls_flag(result, zone, :info, 'Non-dual-setpoint thermostat was not assessed.') unless zone.thermostat.empty?
+        unless zone.thermostat.empty?
+          controls_flag(result, zone, :info, 'Non-dual-setpoint thermostat was not assessed.',
+                        fix: 'Review heating and cooling control coordination separately for this thermostat type; the paired-schedule check requires a dual-setpoint thermostat.')
+        end
         return nil
       end
       heating = thermostat.get.heatingSetpointTemperatureSchedule
       cooling = thermostat.get.coolingSetpointTemperatureSchedule
       if heating.empty? || cooling.empty?
-        controls_flag(result, zone, :info, 'A heating or cooling setpoint schedule is missing; paired thermostat schedules were not assessed.')
+        controls_flag(result, zone, :info, 'A heating or cooling setpoint schedule is missing; paired thermostat schedules were not assessed.',
+                      fix: 'Assign the intended heating and cooling setpoint schedules before assessing their overlap, deadband, or setbacks.')
         return nil
       end
       [heating.get, cooling.get]
@@ -391,7 +395,8 @@ module OpenstudioStandards
         elsif schedule.to_ScheduleRuleset.is_initialized
           schedule.to_ScheduleRuleset.get.getDaySchedules(first, last).to_a
         else
-          controls_flag(result, schedule, :info, 'Annual control checks support ScheduleRuleset and ScheduleConstant only; this schedule was not assessed.')
+          controls_flag(result, schedule, :info, 'Annual control checks support ScheduleRuleset and ScheduleConstant only; this schedule was not assessed.',
+                        fix: 'Review annual values separately for this schedule type, or use a supported ruleset or constant representation without changing intended operation.')
           return nil
         end
       end

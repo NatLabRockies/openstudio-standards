@@ -5,7 +5,7 @@ require 'time'
 
 module OpenstudioStandards
   module QAQC
-    DEFAULT_CSV_FIELDS = [:severity, :message, :object_type, :object_name, :check_method, :standard, :actual_value, :expected_value, :suggested_fix].freeze
+    DEFAULT_CSV_FIELDS = [:severity, :message, :object_type, :object_name, :check_method, :standard, :actual_value, :expected_value, :fix].freeze
     CHECK_RESULT_COLORS = { error: 'indianred', warning: 'khaki', info: 'lightblue', skipped: 'lightgray', passed: 'lightgreen' }.freeze
     REPORT_DESCRIPTION = 'This QAQCreport details potential issues in model inputs and simulations results. It is not intended to check code compliance or check against ASHRAE 90.1 Appendix G. As issue severity depends in part on the model use case, it is up to the user to interpret results for model acceptance.'.freeze
 
@@ -134,8 +134,8 @@ module OpenstudioStandards
         tables << {
           id: detail_id,
           title: "List of Flags Triggered for #{result.name}.",
-          header: ['Severity', 'Object type', 'Object name', 'Issue / diagnosis', 'Suggested fix'],
-          data: result.flags.map { |flag| [flag.severity.to_s.upcase, flag.object_type, flag.object_name, flag.message, flag.suggested_fix] },
+          header: ['Severity', 'Object type', 'Object name', 'Issue / diagnosis', 'Fix'],
+          data: result.flags.map { |flag| [flag.severity.to_s.upcase, flag.object_type, flag.object_name, flag.message, flag.fix] },
           data_color: result.flags.map { |flag| [colors.fetch(flag.severity)] },
           detail_groups: qaqc_html_detail_groups(result.flags)
         }
@@ -187,15 +187,18 @@ module OpenstudioStandards
       rows << ['Reason', reason] unless reason.nil?
       tables = [{ id: "energyplus-diagnostics-#{index}", title: 'Simulation status and counts',
                   header: ['Property', 'Value'], data: rows, check_summary: true }]
-      flags = result.flags.select { |flag| flag.severity == :error }
-      unless flags.empty?
+      errors, other = result.flags.partition { |flag| flag.severity == :error }
+      { 'Severe and fatal messages' => errors, 'Other diagnostic findings' => other }.each do |title, flags|
+        next if flags.empty?
+
         tables << {
-          title: 'Severe and fatal messages', header: ['Severity', 'Object type', 'Object name', 'Issue / diagnosis', 'Suggested fix'],
+          title: title, header: ['Severity', 'Object type', 'Object name', 'Issue / diagnosis', 'Fix'],
           data: flags.map do |flag|
-            severity = flag.object_type.nil? ? 'ERROR' : flag.object_type.sub('EnergyPlus ', '').upcase
-            [severity, flag.object_type, flag.object_name, flag.message, flag.suggested_fix]
+            severity = flag.object_type.nil? ? flag.severity.to_s.upcase : flag.object_type.sub('EnergyPlus ', '').upcase
+            [severity, flag.object_type, flag.object_name, flag.message, flag.fix]
           end,
-          data_color: flags.map { ['indianred'] }, detail_groups: qaqc_html_detail_groups(flags), check_summary: true
+          data_color: flags.map { |flag| [CHECK_RESULT_COLORS.fetch(flag.severity)] },
+          detail_groups: qaqc_html_detail_groups(flags), check_summary: true
         }
       end
       { title: 'Simulation Diagnostics', tables: tables }
@@ -217,7 +220,7 @@ module OpenstudioStandards
           kind = :exact
           description = flag.message
         end
-        key = [flag.severity, flag.object_type, flag.standard, flag.suggested_fix, kind, description]
+        key = [flag.severity, flag.object_type, flag.standard, flag.fix, kind, description]
         grouped[key] ||= { indices: [], description: description }
         grouped[key][:indices] << index
       end
@@ -229,7 +232,7 @@ module OpenstudioStandards
           result << group
         else
           flag = flags[group[:indices].first]
-          key = [flag.severity, flag.object_type, flag.standard, flag.suggested_fix]
+          key = [flag.severity, flag.object_type, flag.standard, flag.fix]
           other[key] ||= []
           other[key] << group
         end

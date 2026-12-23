@@ -24,7 +24,7 @@ module OpenstudioStandards
       result = CheckResult.new(check_method: __method__.to_s)
       result.name = 'Air System Temperatures'
       result.category = category
-      result.description = 'Check that air system sizing and operation temperatures are coordinated.'
+      result.description = 'Check that air-system sizing and operating temperatures are coordinated.'
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
@@ -49,11 +49,11 @@ module OpenstudioStandards
         if ann_env_pd.nil?
           result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :warning,
-            message: 'Cannot find the annual simulation run period, cannot check air loop temperatures.',
+            message: 'Cannot find the annual simulation run period; cannot check air loop temperatures.',
             object_type: 'Model',
             object_name: @model.getBuilding.name.to_s,
             check_method: check_method,
-            suppress_suggested_fix: true
+            fix: 'Connect SQL containing the intended weather-run results before checking operating temperatures. Preserve intentional short or design-day-only simulations and review unsupported periods separately.'
           )
           return result
         end
@@ -117,7 +117,8 @@ module OpenstudioStandards
                 object_name: air_loop.name.to_s,
                 check_method: check_method,
                 actual_value: spm_min_temp_f,
-                expected_value: design_cooling_sat
+                expected_value: design_cooling_sat,
+                fix: 'Align the air-loop design-sizing temperatures with the setpoint manager.'
               )
             end
             if spm_max_temp_f && ((spm_max_temp_f - design_heating_sat).abs > max_sizing_temp_delta)
@@ -128,7 +129,8 @@ module OpenstudioStandards
                 object_name: air_loop.name.to_s,
                 check_method: check_method,
                 actual_value: spm_max_temp_f,
-                expected_value: design_heating_sat
+                expected_value: design_heating_sat,
+                fix: 'Align the air-loop design-sizing temperatures with the setpoint manager.'
               )
             end
 
@@ -176,7 +178,8 @@ module OpenstudioStandards
                   object_name: zone.name.to_s,
                   check_method: check_method,
                   actual_value: zone_siz_clg_f,
-                  expected_value: design_cooling_sat
+                  expected_value: design_cooling_sat,
+                  fix: 'Align the air-loop and zone design-sizing temperatures.'
                 )
               end
 
@@ -190,7 +193,8 @@ module OpenstudioStandards
                     object_name: zone.name.to_s,
                     check_method: check_method,
                     actual_value: reheat_op_f,
-                    expected_value: zone_siz_htg_f
+                    expected_value: zone_siz_htg_f,
+                    fix: 'Align the zone design-sizing temperatures with air-loop component temperature setpoints.'
                   )
                 end
               elsif reheat_zone && !reheat_op_f
@@ -203,7 +207,8 @@ module OpenstudioStandards
                   object_name: zone.name.to_s,
                   check_method: check_method,
                   actual_value: zone_siz_htg_f,
-                  expected_value: design_heating_sat
+                  expected_value: design_heating_sat,
+                  fix: 'Align the air-loop and zone design-sizing temperatures.'
                 )
               end
             end
@@ -214,11 +219,11 @@ module OpenstudioStandards
           if supply_temp_timeseries.empty?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "No supply node temperature timeseries found for '#{air_loop.name}'",
+              message: "No supply-node temperature time series was found for '#{air_loop.name}'.",
               object_type: 'AirLoopHVAC',
               object_name: air_loop.name.to_s,
               check_method: check_method,
-              suppress_suggested_fix: true
+              fix: 'Call prepare_simulation_outputs before simulation, rerun the model, and connect SQL containing the air-loop supply-node temperature time series.'
             )
             next
           else
@@ -232,11 +237,11 @@ module OpenstudioStandards
           if supply_flow_timeseries.empty?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "No supply node flow rate timeseries found for '#{air_loop.name}'",
+              message: "No supply-node flow-rate time series was found for '#{air_loop.name}'.",
               object_type: 'AirLoopHVAC',
               object_name: air_loop.name.to_s,
               check_method: check_method,
-              suppress_suggested_fix: true
+              fix: 'Call prepare_simulation_outputs before simulation, rerun the model, and connect SQL containing the air-loop supply-node flow-rate time series.'
             )
             next
           else
@@ -321,7 +326,7 @@ module OpenstudioStandards
       result = CheckResult.new(check_method: __method__.to_s)
       result.name = 'Fan Power'
       result.category = category
-      result.description = 'Check that fan power vs flow makes sense.'
+      result.description = 'Check that fan power is reasonable for its airflow.'
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
@@ -362,7 +367,8 @@ module OpenstudioStandards
                 severity: :info,
                 message: "Fan power per flow for #{component.name} could not be determined; comparison was not assessed.",
                 object_type: obj_type, object_name: component.name.to_s,
-                check_method: check_method, standard: target_standard, suppress_suggested_fix: true
+                check_method: check_method, standard: target_standard,
+                fix: 'Verify the fan\'s design airflow, pressure rise, and efficiency, and obtain valid rated or autosized values before comparing power per flow.'
               )
               next
             end
@@ -418,9 +424,9 @@ module OpenstudioStandards
 
       # add ASHRAE to display of target standard if includes with 90.1
       if target_standard.include?('90.1 2013')
-        result.description = 'Check against ASHRAE 90.1 2013 Tables G3.1.1 A-B. Infers the baseline system type based on the equipment serving the zone and their heating/cooling fuels. Only does a high-level inference; does not look for the presence/absence of required controls, etc.'
+        result.description = 'Check against ASHRAE 90.1 2013 Tables G3.1.1 A-B. Infer the baseline system type from the equipment serving each zone and its heating and cooling fuels. This is a high-level screen; required controls and other detailed requirements are not assessed.'
       else
-        result.description = 'Check against ASHRAE 90.1. Infers the baseline system type based on the equipment serving the zone and their heating/cooling fuels. Only does a high-level inference; does not look for the presence/absence of required controls, etc.'
+        result.description = 'Check against ASHRAE 90.1. Infer the baseline system type from the equipment serving each zone and its heating and cooling fuels. This is a high-level screen; required controls and other detailed requirements are not assessed.'
       end
 
       # stop here if only name is requested this is used to populate display name for arguments
@@ -466,7 +472,8 @@ module OpenstudioStandards
               check_method: check_method,
               standard: target_standard,
               actual_value: act_sys_type,
-              expected_value: req_sys_type
+              expected_value: req_sys_type,
+              fix: 'Verify the zone classification, heating and cooling fuels, and applicable Appendix G baseline-system rules. Correct the baseline system assignment or document an applicable exception.'
             )
           end
         end
@@ -504,7 +511,7 @@ module OpenstudioStandards
       result = CheckResult.new(check_method: __method__.to_s)
       result.name = 'Mechanical System Capacity'
       result.category = category
-      result.description = 'Check HVAC capacity against ASHRAE rules of thumb for chiller max flow rate, air loop max flow rate, air loop cooling capciaty, and zone heating capcaity. Zone heating check will skip thermal zones without any exterior exposure, and thermal zones that are not conditioned.'
+      result.description = 'Check HVAC capacity against ASHRAE rules of thumb for maximum chiller flow rate, maximum air-loop flow rate, air-loop cooling capacity, and zone heating capacity. The zone heating check skips thermal zones without exterior exposure and unconditioned thermal zones.'
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
@@ -901,7 +908,7 @@ module OpenstudioStandards
           if standard_minimum_full_load_efficiency.nil?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "Can't find target full load efficiency for #{component.name}.",
+              message: "Can't find target full-load efficiency for #{component.name}.",
               object_type: 'ChillerElectricEIR',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -921,7 +928,7 @@ module OpenstudioStandards
           elsif reference_cop > standard_minimum_full_load_efficiency * (1.0 + max_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: comparison_severity,
-              message: "COP  of #{StandardComparison.display(reference_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{max_pass_pct * 100} % above the #{reference_word} value of #{StandardComparison.display(standard_minimum_full_load_efficiency, comparison_mode, digits: 2)}.",
+              message: "COP of #{StandardComparison.display(reference_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{max_pass_pct * 100} % above the #{reference_word} value of #{StandardComparison.display(standard_minimum_full_load_efficiency, comparison_mode, digits: 2)}.",
               object_type: 'ChillerElectricEIR',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -956,7 +963,7 @@ module OpenstudioStandards
               object_name: component.name.to_s,
               check_method: check_method,
               standard: target_standard,
-              suppress_suggested_fix: true
+              fix: 'Verify the affected equipment\'s type, fuel, capacity, and reference-standard lookup inputs so a target COP can be found before assessing efficiency.'
             )
           elsif rated_cop < standard_minimum_cop * (1.0 - min_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
@@ -972,7 +979,7 @@ module OpenstudioStandards
           elsif rated_cop > standard_minimum_cop * (1.0 + max_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: comparison_severity,
-              message: "The COP of  #{StandardComparison.display(rated_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{max_pass_pct * 100} % above the #{reference_word} value of #{StandardComparison.display(standard_minimum_cop, comparison_mode, digits: 2)} for #{target_standard}.",
+              message: "The COP of #{StandardComparison.display(rated_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{max_pass_pct * 100} % above the #{reference_word} value of #{StandardComparison.display(standard_minimum_cop, comparison_mode, digits: 2)} for #{target_standard}.",
               object_type: 'CoilCoolingDXSingleSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -1004,13 +1011,13 @@ module OpenstudioStandards
               object_name: component.name.to_s,
               check_method: check_method,
               standard: target_standard,
-              suppress_suggested_fix: true
+              fix: 'Verify the affected equipment\'s type, fuel, capacity, and reference-standard lookup inputs so a target COP can be found before assessing efficiency.'
             )
             next
           elsif rated_high_speed_cop < standard_minimum_cop * (1.0 - min_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: comparison_severity,
-              message: "The high speed COP of #{StandardComparison.display(rated_high_speed_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{min_pass_pct * 100} % below the #{reference_word} value of #{StandardComparison.display(standard_minimum_cop, comparison_mode, digits: 2)} for #{target_standard}.",
+              message: "The high-speed COP of #{StandardComparison.display(rated_high_speed_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{min_pass_pct * 100} % below the #{reference_word} value of #{StandardComparison.display(standard_minimum_cop, comparison_mode, digits: 2)} for #{target_standard}.",
               object_type: 'CoilCoolingDXTwoSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -1021,7 +1028,7 @@ module OpenstudioStandards
           elsif rated_high_speed_cop > standard_minimum_cop * (1.0 + max_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: comparison_severity,
-              message: "The high speed COP of  #{StandardComparison.display(rated_high_speed_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{max_pass_pct * 100} % above the #{reference_word} value of #{StandardComparison.display(standard_minimum_cop, comparison_mode, digits: 2)} for #{target_standard}.",
+              message: "The high-speed COP of #{StandardComparison.display(rated_high_speed_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{max_pass_pct * 100} % above the #{reference_word} value of #{StandardComparison.display(standard_minimum_cop, comparison_mode, digits: 2)} for #{target_standard}.",
               object_type: 'CoilCoolingDXTwoSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -1033,7 +1040,7 @@ module OpenstudioStandards
           if rated_low_speed_cop < standard_minimum_cop * (1.0 - min_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: comparison_severity,
-              message: "The low speed COP of #{StandardComparison.display(rated_low_speed_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{min_pass_pct * 100} % below the #{reference_word} value of #{StandardComparison.display(standard_minimum_cop, comparison_mode, digits: 2)} for #{target_standard}.",
+              message: "The low-speed COP of #{StandardComparison.display(rated_low_speed_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{min_pass_pct * 100} % below the #{reference_word} value of #{StandardComparison.display(standard_minimum_cop, comparison_mode, digits: 2)} for #{target_standard}.",
               object_type: 'CoilCoolingDXTwoSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -1044,7 +1051,7 @@ module OpenstudioStandards
           elsif rated_low_speed_cop > standard_minimum_cop * (1.0 + max_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: comparison_severity,
-              message: "The low speed COP of  #{StandardComparison.display(rated_low_speed_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{max_pass_pct * 100} % above the #{reference_word} value of #{StandardComparison.display(standard_minimum_cop, comparison_mode, digits: 2)} for #{target_standard}.",
+              message: "The low-speed COP of #{StandardComparison.display(rated_low_speed_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{max_pass_pct * 100} % above the #{reference_word} value of #{StandardComparison.display(standard_minimum_cop, comparison_mode, digits: 2)} for #{target_standard}.",
               object_type: 'CoilCoolingDXTwoSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -1080,7 +1087,7 @@ module OpenstudioStandards
               object_name: component.name.to_s,
               check_method: check_method,
               standard: target_standard,
-              suppress_suggested_fix: true
+              fix: 'Verify the affected equipment\'s type, fuel, capacity, and reference-standard lookup inputs so a target COP can be found before assessing efficiency.'
             )
           elsif rated_cop < standard_minimum_cop * (1.0 - min_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
@@ -1096,7 +1103,7 @@ module OpenstudioStandards
           elsif rated_cop > standard_minimum_cop * (1.0 + max_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: comparison_severity,
-              message: "The COP of  #{StandardComparison.display(rated_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{max_pass_pct * 100} % above the #{reference_word} value of #{StandardComparison.display(standard_minimum_cop, comparison_mode, digits: 2)}. for #{target_standard}",
+              message: "The COP of #{StandardComparison.display(rated_cop, comparison_mode, digits: 2)} for #{component.name} is more than #{max_pass_pct * 100} % above the #{reference_word} value of #{StandardComparison.display(standard_minimum_cop, comparison_mode, digits: 2)} for #{target_standard}.",
               object_type: 'CoilHeatingDXSingleSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -1127,7 +1134,7 @@ module OpenstudioStandards
               object_name: component.name.to_s,
               check_method: check_method,
               standard: target_standard,
-              suppress_suggested_fix: true
+              fix: 'Verify heating fuel, equipment type, and capacity against the selected reference dataset before comparing thermal efficiency.'
             )
           elsif nominal_thermal_efficiency < standard_minimum_thermal_efficiency * (1.0 - min_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
@@ -1143,7 +1150,7 @@ module OpenstudioStandards
           elsif nominal_thermal_efficiency > standard_minimum_thermal_efficiency * (1.0 + max_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: comparison_severity,
-              message: "Nominal thermal efficiency of  #{StandardComparison.display(nominal_thermal_efficiency, comparison_mode, digits: 2)} for #{component.name} is more than #{max_pass_pct * 100} % above the #{reference_word} value of #{StandardComparison.display(standard_minimum_thermal_efficiency, comparison_mode, digits: 2)} for #{target_standard}.",
+              message: "Nominal thermal efficiency of #{StandardComparison.display(nominal_thermal_efficiency, comparison_mode, digits: 2)} for #{component.name} is more than #{max_pass_pct * 100} % above the #{reference_word} value of #{StandardComparison.display(standard_minimum_thermal_efficiency, comparison_mode, digits: 2)} for #{target_standard}.",
               object_type: 'BoilerHotWater',
               object_name: component.name.to_s,
               check_method: check_method,
@@ -1422,7 +1429,8 @@ module OpenstudioStandards
           severity: :info,
           message: "Cannot complete #{check_method} for #{pump.name} because rated or autosized pump flow is #{reason}.",
           object_type: object_type, object_name: pump.name.to_s,
-          check_method: check_method, standard: target_standard, suppress_suggested_fix: true
+          check_method: check_method, standard: target_standard,
+          fix: 'Set a positive rated pump flow or complete a valid sizing run so autosized flow is available, then rerun the pump comparison.'
         )
         true
       end
@@ -1450,7 +1458,7 @@ module OpenstudioStandards
       result = CheckResult.new(check_method: __method__.to_s)
       result.name = 'Mechanical System Part Load Efficiency'
       result.category = category
-      result.description = "Check 40% and 80% part load efficency against #{target_standard} for the following compenent types: #{component_type_array.join(', ')}. Checking EIR Function of Part Load Ratio curve for chiller and EIR Function of Flow Fraction for DX coils."
+      result.description = "Check efficiency at 40% and 80% part-load against #{target_standard} for the following component types: #{component_type_array.join(', ')}. Check the EIR-versus-part-load-ratio curve for chillers and the EIR-versus-flow-fraction curve for DX coils."
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
@@ -1500,12 +1508,12 @@ module OpenstudioStandards
                (!search_criteria.key?('absorption_type') || search_criteria['absorption_type'].nil?)
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "Can't find unique search criteria for #{component.name}. #{search_criteria}",
+                message: "Can't find unique search criteria for #{component.name}. #{search_criteria}.",
                 object_type: 'ChillerElectricEIR',
                 object_name: component.name.to_s,
                 check_method: check_method,
                 standard: target_standard,
-                suppress_suggested_fix: true
+                fix: 'Provide unambiguous chiller classification, compressor, cooling-type, and capacity inputs for the reference lookup before comparing part-load curves.'
               )
               next # don't go past here
             end
@@ -1521,12 +1529,12 @@ module OpenstudioStandards
                (!search_criteria.key?('absorption_type') || search_criteria['absorption_type'].nil?)
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "Can't find unique search criteria for #{component.name}. #{search_criteria}",
+                message: "Can't find unique search criteria for #{component.name}. #{search_criteria}.",
                 object_type: 'ChillerElectricEIR',
                 object_name: component.name.to_s,
                 check_method: check_method,
                 standard: target_standard,
-                suppress_suggested_fix: true
+                fix: 'Provide unambiguous chiller classification, compressor, cooling-type, and capacity inputs for the reference lookup before comparing part-load curves.'
               )
               next # don't go past here
             end
@@ -1543,12 +1551,12 @@ module OpenstudioStandards
           if chlr_props.nil?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "Didn't find chiller for #{component.name}. #{search_criteria}",
+              message: "Didn't find chiller for #{component.name}. #{search_criteria}.",
               object_type: 'ChillerElectricEIR',
               object_name: component.name.to_s,
               check_method: check_method,
               standard: target_standard,
-              suppress_suggested_fix: true
+              fix: 'Verify the chiller classification and capacity against the selected standard\'s supported records before selecting a reference curve.'
             )
             next # don't go past here in loop if can't find curve
           end
@@ -1567,12 +1575,12 @@ module OpenstudioStandards
           if target_curve_name.nil?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "Can't find target eirfplr curve for #{component.name}",
+              message: "Can't find target eirfplr curve for #{component.name}.",
               object_type: 'ChillerElectricEIR',
               object_name: component.name.to_s,
               check_method: check_method,
               standard: target_standard,
-              suppress_suggested_fix: true
+              fix: 'Verify the chiller reference record and its EIR-versus-part-load curve definition before comparing part-load performance.'
             )
             next # don't go past here in loop if can't find curve
           end
@@ -1659,12 +1667,12 @@ module OpenstudioStandards
           if target_curve_name.nil?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "Can't find target cool_eir_fflow curve for #{component.name}",
+              message: "Can't find target cool_eir_fflow curve for #{component.name}.",
               object_type: 'CoilCoolingDXSingleSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
               standard: target_standard,
-              suppress_suggested_fix: true
+              fix: 'Verify the cooling-coil reference record and its EIR-versus-flow curve definition before comparing part-load performance.'
             )
             next # don't go past here in loop if can't find curve
           end
@@ -1747,12 +1755,12 @@ module OpenstudioStandards
           if target_curve_name.nil?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "Can't find target cool_eir_flow curve for #{component.name}",
+              message: "Can't find target cool_eir_flow curve for #{component.name}.",
               object_type: 'CoilCoolingDXTwoSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
               standard: target_standard,
-              suppress_suggested_fix: true
+              fix: 'Verify the cooling-coil reference record and its EIR-versus-flow curve definition before comparing part-load performance.'
             )
             next # don't go past here in loop if can't find curve
           end
@@ -1839,12 +1847,12 @@ module OpenstudioStandards
           if target_curve_name.nil?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "Can't find target curve for #{component.name}",
+              message: "Can't find target curve for #{component.name}.",
               object_type: 'CoilHeatingDXSingleSpeed',
               object_name: component.name.to_s,
               check_method: check_method,
               standard: target_standard,
-              suppress_suggested_fix: true
+              fix: 'Verify the affected equipment\'s reference record and assigned performance-curve definition before comparing part-load performance.'
             )
             next # don't go past here in loop if can't find curve
           end
@@ -1927,7 +1935,8 @@ module OpenstudioStandards
               severity: :info,
               message: "Fan part-load coefficients for #{component.name} are unavailable; comparison was not assessed.",
               object_type: 'FanVariableVolume', object_name: component.name.to_s,
-              check_method: check_method, standard: target_standard, suppress_suggested_fix: true
+              check_method: check_method, standard: target_standard,
+              fix: 'Provide the fan\'s part-load polynomial coefficients or verify its supported fan representation before comparing performance.'
             )
             next
           end
@@ -1952,7 +1961,8 @@ module OpenstudioStandards
               severity: :info,
               message: "Fan part-load reference coefficients for #{component.name} are unavailable; comparison was not assessed.",
               object_type: 'FanVariableVolume', object_name: component.name.to_s,
-              check_method: check_method, standard: target_standard, suppress_suggested_fix: true
+              check_method: check_method, standard: target_standard,
+              fix: 'Verify the selected fan reference and its part-load polynomial coefficients before comparing performance.'
             )
             next
           end
@@ -2039,8 +2049,9 @@ module OpenstudioStandards
       if curve.nil?
         result.flags << QAQCFlag.new(
           severity: :warning, check_method: result.check_method, standard: target_standard,
-          object_type: object_type, object_name: component.name.to_s, suppress_suggested_fix: true,
-          message: "Can't find coefficients of curve called #{name} for #{component.name}, cannot check part-load performance."
+          object_type: object_type, object_name: component.name.to_s,
+          message: "Can't find coefficients of curve called #{name} for #{component.name}; cannot check part-load performance.",
+          fix: 'Restore the referenced curve definition and required coefficients in the applicable reference dataset, then rerun the comparison.'
         )
       end
       curve
@@ -2124,7 +2135,8 @@ module OpenstudioStandards
                 severity: :info,
                 message: "Heating capacity for #{plant_loop.name} could not be assessed because heater 1 capacity for #{heater.name} is unavailable.",
                 object_type: 'WaterHeaterStratified', object_name: heater.name.to_s,
-                check_method: check_method, standard: target_standard, suppress_suggested_fix: true
+                check_method: check_method, standard: target_standard,
+                fix: 'Set heater 1 capacity explicitly or complete sizing so its autosized capacity is available before assessing plant capacity.'
               )
             end
           elsif htg_load_w > 0
@@ -2133,7 +2145,7 @@ module OpenstudioStandards
             if ((htg_cap_w - htg_load_w) / htg_cap_w).abs > max_pct_delta
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "For #{plant_loop.name}, the total heating capacity of #{htg_cap_kbtu_per_hr} kBtu/hr is more than #{(max_pct_delta * 100.0).round(2)}% different from the combined coil load of #{htg_load_kbtu_per_hr} kBtu/hr.  This could indicate significantly oversized or undersized equipment.",
+                message: "For #{plant_loop.name}, the total heating capacity of #{htg_cap_kbtu_per_hr} kBtu/hr is more than #{(max_pct_delta * 100.0).round(2)}% different from the combined coil load of #{htg_load_kbtu_per_hr} kBtu/hr. This could indicate significantly oversized or undersized equipment.",
                 object_type: 'PlantLoop',
                 object_name: plant_loop.name.to_s,
                 check_method: check_method,
@@ -2151,7 +2163,7 @@ module OpenstudioStandards
             if ((clg_cap_w - clg_load_w) / clg_cap_w).abs > max_pct_delta
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "For #{plant_loop.name}, the total cooling capacity of #{clg_load_tons} tons is more than #{(max_pct_delta * 100.0).round(2)}% different from the combined coil load of #{clg_load_tons} tons.  This could indicate significantly oversized or undersized equipment.",
+                message: "For #{plant_loop.name}, the total cooling capacity of #{clg_load_tons} tons is more than #{(max_pct_delta * 100.0).round(2)}% different from the combined coil load of #{clg_load_tons} tons. This could indicate significantly oversized or undersized equipment.",
                 object_type: 'PlantLoop',
                 object_name: plant_loop.name.to_s,
                 check_method: check_method,
@@ -2198,7 +2210,7 @@ module OpenstudioStandards
       result = CheckResult.new(check_method: __method__.to_s)
       result.name = 'Plant Loop Temperatures'
       result.category = category
-      result.description = 'Check that plant loop sizing and operation temperatures are coordinated.'
+      result.description = 'Check that plant-loop sizing and operating temperatures are coordinated.'
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
@@ -2222,7 +2234,7 @@ module OpenstudioStandards
         if ann_env_pd.nil?
           result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :warning,
-            message: 'Cannot find the annual simulation run period, cannot check equipment part load ratios.',
+            message: 'Cannot find the annual simulation run period; cannot check equipment part-load ratios.',
             object_type: 'Model',
             object_name: @model.getBuilding.name.to_s,
             check_method: check_method
@@ -2286,11 +2298,11 @@ module OpenstudioStandards
           if supply_temp_timeseries.empty?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "No supply node temperature timeseries found for '#{plant_loop.name}'",
+              message: "No supply-node temperature time series was found for '#{plant_loop.name}'.",
               object_type: 'PlantLoop',
               object_name: plant_loop.name.to_s,
               check_method: check_method,
-              suppress_suggested_fix: true
+              fix: 'Prepare the QAQC simulation outputs, rerun the model, and connect SQL containing supply-node temperature time series before reviewing plant temperatures.'
             )
             next
           else
@@ -2304,11 +2316,11 @@ module OpenstudioStandards
           if supply_flow_timeseries.empty?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "No supply node flow rate timeseries found for '#{plant_loop.name}'",
+              message: "No supply-node flow-rate time series was found for '#{plant_loop.name}'.",
               object_type: 'PlantLoop',
               object_name: plant_loop.name.to_s,
               check_method: check_method,
-              suppress_suggested_fix: true
+              fix: 'Prepare the QAQC simulation outputs, rerun the model, and connect SQL containing supply-node flow time series before reviewing plant temperatures.'
             )
             next
           else
@@ -2324,7 +2336,7 @@ module OpenstudioStandards
           if operating_temperatures.empty?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "Flowrates are all zero in supply node timeseries for '#{plant_loop.name}'",
+              message: "Flow rates are all zero in supply node time series for '#{plant_loop.name}'.",
               object_type: 'PlantLoop',
               object_name: plant_loop.name.to_s,
               check_method: check_method
@@ -2411,7 +2423,7 @@ module OpenstudioStandards
       result = CheckResult.new(check_method: __method__.to_s)
       result.name = 'Pump Power'
       result.category = category
-      result.description = 'Check that pump power vs flow makes sense.'
+      result.description = 'Check that pump power is reasonable for its flow rate.'
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
@@ -2452,7 +2464,8 @@ module OpenstudioStandards
                 severity: :info,
                 message: "Rated or autosized pump power for #{pump.name} is unavailable; comparison was not assessed.",
                 object_type: obj_type, object_name: pump.name.to_s,
-                check_method: check_method, standard: target_standard, suppress_suggested_fix: true
+                check_method: check_method, standard: target_standard,
+                fix: 'Set rated pump power explicitly or complete a valid sizing run so autosized power is available before comparing pump power per flow.'
               )
               next
             end
@@ -2521,7 +2534,7 @@ module OpenstudioStandards
       result = CheckResult.new(check_method: __method__.to_s)
       result.name = 'Simultaneous Heating and Cooling'
       result.category = category
-      result.description = 'Check for simultaneous heating and cooling by looping through all Single Duct VAV Reheat Air Terminals and analyzing hourly data when there is a cooling load. '
+      result.description = 'Check for simultaneous heating and cooling in single-duct VAV reheat terminals by analyzing hourly data when there is a cooling load.'
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
@@ -2545,7 +2558,7 @@ module OpenstudioStandards
         if ann_env_pd.nil?
           result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :warning,
-            message: 'Cannot find the annual simulation run period, cannot determine simultaneous heating and cooling.',
+            message: 'Cannot find the annual simulation run period; cannot determine simultaneous heating and cooling.',
             object_type: 'Model',
             object_name: @model.getBuilding.name.to_s,
             check_method: check_method
@@ -2572,7 +2585,7 @@ module OpenstudioStandards
           if rht_rate_ts.empty?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "Heating Coil (Air) Heating Rate Timeseries not found for #{key_value}.",
+              message: "Heating-coil heating-rate time series was not found for #{key_value}.",
               object_type: 'AirTerminalSingleDuctVAVReheat',
               object_name: term.name.to_s,
               check_method: check_method
@@ -2594,7 +2607,7 @@ module OpenstudioStandards
             if clg_rate_ts.empty?
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "Zone Air Terminal Sensible Cooling Rate Timeseries not found for #{key_value}.",
+                message: "Zone air terminal sensible cooling-rate time series was not found for #{key_value}.",
                 object_type: 'AirTerminalSingleDuctVAVReheat',
                 object_name: term.name.to_s,
                 check_method: check_method
@@ -2716,7 +2729,7 @@ module OpenstudioStandards
       key_value = equipment.name.get.to_s.upcase # must be in all caps
       ts = sql.timeSeries(ann_env_pd, time_step, variable_name, key_value)
       if ts.empty?
-        msg = "Warning: #{variable_name} Timeseries not found for #{key_value}."
+        msg = "Warning: #{variable_name} Time series not found for #{key_value}."
         return msg
       end
 
@@ -2745,21 +2758,21 @@ module OpenstudioStandards
 
       # Check top-end part load ratio bins
       if expect_low_plr
-        msg = "Warning: For #{equipment.name} with design size #{design_power.round(2)} #{units} is expected to have a low part load ratio. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}."
+        msg = "Warning: #{equipment.name} with design size #{design_power.round(2)} #{units} is expected to have a low part-load ratio. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}."
       elsif frac_hrs_zero >= 1.0 - 1.0e-6
-        msg = "Warning: For #{equipment.name}, all hrs are zero; equipment never runs."
+        msg = "Warning: For #{equipment.name}, all sampled hours have zero load; equipment never runs."
       elsif frac_hrs_above_50 < 0.01
-        msg = "Major Error: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_50 * 100).round(2)}% of hrs are above 50% part load. This may indicate significantly oversized equipment. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}. #{sizing_context}"
+        msg = "Major Error: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_50 * 100).round(2)}% of hours are above 50% part-load. This may indicate significantly oversized equipment. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}. #{sizing_context}."
       elsif frac_hrs_above_60 < 0.01
-        msg = "Minor Error: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_60 * 100).round(2)}% of hrs are above 60% part load. This may indicate significantly oversized equipment. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}. #{sizing_context}"
+        msg = "Minor Error: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_60 * 100).round(2)}% of hours are above 60% part-load. This may indicate significantly oversized equipment. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}. #{sizing_context}."
       elsif frac_hrs_above_80 < 0.01
-        msg = "Warning: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_80 * 100).round(2)}% of hrs are above 80% part load. This may indicate oversized equipment. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}. #{sizing_context}"
+        msg = "Warning: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_80 * 100).round(2)}% of hours are above 80% part-load. This may indicate oversized equipment. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}. #{sizing_context}."
       elsif frac_hrs_above_90 > 0.05
-        msg = "Warning: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_90 * 100).round(2)}% of hrs are above 90% part load. This may indicate undersized equipment. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}. #{sizing_context}"
+        msg = "Warning: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_90 * 100).round(2)}% of hours are above 90% part-load. This may indicate undersized equipment. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}. #{sizing_context}."
       elsif frac_hrs_above_90 > 0.1
-        msg = "Minor Error: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_90 * 100).round(2)}% of hrs are above 90% part load. This may indicate significantly undersized equipment. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}. #{sizing_context}"
+        msg = "Minor Error: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_90 * 100).round(2)}% of hours are above 90% part-load. This may indicate significantly undersized equipment. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}. #{sizing_context}."
       elsif frac_hrs_above_90 > 0.2
-        msg = "Major Error: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_90 * 100).round(2)}% of hrs are above 90% part load. This may indicate significantly undersized equipment. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}. #{sizing_context}"
+        msg = "Major Error: For #{equipment.name} with design size #{design_power.round(2)} #{units}, #{(frac_hrs_above_90 * 100).round(2)}% of hours are above 90% part-load. This may indicate significantly undersized equipment. Bins of PLR [0%,0%-10%,...]: #{pretty_bins}. #{sizing_context}."
       end
       return msg
     end
@@ -2812,7 +2825,7 @@ module OpenstudioStandards
       result = CheckResult.new(check_method: __method__.to_s)
       result.name = 'Part Load'
       result.category = category
-      result.description = 'Check that equipment operates at reasonable part load ranges.'
+      result.description = 'Check that equipment operates at reasonable part-load ratios.'
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
@@ -2839,7 +2852,7 @@ module OpenstudioStandards
         if ann_env_pd.nil?
           result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :warning,
-            message: 'Cannot find the annual simulation run period, cannot check equipment part load ratios.',
+            message: 'Cannot find the annual simulation run period; cannot check equipment part-load ratios.',
             object_type: 'Model',
             object_name: @model.getBuilding.name.to_s,
             check_method: check_method
@@ -2871,7 +2884,7 @@ module OpenstudioStandards
           else
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "Could not determine peak power for #{cooling_tower.name}, cannot check part load ratios.",
+              message: "Could not determine peak power for #{cooling_tower.name}; cannot check part-load ratios.",
               object_type: 'CoolingTowerSingleSpeed',
               object_name: cooling_tower.name.to_s,
               check_method: check_method
@@ -2894,7 +2907,7 @@ module OpenstudioStandards
           else
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "Could not determine peak power for #{cooling_tower.name}, cannot check part load ratios.",
+              message: "Could not determine peak power for #{cooling_tower.name}; cannot check part-load ratios.",
               object_type: 'CoolingTowerTwoSpeed',
               object_name: cooling_tower.name.to_s,
               check_method: check_method
@@ -2917,7 +2930,7 @@ module OpenstudioStandards
           else
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "Could not determine peak power for #{cooling_tower.name}, cannot check part load ratios.",
+              message: "Could not determine peak power for #{cooling_tower.name}; cannot check part-load ratios.",
               object_type: 'CoolingTowerVariableSpeed',
               object_name: cooling_tower.name.to_s,
               check_method: check_method
@@ -2940,7 +2953,7 @@ module OpenstudioStandards
           else
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "Could not determine capacity for #{dx_coil.name}, cannot check part load ratios.",
+              message: "Could not determine capacity for #{dx_coil.name}; cannot check part-load ratios.",
               object_type: 'CoilCoolingDXSingleSpeed',
               object_name: dx_coil.name.to_s,
               check_method: check_method
@@ -2963,7 +2976,7 @@ module OpenstudioStandards
           else
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "Could not determine capacity for #{dx_coil.name}, cannot check part load ratios.",
+              message: "Could not determine capacity for #{dx_coil.name}; cannot check part-load ratios.",
               object_type: 'CoilCoolingDXTwoSpeed',
               object_name: dx_coil.name.to_s,
               check_method: check_method
@@ -2986,7 +2999,7 @@ module OpenstudioStandards
           else
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "Could not determine capacity for #{dx_coil.name}, cannot check part load ratios.",
+              message: "Could not determine capacity for #{dx_coil.name}; cannot check part-load ratios.",
               object_type: 'CoilCoolingDXVariableSpeed',
               object_name: dx_coil.name.to_s,
               check_method: check_method
@@ -3009,7 +3022,7 @@ module OpenstudioStandards
           else
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "Could not determine capacity for #{gas_coil.name}, cannot check part load ratios.",
+              message: "Could not determine capacity for #{gas_coil.name}; cannot check part-load ratios.",
               object_type: 'CoilHeatingGas',
               object_name: gas_coil.name.to_s,
               check_method: check_method
@@ -3036,7 +3049,7 @@ module OpenstudioStandards
           else
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "Could not determine capacity for #{electric_coil.name}, cannot check part load ratios.",
+              message: "Could not determine capacity for #{electric_coil.name}; cannot check part-load ratios.",
               object_type: 'CoilHeatingElectric',
               object_name: electric_coil.name.to_s,
               check_method: check_method
@@ -3063,7 +3076,7 @@ module OpenstudioStandards
           else
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "Could not determine capacity for #{dx_coil.name}, cannot check part load ratios.",
+              message: "Could not determine capacity for #{dx_coil.name}; cannot check part-load ratios.",
               object_type: 'CoilHeatingDXSingleSpeed',
               object_name: dx_coil.name.to_s,
               check_method: check_method

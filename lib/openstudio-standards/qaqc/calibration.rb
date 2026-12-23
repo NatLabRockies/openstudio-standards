@@ -38,11 +38,12 @@ module OpenstudioStandards
         if @model.getUtilityBills.empty?
           result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :error,
-            message: 'Model contains no utility bills, cannot check calibration.',
+            message: 'The model contains no utility bills; calibration could not be assessed.',
             object_type: 'Building',
             object_name: @model.getBuilding.name.to_s,
             check_method: check_method,
-            standard: target_standard
+            standard: target_standard,
+            fix: 'Add utility bills with the appropriate fuel types, units, billing dates, and measured consumption before assessing calibration.'
           )
         end
 
@@ -65,7 +66,8 @@ module OpenstudioStandards
                 check_method: check_method,
                 standard: target_standard,
                 actual_value: nmbe,
-                expected_value: max_nmbe
+                expected_value: max_nmbe,
+                fix: 'Verify billing-period alignment, meter units, weather, and modeled operating conditions. Investigate systematic consumption bias before adjusting supported model inputs.'
               )
             end
           end
@@ -82,7 +84,8 @@ module OpenstudioStandards
                 check_method: check_method,
                 standard: target_standard,
                 actual_value: cvrmse,
-                expected_value: max_cvrmse
+                expected_value: max_cvrmse,
+                fix: 'Review billing-period alignment and seasonal or operational variations in loads and schedules to identify the cause of the consumption mismatch.'
               )
             end
           end
@@ -110,11 +113,12 @@ module OpenstudioStandards
             unless actual_vals.size == modeled_vals.size
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :error,
-                message: "For the #{fuel} bill called #{bill_name}, cannot get the same number of modeled and actual peak demand values, cannot check peak demand calibration.",
+                message: "For the #{fuel} bill called #{bill_name}, the numbers of modeled and measured peak-demand values differ; peak-demand calibration could not be assessed.",
                 object_type: 'UtilityBill',
                 object_name: bill_name,
                 check_method: check_method,
-                standard: target_standard
+                standard: target_standard,
+                fix: 'Align modeled and measured peak-demand values to the same billing periods, units, and demand-averaging intervals before calculating calibration metrics.'
               )
             end
 
@@ -146,7 +150,8 @@ module OpenstudioStandards
                   check_method: check_method,
                   standard: target_standard,
                   actual_value: demand_nmbe,
-                  expected_value: max_nmbe
+                  expected_value: max_nmbe,
+                  fix: 'Verify peak-demand units, billing periods, demand-averaging intervals, and coincident equipment operation before addressing systematic demand bias.'
                 )
               end
 
@@ -161,7 +166,8 @@ module OpenstudioStandards
                   check_method: check_method,
                   standard: target_standard,
                   actual_value: demand_cvrmse,
-                  expected_value: max_cvrmse
+                  expected_value: max_cvrmse,
+                  fix: 'Review peak-demand timing, schedules, weather, and equipment staging to identify the cause of period-to-period demand differences.'
                 )
               end
             end

@@ -51,7 +51,7 @@ class TestQAQCSimulation < Minitest::Test
     result = check(:check_run_configuration)
     assert_equal(:error, result.flags.first.severity)
     assert_includes(result.flags.first.message, 'Neither simulation periods')
-    assert_includes(result.flags.first.suggested_fix, 'Preserve intentional short')
+    assert_includes(result.flags.first.fix, 'Enable the simulation mode')
     control.setDoZoneSizingCalculation(true)
     result = check(:check_run_configuration)
     assert(result.flags.any? { |flag| flag.message.include?('no sizing periods') })
@@ -131,7 +131,7 @@ class TestQAQCSimulation < Minitest::Test
       assert_equal(schedule.nameString, result.flags.first.object_name)
       assert_equal(:error, result.flags.first.severity)
       assert_includes(result.flags.first.message, 'file is unavailable')
-      assert_includes(result.flags.first.suggested_fix, 'header rows')
+      assert_includes(result.flags.first.fix, 'ExternalFile path')
     end
   end
 
@@ -160,7 +160,7 @@ class TestQAQCSimulation < Minitest::Test
       flag = check(:check_calendar_schedule_coverage).flags.first
       assert_equal(:info, flag.severity)
       assert_includes(flag.message, 'not assessed')
-      assert_nil(flag.suggested_fix)
+      assert_includes(flag.fix, 'Verify file record coverage separately')
     end
   end
 
@@ -239,7 +239,7 @@ class TestQAQCSimulation < Minitest::Test
     result = check(:check_schedule_validity)
     assert(result.flags.any? { |flag| flag.message.include?('incompatible with assigned uses') })
     assert(result.flags.any? { |flag| flag.message.include?('violate applicable limits') })
-    assert_includes(result.flags.first.suggested_fix, 'shared or in-use type limits')
+    assert_includes(result.flags.first.fix, 'assigned components')
     assert_equal(before, @model.to_s)
     limits.setUnitType('Dimensionless')
     limits.setUpperLimitValue(1)
@@ -263,6 +263,6 @@ class TestQAQCSimulation < Minitest::Test
     flag = check(:check_schedule_validity).flags.first
     assert_equal(:info, flag.severity)
     assert_includes(flag.message, 'not assessed')
-    assert_nil(flag.suggested_fix)
+    assert_includes(flag.fix, 'validate this schedule')
   end
 end

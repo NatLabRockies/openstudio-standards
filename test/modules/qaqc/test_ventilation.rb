@@ -235,9 +235,9 @@ class TestQAQCVentilation < Minitest::Test
     flags = run_check(:check_outdoor_air_rates).flags
     missing = flags.find { |flag| flag.object_name == other.name.to_s }
     assert_equal(:info, missing.severity)
-    assert_nil(missing.suggested_fix)
-    assert_nil(missing.to_h[:suggested_fix])
-    refute_nil(flags.find { |flag| flag.object_name == room.name.to_s }.suggested_fix)
+    assert_includes(missing.fix, 'ventilation reference dataset')
+    assert_equal(missing.fix, missing.to_h[:fix])
+    refute_nil(flags.find { |flag| flag.object_name == room.name.to_s }.fix)
   end
 
   def test_outdoor_air_ach_and_maximum_method

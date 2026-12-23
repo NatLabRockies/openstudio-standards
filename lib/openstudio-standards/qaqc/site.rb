@@ -44,7 +44,8 @@ module OpenstudioStandards
               object_name: site.name.to_s,
               check_method: check_method,
               actual_value: site.latitude,
-              expected_value: epw_file.latitude
+              expected_value: epw_file.latitude,
+              fix: 'Verify the intended site latitude and weather station; use model_set_building_location to align them when the selected weather file is appropriate.'
             )
           end
 
@@ -56,7 +57,8 @@ module OpenstudioStandards
               object_name: site.name.to_s,
               check_method: check_method,
               actual_value: site.longitude,
-              expected_value: epw_file.longitude
+              expected_value: epw_file.longitude,
+              fix: 'Verify the intended site longitude and weather station; use model_set_building_location to align them when the selected weather file is appropriate.'
             )
           end
 
@@ -68,7 +70,8 @@ module OpenstudioStandards
               object_name: site.name.to_s,
               check_method: check_method,
               actual_value: site.elevation,
-              expected_value: epw_file.elevation
+              expected_value: epw_file.elevation,
+              fix: 'Verify site elevation and the weather station\'s elevation; correct the site or choose appropriate weather data without compromising required temporal matching.'
             )
           end
 
@@ -80,16 +83,18 @@ module OpenstudioStandards
               object_name: site.name.to_s,
               check_method: check_method,
               actual_value: site.timeZone,
-              expected_value: epw_file.timeZone
+              expected_value: epw_file.timeZone,
+              fix: 'Verify the site\'s time-zone offset and weather-file time convention; correct the site time zone or select appropriate weather data.'
             )
           end
         else
           result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :warning,
-            message: 'Model does not have an assigned weather file; cannot validate Site location against it.',
+            message: 'The model does not have an assigned weather file; cannot validate Site location against it.',
             object_type: 'Site',
             object_name: @model.getSite.name.to_s,
-            check_method: check_method
+            check_method: check_method,
+            fix: 'Assign weather data appropriate to the site and simulation period using model_set_building_location in the weather module.'
           )
         end
       rescue StandardError => e
@@ -137,10 +142,11 @@ module OpenstudioStandards
         if @model.getDesignDays.empty?
           result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :error,
-            message: 'Model does not have any design days.',
+            message: 'The model does not have any design days.',
             object_type: 'Model',
             object_name: @model.getBuilding.name.to_s,
-            check_method: check_method
+            check_method: check_method,
+            fix: 'Import the heating and cooling design days associated with the selected weather file using model_set_design_days in the weather module.'
           )
         else
           stat_file = OpenstudioStandards::Weather.model_get_stat_file(@model)
@@ -150,7 +156,8 @@ module OpenstudioStandards
               message: "Could not find the .stat file associated with the model's weather file; skipping design day alignment check.",
               object_type: 'Model',
               object_name: @model.getBuilding.name.to_s,
-              check_method: check_method
+              check_method: check_method,
+              fix: 'Restore or generate the .stat file associated with the selected weather file before checking design-day alignment.'
             )
           else
             deviations = OpenstudioStandards::Weather.model_get_design_day_temperature_deviation(@model, stat_file: stat_file)
@@ -158,10 +165,11 @@ module OpenstudioStandards
             if deviations[:heating].nil?
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: 'Model does not have a winter design day to compare against the weather file.',
+                message: 'The model does not have a winter design day to compare against the weather file.',
                 object_type: 'Model',
                 object_name: @model.getBuilding.name.to_s,
-                check_method: check_method
+                check_method: check_method,
+                fix: 'Import an appropriate winter heating design day from the weather file\'s associated .ddy file using model_set_design_days.'
               )
             elsif deviations[:heating][:deviation].abs > max_temp_deviation
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
@@ -171,17 +179,19 @@ module OpenstudioStandards
                 object_name: deviations[:heating][:object_name],
                 check_method: check_method,
                 actual_value: deviations[:heating][:model_db],
-                expected_value: deviations[:heating][:stat_file_db]
+                expected_value: deviations[:heating][:stat_file_db],
+                fix: 'Verify the winter design-day station and heating design percentile; replace an incorrectly sourced winter design day with one matching the selected weather data.'
               )
             end
 
             if deviations[:cooling].nil?
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: 'Model does not have a summer design day to compare against the weather file.',
+                message: 'The model does not have a summer design day to compare against the weather file.',
                 object_type: 'Model',
                 object_name: @model.getBuilding.name.to_s,
-                check_method: check_method
+                check_method: check_method,
+                fix: 'Import an appropriate summer cooling design day from the weather file\'s associated .ddy file using model_set_design_days.'
               )
             elsif deviations[:cooling][:deviation].abs > max_temp_deviation
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
@@ -191,7 +201,8 @@ module OpenstudioStandards
                 object_name: deviations[:cooling][:object_name],
                 check_method: check_method,
                 actual_value: deviations[:cooling][:model_db],
-                expected_value: deviations[:cooling][:stat_file_db]
+                expected_value: deviations[:cooling][:stat_file_db],
+                fix: 'Verify the summer design-day station and cooling design percentile; replace an incorrectly sourced summer design day with one matching the selected weather data.'
               )
             end
           end
@@ -249,7 +260,8 @@ module OpenstudioStandards
             message: "Could not determine the expected climate zone from the model's weather file; skipping climate zone comparison.",
             object_type: 'ClimateZone',
             object_name: @model.getBuilding.name.to_s,
-            check_method: check_method
+            check_method: check_method,
+            fix: 'Assign a valid weather file and obtain its ASHRAE climate-zone information before comparing it with the model climate zone.'
           )
         elsif model_climate_zone.empty?
           result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
@@ -258,7 +270,8 @@ module OpenstudioStandards
             object_type: 'ClimateZone',
             object_name: @model.getBuilding.name.to_s,
             check_method: check_method,
-            expected_value: expected_climate_zone
+            expected_value: expected_climate_zone,
+            fix: 'Determine the site\'s ASHRAE climate zone using Standard 169, then set it with model_set_climate_zone in the weather module.'
           )
         elsif model_climate_zone != expected_climate_zone
           result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
@@ -268,7 +281,8 @@ module OpenstudioStandards
             object_name: @model.getBuilding.name.to_s,
             check_method: check_method,
             actual_value: model_climate_zone,
-            expected_value: expected_climate_zone
+            expected_value: expected_climate_zone,
+            fix: 'Verify the site\'s Standard 169 climate zone and the assigned weather station; correct the weather file or set the appropriate model climate zone with model_set_climate_zone.'
           )
         end
       rescue StandardError => e
@@ -366,16 +380,18 @@ module OpenstudioStandards
               message: "#{field_name} in #{model_epw_name} has #{messages.join('; ')}.",
               object_type: 'WeatherFile',
               object_name: model_epw_name,
-              check_method: check_method
+              check_method: check_method,
+              fix: 'Review the reported weather field and anomalous records in a weather visualization tool such as epwvis; correct isolated records using defensible interpolation or replace extensively corrupted weather data.'
             )
           end
         else
           result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :warning,
-            message: 'Model does not have an assigned weather file; cannot check it for anomalies.',
+            message: 'The model does not have an assigned weather file; cannot check it for anomalies.',
             object_type: 'WeatherFile',
             object_name: @model.getBuilding.name.to_s,
-            check_method: check_method
+            check_method: check_method,
+            fix: 'Assign an accessible weather file appropriate to the site and simulation period before checking weather-record anomalies.'
           )
         end
       rescue StandardError => e
@@ -460,7 +476,8 @@ module OpenstudioStandards
               message: "Site water mains temperature calculation method is 'Schedule', but no schedule has been assigned.",
               object_type: 'SiteWaterMainsTemperature',
               object_name: 'Site Water Mains Temperature',
-              check_method: check_method
+              check_method: check_method,
+              fix: 'Assign a valid water-mains temperature schedule, or intentionally switch to the correlation method and populate its required inputs.'
             )
           end
         when 'Correlation'
@@ -470,7 +487,8 @@ module OpenstudioStandards
               message: "Site water mains temperature calculation method is 'Correlation', but the annual average or maximum monthly difference outdoor air temperature has not been set.",
               object_type: 'SiteWaterMainsTemperature',
               object_name: 'Site Water Mains Temperature',
-              check_method: check_method
+              check_method: check_method,
+              fix: 'Populate both annual-average outdoor temperature and maximum monthly-average temperature difference for the water-mains correlation using model_set_site_water_mains_temperature.'
             )
           else
             stat_file = OpenstudioStandards::Weather.model_get_stat_file(@model)
@@ -485,7 +503,8 @@ module OpenstudioStandards
                   object_name: 'Site Water Mains Temperature',
                   check_method: check_method,
                   actual_value: model_avg,
-                  expected_value: stat_file.mean_dry_bulb
+                  expected_value: stat_file.mean_dry_bulb,
+                  fix: 'Verify the water-mains correlation\'s annual-average outdoor temperature against the selected weather file and update it using model_set_site_water_mains_temperature when appropriate.'
                 )
               end
               if (model_delta - stat_file.delta_dry_bulb).abs > max_temp_deviation
@@ -496,7 +515,8 @@ module OpenstudioStandards
                   object_name: 'Site Water Mains Temperature',
                   check_method: check_method,
                   actual_value: model_delta,
-                  expected_value: stat_file.delta_dry_bulb
+                  expected_value: stat_file.delta_dry_bulb,
+                  fix: 'Verify the water-mains correlation\'s monthly temperature difference against the selected weather file and update it using model_set_site_water_mains_temperature when appropriate.'
                 )
               end
             end
@@ -562,7 +582,8 @@ module OpenstudioStandards
             message: 'No ground temperature object (SiteGroundTemperatureBuildingSurface, SiteGroundTemperatureFCfactorMethod, SiteGroundTemperatureShallow, or SiteGroundTemperatureDeep) has been set; all are left at raw EnergyPlus default values. Consider using OpenstudioStandards::Weather.model_set_ground_temperatures to set values derived from the weather file or climate zone.',
             object_type: 'Site',
             object_name: 'Site Ground Temperatures',
-            check_method: check_method
+            check_method: check_method,
+            fix: 'Use model_set_ground_temperatures in the weather module to populate the ground-temperature objects required by the modeled ground boundary conditions.'
           )
         end
       rescue StandardError => e

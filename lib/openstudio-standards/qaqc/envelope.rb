@@ -26,11 +26,11 @@ module OpenstudioStandards
       result.category = category
       display_standard = target_standard.include?('90.1') ? "ASHRAE #{target_standard}" : target_standard
       result.description = if target_standard == 'ICC IECC 2015'
-                             "Check envelope against Table R402.1.2 and R402.1.4 in #{display_standard} Residential Provisions."
+                             "Check the envelope against Tables R402.1.2 and R402.1.4 in #{display_standard} Residential Provisions."
                            elsif target_standard.include?('90.1-2013')
-                             "Check envelope against #{display_standard} Table 5.5.2, Table G2.1.5 b,c,d,e, Section 5.5.3.1.1a. Roof reflectance of 55%, wall reflectance of 30%."
+                             "Check the envelope against #{display_standard} Table 5.5.2, Table G2.1.5 b,c,d,e, and Section 5.5.3.1.1a. Reference roof and wall reflectances are 55% and 30%, respectively."
                            else
-                             "Check envelope against #{display_standard}. Roof reflectance of 55%, wall reflectance of 30%."
+                             "Check the envelope against #{display_standard}. Reference roof and wall reflectances are 55% and 30%, respectively."
                            end
       return [result.name, result.category, result.description] if name_only
 
@@ -63,7 +63,7 @@ module OpenstudioStandards
                 result.flags << QAQCFlag.new(severity: :error, message: "#{object.name} in #{space.name} has no effective construction; it was not assessed.",
                                              object_type: object.to_SubSurface.is_initialized ? 'SubSurface' : 'Surface',
                                              object_name: object.name.to_s, check_method: result.check_method, standard: target_standard,
-                                             suggested_fix_override: 'Assign a construction directly or through an applicable default construction set, then rerun the check.')
+                                             fix: 'Assign a construction directly or through an applicable default construction set, then rerun the check.')
                 next
               end
               construction = construction.get
@@ -187,7 +187,8 @@ module OpenstudioStandards
       window = ['FixedWindow', 'OperableWindow'].include?(type)
       entry = types[type]
       unless window || entry
-        envelope_unassessed(result, construction, "#{type} construction comparison is not supported", options[:standard])
+        envelope_unassessed(result, construction, "#{type} construction comparison is not supported", options[:standard],
+                            fix: 'Review this construction type and its applicable reference requirements separately; this check does not support the comparison.')
         return
       end
       if window
@@ -210,12 +211,14 @@ module OpenstudioStandards
                  end
       end
       if data.nil?
-        envelope_unassessed(result, construction, "#{type} construction #{construction.name} in #{context}: #{reason}", options[:standard])
+        envelope_unassessed(result, construction, "#{type} construction #{construction.name} in #{context}: #{reason}", options[:standard],
+                            fix: 'Verify the climate zone, construction classification, space-type assignments, and applicable reference record before comparing construction properties.')
         return
       end
       target_u = data['assembly_maximum_u_value']
       unless target_u.is_a?(Numeric) && target_u.finite? && target_u.positive?
-        envelope_unassessed(result, construction, "#{type} in #{context}: reference U value is unavailable", options[:standard])
+        envelope_unassessed(result, construction, "#{type} in #{context}: reference U value is unavailable", options[:standard],
+                            fix: 'Verify that the applicable construction reference supplies a positive assembly U value before comparing conductance.')
         return
       end
 
@@ -223,7 +226,8 @@ module OpenstudioStandards
       if glazing
         layered = construction.to_LayeredConstruction
         if layered.empty?
-          envelope_unassessed(result, construction, "#{type} in #{context}: glazing construction is not layered", options[:standard])
+          envelope_unassessed(result, construction, "#{type} in #{context}: glazing construction is not layered", options[:standard],
+                              fix: 'Verify the glazing representation and document its assembly properties separately if a supported layered construction is not appropriate.')
           return
         end
         layers = layered.get.layers.to_a
@@ -232,21 +236,24 @@ module OpenstudioStandards
         envelope_compare_value(result, construction, 'U value', u_ip, target_u, 'Btu/ft^2*h*R', context, options)
         simple = layers.size == 1 ? layers.first.to_SimpleGlazing : nil
         if simple.nil? || simple.empty?
-          envelope_unassessed(result, construction, "Assembly SHGC for #{construction.name} is unavailable for this glazing type; solar transmittance is not SHGC", options[:standard])
+          envelope_unassessed(result, construction, "Assembly SHGC for #{construction.name} is unavailable for this glazing type; solar transmittance is not SHGC", options[:standard],
+                              fix: 'Obtain assembly SHGC from appropriate glazing data or a separate calculation; do not substitute solar transmittance for SHGC.')
         elsif data['assembly_maximum_solar_heat_gain_coefficient'].is_a?(Numeric) &&
               data['assembly_maximum_solar_heat_gain_coefficient'].finite? &&
               data['assembly_maximum_solar_heat_gain_coefficient'].positive?
           envelope_compare_value(result, construction, 'SHGC', simple.get.solarHeatGainCoefficient,
                                  data['assembly_maximum_solar_heat_gain_coefficient'], nil, context, options)
         else
-          envelope_unassessed(result, construction, "#{type} in #{context}: reference SHGC is unavailable", options[:standard])
+          envelope_unassessed(result, construction, "#{type} in #{context}: reference SHGC is unavailable", options[:standard],
+                              fix: 'Verify the applicable fenestration reference record and its assembly SHGC before comparing solar heat gain.')
         end
       else
         conductance = construction.thermalConductance
         if conductance.empty? || conductance.get <= 0
           result.flags << QAQCFlag.new(severity: :error, message: "Can't calculate R value for #{construction.name}.",
                                        object_type: 'Construction', object_name: construction.name.to_s,
-                                       check_method: result.check_method, standard: options[:standard])
+                                       check_method: result.check_method, standard: options[:standard],
+                                       fix: 'Verify the construction layers, material resistance inputs, and positive thermal conductance before calculating assembly R value.')
           return
         end
         film = OpenstudioStandards::Constructions.film_coefficients_r_value(entry[0], true, true)
@@ -258,7 +265,8 @@ module OpenstudioStandards
         material = nil
         material = layered.get.layers.first.to_OpaqueMaterial if layered.is_initialized && !layered.get.layers.empty?
         if material.nil? || material.empty? || material.get.solarReflectance.empty?
-          envelope_unassessed(result, construction, "Solar reflectance for #{construction.name} is unavailable", options[:standard])
+          envelope_unassessed(result, construction, "Solar reflectance for #{construction.name} is unavailable", options[:standard],
+                              fix: 'Obtain the exterior material\'s solar reflectance from product data or document the assembly reflectance separately before assessing it.')
         else
           envelope_compare_value(result, construction, 'Solar Reflectance', material.get.solarReflectance.get * 100,
                                  entry[2] * 100, '%', context, options)
@@ -267,10 +275,10 @@ module OpenstudioStandards
     end
 
     # @api private
-    def self.envelope_unassessed(result, construction, reason, standard)
+    def self.envelope_unassessed(result, construction, reason, standard, fix: nil)
       result.flags << QAQCFlag.new(severity: :info, message: "#{reason}; comparison was not assessed.",
                                    object_type: 'Construction', object_name: construction.name.to_s,
-                                   check_method: result.check_method, standard: standard, suppress_suggested_fix: true)
+                                   check_method: result.check_method, standard: standard, fix: fix, suppress_fix: fix.nil?)
     end
 
     # @api private
@@ -291,7 +299,8 @@ module OpenstudioStandards
       message = "#{label} of #{StandardComparison.display(actual, options[:mode], digits: 2)}#{unit_text} for #{construction.name} in #{context} is more than #{tolerance * 100} % #{direction} the #{reference} value of #{StandardComparison.display(expected, options[:mode], digits: 2)}#{unit_text}."
       result.flags << QAQCFlag.new(severity: options[:severity], message: message, object_type: 'Construction',
                                    object_name: construction.name.to_s, check_method: result.check_method,
-                                   standard: options[:standard], actual_value: actual, expected_value: expected)
+                                   standard: options[:standard], actual_value: actual, expected_value: expected,
+                                   fix: "Review the construction's #{label} inputs, assembly assumptions, and selected reference. Confirm that the difference is intentional, or correct the construction when matching is required.")
     end
 
     # Reviews exterior geometric shade transparency and reflectance availability.
@@ -310,7 +319,7 @@ module OpenstudioStandards
         @model.getShadingSurfaces.sort.each do |shade|
           group = shade.shadingSurfaceGroup
           if group.empty?
-            controls_flag(result, shade, :info, 'Shading surface has no group; exterior shade properties were not assessed.')
+            controls_flag(result, shade, :info, 'Shading surface has no group; exterior shade properties were not assessed.', fix: 'Assign the shading surface to the appropriate exterior shading group, then rerun the shade-property check.')
             next
           end
           next unless ['Site', 'Building', 'Space'].include?(group.get.shadingSurfaceType)
@@ -328,7 +337,7 @@ module OpenstudioStandards
                 values += sch.winterDesignDaySchedule.values.to_a unless sch.isWinterDesignDayScheduleDefaulted
               end
               if values.all? { |value| value == 1 }
-                controls_flag(result, schedule.get, :info, 'Shade is fully transparent in all assessed annual and explicit design-day profiles; confirm this is intentional.')
+                controls_flag(result, schedule.get, :info, 'Shade is fully transparent in all assessed annual and explicit design-day profiles; confirm this is intentional.', fix: 'Confirm that the shade is intentionally transparent throughout the assessed periods; otherwise correct its transmittance schedule.')
               end
             end
           end
@@ -337,18 +346,18 @@ module OpenstudioStandards
 
           layered = construction.get.to_LayeredConstruction
           if layered.empty? || layered.get.layers.empty?
-            controls_flag(result, shade, :info, 'Shade construction reflectance could not be assessed for this construction type.')
+            controls_flag(result, shade, :info, 'Shade construction reflectance could not be assessed for this construction type.', fix: 'Verify shade reflectance using construction data supported by this check or document the properties separately.')
             next
           end
           exterior = layered.get.layers.first.to_OpaqueMaterial
           if exterior.empty?
-            controls_flag(result, shade, :info, 'Shade reflectance could not be assessed from a non-opaque outer material.')
+            controls_flag(result, shade, :info, 'Shade reflectance could not be assessed from a non-opaque outer material.', fix: 'Verify the shade\'s outer-layer material and its reflectance inputs; document non-opaque material properties separately.')
             next
           end
           [:solarReflectance, :visibleReflectance].each do |property|
             value = exterior.get.public_send(property)
             if value.empty?
-              controls_flag(result, shade, :info, "Shade #{property} is unavailable; EnergyPlus default reflectance may apply.")
+              controls_flag(result, shade, :info, "Shade #{property} is unavailable; EnergyPlus default reflectance may apply.", fix: 'Set the missing shade reflectance property explicitly, or document why the EnergyPlus default is appropriate.')
             end
           end
         end
@@ -396,7 +405,7 @@ module OpenstudioStandards
                 material = opaque.get
                 properties = [material.thickness, material.density, material.specificHeat]
                 if properties.any? { |value| !value.finite? || value <= 0 }
-                  controls_flag(result, material, :warning, "#{space.name}: thermal-mass material has nonpositive or invalid thickness, density, or specific heat.")
+                  controls_flag(result, material, :warning, "#{space.name}: thermal-mass material has nonpositive or invalid thickness, density, or specific heat.", fix: 'Correct the affected material\'s thickness, density, or specific heat using valid product data, then rerun the thermal-mass check.')
                   unassessed << material.name.to_s
                 else
                   known_mass = true
@@ -411,9 +420,9 @@ module OpenstudioStandards
           detail += ', and others' if unassessed.size > 3
           if !known_mass
             suffix = unassessed.empty? ? 'Only assessed massless materials were found.' : "Could not assess: #{detail}."
-            controls_flag(result, space, :info, "No explicit heat-storage material was identified in space surfaces or assigned internal mass. #{suffix} This does not establish a model defect.")
+            controls_flag(result, space, :info, "No explicit heat-storage material was identified in space surfaces or assigned internal mass. #{suffix} This does not establish a model defect.", fix: 'Confirm whether the affected space intentionally uses only massless constructions. Add representative heat-storage materials or internal mass only when supported by the building construction.')
           elsif !unassessed.empty?
-            controls_flag(result, space, :info, "Heat-storage material is present, but some constructions or material types could not be assessed: #{detail}.")
+            controls_flag(result, space, :info, "Heat-storage material is present, but some constructions or material types could not be assessed: #{detail}.", fix: 'Review the listed unsupported constructions or materials separately to confirm their heat-storage contribution; retain valid heat-storage materials already present.')
           end
         end
       end
@@ -432,13 +441,14 @@ module OpenstudioStandards
         building = @model.building
         if building.empty?
           result.flags << QAQCFlag.new(severity: :info, check_method: result.check_method,
-                                       message: 'No Building object is available; thermal-bridging evidence was not assessed.')
+                                       message: 'No Building object is available; thermal-bridging evidence was not assessed.',
+                                       fix: 'Provide the Building object and associated construction information before reviewing thermal-bridge treatment.')
           next
         end
         if building.get.hasAdditionalProperties && building.get.additionalProperties.hasFeature('psi_quality')
-          controls_flag(result, building.get, :info, 'BTAP/TBD psi_quality metadata is present, indicating thermal-bridge processing was recorded; verify actual treatment and completeness.')
+          controls_flag(result, building.get, :info, 'BTAP/TBD psi_quality metadata is present, indicating thermal-bridge processing was recorded; verify actual treatment and completeness.', fix: 'Review the recorded BTAP/TBD processing and confirm that the intended assemblies and junctions actually include thermal-bridge effects.')
         else
-          controls_flag(result, building.get, :info, 'No BTAP/TBD psi_quality marker was found. Thermal bridging may be included in effective construction properties or handled externally; review documentation.')
+          controls_flag(result, building.get, :info, 'No BTAP/TBD psi_quality marker was found. Thermal bridging may be included in effective construction properties or handled externally; review documentation.', fix: 'Document thermal-bridge effects already included in effective construction properties or external calculations. If they are not represented, use the tbd gem to apply them.')
         end
       end
     end

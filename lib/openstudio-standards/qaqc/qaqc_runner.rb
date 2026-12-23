@@ -787,9 +787,9 @@ module OpenstudioStandards
       def record_skipped_check(method_name, category, reason)
         flag = QAQCFlag.new(
           severity: :info,
-          message: "Skipped #{method_name}: #{reason}",
+          message: "Skipped #{method_name}: #{reason}.",
           check_method: method_name,
-          suppress_suggested_fix: true
+          suppress_fix: true
         )
         result = CheckResult.new(check_method: method_name, name: method_name, category: category,
                                  description: "#{method_name} (skipped)", flags: [flag], skip_reason: reason)

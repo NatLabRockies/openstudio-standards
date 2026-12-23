@@ -94,7 +94,8 @@ module OpenstudioStandards
         standard = Standard.build(template)
         if standard.standards_data['space_types'].nil?
           result.flags << QAQCFlag.new(severity: :info, check_method: method.to_s,
-                                       message: "The #{template} dataset has no space-type reference values; #{name.downcase} was not assessed.")
+                                       message: "The #{template} dataset has no space-type reference values; #{name.downcase} was not assessed.",
+                                       fix: 'Select a reference dataset that provides space-type density values, or document a separate reference; do not compare this density against missing reference data.')
           return result
         end
         definitions = {
@@ -113,7 +114,8 @@ module OpenstudioStandards
           if data.nil? || data.empty? || data[key].nil?
             result.flags << QAQCFlag.new(severity: :info, check_method: method.to_s, object_type: 'SpaceType',
                                          object_name: space_type.name.to_s,
-                                         message: "No #{name.downcase} reference is available for #{space_type.name} in #{template}; comparison was not assessed.")
+                                         message: "No #{name.downcase} reference is available for #{space_type.name} in #{template}; comparison was not assessed.",
+                                         fix: 'Verify the space type\'s standards building and space classifications and the selected dataset. Use an applicable density reference or document a separate comparison.')
             next
           end
           total = spaces.sum do |space|
@@ -137,7 +139,7 @@ module OpenstudioStandards
           result.flags << QAQCFlag.new(
             severity: comparison_severity, check_method: method.to_s, object_type: 'SpaceType', object_name: space_type.name.to_s,
             standard: standard_comparison ? template : nil, actual_value: actual, expected_value: expected,
-            suggested_fix: 'Review the affected space-type assignments and load densities; confirm that differences from the reference are intentional.',
+            fix: 'Review the affected space-type assignments and load densities; confirm that differences from the reference are intentional.',
             message: "#{name} for #{space_type.name} is #{StandardComparison.display(actual, comparison_mode, digits: 2)} #{units}, compared with #{StandardComparison.display(expected, comparison_mode, digits: 2)} #{units} from #{basis}."
           )
         end
@@ -147,7 +149,8 @@ module OpenstudioStandards
           next if space.spaceType.is_initialized
 
           result.flags << QAQCFlag.new(severity: :info, check_method: method.to_s, object_type: 'Space', object_name: space.name.to_s,
-                                       message: "#{space.name} has no space type; #{name.downcase} was not assessed.")
+                                       message: "#{space.name} has no space type; #{name.downcase} was not assessed.",
+                                       fix: 'Assign a SpaceType to the space.')
         end
       rescue StandardError => e
         result.fail!(e)
@@ -247,7 +250,7 @@ module OpenstudioStandards
           elsif model_internal_gains_si_kbtu_per_day > target_igain_kbtu_per_day * (1.0 + max_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "The model average of #{OpenStudio.toNeatString(model_internal_gains_si_kbtu_per_day, 2, true)} (kBtu/day) is more than #{max_pass_pct * 100} % above the typical value of #{OpenStudio.toNeatString(target_igain_kbtu_per_day, 2, true)} k(Btu/day) for #{target_standard}.",
+              message: "The model average of #{OpenStudio.toNeatString(model_internal_gains_si_kbtu_per_day, 2, true)} (kBtu/day) is more than #{max_pass_pct * 100} % above the typical value of #{OpenStudio.toNeatString(target_igain_kbtu_per_day, 2, true)} (kBtu/day) for #{target_standard}.",
               object_type: 'Building',
               object_name: @model.getBuilding.name.to_s,
               check_method: check_method,
@@ -316,7 +319,7 @@ module OpenstudioStandards
           if model_mech_vent_cfm < target_mech_vent_cfm * (1.0 - min_pass_pct)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "The model mechanical ventilation of  #{OpenStudio.toNeatString(model_mech_vent_cfm, 2, true)} cfm is more than #{min_pass_pct * 100} % below the typical value of #{OpenStudio.toNeatString(target_mech_vent_cfm, 2, true)} cfm for #{target_standard}.",
+              message: "The model mechanical ventilation of #{OpenStudio.toNeatString(model_mech_vent_cfm, 2, true)} cfm is more than #{min_pass_pct * 100} % below the typical value of #{OpenStudio.toNeatString(target_mech_vent_cfm, 2, true)} cfm for #{target_standard}.",
               object_type: 'Building',
               object_name: @model.getBuilding.name.to_s,
               check_method: check_method,
@@ -365,7 +368,7 @@ module OpenstudioStandards
               unless all_spaces_plenums
                 result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                   severity: :warning,
-                  message: "Unexpected standards type for #{space_type.name}, can't validate internal loads.",
+                  message: "Unexpected standards type for #{space_type.name}; cannot validate internal loads.",
                   object_type: 'SpaceType',
                   object_name: space_type.name.to_s,
                   check_method: check_method,
@@ -636,7 +639,7 @@ module OpenstudioStandards
             if !space.spaceType.is_initialized
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "#{space.name} doesn't have a space type assigned, can't validate internal loads.",
+                message: "#{space.name} has no space type assigned; cannot validate internal loads.",
                 object_type: 'Space',
                 object_name: space.name.to_s,
                 check_method: check_method
@@ -684,7 +687,7 @@ module OpenstudioStandards
       result = CheckResult.new(check_method: __method__.to_s)
       result.name = 'Schedules'
       result.category = category
-      result.description = 'Compare annual full load hours for lighting, ventilation, occupancy, and equipment schedules with typical building defaults.'
+      result.description = 'Compare annual full-load hours for lighting, ventilation, occupancy, and equipment schedules with typical building defaults.'
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
@@ -722,7 +725,7 @@ module OpenstudioStandards
             unless all_spaces_plenums
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "Unexpected standards type for #{space_type.name}, can't validate schedules.",
+                message: "Unexpected standards type for #{space_type.name}; cannot validate schedules.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
@@ -743,7 +746,7 @@ module OpenstudioStandards
             if !schedule_target
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "Didn't find schedule named #{data['lighting_schedule']} in standards json.",
+                message: "Didn't find schedule named #{data['lighting_schedule']} in standards JSON.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
@@ -777,7 +780,7 @@ module OpenstudioStandards
             if !schedule_target
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "Didn't find schedule named #{data['electric_equipment_schedule']} in standards json.",
+                message: "Didn't find schedule named #{data['electric_equipment_schedule']} in standards JSON.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
@@ -811,7 +814,7 @@ module OpenstudioStandards
             if !schedule_target
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "Didn't find schedule named #{data['gas_equipment_schedule']} in standards json.",
+                message: "Didn't find schedule named #{data['gas_equipment_schedule']} in standards JSON.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
@@ -844,7 +847,7 @@ module OpenstudioStandards
             if !schedule_target
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "Didn't find schedule named #{data['occupancy_schedule']} in standards json.",
+                message: "Didn't find schedule named #{data['occupancy_schedule']} in standards JSON.",
                 object_type: 'SpaceType',
                 object_name: space_type.name.to_s,
                 check_method: check_method,
@@ -901,7 +904,7 @@ module OpenstudioStandards
           if !space.spaceType.is_initialized
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "#{space.name} doesn't have a space type assigned, can't validate schedules.",
+              message: "#{space.name} has no space type assigned; cannot validate schedules.",
               object_type: 'Space',
               object_name: space.name.to_s,
               check_method: check_method
@@ -945,7 +948,7 @@ module OpenstudioStandards
         space_type = space_load_instance
       end
 
-      check_method = 'space_load_instance_schedule_check'
+      check_method = 'check_internal_loads_schedules'
 
       # get schedule
       if space_load_instance.instance_of?(OpenStudio::Model::People) && space_load_instance.numberofPeopleSchedule.is_initialized
@@ -969,7 +972,7 @@ module OpenstudioStandards
       if inst_hrs.nil?
         return OpenstudioStandards::QAQC::QAQCFlag.new(
           severity: :warning,
-          message: "#{schedule_inst.name} isn't a Ruleset or Constant schedule. Can't calculate annual equivalent full load hours.",
+          message: "#{schedule_inst.name} is not a ScheduleRuleset or ScheduleConstant; annual equivalent full-load hours could not be calculated.",
           object_type: 'Schedule',
           object_name: schedule_inst.name.to_s,
           check_method: check_method
@@ -980,7 +983,7 @@ module OpenstudioStandards
       if inst_hrs < expected_hours * (1.0 - min_pass_pct)
         return OpenstudioStandards::QAQC::QAQCFlag.new(
           severity: :warning,
-          message: "#{inst_hrs.round} annual equivalent full load hours for #{schedule_inst.name} in #{space_type.name} is more than #{min_pass_pct * 100} (%) below the typical value of #{expected_hours.round} hours from the typical building.",
+          message: "#{inst_hrs.round} annual equivalent full-load hours for #{schedule_inst.name} in #{space_type.name} are more than #{min_pass_pct * 100} (%) below the typical value of #{expected_hours.round} hours from the typical building.",
           object_type: 'Schedule',
           object_name: schedule_inst.name.to_s,
           check_method: check_method,
@@ -990,7 +993,7 @@ module OpenstudioStandards
       elsif inst_hrs > expected_hours * (1.0 + max_pass_pct)
         return OpenstudioStandards::QAQC::QAQCFlag.new(
           severity: :warning,
-          message: "#{inst_hrs.round} annual equivalent full load hours for #{schedule_inst.name} in #{space_type.name} is more than #{max_pass_pct * 100} (%) above the typical value of #{expected_hours.round} hours from the typical building.",
+          message: "#{inst_hrs.round} annual equivalent full-load hours for #{schedule_inst.name} in #{space_type.name} are more than #{max_pass_pct * 100} (%) above the typical value of #{expected_hours.round} hours from the typical building.",
           object_type: 'Schedule',
           object_name: schedule_inst.name.to_s,
           check_method: check_method,

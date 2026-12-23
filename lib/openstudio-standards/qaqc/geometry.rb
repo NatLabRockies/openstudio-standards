@@ -13,7 +13,7 @@ module OpenstudioStandards
         @model.getSpaces.sort.each do |space|
           next if !space.surfaces.empty? && space.isEnclosedVolume
 
-          geometry_flag(flags, :warning, "Space #{space.name} does not form an enclosed volume.", space, 'Space', 'check_space_enclosure')
+          geometry_flag(flags, :warning, "Space #{space.name} does not form an enclosed volume.", space, 'Space', 'check_space_enclosure', fix: 'Re-create space geometry, ensuring the space is enclosed on all sides.')
         end
       end
     end
@@ -38,14 +38,14 @@ module OpenstudioStandards
               overlap = geometry_overlap_area(surface, candidate, tolerance)
               next if overlap.nil? || overlap <= tolerance**2
 
-              geometry_flag(flags, :warning, "Outdoor surfaces #{surface.name} and #{candidate.name} overlap but are not matched.", surface, 'Surface', 'check_surface_matching')
+              geometry_flag(flags, :warning, "Outdoor surfaces #{surface.name} and #{candidate.name} overlap but are not matched.", surface, 'Surface', 'check_surface_matching', fix: 'Match adjacent surfaces by rerunning surface matching, or set their boundary conditions to adiabatic.')
             end
           end
           next unless surface.outsideBoundaryCondition == 'Surface'
 
           adjacent = surface.adjacentSurface
           if adjacent.empty?
-            geometry_flag(flags, :warning, "Surface #{surface.name} has a Surface boundary condition but no adjacent surface.", surface, 'Surface', 'check_surface_matching')
+            geometry_flag(flags, :warning, "Surface #{surface.name} has a Surface boundary condition but no adjacent surface.", surface, 'Surface', 'check_surface_matching', fix: 'Visualize the model in a geometry viewer that allows you to view surface boundary conditions for the problematic surfaces. Make geometry adjustments as necessary to align the surface geometry, and then rerun surface matching. Otherwise, remove the adjacent-surface boundary condition.')
             next
           end
           other = adjacent.get
@@ -58,7 +58,7 @@ module OpenstudioStandards
           if reciprocal.empty? || reciprocal.get.handle != surface.handle || overlap.nil? ||
              normal.dot(other_normal) > -0.999 ||
              (surface.grossArea - overlap).abs > tolerance**2 || (other.grossArea - overlap).abs > tolerance**2
-            geometry_flag(flags, :warning, "Surface #{surface.name} and adjacent surface #{other.name} do not form a consistent geometric pair.", surface, 'Surface', 'check_surface_matching')
+            geometry_flag(flags, :warning, "Surface #{surface.name} and adjacent surface #{other.name} do not form a consistent geometric pair.", surface, 'Surface', 'check_surface_matching', fix: 'Align the paired surface outlines and opposing normals, then rerun surface matching and verify reciprocal adjacency.')
           end
         end
       end
@@ -76,7 +76,7 @@ module OpenstudioStandards
         surfaces = @model.getSurfaces.sort
         enclosed_spaces = @model.getSpaces.sort.select do |space|
           if space.surfaces.empty? || !space.isEnclosedVolume
-            geometry_flag(flags, :info, "Cannot test whether outdoor surfaces lie inside space #{space.name} because it is not enclosed.", space, 'Space', 'check_geometry_boundary_conditions')
+            geometry_flag(flags, :info, "Cannot test whether outdoor surfaces lie inside space #{space.name} because it is not enclosed.", space, 'Space', 'check_geometry_boundary_conditions', fix: 'Repair the unenclosed space geometry, then rerun the interior/exterior boundary-condition check.')
             false
           else
             true
@@ -93,7 +93,7 @@ module OpenstudioStandards
             !overlap.nil? && overlap > tolerance**2
           end
           if other
-            geometry_flag(flags, :warning, "Outdoor surface #{surface.name} overlaps surface #{other.name} in another space and may be an unmatched interior surface.", surface, 'Surface', 'check_geometry_boundary_conditions')
+            geometry_flag(flags, :warning, "Outdoor surface #{surface.name} overlaps surface #{other.name} in another space and may be an unmatched interior surface.", surface, 'Surface', 'check_geometry_boundary_conditions', fix: 'Review the overlapping surfaces in a geometry viewer and match them as an interior pair when appropriate; preserve intentional exterior boundaries.')
             next
           end
           centroid = surface.space.get.transformation * surface.centroid
@@ -101,7 +101,7 @@ module OpenstudioStandards
             space.handle != surface.space.get.handle && geometry_point_in_space?(centroid, space, tolerance)
           end
           unless containing.nil?
-            geometry_flag(flags, :warning, "Outdoor surface #{surface.name} lies inside space #{containing.name}.", surface, 'Surface', 'check_geometry_boundary_conditions')
+            geometry_flag(flags, :warning, "Outdoor surface #{surface.name} lies inside space #{containing.name}.", surface, 'Surface', 'check_geometry_boundary_conditions', fix: 'Review the surface location and boundary condition in a geometry viewer; correct its geometry or match it to the appropriate interior surface.')
           end
         end
       end
@@ -121,7 +121,7 @@ module OpenstudioStandards
           points = geometry_world_vertices(floor)
           if points.empty? || points.map(&:z).max - points.map(&:z).min > tolerance
             unless floor.outsideBoundaryCondition == 'Outdoors' || floor.outsideBoundaryCondition.start_with?('Ground')
-              geometry_flag(flags, :info, "Floor #{floor.name} is not horizontal; its upper-floor boundary could not be assessed.", floor, 'Surface', 'check_upper_floor_boundaries')
+              geometry_flag(flags, :info, "Floor #{floor.name} is not horizontal; its upper-floor boundary could not be assessed.", floor, 'Surface', 'check_upper_floor_boundaries', fix: 'Review the inclined floor and its exposed area manually; assign boundary conditions appropriate to the actual ground or outdoor exposure.')
             end
             next
           end
@@ -138,7 +138,7 @@ module OpenstudioStandards
           exposed_area = geometry_uncovered_area(polygon, below, tolerance)
           next unless exposed_area > tolerance**2
 
-          geometry_flag(flags, :warning, "Upper floor #{floor.name} extends beyond the floor below but has boundary condition #{floor.outsideBoundaryCondition}; review its exposed area (#{exposed_area.round(2)} m2).", floor, 'Surface', 'check_upper_floor_boundaries')
+          geometry_flag(flags, :warning, "Upper floor #{floor.name} extends beyond the floor below but has boundary condition #{floor.outsideBoundaryCondition}; review its exposed area (#{exposed_area.round(2)} m2).", floor, 'Surface', 'check_upper_floor_boundaries', fix: 'Split the projecting floor where needed and assign Ground or Outdoors to its exposed portion according to site grading.')
         end
       end
     end
@@ -160,7 +160,7 @@ module OpenstudioStandards
           points = geometry_world_vertices(surface)
           projection = geometry_project_polygon(points, tolerance)
           if projection.nil?
-            geometry_flag(flags, :warning, "Surface #{surface.name} is degenerate or nonplanar.", surface, 'Surface', 'check_surface_geometry')
+            geometry_flag(flags, :warning, "Surface #{surface.name} is degenerate or nonplanar.", surface, 'Surface', 'check_surface_geometry', fix: 'Re-create the surface as a planar polygon with nonzero area, preserving the intended space enclosure.')
             next
           end
           polygon = projection[:polygon]
@@ -168,13 +168,13 @@ module OpenstudioStandards
             points[(i + 1)..].any? { |other| geometry_distance(point, other) < tolerance }
           end
           if duplicate || OpenStudio.selfIntersects(polygon, tolerance)
-            geometry_flag(flags, :warning, "Surface #{surface.name} has duplicate vertices or a self-intersecting outline.", surface, 'Surface', 'check_surface_geometry')
+            geometry_flag(flags, :warning, "Surface #{surface.name} has duplicate vertices or a self-intersecting outline.", surface, 'Surface', 'check_surface_geometry', fix: 'Remove duplicate vertices and repair the polygon outline so its edges do not cross, then verify adjacent surface matches.')
             next
           end
           area = geometry_polygon_area(polygon)
           width = geometry_minimum_width(polygon)
           if area < min_area || width < min_width
-            geometry_flag(flags, :warning, "Surface #{surface.name} is small or narrow (area #{area.round(3)} m2, width #{width.round(3)} m).", surface, 'Surface', 'check_surface_geometry')
+            geometry_flag(flags, :warning, "Surface #{surface.name} is small or narrow (area #{area.round(3)} m2, width #{width.round(3)} m).", surface, 'Surface', 'check_surface_geometry', fix: 'Review the small or narrow surface in a geometry viewer and simplify or merge it where this preserves the intended envelope.')
           end
         end
       end
@@ -191,20 +191,20 @@ module OpenstudioStandards
         geometry_validate_positive!('tolerance', tolerance)
         @model.getSubSurfaces.sort.each do |sub|
           if sub.surface.empty?
-            geometry_flag(flags, :warning, "Subsurface #{sub.name} has no parent surface.", sub, 'SubSurface', 'check_subsurface_geometry')
+            geometry_flag(flags, :warning, "Subsurface #{sub.name} has no parent surface.", sub, 'SubSurface', 'check_subsurface_geometry', fix: 'Assign the window or door to its intended parent surface and verify its placement.')
             next
           end
           parent = sub.surface.get
           parent_projection = geometry_project_polygon(geometry_world_vertices(parent), tolerance)
           child_projection = parent_projection && geometry_project_on_plane(geometry_world_vertices(sub), parent_projection, tolerance)
           if child_projection.nil? || geometry_uncovered_area(child_projection, [parent_projection[:polygon]], tolerance) > tolerance**2
-            geometry_flag(flags, :warning, "Subsurface #{sub.name} is not contained in its parent surface #{parent.name}.", sub, 'SubSurface', 'check_subsurface_geometry')
+            geometry_flag(flags, :warning, "Subsurface #{sub.name} is not contained in its parent surface #{parent.name}.", sub, 'SubSurface', 'check_subsurface_geometry', fix: 'Resize or move the subsurface so its outline is contained within the intended parent surface.')
             next
           end
           if parent.outsideBoundaryCondition.start_with?('Ground')
-            geometry_flag(flags, :warning, "Subsurface #{sub.name} is on ground-boundary surface #{parent.name}.", sub, 'SubSurface', 'check_subsurface_geometry')
+            geometry_flag(flags, :warning, "Subsurface #{sub.name} is on ground-boundary surface #{parent.name}.", sub, 'SubSurface', 'check_subsurface_geometry', fix: 'Verify the window or door location and parent boundary condition; remove unintended subsurfaces from ground-contact surfaces.')
           elsif parent.outsideBoundaryCondition == 'Surface' && sub.adjacentSubSurface.empty?
-            geometry_flag(flags, :warning, "Subsurface #{sub.name} on an interior surface has no adjacent subsurface.", sub, 'SubSurface', 'check_subsurface_geometry')
+            geometry_flag(flags, :warning, "Subsurface #{sub.name} on an interior surface has no adjacent subsurface.", sub, 'SubSurface', 'check_subsurface_geometry', fix: 'Match the interior window or door to a corresponding subsurface in the adjacent space, or correct its parent boundary condition.')
           elsif parent.outsideBoundaryCondition == 'Surface'
             adjacent = sub.adjacentSubSurface.get
             other_parent = parent.adjacentSurface
@@ -213,7 +213,7 @@ module OpenstudioStandards
             if other_parent.empty? || adjacent.surface.empty? || adjacent.surface.get.handle != other_parent.get.handle ||
                reciprocal.empty? || reciprocal.get.handle != sub.handle || overlap.nil? ||
                (sub.grossArea - overlap).abs > tolerance**2 || (adjacent.grossArea - overlap).abs > tolerance**2
-              geometry_flag(flags, :warning, "Subsurface #{sub.name} and adjacent subsurface #{adjacent.name} do not form a consistent geometric pair.", sub, 'SubSurface', 'check_subsurface_geometry')
+              geometry_flag(flags, :warning, "Subsurface #{sub.name} and adjacent subsurface #{adjacent.name} do not form a consistent geometric pair.", sub, 'SubSurface', 'check_subsurface_geometry', fix: 'Align the adjacent subsurface outlines and verify reciprocal matching through the paired parent surfaces.')
             end
           end
           parent.subSurfaces.each do |other|
@@ -225,7 +225,7 @@ module OpenstudioStandards
             overlap = geometry_polygon_area(child_projection) - geometry_uncovered_area(child_projection, [other_polygon], tolerance)
             next unless overlap > tolerance**2
 
-            geometry_flag(flags, :warning, "Subsurface #{sub.name} overlaps subsurface #{other.name}.", sub, 'SubSurface', 'check_subsurface_geometry')
+            geometry_flag(flags, :warning, "Subsurface #{sub.name} overlaps subsurface #{other.name}.", sub, 'SubSurface', 'check_subsurface_geometry', fix: 'Move, resize, or remove overlapping windows or doors so each occupies its intended area without overlap.')
           end
         end
       end
@@ -239,9 +239,9 @@ module OpenstudioStandards
     def self.check_space_assignments(category, name_only: false)
       geometry_check('check_space_assignments', 'Space Assignments', category, 'Check space thermal zone, story, and space type assignments.', name_only) do |flags|
         @model.getSpaces.sort.each do |space|
-          geometry_flag(flags, :warning, "Space #{space.name} has no thermal zone.", space, 'Space', 'check_space_assignments') if space.thermalZone.empty?
-          geometry_flag(flags, :info, "Space #{space.name} has no building story.", space, 'Space', 'check_space_assignments') if space.buildingStory.empty?
-          geometry_flag(flags, :info, "Space #{space.name} has no space type.", space, 'Space', 'check_space_assignments') if space.spaceType.empty?
+          geometry_flag(flags, :warning, "Space #{space.name} has no thermal zone.", space, 'Space', 'check_space_assignments', fix: 'Assign a ThermalZone to the space. If necessary, use a dummy thermal zone without conditioning.') if space.thermalZone.empty?
+          geometry_flag(flags, :info, "Space #{space.name} has no building story.", space, 'Space', 'check_space_assignments', fix: 'Assign a BuildingStory to the space. If necessary, use a dummy BuildingStory.') if space.buildingStory.empty?
+          geometry_flag(flags, :info, "Space #{space.name} has no space type.", space, 'Space', 'check_space_assignments', fix: 'Assign a SpaceType to the space. If necessary, use a dummy SpaceType.') if space.spaceType.empty?
         end
       end
     end
@@ -261,12 +261,12 @@ module OpenstudioStandards
           area = space.floorArea
           volume = space.volume
           if area < min_floor_area
-            geometry_flag(flags, :warning, "Space #{space.name} has a floor area of #{area.round(2)} m2, below #{min_floor_area} m2.", space, 'Space', 'check_space_dimensions')
+            geometry_flag(flags, :warning, "Space #{space.name} has a floor area of #{area.round(2)} m2, below #{min_floor_area} m2.", space, 'Space', 'check_space_dimensions', fix: 'The energy simulation engine may have errors with small spaces. Combine small spaces with larger spaces.')
           end
           if volume <= 0.0
-            geometry_flag(flags, :warning, "Space #{space.name} has a nonpositive volume of #{volume.round(2)} m3.", space, 'Space', 'check_space_dimensions')
+            geometry_flag(flags, :warning, "Space #{space.name} has a nonpositive volume of #{volume.round(2)} m3.", space, 'Space', 'check_space_dimensions', fix: 'Re-create space geometry.')
           elsif area > 0.0 && volume / area > max_height
-            geometry_flag(flags, :warning, "Space #{space.name} has an average height of #{(volume / area).round(2)} m, above #{max_height} m.", space, 'Space', 'check_space_dimensions')
+            geometry_flag(flags, :warning, "Space #{space.name} has an average height of #{(volume / area).round(2)} m, above #{max_height} m.", space, 'Space', 'check_space_dimensions', fix: 'Split tall spaces into two or more spaces using air-wall objects and air mixing.')
           end
         end
       end
@@ -288,9 +288,9 @@ module OpenstudioStandards
     end
     private_class_method :geometry_check
 
-    def self.geometry_flag(flags, severity, message, object, object_type, method)
+    def self.geometry_flag(flags, severity, message, object, object_type, method, fix: nil)
       flags << QAQCFlag.new(severity: severity, message: message, object_type: object_type,
-                            object_name: object.name.to_s, check_method: method)
+                            object_name: object.name.to_s, check_method: method, fix: fix)
     end
     private_class_method :geometry_flag
 

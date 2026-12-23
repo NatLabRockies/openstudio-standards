@@ -28,7 +28,7 @@ module OpenstudioStandards
       if target_standard == 'ICC IECC 2015'
         result.description = 'Check service water heating consumption against Table R405.5.2(1) in ICC IECC 2015 Residential Provisions.'
       else
-        result.description = 'Check against the 2011 ASHRAE Handbook - HVAC Applications, Table 7 section 50.14.'
+        result.description = 'Check against the 2011 ASHRAE Handbook - HVAC Applications, Table 7, Section 50.14.'
       end
 
       # stop here if only name is requested this is used to populate display name for arguments
@@ -57,7 +57,7 @@ module OpenstudioStandards
             if annual_equiv_flow_rate.nil?
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "#{schedule_inst.name} isn't a Ruleset or Constant schedule. Can't calculate annual equivalent full load hours.",
+                message: "#{schedule_inst.name} is not a ScheduleRuleset or ScheduleConstant; annual equivalent full-load hours could not be calculated.",
                 object_type: 'Schedule',
                 object_name: schedule_inst.name.to_s,
                 check_method: check_method
@@ -68,7 +68,7 @@ module OpenstudioStandards
             # issue flag
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "#{water_use_equipment.name} doesn't have a schedule. Can't identify hot water consumption.",
+              message: "#{water_use_equipment.name} has no schedule; hot-water consumption could not be determined.",
               object_type: 'WaterUseEquipment',
               object_name: water_use_equipment.name.to_s,
               check_method: check_method
@@ -131,7 +131,7 @@ module OpenstudioStandards
                   if annual_equivalent_people.nil?
                     result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                       severity: :warning,
-                      message: "#{inst_schedule.name} isn't a Ruleset or Constant schedule. Can't calculate annual equivalent full load hours.",
+                      message: "#{inst_schedule.name} is not a ScheduleRuleset or ScheduleConstant; annual equivalent full-load hours could not be calculated.",
                       object_type: 'Schedule',
                       object_name: inst_schedule.name.to_s,
                       check_method: check_method
@@ -230,7 +230,7 @@ module OpenstudioStandards
                   if annual_equivalent_people.nil?
                     result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                       severity: :warning,
-                      message: "#{inst_schedule.name} isn't a Ruleset or Constant schedule. Can't calculate annual equivalent full load hours.",
+                      message: "#{inst_schedule.name} is not a ScheduleRuleset or ScheduleConstant; annual equivalent full-load hours could not be calculated.",
                       object_type: 'Schedule',
                       object_name: inst_schedule.name.to_s,
                       check_method: check_method
@@ -250,7 +250,7 @@ module OpenstudioStandards
             else
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "No rule of thumb values exist for  #{building_type}. Hot water consumption was not checked.",
+                message: "No rule-of-thumb values are available for #{building_type}. Hot water consumption was not checked.",
                 object_type: 'Building',
                 object_name: building_type,
                 check_method: check_method
@@ -263,7 +263,7 @@ module OpenstudioStandards
         if service_water_consumption_daily_avg_gal < target_consumption * (1.0 - min_pass_pct)
           result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :warning,
-            message: "Annual average of #{service_water_consumption_daily_avg_gal.round} gallons per day of hot water is more than #{min_pass_pct * 100} % below the typical value of #{target_consumption.round} gallons per day.",
+            message: "An annual average of #{service_water_consumption_daily_avg_gal.round} gallons per day of hot water is more than #{min_pass_pct * 100} % below the typical value of #{target_consumption.round} gallons per day.",
             object_type: 'Building',
             object_name: @model.getBuilding.name.to_s,
             check_method: check_method,
@@ -274,7 +274,7 @@ module OpenstudioStandards
         elsif service_water_consumption_daily_avg_gal > target_consumption * (1.0 + max_pass_pct)
           result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
             severity: :warning,
-            message: "Annual average of #{service_water_consumption_daily_avg_gal.round} gallons per day of hot water is more than #{max_pass_pct * 100} % above the typical value of #{target_consumption.round} gallons per day.",
+            message: "An annual average of #{service_water_consumption_daily_avg_gal.round} gallons per day of hot water is more than #{max_pass_pct * 100} % above the typical value of #{target_consumption.round} gallons per day.",
             object_type: 'Building',
             object_name: @model.getBuilding.name.to_s,
             check_method: check_method,

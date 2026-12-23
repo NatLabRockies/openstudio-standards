@@ -207,7 +207,8 @@ module OpenstudioStandards
           rates = type.is_initialized ? ventilation_target_rates(type.get, standard) : nil
           if rates.nil?
             controls_flag(result, space, :info, 'Applicable space-type ventilation targets are unavailable; outdoor-air rate comparison was not assessed.',
-                          standard: target_standard, suppress_suggested_fix: true)
+                          standard: target_standard,
+                          fix: 'Verify space-type classifications, occupancy assumptions, and the selected ventilation reference dataset before comparing outdoor-air rates.')
             next
           end
           targets = [OpenStudio.convert(rates[:per_person], 'cfm', 'm^3/s').get * space.numberOfPeople,

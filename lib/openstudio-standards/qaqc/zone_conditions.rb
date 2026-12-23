@@ -39,7 +39,7 @@ module OpenstudioStandards
               object_type: 'ThermalZone',
               object_name: zone.name.to_s,
               check_method: check_method,
-              suggested_fix: 'Remove the people definition from this zone, or confirm it is not actually a plenum.'
+              fix: 'Remove the people definition from this zone, or confirm it is not actually a plenum.'
             )
           end
           # lights
@@ -47,11 +47,11 @@ module OpenstudioStandards
           if lights_w > 0
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :error,
-              message: "#{zone.name} is a plenum, but has #{lights_w.round(1)} W of lights. Plenums should not contain lights.",
+              message: "#{zone.name} is a plenum, but has #{lights_w.round(1)} W of lighting. Plenums should not contain lights.",
               object_type: 'ThermalZone',
               object_name: zone.name.to_s,
               check_method: check_method,
-              suggested_fix: 'Remove the lighting definition from this zone, or confirm it is not actually a plenum.'
+              fix: 'Remove the lighting definition from this zone, or confirm it is not actually a plenum.'
             )
           end
         end
@@ -95,9 +95,9 @@ module OpenstudioStandards
       result.name = 'Supply and Zone Air Temperature'
       result.category = category
       if @utility_name.nil?
-        result.description = "Check if fans modeled to ASHRAE 90.1 2013 Section G3.1.2.9 requirements. Compare the supply air temperature for each thermal zone against the thermostat setpoints. Throw flag if temperature difference excedes threshold of #{target_clg_delta}F plus the selected tolerance."
+        result.description = "Compare each thermal zone's cooling supply-air and minimum thermostat temperatures against ASHRAE 90.1-2013 Section G3.1.2.9. Use a target difference of #{target_clg_delta}F and flag deviations exceeding the selected tolerance."
       else
-        result.description = "Check if fans modeled to ASHRAE 90.1 2013 Section G3.1.2.9 requirements. Compare the supply air temperature for each thermal zone against the thermostat setpoints. Throw flag if temperature difference excedes threshold set by #{@utility_name}."
+        result.description = "Compare each thermal zone's cooling supply-air and minimum thermostat temperatures against the temperature-difference threshold set by #{@utility_name}."
       end
 
       # stop here if only name is requested this is used to populate display name for arguments
@@ -138,7 +138,7 @@ module OpenstudioStandards
           if model_clg_min.nil?
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :warning,
-              message: "Can't inspect thermostat schedules for #{thermal_zone.name}",
+              message: "Can't inspect thermostat schedules for #{thermal_zone.name}.",
               object_type: 'ThermalZone',
               object_name: thermal_zone.name.to_s,
               check_method: check_method
@@ -157,7 +157,7 @@ module OpenstudioStandards
             if model_clg_min_ip - clg_supply_air_temp_ip > target_clg_delta + max_delta
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "For #{thermal_zone.name} the delta temp between the cooling supply air temp of #{clg_supply_air_temp_ip.round(2)} (F) and the minimum thermostat cooling temp of #{model_clg_min_ip.round(2)} (F) is more than #{max_delta} (F) larger than the typical delta of #{target_clg_delta} (F)",
+                message: "For #{thermal_zone.name}, the temperature difference between the cooling supply-air temperature of #{clg_supply_air_temp_ip.round(2)} (F) and the minimum thermostat cooling temperature of #{model_clg_min_ip.round(2)} (F) is more than #{max_delta} (F) larger than the typical difference of #{target_clg_delta} (F).",
                 object_type: 'ThermalZone',
                 object_name: thermal_zone.name.to_s,
                 check_method: check_method,
@@ -166,7 +166,7 @@ module OpenstudioStandards
             elsif model_clg_min_ip - clg_supply_air_temp_ip < target_clg_delta - max_delta
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "For #{thermal_zone.name} the delta temp between the cooling supply air temp of #{clg_supply_air_temp_ip.round(2)} (F) and the minimum thermostat cooling temp of #{model_clg_min_ip.round(2)} (F) is more than #{max_delta} (F) smaller than the typical delta of #{target_clg_delta} (F)",
+                message: "For #{thermal_zone.name}, the temperature difference between the cooling supply-air temperature of #{clg_supply_air_temp_ip.round(2)} (F) and the minimum thermostat cooling temperature of #{model_clg_min_ip.round(2)} (F) is more than #{max_delta} (F) smaller than the typical difference of #{target_clg_delta} (F).",
                 object_type: 'ThermalZone',
                 object_name: thermal_zone.name.to_s,
                 check_method: check_method,
@@ -229,7 +229,7 @@ module OpenstudioStandards
           unless OpenstudioStandards::ThermalZone.thermal_zone_heated?(zone)
             result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
               severity: :error,
-              message: "#{zone.name} has #{num_ppl} people but is not heated.  Zones containing people are expected to be conditioned, heated-only at a minimum.  Heating setpoint must be at least 41F to be considered heated.",
+              message: "#{zone.name} has #{num_ppl} people but is not heated. Zones containing people are expected to be conditioned, heated-only at a minimum. Heating setpoint must be at least 41F to be considered heated.",
               object_type: 'ThermalZone',
               object_name: zone.name.to_s,
               check_method: check_method
@@ -299,7 +299,7 @@ module OpenstudioStandards
             if expect_clg_unmet_hrs && expect_htg_unmet_hrs
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "Unmet heating and cooling hours expected.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
+                message: "Unmet heating and cooling hours expected. There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
                 object_type: 'Building',
                 object_name: @model.getBuilding.name.to_s,
                 check_method: check_method,
@@ -308,7 +308,7 @@ module OpenstudioStandards
             elsif expect_clg_unmet_hrs && !expect_htg_unmet_hrs && unmet_heating_hrs >= max_unmet_hrs
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :error,
-                message: "Unmet cooling hours expected, but unmet heating hours exceeds limit of #{max_unmet_hrs}.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
+                message: "Unmet cooling hours expected, but unmet heating hours exceed the limit of #{max_unmet_hrs}. There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
                 object_type: 'Building',
                 object_name: @model.getBuilding.name.to_s,
                 check_method: check_method,
@@ -319,7 +319,7 @@ module OpenstudioStandards
             elsif expect_clg_unmet_hrs && !expect_htg_unmet_hrs && unmet_heating_hrs < max_unmet_hrs
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "Unmet cooling hours expected.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
+                message: "Unmet cooling hours expected. There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
                 object_type: 'Building',
                 object_name: @model.getBuilding.name.to_s,
                 check_method: check_method,
@@ -328,7 +328,7 @@ module OpenstudioStandards
             elsif expect_htg_unmet_hrs && !expect_clg_unmet_hrs && unmet_cooling_hrs >= max_unmet_hrs
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :error,
-                message: "Unmet heating hours expected, but unmet cooling hours exceeds limit of #{max_unmet_hrs}.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
+                message: "Unmet heating hours expected, but unmet cooling hours exceed the limit of #{max_unmet_hrs}. There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
                 object_type: 'Building',
                 object_name: @model.getBuilding.name.to_s,
                 check_method: check_method,
@@ -339,7 +339,7 @@ module OpenstudioStandards
             elsif expect_htg_unmet_hrs && !expect_clg_unmet_hrs && unmet_cooling_hrs < max_unmet_hrs
               result.flags << OpenstudioStandards::QAQC::QAQCFlag.new(
                 severity: :warning,
-                message: "Unmet heating hours expected.  There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
+                message: "Unmet heating hours expected. There were #{unmet_heating_hrs.round(1)} unmet occupied heating hours and #{unmet_cooling_hrs.round(1)} unmet occupied cooling hours (total: #{unmet_hrs.round(1)}).",
                 object_type: 'Building',
                 object_name: @model.getBuilding.name.to_s,
                 check_method: check_method,
