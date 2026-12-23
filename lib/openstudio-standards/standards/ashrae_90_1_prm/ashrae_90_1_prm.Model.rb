@@ -2418,8 +2418,10 @@ class ASHRAE901PRM < Standard
 
     total_area_ft2 = 0
     zones.each do |zn|
-      if OpenstudioStandards::ThermalZone.thermal_zone_heated?(zn['zone']) && !OpenstudioStandards::ThermalZone.thermal_zone_cooled?(zn['zone'])
-        # this will occur when there is no cooling tstat, or when min cooling setpoint is above 91 F
+      if OpenstudioStandards::ThermalZone.thermal_zone_heated?(zn['zone']) && !OpenstudioStandards::ThermalZone.thermal_zone_cooled?(zn['zone']) &&
+         thermal_zone_qualifies_for_heated_only_system?(zn['zone'], hvac_building_type)
+        # this will occur when there is no cooling tstat, or when min cooling setpoint is above 91 F,
+        # and the zone is eligible for System 9 or 10
         heated_only_zones << zn['zone']
       elsif comp_room_loads[zn['zone'].name.get] > 0
         # This is a computer room zone

@@ -1041,6 +1041,41 @@ class AppendixGPRMTests < Minitest::Test
     end
   end
 
+  # Check that a heated-only zone is only served by a heating and ventilation system (System 9 or 10) when it is
+  # a storage, stairwell, vestibule, electrical/mechanical or restroom zone that does not exchange air with a cooled zone
+  # In the baseline, System 10 is modeled with a unit heater in the zone, other zones are served by air loops
+  #
+  # @param prototypes_base [Hash] Baseline prototypes
+  def check_heated_only_system_zones(prototypes_base)
+    heated_only_zone_name = 'Perimeter_ZN_1 ZN'
+    prototypes_base.each do |prototype, model|
+      building_type, _template, climate_zone, _user_data_dir, mod = prototype
+      mod_names = mod.map(&:first)
+      case_name = "#{building_type} #{climate_zone} (#{mod_names.join(', ')})"
+
+      zone = model.getThermalZoneByName(heated_only_zone_name).get
+      system_type = zone.additionalProperties.getFeatureAsString('baseline_system_type').get
+
+      # System 10 (electric heating and ventilation) is expected in climate zone 2A
+      if mod_names.include?('set_zone_space_type') && !mod_names.include?('add_zone_mixing')
+        assert_equal('Electric_Furnace', system_type, "Heated-only storage zone #{heated_only_zone_name} should be served by System 10 (Electric_Furnace) in #{case_name}.")
+        assert(!zone.airLoopHVAC.is_initialized, "System 10 serving #{heated_only_zone_name} should not be an air loop in #{case_name}.")
+        assert(zone.equipment.any? { |equipment| equipment.to_ZoneHVACUnitHeater.is_initialized }, "System 10 serving #{heated_only_zone_name} should be a unit heater in #{case_name}.")
+      else
+        assert_equal('PSZ_HP', system_type, "Heated-only zone #{heated_only_zone_name} should be served by the main baseline system (PSZ_HP) in #{case_name}.")
+        assert(zone.airLoopHVAC.is_initialized, "Zone #{heated_only_zone_name} should be served by an air loop in #{case_name}.")
+      end
+
+      # The other conditioned zones are cooled and must always be on the main baseline system
+      model.getThermalZones.sort.each do |other_zone|
+        next if other_zone == zone || !other_zone.additionalProperties.getFeatureAsString('baseline_system_type').is_initialized
+
+        other_system_type = other_zone.additionalProperties.getFeatureAsString('baseline_system_type').get
+        assert_equal('PSZ_HP', other_system_type, "Cooled zone #{other_zone.name} should be served by the main baseline system (PSZ_HP) in #{case_name}.")
+      end
+    end
+  end
+
   #
   # testing method for PRM 2019 baseline HVAC sizing, specific testing objectives are commented inline
   #
