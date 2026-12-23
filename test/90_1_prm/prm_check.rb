@@ -1495,6 +1495,20 @@ class AppendixGPRMTests < Minitest::Test
         assert(n_boilers == n_expected_boilers,
                msg = "Baseline system failed. Number of boilers equaled #{n_boilers} when it should be #{n_expected_boilers}.
                     Please review section G3.1.3.2 of Appendix G for guidance.")
+
+        # Check that multiple boilers are staged as required by the load
+        next unless n_boilers > 1
+
+        assert(plant_loop.plantEquipmentOperationHeatingLoad.is_initialized,
+               msg = "Baseline system failed. #{plant_loop.name} has #{n_boilers} boilers but no heating load operation scheme to stage them.")
+        scheme = plant_loop.plantEquipmentOperationHeatingLoad.get
+        upper_limits = scheme.loadRangeUpperLimits.to_a
+        assert(upper_limits.size == n_boilers,
+               msg = "Baseline system failed. #{plant_loop.name} heating operation scheme has #{upper_limits.size} load ranges when it should have #{n_boilers}.")
+        upper_limits.each_with_index do |upper_limit, i|
+          assert(scheme.equipment(upper_limit).size == i + 1,
+                 msg = "Baseline system failed. Stage #{i + 1} of #{plant_loop.name} heating operation scheme should include #{i + 1} boiler(s).")
+        end
       end
     end
   end
