@@ -42,7 +42,7 @@ module OpenstudioStandards
       elsif !space.nil? && space_type.nil?
         lights.setSpace(space)
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.InteriorLighting.create_lights', 'Must pass in either space_type or space.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.interior_lighting.create_lights', 'Must pass in either space_type or space.')
         return nil
       end
 

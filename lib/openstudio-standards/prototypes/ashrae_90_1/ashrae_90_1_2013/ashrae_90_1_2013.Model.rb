@@ -80,7 +80,7 @@ class ASHRAE9012013 < ASHRAE901
           non_simple_glazing = true unless subsurface_cons.layers[0].to_SimpleGlazing.is_initialized
 
           if non_simple_glazing
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.ashrae_90_1_2013.model', 'Fenestration objects in the model use non-simple glazing models, fenestration requirements are not applied')
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.prototypes.ashrae_90_1.ashrae_90_1_2013.Model', 'Fenestration objects in the model use non-simple glazing models, fenestration requirements are not applied')
             return false
           end
 

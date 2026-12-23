@@ -17,7 +17,7 @@ class Standard
     elsif fan_on_off.autosizedMaximumFlowRate.is_initialized
       maximum_flow_rate_m3_per_s = fan_on_off.autosizedMaximumFlowRate.get
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.prototype.FanOnOff', "For #{fan_on_off.name} max flow rate is not available, cannot apply prototype assumptions.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.prototypes.common.objects.Prototype.FanOnOff', "For #{fan_on_off.name} max flow rate is not available, cannot apply prototype assumptions.")
       return false
     end
 
@@ -55,7 +55,7 @@ class Standard
     pressure_rise_pa = OpenStudio.convert(pressure_rise_in_h2o, 'inH_{2}O', 'Pa').get
     fan_on_off.setPressureRise(pressure_rise_pa)
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.FanOnOff', "For Prototype: #{fan_on_off.name}: #{maximum_flow_rate_cfm.round}cfm; Pressure Rise = #{pressure_rise_in_h2o}in w.c.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.FanOnOff', "For Prototype: #{fan_on_off.name}: #{maximum_flow_rate_cfm.round}cfm; Pressure Rise = #{pressure_rise_in_h2o}in w.c.")
 
     return true
   end
@@ -73,7 +73,7 @@ class Standard
     elsif fan_on_off.autosizedMaximumFlowRate.is_initialized
       maximum_flow_rate_m3_per_s = fan_on_off.autosizedMaximumFlowRate.get
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.prototype.FanOnOff', "For #{fan_on_off.name} max flow rate is not available, cannot apply prototype assumptions.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.prototypes.common.objects.Prototype.FanOnOff', "For #{fan_on_off.name} max flow rate is not available, cannot apply prototype assumptions.")
       return false
     end
 

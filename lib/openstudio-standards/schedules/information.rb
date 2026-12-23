@@ -24,13 +24,13 @@ module OpenstudioStandards
         schedule = schedule.to_ScheduleCompact.get
         result = OpenstudioStandards::Schedules.schedule_compact_get_min_max(schedule)
       when 'OS_Schedule_Year'
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Information', "#{__method__} does not yet support ScheduleYear schedules.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.information', "#{__method__} does not yet support ScheduleYear schedules.")
         result = { 'min' => nil, 'max' => nil }
       when 'OS_Schedule_Interval'
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Information', "#{__method__} does not yet support ScheduleInterval schedules.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.information', "#{__method__} does not yet support ScheduleInterval schedules.")
         result = { 'min' => nil, 'max' => nil }
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Information', "unrecognized schedule type #{schedule.iddObjectType.valueName} for #{__method__}.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.information', "unrecognized schedule type #{schedule.iddObjectType.valueName} for #{__method__}.")
         result = { 'min' => nil, 'max' => nil }
       end
 
@@ -54,13 +54,13 @@ module OpenstudioStandards
         schedule = schedule.to_ScheduleCompact.get
         result = OpenstudioStandards::Schedules.schedule_compact_get_design_day_min_max(schedule, type)
       when 'OS_Schedule_Year'
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Information', "#{__method__} does not yet support ScheduleYear schedules.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.information', "#{__method__} does not yet support ScheduleYear schedules.")
         result = { 'min' => nil, 'max' => nil }
       when 'OS_Schedule_Interval'
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Information', "#{__method__} does not yet support ScheduleInterval schedules.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.information', "#{__method__} does not yet support ScheduleInterval schedules.")
         result = { 'min' => nil, 'max' => nil }
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Information', "unrecognized schedule type #{schedule.iddObjectType.valueName} for #{__method__}.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.information', "unrecognized schedule type #{schedule.iddObjectType.valueName} for #{__method__}.")
         result = { 'min' => nil, 'max' => nil }
       end
 
@@ -82,16 +82,16 @@ module OpenstudioStandards
         schedule = schedule.to_ScheduleConstant.get
         result = OpenstudioStandards::Schedules.schedule_constant_get_equivalent_full_load_hours(schedule)
       when 'OS_Schedule_Compact'
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Information', "#{__method__} does not yet support ScheduleCompact schedules.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.information', "#{__method__} does not yet support ScheduleCompact schedules.")
         result = nil
       when 'OS_Schedule_Year'
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Information', "#{__method__} does not yet support ScheduleYear schedules.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.information', "#{__method__} does not yet support ScheduleYear schedules.")
         result = nil
       when 'OS_Schedule_Interval'
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Information', "#{__method__} does not yet support ScheduleInterval schedules.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.information', "#{__method__} does not yet support ScheduleInterval schedules.")
         result = nil
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Information', "unrecognized schedule type #{schedule.iddObjectType.valueName} for #{__method__}.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.information', "unrecognized schedule type #{schedule.iddObjectType.valueName} for #{__method__}.")
         result = nil
       end
 
@@ -115,13 +115,13 @@ module OpenstudioStandards
         schedule = schedule.to_ScheduleCompact.get
         result = OpenstudioStandards::Schedules.schedule_compact_get_hourly_values(schedule)
       when 'OS_Schedule_Year'
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Information', "#{__method__} does not yet support ScheduleYear schedules.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.information', "#{__method__} does not yet support ScheduleYear schedules.")
         result = nil
       when 'OS_Schedule_Interval'
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Information', "#{__method__} does not yet support ScheduleInterval schedules.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.information', "#{__method__} does not yet support ScheduleInterval schedules.")
         result = nil
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Information', "unrecognized schedule type #{schedule.iddObjectType.valueName} for #{__method__}.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.information', "unrecognized schedule type #{schedule.iddObjectType.valueName} for #{__method__}.")
         result = nil
       end
 
@@ -208,7 +208,7 @@ module OpenstudioStandards
 
       # Error if no values were found
       if vals.empty?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Information', "Could not find any value in #{schedule_compact.name} when determining min and max.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.information', "Could not find any value in #{schedule_compact.name} when determining min and max.")
         result = { 'min' => nil, 'max' => nil }
         return result
       end
@@ -251,7 +251,7 @@ module OpenstudioStandards
 
       # Error if no values were found
       if vals.empty?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Information', "Could not find any value in #{schedule_compact.name} design day schedule when determining min and max.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.information', "Could not find any value in #{schedule_compact.name} design day schedule when determining min and max.")
         result = { 'min' => nil, 'max' => nil }
         return result
       end
@@ -369,7 +369,7 @@ module OpenstudioStandards
       end
 
       unless schedule_values.size == 24
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Information', "#{__method__} returned illegal number of values: #{schedule_values.size}.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.information', "#{__method__} returned illegal number of values: #{schedule_values.size}.")
         return false
       end
 
@@ -392,7 +392,7 @@ module OpenstudioStandards
     def self.schedule_ruleset_get_min_max(schedule_ruleset, only_run_period_values: false)
       # validate schedule
       unless schedule_ruleset.to_ScheduleRuleset.is_initialized
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Information', "#{__method__} failed because object #{schedule_ruleset.name.get} is not a ScheduleRuleset.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.information', "#{__method__} failed because object #{schedule_ruleset.name.get} is not a ScheduleRuleset.")
         return nil
       end
 
@@ -406,7 +406,7 @@ module OpenstudioStandards
           year_description = schedule_ruleset.model.yearDescription.get
           year = year_description.assumedYear
         else
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Schedules.Information', 'Year description is not specified. Full load hours calculation will assume 2009, the default year OS uses.')
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.schedules.information', 'Year description is not specified. Full load hours calculation will assume 2009, the default year OS uses.')
           year = 2009
         end
 
@@ -490,7 +490,7 @@ module OpenstudioStandards
     def self.schedule_ruleset_get_design_day_min_max(schedule_ruleset, type = 'winter')
       # validate schedule
       unless schedule_ruleset.to_ScheduleRuleset.is_initialized
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Information', "#{__method__} failed because object #{schedule_ruleset.name.get} is not a ScheduleRuleset.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.information', "#{__method__} failed because object #{schedule_ruleset.name.get} is not a ScheduleRuleset.")
         return nil
       end
 
@@ -501,7 +501,7 @@ module OpenstudioStandards
       end
 
       if !schedule
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Schedules.Information', "#{schedule_ruleset.name.get} is missing #{type} design day schedule, use default day schedule to process the min max search")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.schedules.information', "#{schedule_ruleset.name.get} is missing #{type} design day schedule, use default day schedule to process the min max search")
         schedule = schedule_ruleset.defaultDaySchedule
       end
 
@@ -534,7 +534,7 @@ module OpenstudioStandards
     def self.schedule_ruleset_get_equivalent_full_load_hours(schedule_ruleset)
       # validate schedule
       unless schedule_ruleset.to_ScheduleRuleset.is_initialized
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Information', "#{__method__} failed because object #{schedule_ruleset.name.get} is not a ScheduleRuleset.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.information', "#{__method__} failed because object #{schedule_ruleset.name.get} is not a ScheduleRuleset.")
         return nil
       end
 
@@ -547,7 +547,7 @@ module OpenstudioStandards
         year_start_date = OpenStudio::Date.new(OpenStudio::MonthOfYear.new('January'), 1, year)
         year_end_date = OpenStudio::Date.new(OpenStudio::MonthOfYear.new('December'), 31, year)
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Schedules.Information', 'Year description is not specified. Full load hours calculation will assume 2009, the default year OS uses.')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.schedules.information', 'Year description is not specified. Full load hours calculation will assume 2009, the default year OS uses.')
         year_start_date = OpenStudio::Date.new(OpenStudio::MonthOfYear.new('January'), 1, 2009)
         year_end_date = OpenStudio::Date.new(OpenStudio::MonthOfYear.new('December'), 31, 2009)
       end
@@ -595,7 +595,7 @@ module OpenstudioStandards
       # Warn if the max daily EFLH is more than 24,
       # which would indicate that this isn't a fractional schedule.
       if max_daily_flh > 24
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Schedules.Information', "#{schedule_ruleset.name.get} has more than 24 EFLH in one day schedule, indicating that it is not a fractional schedule.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.schedules.information', "#{schedule_ruleset.name.get} has more than 24 EFLH in one day schedule, indicating that it is not a fractional schedule.")
       end
 
       return annual_flh
@@ -609,7 +609,7 @@ module OpenstudioStandards
     def self.schedule_ruleset_get_hourly_values(schedule_ruleset)
       # validate schedule
       unless schedule_ruleset.to_ScheduleRuleset.is_initialized
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Information', "#{__method__} failed because object #{schedule_ruleset.name.get} is not a ScheduleRuleset.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.information', "#{__method__} failed because object #{schedule_ruleset.name.get} is not a ScheduleRuleset.")
         return nil
       end
 
@@ -624,7 +624,7 @@ module OpenstudioStandards
         year_start_date = OpenStudio::Date.new(OpenStudio::MonthOfYear.new('January'), 1, year)
         year_end_date = OpenStudio::Date.new(OpenStudio::MonthOfYear.new('December'), 31, year)
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Schedules.Information', 'Year description is not specified. Annual hours above value calculation will assume 2009, the default year OS uses.')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.schedules.information', 'Year description is not specified. Annual hours above value calculation will assume 2009, the default year OS uses.')
         year_start_date = OpenStudio::Date.new(OpenStudio::MonthOfYear.new('January'), 1, 2009)
         year_end_date = OpenStudio::Date.new(OpenStudio::MonthOfYear.new('December'), 31, 2009)
       end
@@ -653,7 +653,7 @@ module OpenstudioStandards
     def self.schedule_ruleset_get_hours_above_value(schedule_ruleset, lower_limit)
       # validate schedule
       unless schedule_ruleset.to_ScheduleRuleset.is_initialized
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Information', "#{__method__} failed because object #{schedule_ruleset.name.get} is not a ScheduleRuleset.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.information', "#{__method__} failed because object #{schedule_ruleset.name.get} is not a ScheduleRuleset.")
         return nil
       end
 
@@ -666,7 +666,7 @@ module OpenstudioStandards
         year_start_date = OpenStudio::Date.new(OpenStudio::MonthOfYear.new('January'), 1, year)
         year_end_date = OpenStudio::Date.new(OpenStudio::MonthOfYear.new('December'), 31, year)
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Schedules.Information', 'Year description is not specified. Annual hours above value calculation will assume 2009, the default year OS uses.')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.schedules.information', 'Year description is not specified. Annual hours above value calculation will assume 2009, the default year OS uses.')
         year_start_date = OpenStudio::Date.new(OpenStudio::MonthOfYear.new('January'), 1, 2009)
         year_end_date = OpenStudio::Date.new(OpenStudio::MonthOfYear.new('December'), 31, 2009)
       end
@@ -734,7 +734,7 @@ module OpenstudioStandards
     def self.schedule_ruleset_get_timeseries(schedule_ruleset)
       # validate schedule
       unless schedule_ruleset.to_ScheduleRuleset.is_initialized
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Information', "#{method} failed because object #{schedule_ruleset.name.get} is not a ScheduleRuleset.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.information', "#{method} failed because object #{schedule_ruleset.name.get} is not a ScheduleRuleset.")
         return nil
       end
 
@@ -765,7 +765,7 @@ module OpenstudioStandards
     def self.schedule_ruleset_get_start_and_end_times(schedule_ruleset)
       # validate schedule
       unless schedule_ruleset.to_ScheduleRuleset.is_initialized
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Information', "#{__method__} failed because object #{schedule_ruleset.name.get} is not a ScheduleRuleset.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.information', "#{__method__} failed because object #{schedule_ruleset.name.get} is not a ScheduleRuleset.")
         return [nil, nil]
       end
 
@@ -866,13 +866,13 @@ module OpenstudioStandards
       if include_design_days
 
         if schedule_ruleset.isSummerDesignDayScheduleDefaulted
-          OpenStudio.logFree(OpenStudio::Warning, 'openstudio.standards.Schedules.Information', "#{__method__} called for #{schedule_ruleset.name.get} with include_design_days: true, but the summer design day is defaulted. Duplicate design day will not be added.")
+          OpenStudio.logFree(OpenStudio::Warning, 'openstudio.standards.schedules.information', "#{__method__} called for #{schedule_ruleset.name.get} with include_design_days: true, but the summer design day is defaulted. Duplicate design day will not be added.")
         else
           profiles << rule.summerDesignDaySchedule
         end
 
         if schedule_ruleset.isWinterDesignDayScheduleDefaulted
-          OpenStudio.logFree(OpenStudio::Warning, 'openstudio.standards.Schedules.Information', "#{__method__} called for #{schedule_ruleset.name.get} with include_design_days: true, but the winter design day is defaulted. Duplicate design day will not be added.")
+          OpenStudio.logFree(OpenStudio::Warning, 'openstudio.standards.schedules.information', "#{__method__} called for #{schedule_ruleset.name.get} with include_design_days: true, but the winter design day is defaulted. Duplicate design day will not be added.")
         else
           profiles << rule.winterDesignDaySchedule
         end
@@ -1033,7 +1033,7 @@ module OpenstudioStandards
 
       building_area = model.getBuilding.floorArea
       if largest_area < 0.05 * building_area
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Schedules', "The largest airloop or HVAC system serves #{largest_area.round(1)} m^2, which is less than 5% of the building area #{building_area.round(1)} m^2. Attempting to use building hours of operation schedule instead.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.schedules.information', "The largest airloop or HVAC system serves #{largest_area.round(1)} m^2, which is less than 5% of the building area #{building_area.round(1)} m^2. Attempting to use building hours of operation schedule instead.")
         default_schedule_set = model.getBuilding.defaultScheduleSet
         if default_schedule_set.is_initialized
           default_schedule_set = default_schedule_set.get
@@ -1042,18 +1042,18 @@ module OpenstudioStandards
             hvac_schedule = hoo.get
             largest_area = building_area
           else
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Schedules', 'Unable to determine building hours of operation schedule. Treating the building as if there is no HVAC system schedule.')
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.schedules.information', 'Unable to determine building hours of operation schedule. Treating the building as if there is no HVAC system schedule.')
             hvac_schedule = nil
           end
         else
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Schedules', 'Unable to determine building hours of operation schedule. Treating the building as if there is no HVAC system schedule.')
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.schedules.information', 'Unable to determine building hours of operation schedule. Treating the building as if there is no HVAC system schedule.')
           hvac_schedule = nil
         end
       end
 
       unless hvac_schedule.nil?
         area_fraction = 100.0 * largest_area / building_area
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Schedules', "Using schedule #{hvac_schedule.name} serving area #{largest_area.round(1)} m^2, #{area_fraction.round(0)}% of building area #{building_area.round(1)} m^2 as the building HVAC operation schedule.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.schedules.information', "Using schedule #{hvac_schedule.name} serving area #{largest_area.round(1)} m^2, #{area_fraction.round(0)}% of building area #{building_area.round(1)} m^2 as the building HVAC operation schedule.")
       end
 
       return hvac_schedule

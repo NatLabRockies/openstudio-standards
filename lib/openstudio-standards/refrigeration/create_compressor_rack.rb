@@ -40,7 +40,7 @@ module OpenstudioStandards
       # ref_rack.setDesignCondenserFanPower(Double)
       # ref_rack.setCondenserFanPowerFunctionofTemperatureCurve(&Curve)
 
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Refrigeration', "Added compressor rack with capacity #{OpenStudio.convert(rated_capacity_w, 'W', 'Btu/hr').get.round} Btu/hr of load serving #{refrigeration_equipment.name}.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.refrigeration.create_compressor_rack', "Added compressor rack with capacity #{OpenStudio.convert(rated_capacity_w, 'W', 'Btu/hr').get.round} Btu/hr of load serving #{refrigeration_equipment.name}.")
 
       return ref_rack
     end

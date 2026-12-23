@@ -73,7 +73,7 @@ module OpenstudioStandards
                                      name: nil)
       climate_zone_set = standard.model_find_climate_zone_set(model, climate_zone)
       if climate_zone_set.nil? || climate_zone_set == false
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Constructions',
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.constructions.create_construction_set',
                            "Could not find a climate zone set for #{climate_zone}. No construction set created.")
         return nil
       end
@@ -84,7 +84,7 @@ module OpenstudioStandards
       row = OpenstudioStandards::Constructions.construction_set_row(standard, model, climate_zone,
                                                                     fallback_building_type, is_residential)
       if row.nil? && !fallback_building_type.nil?
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Constructions',
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.constructions.create_construction_set',
                            "No construction_sets row for building type #{fallback_building_type} under #{standard.template}. Every slot has to come from the construction spec.")
       end
 
@@ -111,12 +111,12 @@ module OpenstudioStandards
         construction_name = surface_spec[:construction]
         unless construction_name.nil?
           unless surface_spec[:construction_type].nil?
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Constructions',
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.constructions.create_construction_set',
                                "#{surface} names both a construction and a construction_type. Using the pinned construction '#{construction_name}'.")
           end
           construction = resolve_construction(standard.model_add_construction(model, construction_name))
           if construction.nil?
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Constructions',
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.constructions.create_construction_set',
                                "No construction named '#{construction_name}' in the standards data. Leaving #{surface} unset.")
             unset << surface
           else
@@ -150,7 +150,7 @@ module OpenstudioStandards
                                                    construction_type, building_category)
         )
         if construction.nil?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Constructions',
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.constructions.create_construction_set',
                              "No #{surface_type} construction found for type '#{construction_type}' and category '#{building_category}' in #{climate_zone_set}. Leaving #{surface} unset.")
           unset << surface
           next
@@ -174,7 +174,7 @@ module OpenstudioStandards
 
         construction = resolve_construction(standard.model_add_construction(model, construction_name))
         if construction.nil?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Constructions',
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.constructions.create_construction_set',
                              "No construction named '#{construction_name}' in the standards data. Leaving #{surface} unset.")
           unset << surface
           next
@@ -185,7 +185,7 @@ module OpenstudioStandards
 
       sources.each { |surface, source| construction_set.additionalProperties.setFeature("#{surface} source", source) }
       unless unset.empty?
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Constructions',
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.constructions.create_construction_set',
                            "Construction set '#{construction_set.name}' left #{unset.size} surface(s) unset, which fall back to the OpenStudio defaults: #{unset.join(', ')}.")
       end
       construction_set
@@ -264,7 +264,7 @@ module OpenstudioStandards
         matched = model.getSpaceTypes.sort.select { |space_type| construction_set_entry_matches?(space_type, entry) }
         entry_name = entry[:name] || "set #{index + 1}"
         if matched.empty?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Constructions',
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.constructions.create_construction_set',
                              "Construction set '#{entry_name}' matched no space type in the model. Its selectors name space types or building types the model does not have.")
           next
         end
@@ -272,7 +272,7 @@ module OpenstudioStandards
         matched = matched.reject do |space_type|
           next false unless space_type.defaultConstructionSet.is_initialized
 
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Constructions',
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.constructions.create_construction_set',
                              "Space type '#{space_type.name}' is already assigned construction set '#{space_type.defaultConstructionSet.get.name}'. Construction set '#{entry_name}' does not replace it.")
           true
         end
@@ -286,7 +286,7 @@ module OpenstudioStandards
         next if set.nil?
 
         matched.each { |space_type| space_type.setDefaultConstructionSet(set) }
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Constructions',
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.constructions.create_construction_set',
                            "Assigned construction set '#{set.name}' to #{matched.size} space type(s): #{matched.map { |space_type| space_type.name.to_s }.join(', ')}.")
       end
       building_set

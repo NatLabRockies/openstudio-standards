@@ -35,7 +35,7 @@ module OpenstudioStandards
                                boiler_out_temp_lmt: nil,
                                boiler_max_plr: nil,
                                boiler_sizing_factor: nil)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', 'Adding hot water loop.')
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', 'Adding hot water loop.')
 
       # create hot water loop
       hot_water_loop = OpenStudio::Model::PlantLoop.new(model)
@@ -158,7 +158,7 @@ module OpenstudioStandards
           # boiler_stpt_manager.setName("Boiler outlet setpoint manager")
           # boiler_stpt_manager.addToNode(boiler.outletModelObject.get.to_Node.get)
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model', "Boiler fuel type #{boiler_fuel_type} is not valid, no boiler will be added.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', "Boiler fuel type #{boiler_fuel_type} is not valid, no boiler will be added.")
       end
 
       # add hot water loop pipes
@@ -220,7 +220,7 @@ module OpenstudioStandards
                                 condenser_water_loop: nil,
                                 waterside_economizer: 'none',
                                 outdoor_air_reset: false)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', 'Adding chilled water loop.')
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', 'Adding chilled water loop.')
 
       # create chilled water loop
       chilled_water_loop = OpenStudio::Model::PlantLoop.new(model)
@@ -286,7 +286,7 @@ module OpenstudioStandards
       when 'constant primary variable secondary heat exchanger'
         # Check number of chillers
         if num_chillers > 3
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.PlantLoop', "EMS Code for multiple chiller pump has not been written for greater than 3 chillers. This has #{num_chillers} chillers")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', "EMS Code for multiple chiller pump has not been written for greater than 3 chillers. This has #{num_chillers} chillers")
         end
         # NOTE: PRECONDITIONING for `constant primary variable secondary heat exchanger` pump configuration is only applicable for PRM routine and only applies to System Type 7 and System Type 8
         # See: model_add_prm_baseline_system under Model object.
@@ -351,17 +351,17 @@ module OpenstudioStandards
         outlet_pipe.setName("#{secondary_chilled_water_loop.name} Supply Outlet")
         outlet_pipe.addToNode(secondary_chilled_water_loop.supplyOutletNode)
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model', 'No pumping type specified for the chilled water loop.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', 'No pumping type specified for the chilled water loop.')
       end
 
       # check for existence of condenser_water_loop if WaterCooled
       if chiller_cooling_type == 'WaterCooled' && condenser_water_loop.nil?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model', 'Requested chiller is WaterCooled but no condenser loop specified.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', 'Requested chiller is WaterCooled but no condenser loop specified.')
       end
 
       # check for non-existence of condenser_water_loop if AirCooled
       if chiller_cooling_type == 'AirCooled' && !condenser_water_loop.nil?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model', 'Requested chiller is AirCooled but condenser loop specified.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', 'Requested chiller is AirCooled but condenser loop specified.')
       end
 
       if cooling_fuel == 'DistrictCooling'
@@ -480,7 +480,7 @@ module OpenstudioStandards
                                wet_bulb_approach: 7.0,
                                pump_spd_ctrl: 'Constant',
                                pump_tot_hd: 49.7)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', 'Adding condenser water loop.')
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', 'Adding condenser water loop.')
 
       # create condenser water loop
       condenser_water_loop = OpenStudio::Model::PlantLoop.new(model)
@@ -587,7 +587,7 @@ module OpenstudioStandards
           twr_fan_curve = OpenstudioStandards::HVAC.create_curve_cubic(model, coeffs, name: 'VSD-TWR-FAN-FPLR', min_x: 0, max_x: 1.0, min_out: nil, max_out: nil)
           cooling_tower.setFanPowerRatioFunctionofAirFlowRateRatioCurve(twr_fan_curve)
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.Prototype.hvac_systems', "#{cooling_tower_capacity_control} is not a valid choice of cooling tower capacity control.  Valid choices are Fluid Bypass, Fan Cycling, TwoSpeed Fan, Variable Speed Fan.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', "#{cooling_tower_capacity_control} is not a valid choice of cooling tower capacity control.  Valid choices are Fluid Bypass, Fan Cycling, TwoSpeed Fan, Variable Speed Fan.")
         end
 
         # Set the properties that apply to all tower types and attach to the condenser loop.
@@ -603,7 +603,7 @@ module OpenstudioStandards
       if use_90_1_design_sizing
         # use the formulation in 90.1-2010 G3.1.3.11 to set the approach temperature
         std = Standard.build('90.1-2010')
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Prototype.hvac_systems', "Using the 90.1-2010 G3.1.3.11 approach temperature sizing methodology for condenser loop #{condenser_water_loop.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Using the 90.1-2010 G3.1.3.11 approach temperature sizing methodology for condenser loop #{condenser_water_loop.name}.")
 
         # first, look in the model design day objects for sizing information
         summer_oat_wbs_f = []
@@ -616,20 +616,20 @@ module OpenstudioStandards
               summer_oat_wb_c = dd.humidityIndicatingConditionsAtMaximumDryBulb
               summer_oat_wbs_f << OpenStudio.convert(summer_oat_wb_c, 'C', 'F').get
             else
-              OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Prototype.hvac_systems', "For #{dd.name}, humidity is specified as #{dd.humidityIndicatingType}; cannot determine Twb.")
+              OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', "For #{dd.name}, humidity is specified as #{dd.humidityIndicatingType}; cannot determine Twb.")
             end
           else
             if dd.humidityConditionType == 'Wetbulb' && dd.wetBulbOrDewPointAtMaximumDryBulb.is_initialized
               summer_oat_wbs_f << OpenStudio.convert(dd.wetBulbOrDewPointAtMaximumDryBulb.get, 'C', 'F').get
             else
-              OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Prototype.hvac_systems', "For #{dd.name}, humidity is specified as #{dd.humidityConditionType}; cannot determine Twb.")
+              OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', "For #{dd.name}, humidity is specified as #{dd.humidityConditionType}; cannot determine Twb.")
             end
           end
         end
 
         # if no design day objects are present in the model, attempt to load the .ddy file directly
         if summer_oat_wbs_f.empty?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Prototype.hvac_systems', 'No valid WB=>MDB Summer Design Days were found in the model.  Attempting to load wet bulb sizing from the .ddy file directly.')
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', 'No valid WB=>MDB Summer Design Days were found in the model.  Attempting to load wet bulb sizing from the .ddy file directly.')
           if model.weatherFile.is_initialized && model.weatherFile.get.path.is_initialized
             weather_file_path = model.weatherFile.get.path.get.to_s
             # Run differently depending on whether running from embedded filesystem in OpenStudio CLI or not
@@ -646,7 +646,7 @@ module OpenstudioStandards
                 ddy_model = OpenStudio::EnergyPlus.loadAndTranslateIdf(temp_ddy_path).get
                 FileUtils.rm_rf(temp_ddy_path)
               else
-                OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Prototype.hvac_systems', "Could not locate a .ddy file for weather file path #{weather_file_path}")
+                OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', "Could not locate a .ddy file for weather file path #{weather_file_path}")
               end
             else
               # Attempt to load in the ddy file based on convention that it is in the same directory and has the same basename as the epw file.
@@ -654,7 +654,7 @@ module OpenstudioStandards
               if File.exist? ddy_file
                 ddy_model = OpenStudio::EnergyPlus.loadAndTranslateIdf(ddy_file).get
               else
-                OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Prototype.hvac_systems', "Could not locate a .ddy file for weather file path #{weather_file_path}")
+                OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', "Could not locate a .ddy file for weather file path #{weather_file_path}")
               end
             end
 
@@ -675,7 +675,7 @@ module OpenstudioStandards
               end
             end
           else
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Prototype.hvac_systems', 'The model does not have a weather file object or path specified in the object. Cannot get .ddy file directory.')
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', 'The model does not have a weather file object or path specified in the object. Cannot get .ddy file directory.')
           end
         end
 
@@ -683,11 +683,11 @@ module OpenstudioStandards
         design_oat_wb_f = nil
         if summer_oat_wbs_f.empty?
           design_oat_wb_f = 78.0
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Prototype.hvac_systems', "For condenser loop #{condenser_water_loop.name}, no design day OATwb conditions found.  CTI rating condition of 78F OATwb will be used for sizing cooling towers.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', "For condenser loop #{condenser_water_loop.name}, no design day OATwb conditions found.  CTI rating condition of 78F OATwb will be used for sizing cooling towers.")
         else
           # Take worst case condition
           design_oat_wb_f = summer_oat_wbs_f.max
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.Prototype.hvac_systems', "The maximum design wet bulb temperature from the Summer Design Day WB=>MDB is #{design_oat_wb_f} F")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "The maximum design wet bulb temperature from the Summer Design Day WB=>MDB is #{design_oat_wb_f} F")
         end
         design_oat_wb_c = OpenStudio.convert(design_oat_wb_f, 'F', 'C').get
 
@@ -745,7 +745,7 @@ module OpenstudioStandards
                                sup_wtr_low_temp: 67.0,
                                dsgn_sup_wtr_temp: 102.2,
                                dsgn_sup_wtr_temp_delt: 19.8)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', 'Adding heat pump loop.')
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', 'Adding heat pump loop.')
 
       # create heat pump loop
       heat_pump_water_loop = OpenStudio::Model::PlantLoop.new(model)
@@ -870,7 +870,7 @@ module OpenstudioStandards
           heat_pump_water_loop.addSupplyBranchForComponent(cooling_equipment)
           cooling_equipment_stpt_manager.setName("#{heat_pump_water_loop.name} Fluid Cooler Scheduled Dual Setpoint")
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model', "Cooling fuel type #{cooling_type} is not a valid option, no cooling equipment will be added.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', "Cooling fuel type #{cooling_type} is not a valid option, no cooling equipment will be added.")
           return false
         end
       end
@@ -925,7 +925,7 @@ module OpenstudioStandards
                                                                               opt_plr: 1.0)
         heating_equipment_stpt_manager.setName("#{heat_pump_water_loop.name} Boiler Scheduled Dual Setpoint")
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model', "Boiler fuel type #{heating_fuel} is not valid, no heating equipment will be added.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', "Boiler fuel type #{heating_fuel} is not valid, no heating equipment will be added.")
         return false
       end
       heating_equipment_stpt_manager.addToNode(heating_equipment.outletModelObject.get.to_Node.get)
@@ -962,7 +962,7 @@ module OpenstudioStandards
     # @todo replace condenser loop w/ ground HX model that does not involve district objects
     def self.model_add_ground_hx_loop(model,
                                       system_name: 'Ground HX Loop')
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', 'Adding ground source loop.')
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', 'Adding ground source loop.')
 
       # create ground hx loop
       ground_hx_loop = OpenStudio::Model::PlantLoop.new(model)
@@ -1062,7 +1062,7 @@ module OpenstudioStandards
     # @todo handle ground and heat pump with this; make heating/cooling source options (boiler, fluid cooler, district)
     def self.model_add_district_ambient_loop(model,
                                              system_name: 'Ambient Loop')
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', 'Adding district ambient loop.')
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', 'Adding district ambient loop.')
 
       # create ambient loop
       ambient_loop = OpenStudio::Model::PlantLoop.new(model)
@@ -1308,10 +1308,10 @@ module OpenstudioStandards
 
       # If the total OA requirement is zero do not add the DOAS system because the simulations will fail
       if tot_oa_req.zero?
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Not adding DOAS system for #{thermal_zones.size} zones because combined OA requirement for all zones is zero.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Not adding DOAS system for #{thermal_zones.size} zones because combined OA requirement for all zones is zero.")
         return false
       end
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding DOAS system for #{thermal_zones.size} zones.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding DOAS system for #{thermal_zones.size} zones.")
 
       # create a DOAS air loop
       air_loop = OpenStudio::Model::AirLoopHVAC.new(model)
@@ -1466,7 +1466,7 @@ module OpenstudioStandards
 
       # add thermal zones to airloop
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Model.Model', "---adding #{zone.name} to #{air_loop.name}")
+        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.hvac.create_hvac_system', "---adding #{zone.name} to #{air_loop.name}")
 
         # make an air terminal for the zone
         air_terminal = OpenStudio::Model::AirTerminalSingleDuctUncontrolled.new(model, model.alwaysOnDiscreteSchedule)
@@ -1530,10 +1530,10 @@ module OpenstudioStandards
 
       # If the total OA requirement is zero do not add the DOAS system because the simulations will fail
       if tot_oa_req.zero?
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Not adding DOAS system for #{thermal_zones.size} zones because combined OA requirement for all zones is zero.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Not adding DOAS system for #{thermal_zones.size} zones because combined OA requirement for all zones is zero.")
         return false
       end
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding DOAS system for #{thermal_zones.size} zones.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding DOAS system for #{thermal_zones.size} zones.")
 
       # create a DOAS air loop
       air_loop = OpenStudio::Model::AirLoopHVAC.new(model)
@@ -1705,11 +1705,11 @@ module OpenstudioStandards
       thermal_zones.each do |zone|
         # skip zones with no outdoor air flow rate
         unless OpenstudioStandards::ThermalZone.thermal_zone_get_outdoor_airflow_rate(zone) > 0
-          OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Model.Model', "---#{zone.name} has no outdoor air flow rate and will not be added to #{air_loop.name}")
+          OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.hvac.create_hvac_system', "---#{zone.name} has no outdoor air flow rate and will not be added to #{air_loop.name}")
           next
         end
 
-        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Model.Model', "---adding #{zone.name} to #{air_loop.name}")
+        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.hvac.create_hvac_system', "---adding #{zone.name} to #{air_loop.name}")
 
         # make an air terminal for the zone
         if doas_type == 'DOASCV'
@@ -1758,9 +1758,9 @@ module OpenstudioStandards
         # the system will lower the ventilation rate rather than trying to meet the heating or cooling load.
         if model.version < OpenStudio::VersionString.new('2.8.0')
           if demand_control_ventilation
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model', 'Unable to add DOAS with DCV to model because the setSequentialCoolingFraction method is not available in OpenStudio versions less than 2.8.0.')
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', 'Unable to add DOAS with DCV to model because the setSequentialCoolingFraction method is not available in OpenStudio versions less than 2.8.0.')
           else
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Model.Model', 'OpenStudio version is less than 2.8.0.  The DOAS system will not be able to have DCV if changed at a later date.')
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', 'OpenStudio version is less than 2.8.0.  The DOAS system will not be able to have DCV if changed at a later date.')
           end
         else
           zone.setSequentialCoolingFraction(air_terminal.to_ModelObject.get, 0.0)
@@ -1824,7 +1824,7 @@ module OpenstudioStandards
                                   min_sys_airflow_ratio: :autosize,
                                   vav_sizing_option: 'Coincident',
                                   econo_ctrl_mthd: nil)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding VAV system for #{thermal_zones.size} zones.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding VAV system for #{thermal_zones.size} zones.")
 
       # create air handler
       air_loop = OpenStudio::Model::AirLoopHVAC.new(model)
@@ -1951,7 +1951,7 @@ module OpenstudioStandards
 
       # hook the VAV system to each zone
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Model.Model', "Adding VAV system terminal for #{zone.name}")
+        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.hvac.create_hvac_system', "Adding VAV system terminal for #{zone.name}")
 
         # create reheat coil
         case reheat_type
@@ -1971,7 +1971,7 @@ module OpenstudioStandards
                                                                          rated_outlet_air_temperature: dsgn_temps['zn_htg_dsgn_sup_air_temp_c'])
         else
           # no reheat
-          OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Model.Model', "No reheat coil for terminal in #{zone.name}")
+          OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.hvac.create_hvac_system', "No reheat coil for terminal in #{zone.name}")
         end
 
         # set zone reheat temperatures depending on reheat
@@ -2066,7 +2066,7 @@ module OpenstudioStandards
                                      fan_motor_efficiency: 0.9,
                                      fan_pressure_rise: 4.0,
                                      min_sys_airflow_ratio: :autosize)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding VAV with PFP Boxes and Reheat system for #{thermal_zones.size} zones.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding VAV with PFP Boxes and Reheat system for #{thermal_zones.size} zones.")
 
       # create air handler
       air_loop = OpenStudio::Model::AirLoopHVAC.new(model)
@@ -2142,7 +2142,7 @@ module OpenstudioStandards
 
       # attach the VAV system to each zone
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding VAV with PFP Boxes and Reheat system terminal for #{zone.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding VAV with PFP Boxes and Reheat system terminal for #{zone.name}.")
 
         # create reheat coil
         rht_coil = OpenstudioStandards::HVAC.create_coil_heating_electric(model,
@@ -2202,7 +2202,7 @@ module OpenstudioStandards
                             oa_damper_sch: nil,
                             econo_ctrl_mthd: nil,
                             min_sys_airflow_ratio: :autosize)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding Packaged VAV for #{thermal_zones.size} zones.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding Packaged VAV for #{thermal_zones.size} zones.")
 
       # create air handler
       air_loop = OpenStudio::Model::AirLoopHVAC.new(model)
@@ -2330,7 +2330,7 @@ module OpenstudioStandards
 
       # attach the VAV system to each zone
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Model.Model', "Adding PVAV terminal for #{zone.name}")
+        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.hvac.create_hvac_system', "Adding PVAV terminal for #{zone.name}")
 
         # create reheat coil
         if electric_reheat || hot_water_loop.nil?
@@ -2405,7 +2405,7 @@ module OpenstudioStandards
                                       fan_motor_efficiency: 0.9,
                                       fan_pressure_rise: 4.0,
                                       min_sys_airflow_ratio: :autosize)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding PVAV with PFP Boxes and Reheat system for #{thermal_zones.size} zones.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding PVAV with PFP Boxes and Reheat system for #{thermal_zones.size} zones.")
 
       # create air handler
       air_loop = OpenStudio::Model::AirLoopHVAC.new(model)
@@ -2488,7 +2488,7 @@ module OpenstudioStandards
 
       # attach the VAV system to each zone
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Model.Model', "Adding PVAV PFP Box to zone #{zone.name}")
+        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.hvac.create_hvac_system', "Adding PVAV PFP Box to zone #{zone.name}")
 
         # create electric reheat coil
         rht_coil = OpenstudioStandards::HVAC.create_coil_heating_electric(model,
@@ -2544,7 +2544,7 @@ module OpenstudioStandards
                            fan_efficiency: 0.62,
                            fan_motor_efficiency: 0.9,
                            fan_pressure_rise: 4.0)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding CAV for #{thermal_zones.size} zones.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding CAV for #{thermal_zones.size} zones.")
 
       # create air handler
       air_loop = OpenStudio::Model::AirLoopHVAC.new(model)
@@ -2643,7 +2643,7 @@ module OpenstudioStandards
 
       # Connect the CAV system to each zone
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Model.Model', "Adding CAV for #{zone.name}")
+        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.hvac.create_hvac_system', "Adding CAV for #{zone.name}")
 
         # Reheat coil
         rht_coil = OpenstudioStandards::HVAC.create_coil_heating_water(model,
@@ -2730,7 +2730,7 @@ module OpenstudioStandards
       # create a PSZ-AC for each zone
       air_loops = []
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding PSZ-AC for #{zone.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding PSZ-AC for #{zone.name}.")
 
         air_loop = OpenStudio::Model::AirLoopHVAC.new(model)
         if system_name.nil?
@@ -2777,7 +2777,7 @@ module OpenstudioStandards
                                                                        name: "#{air_loop.name} Gas Htg Coil")
         when 'Water'
           if hot_water_loop.nil?
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'No hot water plant loop supplied')
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', 'No hot water plant loop supplied')
             return false
           end
           htg_coil = OpenstudioStandards::HVAC.create_coil_heating_water(model,
@@ -2827,7 +2827,7 @@ module OpenstudioStandards
         case cooling_type
         when 'Water'
           if chilled_water_loop.nil?
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'No chilled water plant loop supplied')
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', 'No chilled water plant loop supplied')
             return false
           end
           clg_coil = OpenstudioStandards::HVAC.create_coil_cooling_water(model,
@@ -2850,7 +2850,7 @@ module OpenstudioStandards
           # clg_coil.setBasinHeaterSetpointTemperature(2.0)
         when 'Water To Air Heat Pump'
           if chilled_water_loop.nil?
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'No chilled water plant loop supplied')
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', 'No chilled water plant loop supplied')
             return false
           end
           clg_coil = OpenstudioStandards::HVAC.create_coil_cooling_water_to_air_heat_pump_equation_fit(model,
@@ -2871,7 +2871,7 @@ module OpenstudioStandards
                                                              'Packaged_RTU_SZ_AC_CAV_OnOff_Fan',
                                                              fan_name: "#{air_loop.name} Fan")
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'Invalid fan_type')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', 'Invalid fan_type')
           return false
         end
 
@@ -2881,9 +2881,9 @@ module OpenstudioStandards
         end
         case fan_location
         when 'DrawThrough', 'BlowThrough'
-          OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Model.Model', "Setting fan location for #{fan.name} to #{fan_location}.")
+          OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.hvac.create_hvac_system', "Setting fan location for #{fan.name} to #{fan_location}.")
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Invalid fan_location #{fan_location} for fan #{fan.name}.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', "Invalid fan_location #{fan_location} for fan #{fan.name}.")
           return false
         end
 
@@ -3005,7 +3005,7 @@ module OpenstudioStandards
       # create a PSZ-VAV for each zone
       air_loops = []
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding PSZ-VAV for #{zone.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding PSZ-VAV for #{zone.name}.")
 
         air_loop = OpenStudio::Model::AirLoopHVAC.new(model)
         if system_name.nil?
@@ -3219,7 +3219,7 @@ module OpenstudioStandards
       # create a PSZ-AC for each zone
       air_loops = []
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding data center HVAC for #{zone.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding data center HVAC for #{zone.name}.")
 
         air_loop = OpenStudio::Model::AirLoopHVAC.new(model)
         if system_name.nil?
@@ -3385,7 +3385,7 @@ module OpenstudioStandards
       # Make a CRAC for each data center zone
       air_loops = []
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding CRAC for #{zone.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding CRAC for #{zone.name}.")
 
         air_loop = OpenStudio::Model::AirLoopHVAC.new(model)
         if system_name.nil?
@@ -3441,7 +3441,7 @@ module OpenstudioStandards
                                                              fan_name: "#{air_loop.name} Fan")
           fan.setAvailabilitySchedule(hvac_op_sch)
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model', "Fan type '#{fan_type}' not recognized, cannot add CRAC.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', "Fan type '#{fan_type}' not recognized, cannot add CRAC.")
           return false
         end
 
@@ -3505,7 +3505,7 @@ module OpenstudioStandards
           fan.addToNode(supply_inlet_node) unless fan.nil?
 
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'Invalid fan location')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', 'Invalid fan location')
           return false
         end
 
@@ -3572,9 +3572,9 @@ module OpenstudioStandards
                             return_plenum: nil,
                             supply_temp_sch: nil,
                             rel_hum_setp_sch: nil)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding CRAH system for #{thermal_zones.size} zones data center.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding CRAH system for #{thermal_zones.size} zones data center.")
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Model.Model', "---#{zone.name}")
+        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.hvac.create_hvac_system', "---#{zone.name}")
       end
 
       # hvac operation schedule
@@ -3647,7 +3647,7 @@ module OpenstudioStandards
 
       # cooling coil
       if chilled_water_loop.nil?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'No chilled water plant loop supplied for CRAH system')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', 'No chilled water plant loop supplied for CRAH system')
         return false
       else
         OpenstudioStandards::HVAC.create_coil_cooling_water(model,
@@ -3783,7 +3783,7 @@ module OpenstudioStandards
                                                            end_use_subcategory: 'CAV System Fans')
         fan.setAvailabilitySchedule(model.alwaysOnDiscreteSchedule)
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model', "fan_type #{fan_type} invalid for split AC system.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', "fan_type #{fan_type} invalid for split AC system.")
       end
       fan.addToNode(air_loop.supplyInletNode) unless fan.nil?
 
@@ -3849,7 +3849,7 @@ module OpenstudioStandards
 
       # create a diffuser and attach the zone/diffuser pair to the air loop
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding #{zone.name} to split DX AC system.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding #{zone.name} to split DX AC system.")
 
         diffuser = OpenStudio::Model::AirTerminalSingleDuctUncontrolled.new(model, model.alwaysOnDiscreteSchedule)
         diffuser.setName("#{zone.name} SAC Diffuser")
@@ -3897,7 +3897,7 @@ module OpenstudioStandards
       thermal_zones.each do |zone|
         air_loop = OpenStudio::Model::AirLoopHVAC.new(model)
         air_loop.setName("#{zone.name} Minisplit Heat Pump")
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding minisplit HP for #{zone.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding minisplit HP for #{zone.name}.")
 
         # default design settings used across all air loops
         sizing_system = OpenstudioStandards::HVAC.set_air_loop_system_sizing(air_loop, dsgn_temps, sizing_option: 'NonCoincident')
@@ -3917,7 +3917,7 @@ module OpenstudioStandards
           htg_coil.setDefrostControl('OnDemand')
           htg_coil.resetDefrostTimePeriodFraction
         else
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Model.Model', "No heating coil type selected for minisplit HP for #{zone.name}.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', "No heating coil type selected for minisplit HP for #{zone.name}.")
           htg_coil = nil
         end
 
@@ -3938,7 +3938,7 @@ module OpenstudioStandards
           clg_coil = OpenstudioStandards::HVAC.create_coil_cooling_dx_single_speed(model,
                                                                                    name: "#{air_loop.name} 1spd DX HP Clg Coil", type: 'Heat Pump')
         else
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Model.Model', "No cooling coil type selected for minisplit HP for #{zone.name}.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', "No cooling coil type selected for minisplit HP for #{zone.name}.")
           clg_coil = nil
         end
 
@@ -4012,7 +4012,7 @@ module OpenstudioStandards
       # make a PTAC for each zone
       ptacs = []
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding PTAC for #{zone.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding PTAC for #{zone.name}.")
 
         # zone sizing
         sizing_zone = zone.sizingZone
@@ -4031,7 +4031,7 @@ module OpenstudioStandards
                                                              'PTAC_Cycling_Fan',
                                                              fan_name: "#{zone.name} PTAC Fan")
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "ptac_fan_type of #{fan_type} is not recognized.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', "ptac_fan_type of #{fan_type} is not recognized.")
         end
         fan.setAvailabilitySchedule(model.alwaysOnDiscreteSchedule)
 
@@ -4050,7 +4050,7 @@ module OpenstudioStandards
                                                                             nominal_capacity: 0)
         when 'Water'
           if hot_water_loop.nil?
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'No hot water plant loop supplied')
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', 'No hot water plant loop supplied')
             return false
           end
           htg_coil = OpenstudioStandards::HVAC.create_coil_heating_water(model,
@@ -4059,7 +4059,7 @@ module OpenstudioStandards
                                                                          rated_inlet_water_temperature: hw_temp_c,
                                                                          rated_outlet_water_temperature: (hw_temp_c - hw_delta_t_k))
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "ptac_heating_type of #{heating_type} is not recognized.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', "ptac_heating_type of #{heating_type} is not recognized.")
         end
 
         # add cooling coil
@@ -4071,7 +4071,7 @@ module OpenstudioStandards
                                                                                    name: "#{zone.name} PTAC 1spd DX AC Clg Coil",
                                                                                    type: 'PTAC')
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "ptac_cooling_type of #{cooling_type} is not recognized.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', "ptac_cooling_type of #{cooling_type} is not recognized.")
         end
 
         # wrap coils in a PTAC system
@@ -4123,7 +4123,7 @@ module OpenstudioStandards
       # make a PTHP for each zone
       pthps = []
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding PTHP for #{zone.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding PTHP for #{zone.name}.")
 
         # zone sizing
         sizing_zone = zone.sizingZone
@@ -4142,7 +4142,7 @@ module OpenstudioStandards
                                                              'PTAC_Cycling_Fan',
                                                              fan_name: "#{zone.name} PTHP Fan")
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "PTHP fan_type of #{fan_type} is not recognized.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', "PTHP fan_type of #{fan_type} is not recognized.")
           return false
         end
         fan.setAvailabilitySchedule(model.alwaysOnDiscreteSchedule)
@@ -4230,7 +4230,7 @@ module OpenstudioStandards
       # make a unit heater for each zone
       unit_heaters = []
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding unit heater for #{zone.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding unit heater for #{zone.name}.")
 
         # zone sizing
         sizing_zone = zone.sizingZone
@@ -4283,7 +4283,7 @@ module OpenstudioStandards
                                                                          rated_inlet_air_temperature: rated_inlet_air_temperature_c,
                                                                          rated_outlet_air_temperature: rated_outlet_air_temperature_c)
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model', 'No heating type was found when adding unit heater; no unit heater will be created.')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', 'No heating type was found when adding unit heater; no unit heater will be created.')
           return false
         end
 
@@ -4342,7 +4342,7 @@ module OpenstudioStandards
         if tstat.heatingSetpointTemperatureSchedule.is_initialized
           htg_sch = tstat.heatingSetpointTemperatureSchedule.get
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model', "For #{zone.name}: Cannot find a heating setpoint schedule for this zone, cannot apply high temp radiant system.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', "For #{zone.name}: Cannot find a heating setpoint schedule for this zone, cannot apply high temp radiant system.")
           return false
         end
 
@@ -4364,9 +4364,9 @@ module OpenstudioStandards
     # @param thermal_zones [Array<OpenStudio::Model::ThermalZone>] array of zones to connect to this system
     # @return [Array<OpenStudio::Model::AirLoopHVAC>] the resulting evaporative coolers
     def self.model_add_evap_cooler(model, thermal_zones)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding evaporative coolers for #{thermal_zones.size} zones.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding evaporative coolers for #{thermal_zones.size} zones.")
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Model.Model', "---#{zone.name}")
+        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.hvac.create_hvac_system', "---#{zone.name}")
       end
 
       # default design temperatures used across all air loops
@@ -4536,7 +4536,7 @@ module OpenstudioStandards
       # Make a baseboard heater for each zone
       baseboards = []
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding baseboard heat for #{zone.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding baseboard heat for #{zone.name}.")
 
         if hot_water_loop.nil?
           baseboard = OpenStudio::Model::ZoneHVACBaseboardConvectiveElectric.new(model)
@@ -4577,7 +4577,7 @@ module OpenstudioStandards
 
       vrfs = []
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding vrf unit for #{zone.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding vrf unit for #{zone.name}.")
 
         # zone sizing
         sizing_zone = zone.sizingZone
@@ -4636,7 +4636,7 @@ module OpenstudioStandards
       # make a fan coil unit for each zone
       fcus = []
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding fan coil for #{zone.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding fan coil for #{zone.name}.")
         sizing_zone = zone.sizingZone
         sizing_zone.setZoneCoolingDesignSupplyAirTemperature(dsgn_temps['zn_clg_dsgn_sup_air_temp_c'])
         sizing_zone.setZoneHeatingDesignSupplyAirTemperature(dsgn_temps['zn_htg_dsgn_sup_air_temp_c'])
@@ -4646,7 +4646,7 @@ module OpenstudioStandards
                                                                              chilled_water_loop,
                                                                              name: "#{zone.name} FCU Cooling Coil")
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model', 'Fan coil units require a chilled water loop, but none was provided.')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', 'Fan coil units require a chilled water loop, but none was provided.')
           return false
         end
 
@@ -4811,12 +4811,12 @@ module OpenstudioStandards
                                         radiant_lockout_start_time: 12.0,
                                         radiant_lockout_end_time: 20.0)
       # create internal source constructions for surfaces
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Model.Model', "Replacing #{radiant_type} constructions with new radiant slab constructions.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', "Replacing #{radiant_type} constructions with new radiant slab constructions.")
 
       # determine construction insulation thickness by climate zone
       climate_zone_number = OpenstudioStandards::Weather.model_get_ashrae_climate_zone_number(model)
       if climate_zone_number.nil?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Model.Model', 'Unable to determine climate zone for radiant slab insulation determination.  Defaulting to climate zone 5, R-20 insulation, 110F heating design supply water temperature.')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', 'Unable to determine climate zone for radiant slab insulation determination.  Defaulting to climate zone 5, R-20 insulation, 110F heating design supply water temperature.')
         cz_mult = 4
         radiant_htg_dsgn_sup_wtr_temp_f = 110
       else
@@ -4846,7 +4846,7 @@ module OpenstudioStandards
           cz_mult = 4
           radiant_htg_dsgn_sup_wtr_temp_f = 100
         end
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Model.Model', "Based on model climate zone #{climate_zone_number} using R-#{(cz_mult * 5).to_i} slab insulation, R-#{((cz_mult + 1) * 5).to_i} exterior floor insulation, R-#{((cz_mult + 1) * 2 * 5).to_i} exterior roof insulation, and #{radiant_htg_dsgn_sup_wtr_temp_f}F heating design supply water temperature.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', "Based on model climate zone #{climate_zone_number} using R-#{(cz_mult * 5).to_i} slab insulation, R-#{((cz_mult + 1) * 5).to_i} exterior floor insulation, R-#{((cz_mult + 1) * 2 * 5).to_i} exterior roof insulation, and #{radiant_htg_dsgn_sup_wtr_temp_f}F heating design supply water temperature.")
       end
 
       # create materials
@@ -4893,7 +4893,7 @@ module OpenstudioStandards
       mat_roof_insulation.setName("Radiant Exterior Ceiling Insulation - #{(cz_mult + 1) * 2} in.")
 
       # create radiant internal source constructions
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Model.Model', 'New constructions exclude the metal deck, as high thermal diffusivity materials cause errors in EnergyPlus internal source construction calculations.')
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', 'New constructions exclude the metal deck, as high thermal diffusivity materials cause errors in EnergyPlus internal source construction calculations.')
 
       layers = []
       layers << mat_slab_insulation
@@ -4977,7 +4977,7 @@ module OpenstudioStandards
         if spm.to_SetpointManagerScheduled.is_initialized
           spm = spm.to_SetpointManagerScheduled.get
           spm.setSchedule(hw_temp_sch)
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Changing hot water loop setpoint for '#{hot_water_loop.name}' to '#{hw_temp_sch.name}' to account for the radiant system.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Changing hot water loop setpoint for '#{hot_water_loop.name}' to '#{hw_temp_sch.name}' to account for the radiant system.")
         end
       end
 
@@ -4995,7 +4995,7 @@ module OpenstudioStandards
         if spm.to_SetpointManagerScheduled.is_initialized
           spm = spm.to_SetpointManagerScheduled.get
           spm.setSchedule(chw_temp_sch)
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Changing chilled water loop setpoint for '#{chilled_water_loop.name}' to '#{chw_temp_sch.name}' to account for the radiant system.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Changing chilled water loop setpoint for '#{chilled_water_loop.name}' to '#{chw_temp_sch.name}' to account for the radiant system.")
         end
       end
 
@@ -5043,7 +5043,7 @@ module OpenstudioStandards
           end_hour = model_occ_hr_start.to_i
           end_minute = ((model_occ_hr_start % 1) * 60).to_i
         else
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Model.Model', "Unsupported radiant availability preset '#{radiant_availability_type}'. Defaulting to all day operation.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', "Unsupported radiant availability preset '#{radiant_availability_type}'. Defaulting to all day operation.")
           start_hour = 24
           start_minute = 0
           end_hour = 24
@@ -5104,9 +5104,9 @@ module OpenstudioStandards
       # make a low temperature radiant loop for each zone
       radiant_loops = []
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding radiant loop for #{zone.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding radiant loop for #{zone.name}.")
         if zone.name.to_s.include? ':'
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model', "Thermal zone '#{zone.name}' has a restricted character ':' in the name and will not work with some EMS and output reporting objects. Please rename the zone.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', "Thermal zone '#{zone.name}' has a restricted character ':' in the name and will not work with some EMS and output reporting objects. Please rename the zone.")
         end
 
         # create radiant coils
@@ -5116,7 +5116,7 @@ module OpenstudioStandards
           radiant_loop_htg_coil.setHeatingControlThrottlingRange(throttling_range_k)
           hot_water_loop.addDemandBranchForComponent(radiant_loop_htg_coil)
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model', 'Radiant loops require a hot water loop, but none was provided.')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', 'Radiant loops require a hot water loop, but none was provided.')
         end
 
         if chilled_water_loop
@@ -5125,7 +5125,7 @@ module OpenstudioStandards
           radiant_loop_clg_coil.setCoolingControlThrottlingRange(throttling_range_k)
           chilled_water_loop.addDemandBranchForComponent(radiant_loop_clg_coil)
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model', 'Radiant loops require a chilled water loop, but none was provided.')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', 'Radiant loops require a chilled water loop, but none was provided.')
         end
 
         radiant_loop = OpenStudio::Model::ZoneHVACLowTempRadiantVarFlow.new(model,
@@ -5249,7 +5249,7 @@ module OpenstudioStandards
 
       acs = []
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding window AC for #{zone.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding window AC for #{zone.name}.")
 
         clg_coil = OpenstudioStandards::HVAC.create_coil_cooling_dx_single_speed(model,
                                                                                  name: "#{zone.name} Window AC Cooling Coil",
@@ -5308,7 +5308,7 @@ module OpenstudioStandards
       elsif cooling && !heating
         equip_name = 'Central AC'
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Model.Model', 'Heating and cooling both disabled, not a valid Furnace or Central AC selection, no equipment was added.')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', 'Heating and cooling both disabled, not a valid Furnace or Central AC selection, no equipment was added.')
         return false
       end
 
@@ -5325,7 +5325,7 @@ module OpenstudioStandards
       thermal_zones.each do |zone|
         air_loop = OpenStudio::Model::AirLoopHVAC.new(model)
         air_loop.setName("#{zone.name} #{equip_name}")
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding furnace AC for #{zone.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding furnace AC for #{zone.name}.")
 
         # default design temperatures across all air loops
         dsgn_temps = OpenstudioStandards::HVAC.standard_air_loop_design_sizing_temperatures
@@ -5453,7 +5453,7 @@ module OpenstudioStandards
 
       hps = []
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding Central Air Source HP for #{zone.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding Central Air Source HP for #{zone.name}.")
 
         air_loop = OpenStudio::Model::AirLoopHVAC.new(model)
         air_loop.setName("#{zone.name} Central Air Source HP")
@@ -5570,7 +5570,7 @@ module OpenstudioStandards
                                        thermal_zones,
                                        condenser_loop,
                                        ventilation: true)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', 'Adding zone water-to-air heat pump.')
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', 'Adding zone water-to-air heat pump.')
 
       water_to_air_hp_systems = []
       thermal_zones.each do |zone|
@@ -5618,7 +5618,7 @@ module OpenstudioStandards
     def self.model_add_zone_erv(model, thermal_zones)
       ervs = []
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding ERV for #{zone.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding ERV for #{zone.name}.")
 
         # Determine the OA requirement for this zone
         min_oa_flow_m3_per_s_per_m2 = OpenstudioStandards::ThermalZone.thermal_zone_get_outdoor_airflow_rate_per_area(zone)
@@ -5680,7 +5680,7 @@ module OpenstudioStandards
 
         # set the cooling and heating fraction to zero so that the ERV does not try to meet the heating or cooling load.
         if model.version < OpenStudio::VersionString.new('2.8.0')
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Model.Model', 'OpenStudio version is less than 2.8.0; ERV will attempt to meet heating and cooling load up to ventilation rate.  If this is not intended, use a newer version of OpenStudio.')
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', 'OpenStudio version is less than 2.8.0; ERV will attempt to meet heating and cooling load up to ventilation rate.  If this is not intended, use a newer version of OpenStudio.')
         else
           zone.setSequentialCoolingFraction(zone_hvac.to_ModelObject.get, 0.0)
           zone.setSequentialHeatingFraction(zone_hvac.to_ModelObject.get, 0.0)
@@ -5775,7 +5775,7 @@ module OpenstudioStandards
 
       ideal_systems = []
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding ideal air loads for for #{zone.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding ideal air loads for for #{zone.name}.")
         ideal_loads = OpenStudio::Model::ZoneHVACIdealLoadsAirSystem.new(model)
         ideal_loads.setName("#{zone.name} Ideal Loads Air System")
         ideal_loads.setAvailabilitySchedule(hvac_op_sch)
@@ -5797,7 +5797,7 @@ module OpenstudioStandards
             design_spec_oa = design_spec_oa.get
             ideal_loads.setDesignSpecificationOutdoorAirObject(design_spec_oa)
           else
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Model.Model', "Outdoor air requested for ideal loads object, but space #{largest_space.name} in thermal zone #{zone.name} does not have a design specification outdoor air object.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', "Outdoor air requested for ideal loads object, but space #{largest_space.name} in thermal zone #{zone.name} does not have a design specification outdoor air object.")
           end
         end
         if enable_dcv
@@ -5864,7 +5864,7 @@ module OpenstudioStandards
           output_meter_definition.setCumulative(false)
           outputs_added += 1
         end
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Added #{meters_added} custom meter objects and #{outputs_added} meter outputs for ideal loads air systems.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Added #{meters_added} custom meter objects and #{outputs_added} meter outputs for ideal loads air systems.")
       end
 
       return ideal_systems
@@ -5881,7 +5881,7 @@ module OpenstudioStandards
                                        min_oa_flow_m3_per_s_per_m2 = nil)
       zone_ervs = []
       thermal_zones.each do |thermal_zone|
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding standalone ERV for #{thermal_zone.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding standalone ERV for #{thermal_zone.name}.")
 
         # Fan power with energy recovery = 0.934 W/cfm
         supply_fan = OpenstudioStandards::HVAC.create_typical_fan(model,
@@ -5956,7 +5956,7 @@ module OpenstudioStandards
                                               min_oa_flow_m3_per_s_per_m2 = nil)
       unit_ventilators = []
       thermal_zones.each do |thermal_zone|
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding standalone unit ventilator for #{thermal_zone.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding standalone unit ventilator for #{thermal_zone.name}.")
 
         # Fan power with no energy recovery = 0.806 W/cfm
         supply_fan = OpenstudioStandards::HVAC.create_typical_fan(model,
@@ -6022,7 +6022,7 @@ module OpenstudioStandards
       # make an exhaust fan for each zone
       fans = []
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding zone exhaust fan for #{zone.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding zone exhaust fan for #{zone.name}.")
         fan = OpenStudio::Model::FanZoneExhaust.new(model)
         fan.setName("#{zone.name} Exhaust Fan")
         fan.setAvailabilitySchedule(availability_schedule)
@@ -6035,7 +6035,7 @@ module OpenstudioStandards
           flow_rate_zone = flow_rate[index]
           fan.setMaximumFlowRate(flow_rate_zone)
         else
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.model.Model', 'Wrong format of flow rate')
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', 'Wrong format of flow rate')
         end
 
         unless flow_fraction_schedule.nil?
@@ -6072,13 +6072,13 @@ module OpenstudioStandards
       end
 
       if flow_rate.nil?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'Flow rate nil for zone ventilation.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', 'Flow rate nil for zone ventilation.')
       end
 
       # make a zone ventilation object for each zone
       zone_ventilations = []
       thermal_zones.each do |zone|
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Adding zone ventilation fan for #{zone.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Adding zone ventilation fan for #{zone.name}.")
         ventilation = OpenStudio::Model::ZoneVentilationDesignFlowRate.new(model)
         ventilation.setName("#{zone.name} Ventilation")
         ventilation.setSchedule(availability_schedule)
@@ -6118,7 +6118,7 @@ module OpenstudioStandards
           ventilation.setMaximumOutdoorTemperature(50.0)
           ventilation.setMaximumWindSpeed(6.0)
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "ventilation type #{ventilation_type} invalid for zone ventilation.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', "ventilation type #{ventilation_type} invalid for zone ventilation.")
         end
         ventilation.setVentilationType(ventilation_type)
         ventilation.addToThermalZone(zone)
@@ -6173,7 +6173,7 @@ module OpenstudioStandards
                                                                               condenser_water_loop: condenser_water_loop)
           end
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model', 'No cool_fuel specified.')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', 'No cool_fuel specified.')
         end
       end
 
@@ -6202,7 +6202,7 @@ module OpenstudioStandards
                                                               thermal_zones: [])
       # check that all required temperature parameters are defined
       if sp_at_oat_low.nil? && oat_low.nil? && sp_at_oat_high.nil? && oat_high.nil?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'At least one of the required temperature parameter is nil.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', 'At least one of the required temperature parameter is nil.')
       end
 
       # remove any existing setpoint manager on the plant water loop
@@ -6416,7 +6416,7 @@ module OpenstudioStandards
         # check for zone thermostats
         zone_thermostat = zone.thermostatSetpointDualSetpoint
         unless zone_thermostat.is_initialized
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Zone #{zone.name} does not have thermostats.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', "Zone #{zone.name} does not have thermostats.")
           return false
         end
 
@@ -6509,7 +6509,7 @@ module OpenstudioStandards
 
       if integrated
         if chillers.empty?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Model.Model', "No chillers were found on #{chilled_water_loop.name}; only modeling waterside economizer")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', "No chillers were found on #{chilled_water_loop.name}; only modeling waterside economizer")
         end
 
         # set methods for integrated heat exchanger
@@ -6533,7 +6533,7 @@ module OpenstudioStandards
           chw_spms.each do |spm|
             new_spm = spm.clone.to_SetpointManager.get
             new_spm.addToNode(outlet)
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Copied SPM #{spm.name} to the outlet of #{obj.name}.")
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Copied SPM #{spm.name} to the outlet of #{obj.name}.")
           end
         end
       else
@@ -6543,14 +6543,14 @@ module OpenstudioStandards
         # they will cannot be tied to a single heat exchanger without EMS.
         chiller = nil
         if chillers.empty?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Model.Model', "No chillers were found on #{chilled_water_loop.name}; cannot add a non-integrated waterside economizer.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', "No chillers were found on #{chilled_water_loop.name}; cannot add a non-integrated waterside economizer.")
           heat_exchanger.setControlType('CoolingSetpointOnOff')
         elsif chillers.size > 1
           chiller = chillers.min
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Model.Model', "More than one chiller was found on #{chilled_water_loop.name}.  EnergyPlus only allows a single chiller to be interlocked with the HX.  Chiller #{chiller.name} was selected.  Additional chillers will not be locked out during HX operation.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', "More than one chiller was found on #{chilled_water_loop.name}.  EnergyPlus only allows a single chiller to be interlocked with the HX.  Chiller #{chiller.name} was selected.  Additional chillers will not be locked out during HX operation.")
         else # 1 chiller
           chiller = chillers[0]
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Chiller '#{chiller.name}' will be locked out during HX operation.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Chiller '#{chiller.name}' will be locked out during HX operation.")
         end
         chiller = chiller.to_ChillerElectricEIR.get
 
@@ -6569,7 +6569,7 @@ module OpenstudioStandards
         chw_spms.each do |spm|
           new_spm = spm.clone.to_SetpointManager.get
           new_spm.addToNode(outlet)
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Copied SPM #{spm.name} to the outlet of #{heat_exchanger.name}.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Copied SPM #{spm.name} to the outlet of #{heat_exchanger.name}.")
         end
 
         # set the supply and demand inlet fields to interlock the heat exchanger with the chiller
@@ -6596,13 +6596,13 @@ module OpenstudioStandards
           pump_clone = pump.clone(model).to_StraightComponent.get
           pump_clone.addToNode(chilled_water_loop.supplyInletNode)
           pump.remove
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Model.Model', 'Since you need a pump to move water through the HX, the pump serving the chiller was moved so that it can also serve the HX depending on the desired control sequence.')
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', 'Since you need a pump to move water through the HX, the pump serving the chiller was moved so that it can also serve the HX depending on the desired control sequence.')
         elsif pumps_on_branches.size > 1
           hx_inlet_node = heat_exchanger.inletModelObject.get.to_Node.get
           pump = pumps_on_branches[0]
           pump_clone = pump.clone(model).to_StraightComponent.get
           pump_clone.addToNode(hx_inlet_node)
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Model.Model', 'Found 2 or more pumps on branches.  Since you need a pump to move water through the HX, the first pump encountered was copied and placed in series with the HX.  This pump might not be reasonable for this duty, please check.')
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', 'Found 2 or more pumps on branches.  Since you need a pump to move water through the HX, the first pump encountered was copied and placed in series with the HX.  This pump might not be reasonable for this duty, please check.')
         end
       end
 
@@ -6623,13 +6623,13 @@ module OpenstudioStandards
                                                                                         name: "#{chilled_water_loop.name} Temp - #{dsgn_sup_wtr_temp_f.round(0)}F",
                                                                                         schedule_type_limit: 'Temperature')
           spm.setSchedule(cw_temp_sch)
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Changing condenser water loop setpoint for '#{condenser_water_loop.name}' to '#{cw_temp_sch.name}' to account for the waterside economizer.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Changing condenser water loop setpoint for '#{condenser_water_loop.name}' to '#{cw_temp_sch.name}' to account for the waterside economizer.")
         else
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Model.Model', "Condenser water loop '#{condenser_water_loop.name}' setpoint manager '#{spm.name}' is not a recognized setpoint manager type.  Cannot change to account for the waterside economizer.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', "Condenser water loop '#{condenser_water_loop.name}' setpoint manager '#{spm.name}' is not a recognized setpoint manager type.  Cannot change to account for the waterside economizer.")
         end
       end
 
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Added #{heat_exchanger.name} to condenser water loop #{condenser_water_loop.name} and chilled water loop #{chilled_water_loop.name} to enable waterside economizing.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', "Added #{heat_exchanger.name} to condenser water loop #{condenser_water_loop.name} and chilled water loop #{chilled_water_loop.name} to enable waterside economizing.")
 
       return heat_exchanger
     end
@@ -6643,7 +6643,7 @@ module OpenstudioStandards
     def self.model_get_or_add_hot_water_loop(model, heat_fuel,
                                              hot_water_loop_type: 'HighTemperature')
       if heat_fuel.nil?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'Hot water loop fuel type is nil.  Cannot add hot water loop.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', 'Hot water loop fuel type is nil.  Cannot add hot water loop.')
       end
       make_new_hot_water_loop = true
       hot_water_loop = nil
@@ -6658,21 +6658,21 @@ module OpenstudioStandards
         elsif hot_water_loop_type == 'LowTemperature'
           make_new_hot_water_loop = false if design_loop_exit_temperature <= 130.0
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Hot water loop archetype #{hot_water_loop_type} not recognized.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', "Hot water loop archetype #{hot_water_loop_type} not recognized.")
         end
       end
 
       if make_new_hot_water_loop
         if hot_water_loop_type == 'HighTemperature'
           hot_water_loop = OpenstudioStandards::HVAC.model_add_hw_loop(model, heat_fuel)
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'New high temperature hot water loop created.')
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', 'New high temperature hot water loop created.')
         elsif hot_water_loop_type == 'LowTemperature'
           hot_water_loop = OpenstudioStandards::HVAC.model_add_hw_loop(model, heat_fuel,
                                                                        dsgn_sup_wtr_temp: 120.0,
                                                                        boiler_draft_type: 'Condensing')
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'New low temperature hot water loop created.')
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.create_hvac_system', 'New low temperature hot water loop created.')
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Hot water loop archetype #{hot_water_loop_type} not recognized.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', "Hot water loop archetype #{hot_water_loop_type} not recognized.")
         end
       end
       return hot_water_loop
@@ -6946,7 +6946,7 @@ module OpenstudioStandards
         when 'Electricity'
           hot_water_loop = nil
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'Baseboards must have heating_type specified.')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', 'Baseboards must have heating_type specified.')
           return false
         end
         OpenstudioStandards::HVAC.model_add_baseboard(model, zones,
@@ -6974,7 +6974,7 @@ module OpenstudioStandards
                                                                ventilation: false)
 
       when 'Forced Air Furnace'
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Model.Model', 'If a Forced Air Furnace with ventilation serves a core zone, make sure the outdoor air is included in design sizing for the systems (typically occupancy, and therefore ventilation is zero during winter sizing), otherwise it may not be sized large enough to meet the heating load in some situations.')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.create_hvac_system', 'If a Forced Air Furnace with ventilation serves a core zone, make sure the outdoor air is included in design sizing for the systems (typically occupancy, and therefore ventilation is zero during winter sizing), otherwise it may not be sized large enough to meet the heating load in some situations.')
         OpenstudioStandards::HVAC.model_add_furnace_central_ac(model, zones,
                                                                heating: true,
                                                                cooling: false,
@@ -7033,7 +7033,7 @@ module OpenstudioStandards
           when 'Electricity'
             reheat_type = 'Electricity'
           else
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "zone_heat_fuel '#{zone_heat_fuel}' not supported with main_heat_fuel '#{main_heat_fuel}' for a 'VAV Reheat' system type.")
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', "zone_heat_fuel '#{zone_heat_fuel}' not supported with main_heat_fuel '#{main_heat_fuel}' for a 'VAV Reheat' system type.")
             return false
           end
         else
@@ -7185,7 +7185,7 @@ module OpenstudioStandards
             hot_water_loop = OpenstudioStandards::HVAC.model_get_or_add_hot_water_loop(model, main_heat_fuel,
                                                                                        hot_water_loop_type: 'LowTemperature')
           when 'Electricity'
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "air_loop_heating_type '#{air_loop_heating_type}' is not supported with main_heat_fuel '#{main_heat_fuel}' for a 'DOAS' system type.")
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', "air_loop_heating_type '#{air_loop_heating_type}' is not supported with main_heat_fuel '#{main_heat_fuel}' for a 'DOAS' system type.")
             return false
           else
             hot_water_loop = OpenstudioStandards::HVAC.model_get_or_add_hot_water_loop(model, main_heat_fuel,
@@ -7339,7 +7339,7 @@ module OpenstudioStandards
                                                           zone_equipment_ventilation: false,
                                                           fan_coil_capacity_control_method: fan_coil_capacity_control_method)
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', "HVAC system type '#{system_type}' not recognized")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_hvac_system', "HVAC system type '#{system_type}' not recognized")
           return false
         end
       end

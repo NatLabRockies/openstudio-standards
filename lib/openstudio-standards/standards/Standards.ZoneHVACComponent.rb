@@ -195,7 +195,7 @@ class Standard
     # if supply air fan operating schedule is always off,
     # override to provide ventilation during occupied hours
     if !existing_sch.nil? && existing_sch.name.is_initialized
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Standards.ZoneHVACComponent', "#{zone_hvac_component.name} has ventilation, and schedule is set to always on; keeping always on schedule.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ZoneHVACComponent', "#{zone_hvac_component.name} has ventilation, and schedule is set to always on; keeping always on schedule.")
       return false if existing_sch.name.get.to_s.downcase.include?('always on discrete') || existing_sch.name.get.to_s.downcase.include?('guestroom_vent_ctrl_sch')
     end
 
@@ -205,7 +205,7 @@ class Standard
                                                                                    sch_name: "#{zone_hvac_component.name} Occ Sch",
                                                                                    occupied_percentage_threshold: occ_threshold)
     zone_hvac_component.setSupplyAirFanOperatingModeSchedule(occ_sch)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.Standards.ZoneHVACComponent', "#{zone_hvac_component.name} has ventilation.  Setting fan operating mode schedule to align with zone occupancy schedule.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ZoneHVACComponent', "#{zone_hvac_component.name} has ventilation.  Setting fan operating mode schedule to align with zone occupancy schedule.")
 
     return true
   end
@@ -282,7 +282,7 @@ class Standard
   def zone_hvac_component_apply_vestibule_heating_control(zone_hvac_component)
     # Ensure that the equipment is assigned to a thermal zone
     if zone_hvac_component.thermalZone.empty?
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.model.ZoneHVACComponent', "For #{zone_hvac_component.name}: equipment is not assigned to a thermal zone, cannot apply vestibule heating control.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ZoneHVACComponent', "For #{zone_hvac_component.name}: equipment is not assigned to a thermal zone, cannot apply vestibule heating control.")
       return true
     end
 

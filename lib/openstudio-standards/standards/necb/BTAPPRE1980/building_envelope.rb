@@ -115,7 +115,7 @@ class BTAPPRE1980
     srr_res = ((res_sky_m2 / res_wall_m2) * 100).round(1)
     srr_sh = ((sh_sky_m2 / sh_wall_m2) * 100).round(1)
     srr = ((total_subsurface_m2 / total_roof_m2) * 100.0).round(1)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "The skylight to roof ratios (SRRs) are: NonRes: #{srr_nr.round}%, Res: #{srr_res.round}%.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.BTAPPRE1980.building_envelope', "The skylight to roof ratios (SRRs) are: NonRes: #{srr_nr.round}%, Res: #{srr_res.round}%.")
 
     # Check against SRR limit
     red_nr = srr_nr > srr_lim
@@ -125,7 +125,7 @@ class BTAPPRE1980
     # Stop here unless windows need reducing
     return true unless srr > srr_lim
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Reducing the size of all windows (by raising sill height) to reduce window area down to the limit of #{srr_lim.round}%.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.BTAPPRE1980.building_envelope', "Reducing the size of all windows (by raising sill height) to reduce window area down to the limit of #{srr_lim.round}%.")
     # Determine the factors by which to reduce the window / door area
     mult = srr_lim / srr
 

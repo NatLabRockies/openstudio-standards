@@ -9,7 +9,7 @@ module LargeOffice
   # @param prototype_input [Hash] hash of prototype inputs
   # @return [Boolean] returns true if successful, false if not
   def model_custom_hvac_tweaks(model, building_type, climate_zone, prototype_input)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started building type specific HVAC adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.LargeOffice', 'Started building type specific HVAC adjustments')
 
     # add transformer
     # efficiency based on a 500 kVA transformer
@@ -46,13 +46,13 @@ module LargeOffice
       system['space_names'].each do |space_name|
         space = model.getSpaceByName(space_name)
         if space.empty?
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "No space called #{space_name} was found in the model")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.buildings.Prototype.LargeOffice', "No space called #{space_name} was found in the model")
           return false
         end
         space = space.get
         zone = space.thermalZone
         if zone.empty?
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "No thermal zone was created for the space called #{space_name}")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.buildings.Prototype.LargeOffice', "No thermal zone was created for the space called #{space_name}")
           return false
         end
         thermal_zones << zone.get
@@ -62,13 +62,13 @@ module LargeOffice
       unless system['return_plenum'].nil?
         return_plenum_space = model.getSpaceByName(system['return_plenum'])
         if return_plenum_space.empty?
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "No space called #{system['return_plenum']} was found in the model")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.buildings.Prototype.LargeOffice', "No space called #{system['return_plenum']} was found in the model")
           return false
         end
         return_plenum_space = return_plenum_space.get
         return_plenum = return_plenum_space.thermalZone
         if return_plenum.empty?
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "No thermal zone was created for the space called #{system['return_plenum']}")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.buildings.Prototype.LargeOffice', "No thermal zone was created for the space called #{system['return_plenum']}")
           return false
         end
         return_plenum = return_plenum.get

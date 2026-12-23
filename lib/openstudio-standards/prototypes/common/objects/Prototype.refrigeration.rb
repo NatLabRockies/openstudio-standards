@@ -24,7 +24,7 @@ class Standard
 
     props = model_find_object(standards_data['refrigerated_cases'], search_criteria)
     if props.nil?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model', "Could not find refrigerated case properties for: #{search_criteria}.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.refrigeration', "Could not find refrigerated case properties for: #{search_criteria}.")
       return nil
     end
 
@@ -144,7 +144,7 @@ class Standard
     end
 
     length_ft = OpenStudio.convert(case_length, 'm', 'ft').get
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "Added #{length_ft.round} ft display case called #{case_type} with a cooling capacity of #{cooling_capacity_btu_per_hr.round} Btu/hr to #{thermal_zone.name}.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.refrigeration', "Added #{length_ft.round} ft display case called #{case_type} with a cooling capacity of #{cooling_capacity_btu_per_hr.round} Btu/hr to #{thermal_zone.name}.")
 
     return ref_case
   end
@@ -170,7 +170,7 @@ class Standard
 
     props = model_find_object(standards_data['refrigeration_walkins'], search_criteria)
     if props.nil?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.Prototype.refrigeration', "Could not find walkin properties for: #{search_criteria}.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.refrigeration', "Could not find walkin properties for: #{search_criteria}.")
       return nil
     end
 
@@ -266,7 +266,7 @@ class Standard
 
     # Check validity of thermal zone
     if OpenstudioStandards::ThermalZone.thermal_zone_plenum?(thermal_zone)
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.Prototype.refrigeration', "Thermal zone #{thermal_zone.name} is a plenum; cannot add walkins to a plenum.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.refrigeration', "Thermal zone #{thermal_zone.name} is a plenum; cannot add walkins to a plenum.")
       return nil
     end
 
@@ -354,7 +354,7 @@ class Standard
     end
 
     insulated_floor_area_ft2 = OpenStudio.convert(floor_surface_area, 'm^2', 'ft^2').get
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "Added #{insulated_floor_area_ft2.round} ft2 walkin called #{walkin_type} with a capacity of #{rated_cooling_capacity_btu_per_hr.round} Btu/hr to #{thermal_zone.name}.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.refrigeration', "Added #{insulated_floor_area_ft2.round} ft2 walkin called #{walkin_type} with a capacity of #{rated_cooling_capacity_btu_per_hr.round} Btu/hr to #{thermal_zone.name}.")
 
     return ref_walkin
   end
@@ -372,7 +372,7 @@ class Standard
 
     props = model_find_object(standards_data['refrigeration_compressors'], search_criteria)
     if props.nil?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model', "Could not find refrigeration compressor properties for: #{search_criteria}.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.refrigeration', "Could not find refrigeration compressor properties for: #{search_criteria}.")
       return nil
     end
 
@@ -411,7 +411,7 @@ class Standard
     ref_sys.setName(system_name.to_s)
     ref_sys.setSuctionPipingZone(thermal_zone)
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model',
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.refrigeration',
                        "Adding #{compressor_type} refrigeration system called #{system_name} with #{cases.size} cases and #{walkins.size} walkins.")
 
     # Compressors (20 for each system)

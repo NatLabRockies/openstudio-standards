@@ -58,7 +58,7 @@ module OpenstudioStandards
       if records.size > 1
         rates = records.map { |hash| hash[:exhaust_per_area].to_f }.uniq
         if rates.size > 1
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.HVAC.create_exhaust_fan',
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.exhaust.create_exhaust_fan',
                              "Space type '#{standards_space_type}' matches #{records.size} exhaust records with differing rates (#{rates.join(', ')} cfm/ft2). Using the first. Give the all-level space type a single record to make this deterministic.")
         end
       end
@@ -171,7 +171,7 @@ module OpenstudioStandards
       end
 
       if exhaust_m3_per_s.zero?
-        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.HVAC.create_exhaust_fan', "Calculated zero flow rate for thermal zone #{exhaust_zone.name}. No exhaust fan added.")
+        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.hvac.exhaust.create_exhaust_fan', "Calculated zero flow rate for thermal zone #{exhaust_zone.name}. No exhaust fan added.")
         return nil
       end
 
@@ -271,7 +271,7 @@ module OpenstudioStandards
             makeup_space = OpenstudioStandards::HVAC.adjacent_makeup_air_space(thermal_zone, makeup)
 
             if makeup_space.nil?
-              OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.HVAC.create_typical_exhaust',
+              OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.exhaust.create_exhaust_fan',
                                  "Model has zone #{thermal_zone.name} with space type '#{standards_space_type}' but no adjacent zone with #{makeup[:space_types].join(' or ')}. Exhaust will be added, but no makeup air.")
               makeup_thermal_zone = nil
             else
@@ -293,7 +293,7 @@ module OpenstudioStandards
       # every remaining zone
       model.getThermalZones.sort.each do |thermal_zone|
         if OpenstudioStandards::HVAC.thermal_zone_has_exhaust_fan?(thermal_zone)
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.HVAC.create_typical_exhaust', "Thermal zone #{thermal_zone.name} already has an exhaust fan. None will be added.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.exhaust.create_exhaust_fan', "Thermal zone #{thermal_zone.name} already has an exhaust fan. None will be added.")
           next
         end
 
@@ -343,11 +343,11 @@ module OpenstudioStandards
       end
 
       unless unmatched.empty?
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.HVAC.create_typical_exhaust',
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.exhaust.create_exhaust_fan',
                            "#{unmatched.size} zone exhaust fan(s) are in zones with no air loop and keep their own availability schedule: #{unmatched.first(5).join(', ')}#{', ...' if unmatched.size > 5}.")
       end
       if retimed.positive?
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.HVAC.create_typical_exhaust',
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.exhaust.create_exhaust_fan',
                            "Retimed #{retimed} zone exhaust fan(s) to the availability schedule of the air loop serving their zone.")
       end
 

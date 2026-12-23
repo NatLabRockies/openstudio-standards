@@ -326,7 +326,7 @@ class ScheduleTranslator
     rules_freq = rules_used_each_day.group_by { |n| n }
     most_freq_rule_index = rules_freq.values.max_by(&:size).first
     if !rules_used_each_day.include?(-1)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.schedule_translator', "#{os_schedule_ruleset.name} does not use the default profile, it will be replaced.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.utilities.schedule_translator', "#{os_schedule_ruleset.name} does not use the default profile, it will be replaced.")
 
       # Get times/values from the most commonly used rule then remove that rule.
       rule_vector = os_schedule_ruleset.scheduleRules

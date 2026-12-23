@@ -15,7 +15,7 @@ class NECB2020
     # if the Sizing:WaterHeater object is ever implemented in OpenStudio.
     capacity_w = water_heater_mixed.heaterMaximumCapacity
     if capacity_w.empty?
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.WaterHeaterMixed', "For #{water_heater_mixed.name}, cannot find capacity, standard will not be applied.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2020.service_water_heating', "For #{water_heater_mixed.name}, cannot find capacity, standard will not be applied.")
       return false
     else
       capacity_w = capacity_w.get
@@ -29,7 +29,7 @@ class NECB2020
     # if the Sizing:WaterHeater object is ever implemented in OpenStudio.
     volume_m3 = water_heater_mixed.tankVolume
     if volume_m3.empty?
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.WaterHeaterMixed', "For #{water_heater_mixed.name}, cannot find volume, standard will not be applied.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2020.service_water_heating', "For #{water_heater_mixed.name}, cannot find volume, standard will not be applied.")
       return false
     else
       volume_m3 = volume_m3.get
@@ -40,7 +40,7 @@ class NECB2020
     # Get the heater fuel type
     fuel_type = water_heater_mixed.heaterFuelType
     unless fuel_type == 'NaturalGas' || fuel_type == 'Electricity' || fuel_type == 'FuelOilNo2'
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.WaterHeaterMixed', "For #{water_heater_mixed.name}, fuel type of #{fuel_type} is not yet supported, standard will not be applied.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2020.service_water_heating', "For #{water_heater_mixed.name}, fuel type of #{fuel_type} is not yet supported, standard will not be applied.")
     end
 
     # Calculate the water heater efficiency and
@@ -220,7 +220,7 @@ class NECB2020
 
     # Append the name with standards information
     water_heater_mixed.setName("#{water_heater_mixed.name} #{water_heater_eff.round(3)} Therm Eff")
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.WaterHeaterMixed', "For #{template}: #{water_heater_mixed.name}; thermal efficiency = #{water_heater_eff.round(3)}, skin-loss UA = #{ua_btu_per_hr_per_f.round}Btu/hr-R")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2020.service_water_heating', "For #{template}: #{water_heater_mixed.name}; thermal efficiency = #{water_heater_eff.round(3)}, skin-loss UA = #{ua_btu_per_hr_per_f.round}Btu/hr-R")
     return true
   end
 end

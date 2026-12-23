@@ -74,14 +74,14 @@ module OpenstudioStandards
       elsif coil_heating_gas.autosizedNominalCapacity.is_initialized
         capacity_w = coil_heating_gas.autosizedNominalCapacity.get
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.HVAC.coil_heating_gas', "For #{coil_heating_gas.name} capacity is not available.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.components.coil_heating_gas', "For #{coil_heating_gas.name} capacity is not available.")
         return capacity_w
       end
 
       if !multiplier.nil? && multiplier > 1
         total_cap = capacity_w
         capacity_w /= multiplier
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.HVAC.coil_heating_gas', "For #{coil_heating_gas.name}, total capacity of #{OpenStudio.convert(total_cap, 'W', 'kBtu/hr').get.round(2)}kBTU/hr was divided by the zone multiplier of #{multiplier} to give #{capacity_kbtu_per_hr = OpenStudio.convert(capacity_w, 'W', 'kBtu/hr').get.round(2)}kBTU/hr.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.components.coil_heating_gas', "For #{coil_heating_gas.name}, total capacity of #{OpenStudio.convert(total_cap, 'W', 'kBtu/hr').get.round(2)}kBTU/hr was divided by the zone multiplier of #{multiplier} to give #{capacity_kbtu_per_hr = OpenStudio.convert(capacity_w, 'W', 'kBtu/hr').get.round(2)}kBTU/hr.")
       end
 
       return capacity_w

@@ -7,7 +7,7 @@ class Standard
   # @param prototype_input [Hash] hash of prototype inputs
   # @return [Boolean] returns true if successful, false if not
   def model_add_hvac(model, building_type, climate_zone, prototype_input)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started Adding HVAC')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model.hvac', 'Started Adding HVAC')
 
     # Get the list of HVAC systems, as defined for each building in the Prototype.building_name files
 
@@ -498,22 +498,22 @@ class Standard
         when 'Electricity'
           hot_water_loop = nil
         when nil
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'Baseboards must have heating_type specified.')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.Model.hvac', 'Baseboards must have heating_type specified.')
         end
         OpenstudioStandards::HVAC.model_add_baseboard(model,
                                                       thermal_zones,
                                                       hot_water_loop: hot_water_loop)
 
       when 'Unconditioned'
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'System type is Unconditioned.  No system will be added.')
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model.hvac', 'System type is Unconditioned.  No system will be added.')
 
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "System type '#{system['type']}' is not recognized for system named '#{system['name']}'.  This system will not be added.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.Model.hvac', "System type '#{system['type']}' is not recognized for system named '#{system['name']}'.  This system will not be added.")
 
       end
     end
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished adding HVAC')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model.hvac', 'Finished adding HVAC')
 
     return true
   end
@@ -545,7 +545,7 @@ class Standard
     when 'nonresidential', 'retail', 'publicassembly', 'heatedonly'
       area_type = 'Nonresidential'
     else
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model', "area_type '#{area_type}' invalid or missing.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.Model.hvac', "area_type '#{area_type}' invalid or missing.")
       return nil
     end
 
@@ -555,7 +555,7 @@ class Standard
     search_criteria['building_category'] = area_type
     size_data = model_find_object(standards_data['size_category'], search_criteria, nil, nil, area_ft2, num_stories)
     if size_data.nil?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model', "Unable to find size category for #{search_criteria}.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.Model.hvac', "Unable to find size category for #{search_criteria}.")
       return nil
     end
 
@@ -571,13 +571,13 @@ class Standard
     # return system type inputs with format [type, central_heating_fuel, zone_heating_fuel, cooling_fuel]
     if hvac_data.nil? || hvac_data.empty?
       system_type_inputs = [nil, nil, nil, nil]
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', "Could not determine system type for #{area_type} building of size #{area_ft2.round} ft^2 and #{num_stories} stories, and lookups #{search_criteria}.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.Model.hvac', "Could not determine system type for #{area_type} building of size #{area_ft2.round} ft^2 and #{num_stories} stories, and lookups #{search_criteria}.")
     else
       system_type_inputs = [hvac_data['hvac_system_type'], hvac_data['central_heating_fuel'], hvac_data['zone_heating_fuel'], hvac_data['cooling_fuel']]
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "System type is #{system_type_inputs[0]} for #{area_type} building of size #{area_ft2.round} ft^2 and #{num_stories} stories, and lookups #{search_criteria}.")
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "--- #{system_type_inputs[1]} for main heating") unless system_type_inputs[1].nil?
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "--- #{system_type_inputs[2]} for zone heat/reheat") unless system_type_inputs[2].nil?
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "--- #{system_type_inputs[3]} for cooling") unless system_type_inputs[3].nil?
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model.hvac', "System type is #{system_type_inputs[0]} for #{area_type} building of size #{area_ft2.round} ft^2 and #{num_stories} stories, and lookups #{search_criteria}.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model.hvac', "--- #{system_type_inputs[1]} for main heating") unless system_type_inputs[1].nil?
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model.hvac', "--- #{system_type_inputs[2]} for zone heat/reheat") unless system_type_inputs[2].nil?
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model.hvac', "--- #{system_type_inputs[3]} for cooling") unless system_type_inputs[3].nil?
     end
 
     return system_type_inputs
@@ -596,13 +596,13 @@ class Standard
     system['space_names'].each do |space_name|
       space = model.getSpaceByName(space_name)
       if space.empty?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "No space called #{space_name} was found in the model, cannot be added to HVAC system.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.Model.hvac', "No space called #{space_name} was found in the model, cannot be added to HVAC system.")
         next
       end
       space = space.get
       zone = space.thermalZone
       if zone.empty?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Space #{space_name} has no thermal zone; cannot add an HVAC system to this space.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.Model.hvac', "Space #{space_name} has no thermal zone; cannot add an HVAC system to this space.")
         next
       end
       thermal_zones << zone.get
@@ -626,7 +626,7 @@ class Standard
     # Get the space
     space = model.getSpaceByName(system['return_plenum'])
     if space.empty?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "No space called #{system['return_plenum']} was found in the model, cannot be a return plenum.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.Model.hvac', "No space called #{system['return_plenum']} was found in the model, cannot be a return plenum.")
       return return_plenum
     end
     space = space.get
@@ -634,7 +634,7 @@ class Standard
     # Get the space's zone
     zone = space.thermalZone
     if zone.empty?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Space #{space.name} has no thermal zone; cannot be a return plenum.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.Model.hvac', "Space #{space.name} has no thermal zone; cannot be a return plenum.")
       return return_plenum
     end
 

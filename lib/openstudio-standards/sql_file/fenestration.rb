@@ -12,7 +12,7 @@ module OpenstudioStandards
       # check for sql file
       sql = construction.model.sqlFile
       unless sql.is_initialized
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.SqlFile', 'Model has no sql file containing results, cannot lookup data.')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.sql_file.fenestration', 'Model has no sql file containing results, cannot lookup data.')
         return false
       end
       sql = sql.get
@@ -32,7 +32,7 @@ module OpenstudioStandards
       if row_id.is_initialized
         row_id = row_id.get
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.SqlFile', "U-Factor row ID not found for construction: #{construction_name}.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.sql_file.fenestration', "U-Factor row ID not found for construction: #{construction_name}.")
         row_id = 9999
       end
 

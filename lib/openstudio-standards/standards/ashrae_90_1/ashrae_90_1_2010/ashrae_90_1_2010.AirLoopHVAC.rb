@@ -160,14 +160,14 @@ class ASHRAE9012010 < ASHRAE901
       end
     end
     if num_fan_powered_terminals > 0
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}, multizone vav optimization is not required because the system has #{num_fan_powered_terminals} fan-powered terminals.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2010.AirLoopHVAC', "For #{air_loop_hvac.name}, multizone vav optimization is not required because the system has #{num_fan_powered_terminals} fan-powered terminals.")
       return multizone_opt_required
     end
 
     # Not required for systems that require an ERV
     # Exception 2 to Section 6.5.3.3
     if OpenstudioStandards::HVAC.air_loop_hvac_energy_recovery?(air_loop_hvac)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}: multizone vav optimization is not required because the system has Energy Recovery.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2010.AirLoopHVAC', "For #{air_loop_hvac.name}: multizone vav optimization is not required because the system has Energy Recovery.")
       return multizone_opt_required
     end
 
@@ -180,7 +180,7 @@ class ASHRAE9012010 < ASHRAE901
       controller_oa = oa_system.getControllerOutdoorAir
       controller_mv = controller_oa.controllerMechanicalVentilation
     else
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}, multizone optimization is not applicable because system has no OA intake.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2010.AirLoopHVAC', "For #{air_loop_hvac.name}, multizone optimization is not applicable because system has no OA intake.")
       return multizone_opt_required
     end
 
@@ -191,7 +191,7 @@ class ASHRAE9012010 < ASHRAE901
     elsif air_loop_hvac.autosizedDesignSupplyAirFlowRate.is_initialized
       dsn_flow_m3_per_s = air_loop_hvac.autosizedDesignSupplyAirFlowRate.get
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name} design supply air flow rate is not available, cannot apply efficiency standard.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2010.AirLoopHVAC', "For #{air_loop_hvac.name} design supply air flow rate is not available, cannot apply efficiency standard.")
       return multizone_opt_required
     end
     dsn_flow_cfm = OpenStudio.convert(dsn_flow_m3_per_s, 'm^3/s', 'cfm').get
@@ -203,7 +203,7 @@ class ASHRAE9012010 < ASHRAE901
     elsif controller_oa.autosizedMinimumOutdoorAirFlowRate.is_initialized
       min_oa_flow_m3_per_s = controller_oa.autosizedMinimumOutdoorAirFlowRate.get
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirLoopHVAC', "For #{controller_oa.name}: minimum OA flow rate is not available, cannot apply efficiency standard.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2010.AirLoopHVAC', "For #{controller_oa.name}: minimum OA flow rate is not available, cannot apply efficiency standard.")
       return multizone_opt_required
     end
     min_oa_flow_cfm = OpenStudio.convert(min_oa_flow_m3_per_s, 'm^3/s', 'cfm').get
@@ -214,13 +214,13 @@ class ASHRAE9012010 < ASHRAE901
     # Not required for systems where
     # exhaust is more than 70% of the total OA intake.
     if pct_oa > 0.7
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{controller_oa.name}: multizone optimization is not applicable because system is more than 70% OA.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2010.AirLoopHVAC', "For #{controller_oa.name}: multizone optimization is not applicable because system is more than 70% OA.")
       return multizone_opt_required
     end
 
     # @todo Not required for dual-duct systems
     # if self.isDualDuct
-    # OpenStudio::logFree(OpenStudio::Info, "openstudio.standards.AirLoopHVAC", "For #{controller_oa.name}: multizone optimization is not applicable because it is a dual duct system")
+    # OpenStudio::logFree(OpenStudio::Info, "openstudio.standards.ashrae_90_1.ashrae_90_1_2010.AirLoopHVAC", "For #{controller_oa.name}: multizone optimization is not applicable because it is a dual duct system")
     # return multizone_opt_required
     # end
 
@@ -287,10 +287,10 @@ class ASHRAE9012010 < ASHRAE901
     clg_cap_btu_per_hr = OpenStudio.convert(OpenstudioStandards::HVAC.air_loop_hvac_total_cooling_capacity(air_loop_hvac), 'W', 'Btu/hr').get
     if clg_cap_btu_per_hr >= min_clg_cap_btu_per_hr
       num_stages = 2
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}: two-stage control is required since cooling capacity of #{clg_cap_btu_per_hr.round} Btu/hr exceeds the minimum of #{min_clg_cap_btu_per_hr.round} Btu/hr .")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2010.AirLoopHVAC', "For #{air_loop_hvac.name}: two-stage control is required since cooling capacity of #{clg_cap_btu_per_hr.round} Btu/hr exceeds the minimum of #{min_clg_cap_btu_per_hr.round} Btu/hr .")
     else
       num_stages = 1
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}: two-stage control is not required since cooling capacity of #{clg_cap_btu_per_hr.round} Btu/hr is less than the minimum of #{min_clg_cap_btu_per_hr.round} Btu/hr .")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2010.AirLoopHVAC', "For #{air_loop_hvac.name}: two-stage control is not required since cooling capacity of #{clg_cap_btu_per_hr.round} Btu/hr is less than the minimum of #{min_clg_cap_btu_per_hr.round} Btu/hr .")
     end
 
     return num_stages
@@ -319,7 +319,7 @@ class ASHRAE9012010 < ASHRAE901
          'ASHRAE 169-2013-1A',
          'ASHRAE 169-2013-2A',
          'ASHRAE 169-2013-3A'
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}: Supply air temperature reset is not required per 6.5.3.4 Exception 1, the system is located in climate zone #{climate_zone}.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2010.AirLoopHVAC', "For #{air_loop_hvac.name}: Supply air temperature reset is not required per 6.5.3.4 Exception 1, the system is located in climate zone #{climate_zone}.")
       return is_sat_reset_required
     when 'ASHRAE 169-2006-0B',
          'ASHRAE 169-2006-1B',
@@ -356,7 +356,7 @@ class ASHRAE9012010 < ASHRAE901
          'ASHRAE 169-2013-8A',
          'ASHRAE 169-2013-8B'
       is_sat_reset_required = true
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}: Supply air temperature reset is required.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2010.AirLoopHVAC', "For #{air_loop_hvac.name}: Supply air temperature reset is required.")
       return is_sat_reset_required
     end
   end
@@ -389,7 +389,7 @@ class ASHRAE9012010 < ASHRAE901
     }
     energy_recovery_limits = model_find_object(standards_data['energy_recovery'], search_criteria)
     if energy_recovery_limits.nil?
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.ashrae_90_1_2010.AirLoopHVAC', "Cannot find energy recovery limits for template '#{template}', climate zone '#{climate_zone}', assuming no energy recovery required.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2010.AirLoopHVAC', "Cannot find energy recovery limits for template '#{template}', climate zone '#{climate_zone}', assuming no energy recovery required.")
       return nil
     end
 

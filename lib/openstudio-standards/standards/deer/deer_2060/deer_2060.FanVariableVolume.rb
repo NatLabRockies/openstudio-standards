@@ -18,7 +18,7 @@ class DEER2060 < DEER
 
     # No part load fan power control is required for single zone VAV systems
     unless mz_fan
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.FanVariableVolume', "For #{fan_variable_volume.name}: No part load fan power control is required for single zone VAV systems.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.deer.deer_2060.FanVariableVolume', "For #{fan_variable_volume.name}: No part load fan power control is required for single zone VAV systems.")
       return part_load_control_required
     end
 

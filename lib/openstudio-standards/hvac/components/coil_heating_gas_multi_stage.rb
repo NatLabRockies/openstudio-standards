@@ -23,7 +23,7 @@ module OpenstudioStandards
       elsif (htg_stages.size == 4) && coil_heating_gas_multi_stage.stages[3].autosizedNominalCapacity.is_initialized
         capacity_w = coil_heating_gas_multi_stage.stages[3].autosizedNominalCapacity.get
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.HVAC.coil_heating_gas_multistage', "For #{coil_heating_gas_multi_stage.name} capacity is not available.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.components.coil_heating_gas_multi_stage', "For #{coil_heating_gas_multi_stage.name} capacity is not available.")
         return capacity_w
       end
 

@@ -66,13 +66,13 @@ module OpenstudioStandards
             space_type.setStandardsSpaceType(space_type_name) if reset_standards_space_type
           end
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.SpaceType', "space_type_field must be either 'StandardsSpaceType' or 'AdditionalProperties'")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.space_type.standards_space_type', "space_type_field must be either 'StandardsSpaceType' or 'AdditionalProperties'")
           return false
         end
 
         space_type_properties = OpenstudioStandards::SpaceType.resolve_space_type_properties(space_types_data, space_type_name, space_type)
         if space_type_properties.nil?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.SpaceType', "No space type properties found for space type #{space_type.name} with standards space type '#{space_type_name}' in building #{model.getBuilding.name}")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.space_type.standards_space_type', "No space type properties found for space type #{space_type.name} with standards space type '#{space_type_name}' in building #{model.getBuilding.name}")
         else
           lighting_space_type_name = space_type_properties[:lighting_space_type_name].nil? ? 'na' : space_type_properties[:lighting_space_type_name]
           space_type.additionalProperties.setFeature('lighting_space_type', lighting_space_type_name)

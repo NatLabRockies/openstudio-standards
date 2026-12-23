@@ -25,7 +25,7 @@ module OpenstudioStandards
           if space.thermalZone.is_initialized
             all_zones_on_story << space.thermalZone.get
           else
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Model', "Space #{space.name} has no thermal zone, it is not included in the simulation.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.group', "Space #{space.name} has no thermal zone, it is not included in the simulation.")
           end
         end
 
@@ -70,7 +70,7 @@ module OpenstudioStandards
 
       # Ensure that there is at least one conditioned zone
       if zones.empty?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.prototype.Model', 'The building does not appear to have any conditioned zones. Make sure zones have thermostat with appropriate heating and cooling setpoint schedules.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.group', 'The building does not appear to have any conditioned zones. Make sure zones have thermostat with appropriate heating and cooling setpoint schedules.')
         return []
       end
 
@@ -107,7 +107,7 @@ module OpenstudioStandards
         # If the non-dominant group is big enough, preserve that group.
         if area_ft2 > min_area_ft2
           occ_groups << [occ_type, zns]
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "The portion of the building with an occupancy type of #{occ_type} is bigger than the minimum area of #{min_area_ft2.round} ft2.  It will be assigned a separate HVAC system type.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.group', "The portion of the building with an occupancy type of #{occ_type} is bigger than the minimum area of #{min_area_ft2.round} ft2.  It will be assigned a separate HVAC system type.")
           # Otherwise, add the zones back to the dominant group.
         else
           dom_occ_group += zns
@@ -141,10 +141,10 @@ module OpenstudioStandards
         final_groups << group
 
         # Report out the final grouping
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Final system type group: occ = #{group['type']}, area = #{group['area_ft2'].round} ft2, num stories = #{group['stories']}, zones:")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.group', "Final system type group: occ = #{group['type']}, area = #{group['area_ft2'].round} ft2, num stories = #{group['stories']}, zones:")
         group['zones'].sort.each_slice(5) do |zone_list|
           zone_names = zone_list.map { |zone| zone.name.get.to_s }
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "--- #{zone_names.join(', ')}")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.group', "--- #{zone_names.join(', ')}")
         end
       end
 
@@ -166,7 +166,7 @@ module OpenstudioStandards
 
       # Ensure that there is at least one conditioned zone
       if zones.empty?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.prototype.Model', 'The building does not appear to have any conditioned zones. Make sure zones have thermostat with appropriate heating and cooling setpoint schedules.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.group', 'The building does not appear to have any conditioned zones. Make sure zones have thermostat with appropriate heating and cooling setpoint schedules.')
         return []
       end
 
@@ -203,7 +203,7 @@ module OpenstudioStandards
         # If the non-dominant group is big enough, preserve that group.
         if area_ft2 > min_area_ft2
           bldg_type_groups << [bldg_type, zns]
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "The portion of the building with a building type of #{bldg_type} is bigger than the minimum area of #{min_area_ft2.round} ft2.  It will be assigned a separate HVAC system type.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.group', "The portion of the building with a building type of #{bldg_type} is bigger than the minimum area of #{min_area_ft2.round} ft2.  It will be assigned a separate HVAC system type.")
           # Otherwise, add the zones back to the dominant group.
         else
           dom_bldg_type_group += zns
@@ -237,10 +237,10 @@ module OpenstudioStandards
         final_groups << group
 
         # Report out the final grouping
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Final system type group: bldg_type = #{group['type']}, area = #{group['area_ft2'].round} ft2, num stories = #{group['stories']}, zones:")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.group', "Final system type group: bldg_type = #{group['type']}, area = #{group['area_ft2'].round} ft2, num stories = #{group['stories']}, zones:")
         group['zones'].sort.each_slice(5) do |zone_list|
           zone_names = zone_list.map { |zone| zone.name.get.to_s }
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "--- #{zone_names.join(', ')}")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.group', "--- #{zone_names.join(', ')}")
         end
       end
 

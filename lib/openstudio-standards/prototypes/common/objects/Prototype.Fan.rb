@@ -21,7 +21,7 @@ module PrototypeFan
     elsif fan.autosizedMaximumFlowRate.is_initialized
       maximum_flow_rate_m3_per_s = fan.autosizedMaximumFlowRate.get
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Fan', "For #{fan.name} max flow rate is not hard sized, cannot apply efficiency standard.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.prototypes.common.objects.Prototype.Fan', "For #{fan.name} max flow rate is not hard sized, cannot apply efficiency standard.")
       return false
     end
 
@@ -59,7 +59,7 @@ module PrototypeFan
       fan.setMotorEfficiency(motor_eff)
     end
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Fan', "For #{fan.name}: allowed_hp = #{allowed_hp.round(2)}HP; motor eff = #{(motor_eff * 100).round(2)}%; total fan eff = #{(total_fan_eff * 100).round}% based on #{maximum_flow_rate_cfm.round} cfm.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Fan', "For #{fan.name}: allowed_hp = #{allowed_hp.round(2)}HP; motor eff = #{(motor_eff * 100).round(2)}%; total fan eff = #{(total_fan_eff * 100).round}% based on #{maximum_flow_rate_cfm.round} cfm.")
 
     return true
   end

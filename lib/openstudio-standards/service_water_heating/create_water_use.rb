@@ -91,10 +91,10 @@ module OpenstudioStandards
           hot_water_supply_temperature_schedule: hot_water_supply_temperature_schedule,
           cold_water_supply_temperature_schedule: cold_water_supply_temperature_schedule
         )
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ServiceWaterHeating', "Adding water fixture to #{service_water_loop.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.service_water_heating.create_water_use', "Adding water fixture to #{service_water_loop.name}.")
       end
 
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ServiceWaterHeating', "Added #{water_fixture.name}.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.service_water_heating.create_water_use', "Added #{water_fixture.name}.")
 
       return water_fixture
     end

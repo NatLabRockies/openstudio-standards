@@ -9,7 +9,7 @@ module LargeHotel
   # @param prototype_input [Hash] hash of prototype inputs
   # @return [Boolean] returns true if successful, false if not
   def model_custom_hvac_tweaks(model, building_type, climate_zone, prototype_input)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started building type specific HVAC adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.LargeHotel', 'Started building type specific HVAC adjustments')
 
     # add transformer
     # efficiency based on a 150 kVA transformer
@@ -66,7 +66,7 @@ module LargeHotel
     zone_sizing = model.getSpaceByName('Laundry_Flr_1').get.thermalZone.get.sizingZone
     zone_sizing.setCoolingMinimumAirFlow(0.23567919336)
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished building type specific adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.LargeHotel', 'Finished building type specific adjustments')
 
     # Guestroom vacancy controls
     model_add_guestroom_vacancy_controls(model, 'LargeHotel')

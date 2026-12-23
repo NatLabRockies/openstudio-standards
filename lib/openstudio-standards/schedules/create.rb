@@ -24,7 +24,7 @@ module OpenstudioStandards
                                          unit_type: nil)
       if standard_schedule_type_limit.nil?
         if lower_limit_value.nil? || upper_limit_value.nil? || numeric_type.nil? || unit_type.nil?
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Create', 'If calling create_schedule_type_limits without a standard_schedule_type_limit, you must specify all properties of ScheduleTypeLimits.')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.create', 'If calling create_schedule_type_limits without a standard_schedule_type_limit, you must specify all properties of ScheduleTypeLimits.')
           return false
         end
         schedule_type_limits = OpenStudio::Model::ScheduleTypeLimits.new(model)
@@ -85,7 +85,7 @@ module OpenstudioStandards
             schedule_type_limits.setNumericType('Continuous')
             schedule_type_limits.setUnitType('ActivityLevel')
           else
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Create', 'Invalid standard_schedule_type_limit for method create_schedule_type_limits.')
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.create', 'Invalid standard_schedule_type_limit for method create_schedule_type_limits.')
             return false
           end
         else

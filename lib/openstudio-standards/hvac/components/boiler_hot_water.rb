@@ -134,7 +134,7 @@ module OpenstudioStandards
       elsif boiler_hot_water.autosizedNominalCapacity.is_initialized
         capacity_w = boiler_hot_water.autosizedNominalCapacity.get
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.HVAC.boiler_hot_water', "For #{boiler_hot_water.name} capacity is not available.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.components.boiler_hot_water', "For #{boiler_hot_water.name} capacity is not available.")
         return capacity_w
       end
 
@@ -152,7 +152,7 @@ module OpenstudioStandards
       elsif boiler_hot_water.autosizedDesignWaterFlowRate.is_initialized
         design_water_flow_rate_m3_per_s = boiler_hot_water.autosizedDesignWaterFlowRate.get
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.HVAC.boiler_hot_water', "For #{boiler_hot_water.name} design water flow rate is not available.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.components.boiler_hot_water', "For #{boiler_hot_water.name} design water flow rate is not available.")
         return design_water_flow_rate_m3_per_s
       end
 

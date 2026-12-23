@@ -30,7 +30,7 @@ module OpenstudioStandards
 
       # add to plant loop
       if plant_loop.nil?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.HVAC', 'No plant loop supplied for heating coil')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.components.coil_heating_water_to_air_heat_pump_equation_fit', 'No plant loop supplied for heating coil')
         return false
       end
       plant_loop.addDemandBranchForComponent(htg_coil)
@@ -137,7 +137,7 @@ module OpenstudioStandards
       elsif coil_heating_water_to_air_heat_pump.autosizedRatedHeatingCapacity.is_initialized
         capacity_w = coil_heating_water_to_air_heat_pump.autosizedRatedHeatingCapacity.get
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.HVAC.coil_heating_water_to_air_heat_pump_equation_fit', "For #{coil_heating_water_to_air_heat_pump.name} capacity is not available.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.components.coil_heating_water_to_air_heat_pump_equation_fit', "For #{coil_heating_water_to_air_heat_pump.name} capacity is not available.")
         return capacity_w
       end
 

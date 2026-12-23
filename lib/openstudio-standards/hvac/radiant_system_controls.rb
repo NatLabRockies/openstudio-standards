@@ -45,7 +45,7 @@ module OpenstudioStandards
       ####
       # set radiant system temperature and setpoint control type
       unless ['surfacefacetemperature', 'surfaceinteriortemperature'].include? radiant_temperature_control_type.downcase
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model',
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.radiant_system_controls',
                            "Control sequences not compatible with '#{radiant_temperature_control_type}' radiant system control. Defaulting to 'SurfaceFaceTemperature'.")
         radiant_temperature_control_type = 'SurfaceFaceTemperature'
       end
@@ -183,10 +183,10 @@ module OpenstudioStandards
       zone_thermostat = zone.thermostatSetpointDualSetpoint
 
       if zone_thermostat.is_initialized
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Replacing thermostat schedules in zone #{zone.name} for radiant system control.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.radiant_system_controls', "Replacing thermostat schedules in zone #{zone.name} for radiant system control.")
         zone_thermostat = zone.thermostatSetpointDualSetpoint.get
       else
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Zone #{zone.name} does not have a thermostat. Creating a thermostat for radiant system control.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.radiant_system_controls', "Zone #{zone.name} does not have a thermostat. Creating a thermostat for radiant system control.")
         zone_thermostat = OpenStudio::Model::ThermostatSetpointDualSetpoint.new(model)
         zone_thermostat.setName("#{zone_name}_Thermostat_DualSetpoint")
       end
@@ -489,7 +489,7 @@ module OpenstudioStandards
       ####
       # set radiant system temperature and setpoint control type
       unless ['surfacefacetemperature', 'surfaceinteriortemperature'].include? radiant_temperature_control_type.downcase
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model',
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.radiant_system_controls',
                            "Control sequences not compatible with '#{radiant_temperature_control_type}' radiant system control. Defaulting to 'SurfaceFaceTemperature'.")
         radiant_temperature_control_type = 'SurfaceFaceTemperature'
       end
@@ -570,7 +570,7 @@ module OpenstudioStandards
           coil_heating_radiant.setHeatingControlTemperatureSchedule(sch_radiant_slab_setp)
           coil_cooling_radiant.setCoolingControlTemperatureSchedule(sch_radiant_slab_setp)
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model',
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.radiant_system_controls',
                              'Model does not have a weather file associated with it. Define to implement slab setpoint based on outdoor weather.')
         end
       else

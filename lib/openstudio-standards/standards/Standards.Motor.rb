@@ -54,7 +54,7 @@ class Standard
         return nil
       end
     else
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.motor', "#{motor_type} was passed as a motor_type, it should either be ECM or PSC.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Motor', "#{motor_type} was passed as a motor_type, it should either be ECM or PSC.")
       return nil
     end
     motor_properties = {

@@ -4,7 +4,7 @@ class NECB2015
                             lighting_per_area:,
                             lights_scale:)
     definition.setWattsperSpaceFloorArea(OpenStudio.convert(lighting_per_area.to_f * lights_scale, 'W/ft^2', 'W/m^2').get)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set LPD to #{lighting_per_area} W/ft^2.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2015.lighting', "#{space_type.name} set LPD to #{lighting_per_area} W/ft^2.")
   end
 
   def apply_lighting_schedule(space_type, space_type_properties, default_sch_set)
@@ -24,7 +24,7 @@ class NECB2015
       orig_lighting_sch = space_type_properties['lighting_schedule']
       unless orig_lighting_sch.nil?
         default_sch_set.setLightingSchedule(model_add_schedule(space_type.model, orig_lighting_sch))
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set lighting schedule to #{orig_lighting_sch}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2015.lighting', "#{space_type.name} set lighting schedule to #{orig_lighting_sch}.")
       end
 
     else # LPD > 8.6 W/m2
@@ -34,22 +34,22 @@ class NECB2015
       rules = model_find_objects(schedule_table, 'name' => occupancy_schedule) # returns all schedules with schedule name entered
       # check if it exists
       if rules.empty? # does not exist -apply default lighting sched
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', "Cannot find data for schedule: #{occupancy_schedule}. Cannot apply occupancy sensor control for lighting for space: #{space_type.name} ")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.necb.NECB2015.lighting', "Cannot find data for schedule: #{occupancy_schedule}. Cannot apply occupancy sensor control for lighting for space: #{space_type.name} ")
         orig_lighting_sch = space_type_properties['lighting_schedule']
         unless orig_lighting_sch.nil?
           default_sch_set.setLightingSchedule(model_add_schedule(space_type.model, orig_lighting_sch))
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set lighting schedule to #{orig_lighting_sch}.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2015.lighting', "#{space_type.name} set lighting schedule to #{orig_lighting_sch}.")
         end
       else # exists
 
         # check if schedule exists already . # First check model and return schedule if it already exists
         space_type.model.getSchedules.sort.each do |exisiting_light_ruleset|
           if exisiting_light_ruleset.name.get.to_s == "#{occupancy_schedule}-#{orig_lighting_sch}-#{lights_rel_absence_occ}-#{lights_personal_control}-#{lights_occ_sense}-Light Ruleset"
-            OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.Model', "Already added schedule: #{exisiting_light_ruleset.name.get}")
+            OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.necb.NECB2015.lighting', "Already added schedule: #{exisiting_light_ruleset.name.get}")
             # set the lighting schedule
             unless exisiting_light_ruleset.nil?
               default_sch_set.setLightingSchedule(exisiting_light_ruleset)
-              OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set lighting schedule to #{exisiting_light_ruleset}.")
+              OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2015.lighting', "#{space_type.name} set lighting schedule to #{exisiting_light_ruleset}.")
               return true
             end
           end
@@ -77,7 +77,7 @@ class NECB2015
             # get lighting schedule
             orig_lighting_rules = model_find_objects(schedule_table, 'name' => orig_lighting_sch) # returns all schedules with schedule name
             if orig_lighting_rules.empty?
-              OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', "Cannot find data for schedule: #{orig_lighting_sch}.")
+              OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.necb.NECB2015.lighting', "Cannot find data for schedule: #{orig_lighting_sch}.")
             end
             if hourly_value < lights_rel_absence_occ
               # occupancy sensor control applies for this hour
@@ -175,7 +175,7 @@ class NECB2015
         # set the lighting schedule
         unless lighting_sch_ruleset.nil?
           default_sch_set.setLightingSchedule(lighting_sch_ruleset)
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set lighting schedule to #{lighting_sch_ruleset}.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2015.lighting', "#{space_type.name} set lighting schedule to #{lighting_sch_ruleset}.")
         end
         # if rules.empty? #does not exist
       end

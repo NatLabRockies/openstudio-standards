@@ -14,7 +14,7 @@ class ZEAEDGMultifamily < ASHRAE901
     elsif fan_constant_volume.autosizedMaximumFlowRate.is_initialized
       maximum_flow_rate_m3_per_s = fan_constant_volume.autosizedMaximumFlowRate.get
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.prototype.FanConstantVolume', "For #{fan_constant_volume.name} max flow rate is not available, cannot apply prototype assumptions.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.prototypes.ashrae_90_1.ze_aedg_multifamily.FanConstantVolume', "For #{fan_constant_volume.name} max flow rate is not available, cannot apply prototype assumptions.")
       return false
     end
 

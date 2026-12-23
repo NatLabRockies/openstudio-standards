@@ -691,14 +691,14 @@ module OpenstudioStandards
   def self.run_command(command)
     stdout_str, stderr_str, status = Open3.capture3(get_run_env, command)
     if status.success?
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.command', "Successfully ran command: '#{command}'")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards', "Successfully ran command: '#{command}'")
       # puts "stdout: #{stdout_str}"
       # puts "stderr: #{stderr_str}"
       return true
     else
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.command', "Error running command: '#{command}'")
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.command', "stdout: #{stdout_str}")
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.command', "stderr: #{stderr_str}")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards', "Error running command: '#{command}'")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards', "stdout: #{stdout_str}")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards', "stderr: #{stderr_str}")
 
       # Print the ENV for debugging
       final_env = []
@@ -708,13 +708,13 @@ module OpenstudioStandards
 
         final_env << "#{env_var} = #{val}"
       end
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.command', "command's modified ENV: \n #{final_env.join("\n")}")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards', "command's modified ENV: \n #{final_env.join("\n")}")
 
       # List the gems available to openstudio at this point
       cli_path = OpenStudio.getOpenStudioCLI
       cmd = "\"#{cli_path}\" gem_list"
       stdout_str_2, stderr_str_2, status_2 = Open3.capture3(get_run_env, cmd)
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.command', "Gems available to openstudio cli according to (openstudio gem_list): \n #{stdout_str_2}")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards', "Gems available to openstudio cli according to (openstudio gem_list): \n #{stdout_str_2}")
 
       return false
     end

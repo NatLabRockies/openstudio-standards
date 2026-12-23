@@ -14,8 +14,8 @@ Standard.class_eval do
     idf_name = 'in.idf'
     osm_name = 'in.osm'
     osw_name = 'in.osw'
-    OpenStudio.logFree(OpenStudio::Debug, 'openstudio.model.Model', "Starting simulation here: #{run_dir}.")
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "Started simulation #{run_dir} at #{Time.now.strftime('%T.%L')}")
+    OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.utilities.simulation', "Starting simulation here: #{run_dir}.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.utilities.simulation', "Started simulation #{run_dir} at #{Time.now.strftime('%T.%L')}")
     forward_translator = OpenStudio::EnergyPlus::ForwardTranslator.new
     idf = forward_translator.translateModel(model)
     idf_path = OpenStudio::Path.new("#{run_dir}/#{idf_name}")
@@ -50,7 +50,7 @@ Standard.class_eval do
 
     sql_path = nil
     if use_runmanager
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.model.Model', 'Running with RunManager.')
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.utilities.simulation', 'Running with RunManager.')
 
       # Find EnergyPlus
       ep_dir = OpenStudio.getEnergyPlusDirectory
@@ -80,18 +80,18 @@ Standard.class_eval do
 
       sql_path = OpenStudio::Path.new("#{run_dir}/EnergyPlus/eplusout.sql")
 
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "Finished simulation #{run_dir} at #{Time.now.strftime('%T.%L')}")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.utilities.simulation', "Finished simulation #{run_dir} at #{Time.now.strftime('%T.%L')}")
 
     else # method to running simulation within measure using OpenStudio 2.x WorkflowJSON
 
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.model.Model', 'Running with OS 2.x WorkflowJSON.')
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.utilities.simulation', 'Running with OS 2.x WorkflowJSON.')
 
       # Copy the weather file to this directory
       epw_name = 'in.epw'
       begin
         FileUtils.copy(epw_path.to_s, "#{run_dir}/#{epw_name}")
       rescue StandardError
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Due to limitations on Windows file path lengths, this measure won't work unless your project is located in a directory whose filepath is less than 90 characters long, including slashes.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.utilities.simulation', "Due to limitations on Windows file path lengths, this measure won't work unless your project is located in a directory whose filepath is less than 90 characters long, including slashes.")
         return false
       end
 
@@ -111,7 +111,7 @@ Standard.class_eval do
       # Run the sizing run
       OpenstudioStandards.run_command(cmd)
 
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "Finished simulation #{run_dir} at #{Time.now.strftime('%T.%L')}")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.utilities.simulation', "Finished simulation #{run_dir} at #{Time.now.strftime('%T.%L')}")
 
       sql_path = OpenStudio::Path.new("#{run_dir}/run/eplusout.sql")
 
@@ -124,7 +124,7 @@ Standard.class_eval do
       # Check to make sure the sql file is readable,
       # which won't be true if EnergyPlus crashed during simulation.
       unless sql.connectionOpen
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "The run failed, cannot create model.  Look at the eplusout.err file in #{File.dirname(sql_path.to_s)} to see the cause.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.utilities.simulation', "The run failed, cannot create model.  Look at the eplusout.err file in #{File.dirname(sql_path.to_s)} to see the cause.")
         return false
       end
       # Attach the sql file from the run to the model
@@ -140,10 +140,10 @@ Standard.class_eval do
         else
           errs = File.read(err_file_path_string)
         end
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "The run did not finish because of the following errors: #{errs}")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.utilities.simulation', "The run did not finish because of the following errors: #{errs}")
         return false
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Results for the run couldn't be found here: #{sql_path}.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.utilities.simulation', "Results for the run couldn't be found here: #{sql_path}.")
         return false
       end
     end
@@ -166,13 +166,13 @@ Standard.class_eval do
     end
 
     if endstring.nil? || !endstring.include?('EnergyPlus Completed Successfully')
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "The run did not finish and had following errors: #{errs.join('\n')}")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.utilities.simulation', "The run did not finish and had following errors: #{errs.join('\n')}")
       return false
     end
 
     # Log any severe errors that did not cause simulation to fail
     unless errs.empty?
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.model.Model', "The run completed but had the following severe errors: #{errs.join('\n')}")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.utilities.simulation', "The run completed but had the following severe errors: #{errs.join('\n')}")
     end
 
     return true
@@ -229,7 +229,7 @@ Standard.class_eval do
     model.getThermalZones.each do |zone|
       surfaces = zone.spaces.sort.flat_map(&:surfaces)
       if surfaces.empty?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.simulation', "Thermal zone #{zone.name} does not contain surfaces.\n")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.utilities.simulation', "Thermal zone #{zone.name} does not contain surfaces.\n")
         return false
       end
     end
@@ -262,7 +262,7 @@ Standard.class_eval do
     fail = false
     ext_surfaces.each do |surface|
       if surface.construction.nil?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Ext Surface #{surface.name} does not have a construction.Cannot perform sizing.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.utilities.simulation', "Ext Surface #{surface.name} does not have a construction.Cannot perform sizing.")
         fail = true
       end
     end
@@ -281,7 +281,7 @@ Standard.class_eval do
     end
     # Add a thermostat
     BTAP::Compliance::NECB2011.set_zones_thermostat_schedule_based_on_space_type_schedules(model)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished creating thermal zones')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.utilities.simulation', 'Finished creating thermal zones')
     # Add ideal loads to every zone/space and run
     # a sizing run to determine heating/cooling loads,
     # which will impact HVAC systems.
@@ -294,7 +294,7 @@ Standard.class_eval do
       unless space.thermalZone.empty?
         # error if zone design load methods are not available
         if space.model.version < OpenStudio::VersionString.new('3.6.0')
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.simulation', 'Required ThermalZone methods .autosizedHeatingDesignLoad and .autosizedCoolingDesignLoad are not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.utilities.simulation', 'Required ThermalZone methods .autosizedHeatingDesignLoad and .autosizedCoolingDesignLoad are not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
         end
 
         space_cooling_load = 0.0
