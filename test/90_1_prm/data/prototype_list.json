@@ -100,6 +100,11 @@
         ["MediumOffice", "90.1-2004", "ASHRAE 169-2013-2A", "userdata_default_test", [["remove_transformer", []],["change_zone_epd", ["Perimeter_bot_ZN_1 ZN",70]]]],
         ["MediumOffice", "90.1-2004", "ASHRAE 169-2013-2A", "userdata_default_test", [["remove_transformer", []],["change_to_long_occ_sch", ["Perimeter_bot_ZN_1 ZN"]]]]
     ],
+    "heated_only_system_zones": [
+        ["SmallOffice", "90.1-2004", "ASHRAE 169-2013-2A", "userdata_default_test", [["set_zone_heated_only", ["Perimeter_ZN_1 ZN"]], ["set_zone_space_type", ["Perimeter_ZN_1 ZN", "SmallOffice - Storage"]]]],
+        ["SmallOffice", "90.1-2004", "ASHRAE 169-2013-2A", "userdata_default_test", [["set_zone_heated_only", ["Perimeter_ZN_1 ZN"]]]],
+        ["SmallOffice", "90.1-2004", "ASHRAE 169-2013-2A", "userdata_default_test", [["set_zone_heated_only", ["Perimeter_ZN_1 ZN"]], ["set_zone_space_type", ["Perimeter_ZN_1 ZN", "SmallOffice - Storage"]], ["add_zone_mixing", ["Perimeter_ZN_1 ZN", "Core_ZN ZN"]]]]
+    ],
     "hvac_sizing_01": [
         ["PrimarySchool", "90.1-2013", "ASHRAE 169-2013-4A", "userdata_default_test", [["remove_transformer", []]]],
         ["MidriseApartment", "90.1-2013", "ASHRAE 169-2013-2A", "userdata_default_test", []],
