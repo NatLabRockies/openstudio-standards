@@ -726,6 +726,69 @@ class Standard
     return true
   end
 
+  # Stages the boilers of a hot water loop as required by the load (G3.1.3.2)
+  # by creating a heating load range based operation scheme:
+  # the first boiler operates alone until the load reaches its capacity,
+  # then the first two boilers operate together, and so on.
+  # The last stage includes all boilers and has no practical upper limit
+  # so that loads exceeding the total plant capacity are still served.
+  # Must be called after a sizing run so that boiler capacities are known.
+  #
+  # @param plant_loop [OpenStudio::Model::PlantLoop] hot water loop
+  # @return [Boolean] returns true if successful, false if not
+  def plant_loop_apply_prm_baseline_boiler_staging(plant_loop)
+    # Skip non-heating plants
+    return true unless plant_loop.sizingPlant.loopType == 'Heating'
+
+    # Get all boilers, nothing to stage if there is less than two
+    boilers = plant_loop.supplyComponents(OpenStudio::Model::BoilerHotWater.iddObjectType).map { |sc| sc.to_BoilerHotWater.get }
+    return true if boilers.size < 2
+
+    # Order boilers by name so that "Boiler 1 of N" is the lead boiler
+    boilers = boilers.sort_by { |boiler| boiler.name.get }
+
+    # Get boiler capacities
+    capacities_w = []
+    boilers.each do |boiler|
+      if boiler.nominalCapacity.is_initialized
+        capacities_w << boiler.nominalCapacity.get
+      elsif boiler.autosizedNominalCapacity.is_initialized
+        capacities_w << boiler.autosizedNominalCapacity.get
+      else
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.PlantLoop', "For #{plant_loop.name}, capacity of #{boiler.name} is not available, boilers will not be staged.")
+        return false
+      end
+    end
+
+    # Remove any existing heating load operation scheme
+    if plant_loop.plantEquipmentOperationHeatingLoad.is_initialized
+      existing_scheme = plant_loop.plantEquipmentOperationHeatingLoad.get
+      plant_loop.resetPlantEquipmentOperationHeatingLoad
+      existing_scheme.remove
+    end
+
+    # Create the staged operation scheme
+    htg_op_scheme = OpenStudio::Model::PlantEquipmentOperationHeatingLoad.new(plant_loop.model)
+    htg_op_scheme.setName("#{plant_loop.name} Heating Operation Scheme")
+    # Intermediate stages: lead boilers up to their cumulative capacity
+    cumulative_capacity_w = 0.0
+    (0...(boilers.size - 1)).each do |i|
+      cumulative_capacity_w += capacities_w[i]
+      unless htg_op_scheme.addLoadRange(cumulative_capacity_w, boilers[0..i])
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.PlantLoop', "For #{plant_loop.name}, could not add a load range up to #{cumulative_capacity_w.round} W, boilers will not be staged.")
+        htg_op_scheme.remove
+        return false
+      end
+    end
+    # Last stage: all boilers, the default range of the scheme extends to its maximum upper limit
+    boilers.each { |boiler| htg_op_scheme.addEquipment(htg_op_scheme.maximumUpperLimit, boiler) }
+    plant_loop.setPlantEquipmentOperationHeatingLoad(htg_op_scheme)
+
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.PlantLoop', "For #{plant_loop.name}, staged #{boilers.size} boilers using a heating load range based operation scheme.")
+
+    return true
+  end
+
   # Splits the single chiller used for the initial sizing run
   # into multiple separate chillers based on Appendix G.
   #

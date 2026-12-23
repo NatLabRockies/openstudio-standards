@@ -507,6 +507,15 @@ class Standard
       # Final sizing run and adjustements to values that need refinement
       model_refine_size_dependent_values(model, sizing_run_dir)
 
+      # Stage boilers as required by the load
+      # Must be done after the final sizing run so that boiler capacities are known
+      model.getPlantLoops.sort.each do |plant_loop|
+        # Skip the SWH loops
+        next if OpenstudioStandards::HVAC.plant_loop_swh_loop?(plant_loop)
+
+        plant_loop_apply_prm_baseline_boiler_staging(plant_loop)
+      end
+
       # Fix EMS references.
       # Temporary workaround for OS issue #2598
       model_temp_fix_ems_references(model)
