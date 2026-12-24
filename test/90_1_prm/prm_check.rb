@@ -1715,6 +1715,68 @@ class AppendixGPRMTests < Minitest::Test
     end
   end
 
+  # Check the condenser water design conditions and cooling tower controls per G3.1.3.11:
+  # - approach = 25.72 - 0.24 x OATwb, with OATwb the 0.4% evaporation design wet-bulb limited to 55-90F
+  # - 10F design range
+  # - tower controlled to maintain the Table G3.1.3.11 leaving water temperature, floating up to the design leaving water temperature
+  #
+  # @param prototypes_base [Hash] Baseline prototypes
+  def check_cw_reset(prototypes_base)
+    # Table G3.1.3.11 leaving water temperature (F) by climate zone
+    float_down_temperatures_f = {
+      '5B' => 65, '5C' => 65, '6B' => 65, '8A' => 65, '8B' => 65,
+      '0B' => 70, '1B' => 70, '2B' => 70, '3B' => 70, '3C' => 70, '4B' => 70, '4C' => 70, '5A' => 70, '6A' => 70, '7A' => 70, '7B' => 70,
+      '3A' => 75, '4A' => 75,
+      '0A' => 80, '1A' => 80, '2A' => 80
+    }
+    # EnergyPlus limit for the design wet-bulb of the CoolToolsCrossFlow cooling tower model
+    ep_max_design_oat_wb_f = 80.0
+    to_f = ->(temperature_c) { OpenStudio.convert(temperature_c, 'C', 'F').get }
+
+    prototypes_base.each do |prototype, baseline_model|
+      building_type, template, climate_zone, user_data_dir, mod = prototype
+      model_desc = "#{building_type}, #{template}, #{climate_zone}"
+
+      cw_loops = baseline_model.getPlantLoops.select { |plant_loop| plant_loop.sizingPlant.loopType == 'Condenser' }
+      assert(!cw_loops.empty?, "Baseline #{model_desc} does not have a condenser water loop.")
+
+      # 0.4% evaporation design wet-bulb
+      design_day = baseline_model.getDesignDays.find { |dd| dd.dayType == 'SummerDesignDay' && dd.name.get.include?('WB=>MDB') && dd.name.get.match?(/(?<![0-9])0?\.4%/) }
+      assert(!design_day.nil?, "Baseline #{model_desc} does not have a 0.4% WB=>MDB summer design day.")
+      design_oat_wb_f = [to_f.call(design_day.wetBulbOrDewPointAtMaximumDryBulb.get), ep_max_design_oat_wb_f].min
+      approach_r = 25.72 - (0.24 * design_oat_wb_f.clamp(55.0, 90.0))
+      leaving_cw_t_f = design_oat_wb_f + approach_r
+      float_down_t_f = float_down_temperatures_f[climate_zone.split('-')[-1]]
+
+      cw_loops.each do |cw_loop|
+        loop_desc = "#{cw_loop.name} in baseline #{model_desc}"
+
+        # Plant sizing
+        sizing_plant = cw_loop.sizingPlant
+        assert_in_delta(leaving_cw_t_f, to_f.call(sizing_plant.designLoopExitTemperature), 0.1, "Design loop exit temperature of #{loop_desc} is incorrect.")
+        assert_in_delta(10.0, sizing_plant.loopDesignTemperatureDifference * 1.8, 0.1, "Design range of #{loop_desc} is incorrect.")
+
+        # Cooling tower design conditions
+        towers = cw_loop.supplyComponents.select { |sc| sc.to_CoolingTowerVariableSpeed.is_initialized }.map { |sc| sc.to_CoolingTowerVariableSpeed.get }
+        assert(!towers.empty?, "#{loop_desc} does not have a variable speed cooling tower.")
+        towers.each do |tower|
+          assert_equal('CoolToolsCrossFlow', tower.modelType.get, "Model type of #{tower.name} in baseline #{model_desc} is incorrect.")
+          assert_in_delta(approach_r, tower.designApproachTemperature.get * 1.8, 0.1, "Design approach of #{tower.name} in baseline #{model_desc} is incorrect.")
+          assert_in_delta(10.0, tower.designRangeTemperature.get * 1.8, 0.1, "Design range of #{tower.name} in baseline #{model_desc} is incorrect.")
+        end
+
+        # Cooling tower controls
+        spm = cw_loop.supplyOutletNode.setpointManagers.map(&:to_SetpointManagerFollowOutdoorAirTemperature).find(&:is_initialized)
+        assert(!spm.nil?, "#{loop_desc} does not have a setpoint manager following the outdoor air wet-bulb temperature.")
+        spm = spm.get
+        assert_equal('OutdoorAirWetBulb', spm.referenceTemperatureType, "Reference temperature type of #{spm.name} in baseline #{model_desc} is incorrect.")
+        assert_in_delta(approach_r, spm.offsetTemperatureDifference * 1.8, 0.1, "Approach of #{spm.name} in baseline #{model_desc} is incorrect.")
+        assert_in_delta(float_down_t_f, to_f.call(spm.minimumSetpointTemperature), 0.1, "Leaving water temperature where weather permits of #{spm.name} in baseline #{model_desc} is incorrect, it should be #{float_down_t_f} F per Table G3.1.3.11.")
+        assert_in_delta([leaving_cw_t_f, float_down_t_f].max, to_f.call(spm.maximumSetpointTemperature), 0.1, "Maximum leaving water temperature of #{spm.name} in baseline #{model_desc} is incorrect.")
+      end
+    end
+  end
+
   # Check if preheat coil control for system 5 through 8 are implemented
   #
   # @param baseline_base [Hash] Baseline
