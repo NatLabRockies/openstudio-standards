@@ -24,8 +24,13 @@ class Baseline9012013TestBldg12 < Minitest::Test
     base_model = create_baseline_model(test_model_name, '90.1-2013', climate_zone, building_type,'Xcel Energy CO EDA', false, true)
 
     # Check for PTAC in the apartments
-    ['2-3F E Apt West', '4F W Apt Studio North'].each do |zone_name|
-      zone = base_model.getThermalZoneByName(zone_name).get
+    # In bldg_12.osm, the '4F W Apt Studio North' thermal zone has the same
+    # name as its space, so OpenStudio renames the zone to
+    # '4F W Apt Studio North 1' when the model is loaded
+    ['2-3F E Apt West', '4F W Apt Studio North 1'].each do |zone_name|
+      zone = base_model.getThermalZoneByName(zone_name)
+      assert(zone.is_initialized, "Could not find thermal zone '#{zone_name}' in the baseline model.")
+      zone = zone.get
       zone.equipment.each do |equip|
         next if equip.to_FanZoneExhaust.is_initialized
         assert(equip.to_ZoneHVACPackagedTerminalAirConditioner.is_initialized, "Apartment HVAC is not correct, it should be a PTAC.")
