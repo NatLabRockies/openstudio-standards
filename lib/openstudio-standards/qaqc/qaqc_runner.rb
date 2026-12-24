@@ -102,6 +102,8 @@ module OpenstudioStandards
         :check_window_shading_controls, :check_ground_model_applicability,
         :check_exterior_shade_properties, :check_schedule_coordination, :check_thermostat_setpoint_coordination,
         :check_thermostat_setbacks, :check_design_day_load_schedules, :check_zone_sizing_factors,
+        :check_zone_hvac_connectivity, :check_plant_hvac_connectivity, :check_outdoor_air_control_consistency,
+        :check_hvac_hard_sized_inputs, :check_equipment_curve_physical_behavior,
         :check_equipment_curve_normalization, :check_vav_terminal_airflow, :check_combustion_elevation,
         :check_plenum_loads, :check_occupied_zones_conditioned
       ].freeze
@@ -709,6 +711,11 @@ module OpenstudioStandards
         specs << { method: :check_thermostat_setbacks, category: 'Schedules' }
         specs << { method: :check_design_day_load_schedules, category: 'Schedules' }
         specs << { method: :check_zone_sizing_factors, category: 'HVAC' }
+        specs << { method: :check_zone_hvac_connectivity, category: 'HVAC' }
+        specs << { method: :check_plant_hvac_connectivity, category: 'HVAC' }
+        specs << { method: :check_outdoor_air_control_consistency, category: 'Ventilation' }
+        specs << { method: :check_hvac_hard_sized_inputs, category: 'HVAC' }
+        specs << { method: :check_equipment_curve_physical_behavior, category: 'HVAC' }
         specs << { method: :check_equipment_curve_normalization, category: 'HVAC' }
         specs << { method: :check_vav_terminal_airflow, category: 'HVAC' }
         specs << { method: :check_combustion_elevation, category: 'HVAC' }

@@ -238,6 +238,78 @@ module OpenstudioStandards
       end
     end
 
+    # Screen supported equipment modifier curves across their declared input domains.
+    # @note This is not a standards requirement or proof of behavior between sample points.
+    #   Selected single/two-speed DX coil and electric-EIR chiller polynomial curves are
+    #   sampled at nine points per axis. Cycling part-load-fraction curves are screened
+    #   over the intersection with 0 to 1. Other equipment and curve roles are not exhaustive.
+    # @param category [String] reporting category
+    # @param name_only [Boolean] return metadata only
+    # @return [CheckResult, Array<String>] result or metadata
+    def self.check_equipment_curve_physical_behavior(category, name_only: false)
+      controls_check(__method__, 'Equipment Curve Physical Behavior', category,
+                     'Sample selected DX coil and electric-EIR chiller modifier curves across their declared domains; other equipment and curve roles are not fully assessed.', name_only) do |result|
+        curves = controls_equipment_curves(deduplicate: false).uniq { |_, _, curve, _, kind| [curve.handle.to_s, kind] }
+        curves.each do |equipment, role, curve, _point, kind|
+          typed = controls_polynomial_curve(curve)
+          if typed.nil?
+            controls_flag(result, curve, :info, "#{equipment.name} #{role}: this curve type was not assessed for physical behavior.",
+                          fix: 'Review the equipment-specific curve and its valid range separately using the manufacturer data and simulation documentation.')
+            next
+          end
+          if kind == :cycling_part_load && typed[1] != 1
+            controls_flag(result, curve, :error, "#{equipment.name} #{role}: the cycling part-load-fraction curve does not have one input.",
+                          fix: 'Assign a supported one-input cycling part-load-fraction curve for the intended equipment.')
+            next
+          end
+          domains = [[typed[0].minimumValueofx, typed[0].maximumValueofx]]
+          domains << [typed[0].minimumValueofy, typed[0].maximumValueofy] if typed[1] == 2
+          if domains.any? { |low, high| !low.finite? || !high.finite? || low > high }
+            controls_flag(result, curve, :error, "#{equipment.name} #{role}: the declared curve input domain is nonfinite or reversed.",
+                          fix: 'Correct the curve input limits using the manufacturer data and the units required by this equipment role.')
+            next
+          end
+          if kind == :cycling_part_load
+            domains[0] = [[domains[0][0], 0.0].max, [domains[0][1], 1.0].min]
+            if domains[0][0] > domains[0][1]
+              controls_flag(result, curve, :info, "#{equipment.name} #{role}: the declared domain does not include cycling part-load ratios from 0 to 1.",
+                            fix: 'Review the part-load-fraction curve input domain against the intended equipment operating range.')
+              next
+            end
+          end
+          axes = domains.map { |low, high| (0..8).map { |index| low + ((high - low) * index / 8.0) }.uniq }
+          points = axes.size == 1 ? axes.first.map { |x| [x] } : axes[0].product(axes[1])
+          bad = points.find do |point|
+            value = curve.evaluate(*point)
+            (!value.finite? || value < -1.0e-6) ||
+              (kind == :cycling_part_load && (value > 1.0 + 1.0e-6 || value + 1.0e-6 < point[0]))
+          end
+          next if bad.nil?
+
+          value = curve.evaluate(*bad)
+          if kind == :cycling_part_load
+            controls_flag(result, curve, :warning, "#{equipment.name} #{role}: the cycling part-load fraction is physically inappropriate at sampled inputs #{bad}.",
+                          actual: value.finite? ? value : value.to_s,
+                          fix: 'Review the cycling part-load-fraction curve against manufacturer data; the fraction must be finite and between the part-load ratio and 1.')
+          else
+            controls_flag(result, curve, :warning, "#{equipment.name} #{role}: the modifier has a nonfinite or negative value at sampled inputs #{bad}.",
+                          actual: value.finite? ? value : value.to_s,
+                          fix: 'Review the modifier curve coefficients, output limits, valid input domain, and equipment role against manufacturer data.')
+          end
+        end
+        @model.getHVACComponents.sort.each do |equipment|
+          type = equipment.iddObjectType.valueName
+          unsupported_dx = type.match?(/\AOS_Coil_(Cooling|Heating)_DX_(MultiSpeed|VariableSpeed)\z/)
+          boiler = equipment.to_BoilerHotWater
+          unsupported_boiler = boiler.is_initialized && boiler.get.normalizedBoilerEfficiencyCurve.is_initialized
+          next unless unsupported_dx || unsupported_boiler
+
+          controls_flag(result, equipment, :info, 'The performance curves on this equipment type were not assessed by the physical-behavior screen.',
+                        fix: 'Review the equipment-specific performance curves and their operating domains separately against manufacturer data.')
+        end
+      end
+    end
+
     # Reviews effective minimum airflow fractions for single-duct VAV reheat/no-reheat terminals.
     # @note The configurable upper review threshold is not a code limit. Ventilation,
     #   pressurization, and process requirements may justify larger minimum flows.
@@ -422,38 +494,40 @@ module OpenstudioStandards
     end
 
     # @api private
-    def self.controls_equipment_curves
+    def self.controls_equipment_curves(deduplicate: true)
       curves = []
       cooling = @model.getCoilCoolingDXSingleSpeeds.to_a + @model.getCoilCoolingDXTwoSpeeds.to_a
       cooling.each do |coil|
         [:totalCoolingCapacityFunctionOfTemperatureCurve, :energyInputRatioFunctionOfTemperatureCurve].each do |getter|
-          curves << [coil, 'cooling temperature', coil.public_send(getter), [19.44, 35.0]]
+          curves << [coil, 'cooling temperature', coil.public_send(getter), [19.44, 35.0], :temperature]
         end
         [:totalCoolingCapacityFunctionOfFlowFractionCurve, :energyInputRatioFunctionOfFlowFractionCurve, :partLoadFractionCorrelationCurve].each do |getter|
-          curves << [coil, 'flow/part-load fraction', coil.public_send(getter), [1.0]]
+          kind = getter == :partLoadFractionCorrelationCurve ? :cycling_part_load : :flow
+          curves << [coil, 'flow/part-load fraction', coil.public_send(getter), [1.0], kind]
         end
         next if coil.to_CoilCoolingDXTwoSpeed.empty?
 
         [:lowSpeedTotalCoolingCapacityFunctionOfTemperatureCurve, :lowSpeedEnergyInputRatioFunctionOfTemperatureCurve].each do |getter|
-          curves << [coil, 'low-speed cooling temperature', coil.public_send(getter), [19.44, 35.0]]
+          curves << [coil, 'low-speed cooling temperature', coil.public_send(getter), [19.44, 35.0], :temperature]
         end
       end
       @model.getCoilHeatingDXSingleSpeeds.each do |coil|
         [:totalHeatingCapacityFunctionofTemperatureCurve, :energyInputRatioFunctionofTemperatureCurve].each do |getter|
-          curves << [coil, 'heating temperature', coil.public_send(getter), [21.11, 8.33]]
+          curves << [coil, 'heating temperature', coil.public_send(getter), [21.11, 8.33], :temperature]
         end
         [:totalHeatingCapacityFunctionofFlowFractionCurve, :energyInputRatioFunctionofFlowFractionCurve, :partLoadFractionCorrelationCurve].each do |getter|
-          curves << [coil, 'flow/part-load fraction', coil.public_send(getter), [1.0]]
+          kind = getter == :partLoadFractionCorrelationCurve ? :cycling_part_load : :flow
+          curves << [coil, 'flow/part-load fraction', coil.public_send(getter), [1.0], kind]
         end
       end
       @model.getChillerElectricEIRs.each do |chiller|
         point = [chiller.referenceLeavingChilledWaterTemperature, chiller.referenceEnteringCondenserFluidTemperature]
         [:coolingCapacityFunctionOfTemperature, :electricInputToCoolingOutputRatioFunctionOfTemperature].each do |getter|
-          curves << [chiller, 'chiller temperature', chiller.public_send(getter), point]
+          curves << [chiller, 'chiller temperature', chiller.public_send(getter), point, :temperature]
         end
-        curves << [chiller, 'part-load fraction', chiller.electricInputToCoolingOutputRatioFunctionOfPLR, [1.0]]
+        curves << [chiller, 'part-load fraction', chiller.electricInputToCoolingOutputRatioFunctionOfPLR, [1.0], :eir_part_load]
       end
-      curves.uniq { |_, _, curve, point| [curve.handle.to_s, point] }
+      deduplicate ? curves.uniq { |_, _, curve, point| [curve.handle.to_s, point] } : curves
     end
 
     # @api private

@@ -306,6 +306,50 @@ module OpenstudioStandards
       end
     end
 
+    # Review outdoor-air flow limits, simultaneous fraction schedules, and economizer limits.
+    # @note This input-consistency screen is not a standards requirement. Autosized flow
+    #   limits and unsupported schedule representations are not resolved by this check.
+    # @param category [String] reporting category
+    # @param name_only [Boolean] return metadata only
+    # @return [CheckResult, Array<String>] result or metadata
+    def self.check_outdoor_air_control_consistency(category, name_only: false)
+      controls_check(__method__, 'Outdoor Air Control Consistency', category,
+                     'Review outdoor-air flow limits, coincident minimum and maximum fraction schedules, and economizer temperature limits.', name_only) do |result|
+        @model.getControllerOutdoorAirs.sort.each do |controller|
+          minimum = controller.minimumOutdoorAirFlowRate
+          maximum = controller.maximumOutdoorAirFlowRate
+          if minimum.is_initialized && maximum.is_initialized
+            if minimum.get > maximum.get
+              controls_flag(result, controller, :error, 'The minimum outdoor-air flow exceeds the maximum outdoor-air flow.',
+                            actual: minimum.get, expected: maximum.get,
+                            fix: 'Correct the explicit minimum and maximum outdoor-air flow rates using the intended system design.')
+            end
+          else
+            controls_flag(result, controller, :info, 'The minimum and maximum outdoor-air flow rates cannot both be compared before sizing.',
+                          fix: 'Review the autosized or unspecified outdoor-air flow rates after sizing, together with the intended ventilation design.')
+          end
+          min_schedule = controller.minimumFractionofOutdoorAirSchedule
+          max_schedule = controller.maximumFractionofOutdoorAirSchedule
+          if min_schedule.is_initialized && max_schedule.is_initialized
+            samples = controls_schedule_samples([min_schedule.get, max_schedule.get], result)
+            if samples&.any? { |min_value, max_value| min_value > max_value }
+              controls_flag(result, controller, :error, 'The minimum outdoor-air fraction schedule exceeds the maximum fraction schedule at an assessed time.',
+                            fix: 'Correct the coincident minimum and maximum outdoor-air fraction schedules while preserving the intended ventilation and economizer operation.')
+            end
+          end
+          next if controller.getEconomizerControlType == 'NoEconomizer'
+
+          low = controller.getEconomizerMinimumLimitDryBulbTemperature
+          high = controller.getEconomizerMaximumLimitDryBulbTemperature
+          next unless low.is_initialized && high.is_initialized && low.get > high.get
+
+          controls_flag(result, controller, :error, 'The economizer minimum dry-bulb limit exceeds its maximum dry-bulb limit.',
+                        actual: low.get, expected: high.get,
+                        fix: 'Correct the economizer minimum and maximum outdoor dry-bulb limits for the intended control strategy.')
+        end
+      end
+    end
+
     # @api private
     def self.ventilation_air_loops
       paths = @model.getAirLoopHVACs.sort.filter_map do |air_loop|

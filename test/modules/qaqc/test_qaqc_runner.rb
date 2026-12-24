@@ -724,6 +724,22 @@ class TestQAQCRunner < Minitest::Test
     end
   end
 
+  def test_html_report_keeps_only_status_cells_on_one_line
+    runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model)
+    runner.run_check(:check_plenum_loads, 'General', '90.1-2019')
+    runner.run_checks([{ method: :custom_check, category: 'Custom', phase: :pre_simulation }])
+    Dir.mktmpdir('qaqc-status-') do |dir|
+      path = runner.create_report(output_path: File.join(dir, 'report.html'))[:html]
+      document = Nokogiri::HTML(File.read(path))
+      assert_match(/\.check-status\s*\{[^}]*white-space:\s*nowrap;[^}]*overflow-wrap:\s*normal;/, document.at_css('style').text)
+      table = document.at_css('#pre-simulation-checks > table')
+      statuses = table.css('tbody > tr').map { |row| row.css('td')[3] }
+      assert_equal(['findings', 'execution_error'], statuses.map(&:text))
+      assert(statuses.all? { |cell| cell['class'] == 'check-status' })
+      assert_empty(table.css('tbody > tr > td.check-status:not(:nth-child(4))'))
+    end
+  end
+
   def test_appendix_g_system_screen_requires_explicit_request
     runner_class = OpenstudioStandards::QAQC::QAQCRunner
     refute_includes(runner_class.default_check_specs('90.1-2019').map { |spec| spec[:method] }, :check_hvac_system_type)
