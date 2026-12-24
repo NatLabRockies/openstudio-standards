@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= ERB::Util.html_escape(@name) %> - Reference Standard: <%= ERB::Util.html_escape(@reference_standard) %></title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 2rem auto; max-width: 90rem; padding: 0 1rem; color: #222; }
+    table { border-collapse: collapse; width: 100%; margin-bottom: 2rem; }
+    th, td { border: 1px solid #bbb; padding: 0.6rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+    td { white-space: pre-line; }
+    th { background: #eee; white-space: nowrap; }
+    .check-status { white-space: nowrap; overflow-wrap: normal; }
+    .reference-standard { font-size: 1.15rem; font-weight: bold; margin: 0 0 1rem; padding: 0.75rem; background: #e8f1fb; border-left: 4px solid #286090; }
+    .finding-details > summary { cursor: pointer; font-weight: bold; color: #174b72; background: #e8f1fb; border: 1px solid #8aacc5; padding: 0.5rem; margin-top: 0.5rem; }
+    .finding-details > summary::marker { font-size: 1.4em; }
+    .finding-details > summary:focus { outline: 2px solid #174b72; outline-offset: 2px; }
+    .finding-instances { margin: 0.75rem 0 0; }
+    @media print { thead { display: table-header-group; } }
+  </style>
+</head>
+<body>
+  <h1><%= ERB::Util.html_escape(@name) %></h1>
+  <p><%= ERB::Util.html_escape(OpenstudioStandards::QAQC::REPORT_DESCRIPTION) %></p>
+  <p>Report sections:</p>
+  <ul>
+    <li><strong>Check Results Summary:</strong> Counts checks by their overall result.</li>
+    <li><strong>Model and Site Information:</strong> Summarizes the model, site, weather, and reference basis.</li>
+    <li><strong>Pre-Simulation Checks:</strong> Review model inputs and configuration before simulation.</li>
+    <li><strong>EnergyPlus Simulation Diagnostics:</strong> Summarizes completion status, warning counts, and severe or fatal messages from the EnergyPlus error file.</li>
+    <li><strong>Post-Simulation Checks:</strong> Review simulation results for potential issues in model performance and operation.</li>
+    <li><strong>Typical Building EUI Comparison:</strong> Compares energy use and peak demand against a separately simulated typical building similar to the original model.</li>
+    <li><strong>Calibration:</strong> Reports checks comparing simulated results with measured utility data if available.</li>
+    <% if @sections.any? { |section| section[:id] == 'unspecified-phase' } %>
+      <li><strong>Checks with Unspecified Phase:</strong> Lists checks without an assigned simulation phase.</li>
+    <% end %>
+  </ul>
+  <p>Notes:</p>
+  <ul>
+    <li>Flag counts are colored by highest severity: red = error, yellow = warning,
+      blue = info, gray = skipped, green = no flags. The status column distinguishes findings,
+      skipped checks, and execution errors from passed checks. Finding severity cells use the
+      same red, yellow, and blue colors.</li>
+    <li>Time (s) is the elapsed time spent executing each check through the runner. N/A means
+      the check was skipped or was not timed by the runner.</li>
+    <li>Repeated similar findings are grouped within each check. Other findings may be grouped by check and severity;
+      their individual conditions may differ. Expand a group to see every instance.</li>
+  </ul>
+  <nav aria-label="Table of Contents">
+    <h2>Table of Contents</h2>
+    <ol>
+      <% @sections.each_with_index do |section, index| %>
+        <li><a href="#<%= ERB::Util.html_escape(section[:id] || "section-#{index}") %>"><%= ERB::Util.html_escape(section[:title]) %></a></li>
+      <% end %>
+    </ol>
+  </nav>
+  <p class="reference-standard">Reference standard: <%= ERB::Util.html_escape(@reference_standard) %></p>
+  <% @sections.each_with_index do |section, index| %>
+    <section id="<%= ERB::Util.html_escape(section[:id] || "section-#{index}") %>">
+      <h2><%= ERB::Util.html_escape(section[:title]) %></h2>
+      <% if section[:description] %><p><%= ERB::Util.html_escape(section[:description]) %></p><% end %>
+      <% section[:tables].each do |table| %>
+        <table<% if table[:id] %> id="<%= ERB::Util.html_escape(table[:id]) %>"<% end %>>
+          <caption><%= ERB::Util.html_escape(table[:title]) %></caption>
+          <thead><tr>
+            <% table[:header].each do |heading| %>
+              <th scope="col"><%= ERB::Util.html_escape(heading) %></th>
+            <% end %>
+          </tr></thead>
+          <tbody>
+            <% groups = table[:detail_groups] || table[:data].each_index.map { |index| { indices: [index] } } %>
+            <% groups.each do |group| %>
+              <% row_index = group[:indices].first %>
+              <% row = table[:data][row_index] %>
+              <tr>
+                <% row.each_with_index do |cell, column_index| %>
+                  <% color = table.fetch(:data_color, []).fetch(row_index, [])[column_index] %>
+                  <% target = table.fetch(:data_links, []).fetch(row_index, [])[column_index] %>
+                  <td<% if table[:header][column_index] == 'Status' %> class="check-status"<% end %><% if ['lightgreen', 'indianred', 'khaki', 'lightblue', 'lightgray'].include?(color) %> style="background-color: <%= color %>"<% end %>><% if group[:indices].size > 1 && column_index == 2 %><%= group[:indices].size %> occurrences<% elsif group[:indices].size > 1 && column_index == 3 %><%= ERB::Util.html_escape(group[:description]) %>
+                    <details class="finding-details">
+                      <summary>Show <%= group[:indices].size %> instances</summary>
+                      <table class="finding-instances">
+                        <caption>Individual findings</caption>
+                        <thead><tr><th scope="col">Object type</th><th scope="col">Object name</th><th scope="col">Issue / diagnosis</th></tr></thead>
+                        <tbody>
+                        <% group[:indices].each do |index| %>
+                          <% instance = table[:data][index] %>
+                          <tr><% instance[1..3].each do |value| %><td><%= ERB::Util.html_escape(value.to_s) %></td><% end %></tr>
+                        <% end %>
+                        </tbody>
+                      </table>
+                    </details><% elsif target %><a href="#<%= ERB::Util.html_escape(target) %>"><%= ERB::Util.html_escape(cell.to_s) %></a><% else %><%= ERB::Util.html_escape(cell.to_s) %><% end %></td>
+                <% end %>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      <% end %>
+    </section>
+  <% end %>
+</body>
+</html>

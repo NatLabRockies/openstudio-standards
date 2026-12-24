@@ -111,6 +111,26 @@ module OpenstudioStandards
       overridden
     end
 
+    # Resolves typical ventilation rates without changing the model.
+    # @param space_type [OpenStudio::Model::SpaceType] space type with ventilation metadata
+    # @param template [String, nil] requested standards template
+    # @param ventilation_data [Hash, nil] optional preloaded, symbol-keyed ventilation data
+    # @return [Hash{Symbol => (Numeric, String)}, nil] per_person (cfm/person),
+    #   per_area (cfm/ft2), air_changes (1/h), and source; nil if no data applies
+    def self.space_type_get_typical_ventilation_rates(space_type, template: nil, ventilation_data: nil)
+      feature = space_type.additionalProperties.getFeatureAsString('ventilation_space_type')
+      return nil if feature.empty? || feature.get == 'na'
+
+      ventilation_data ||= JSON.parse(File.read("#{File.dirname(__FILE__)}/data/ventilation_space_type_data.json"), symbolize_names: true)
+      entry = template_entry(ventilation_data[feature.get.to_sym], template)
+      return nil if entry.nil?
+
+      { per_person: entry[:ventilation_per_person].to_f,
+        per_area: entry[:ventilation_per_area].to_f,
+        air_changes: entry[:ventilation_air_changes].to_f,
+        source: entry[:source].to_s }
+    end
+
     # Create typical outdoor air ventilation objects in a model.
     #
     # Creates a DesignSpecificationOutdoorAir object for each space type from the ventilation
@@ -173,15 +193,9 @@ module OpenstudioStandards
         elsif ventilation_space_type == 'na'
           OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Ventilation', "Space type '#{space_type.name}' has ventilation_space_type 'na'. Ventilation will only be added if an override matches.")
         else
-          entries = ventilation_data[ventilation_space_type.to_sym]
-          entry = OpenstudioStandards::Ventilation.template_entry(entries, template)
-          if entry.nil?
+          rates = space_type_get_typical_ventilation_rates(space_type, template: template, ventilation_data: ventilation_data)
+          if rates.nil?
             OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Ventilation', "Unable to find ventilation data for ventilation space type '#{ventilation_space_type}'#{" and template '#{template}'" unless template.nil?}. Ignoring space type '#{space_type.name}'.")
-          else
-            rates = { per_person: entry[:ventilation_per_person].to_f,
-                      per_area: entry[:ventilation_per_area].to_f,
-                      air_changes: entry[:ventilation_air_changes].to_f,
-                      source: entry[:source].to_s }
           end
         end
 

@@ -530,13 +530,10 @@ module OpenstudioStandards
     #
     # @param fan [OpenStudio::Model::StraightComponent] fan object, allowable types:
     #   FanConstantVolume, FanOnOff, FanVariableVolume, and FanZoneExhaust
-    # @return [Double] rated power consumption per flow in watters per cfm, W*min/ft^3
+    # @return [Double, false] rated power consumption per flow in W*min/ft^3, or false if flow is unavailable or nonpositive
     def self.fan_rated_w_per_cfm(fan)
-      # Get design power (whether autosized or hard-sized)
-      rated_power_w = OpenstudioStandards::HVAC.fan_fanpower(fan)
-
       if fan.maximumFlowRate.is_initialized
-        max_m3_per_s = fan.ratedFlowRate.get
+        max_m3_per_s = fan.maximumFlowRate.get
       elsif fan.autosizedMaximumFlowRate.is_initialized
         max_m3_per_s = fan.autosizedMaximumFlowRate.get
       else
@@ -544,6 +541,13 @@ module OpenstudioStandards
         return false
       end
 
+      if max_m3_per_s <= 0
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Fan', "For #{fan.name}, fan maximum flow rate must be positive to determine w per cfm.")
+        return false
+      end
+
+      # Get design power (whether autosized or hard-sized)
+      rated_power_w = OpenstudioStandards::HVAC.fan_fanpower(fan)
       rated_w_per_m3s = rated_power_w / max_m3_per_s
 
       rated_w_per_cfm = OpenStudio.convert(rated_w_per_m3s, 'W*s/m^3', 'W*min/ft^3').get

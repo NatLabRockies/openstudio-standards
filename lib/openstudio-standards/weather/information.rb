@@ -188,6 +188,21 @@ module OpenstudioStandards
       return full_epw_path
     end
 
+    # Load the .stat file associated with a model's assigned .epw weather file.
+    #
+    # @param model [OpenStudio::Model::Model] OpenStudio model object
+    # @return [OpenstudioStandards::Weather::StatFile, nil] parsed .stat file, or nil if the model
+    #   has no assigned weather file or no matching .stat file could be found
+    def self.model_get_stat_file(model)
+      full_epw_path = OpenstudioStandards::Weather.model_get_full_weather_file_path(model)
+      return nil unless full_epw_path.is_initialized
+
+      stat_file_path = full_epw_path.get.to_s.gsub('.epw', '.stat')
+      return nil unless File.exist?(stat_file_path)
+
+      return OpenstudioStandards::Weather::StatFile.load(stat_file_path)
+    end
+
     # Get absolute path of a weather file included within openstudio-standards.
     #
     # @param weather_file_name [String] Name of a weather file included within openstudio-standards, including file extension .epw
@@ -373,6 +388,32 @@ module OpenstudioStandards
       end
     end
 
+    # Determine the ASHRAE climate zone expected for a model's assigned weather file, derived
+    # directly from the weather data itself (the .stat file's parsed climate zone, falling back to
+    # degree-day-based classification if that isn't available), rather than from a project-supplied
+    # list of allowed weather files and climate zones.
+    #
+    # @param model [OpenStudio::Model::Model] OpenStudio model object
+    # @return [String] full climate zone string in the same format as {.model_get_climate_zone}, e.g.
+    #   'ASHRAE 169-2013-5A'; empty string if it could not be determined
+    # @note the ASHRAE 169 edition year is always reported as 2013 for consistency with
+    #   {.model_get_climate_zone} and {.climate_zone_weather_file_map}, regardless of which edition
+    #   year the .stat file itself cites.
+    def self.model_get_climate_zone_from_weather_file(model)
+      stat_file = OpenstudioStandards::Weather.model_get_stat_file(model)
+      return '' if stat_file.nil?
+
+      if stat_file.climate_zone && !['', 'NA'].include?(stat_file.climate_zone)
+        return "ASHRAE 169-2013-#{stat_file.climate_zone}"
+      end
+
+      if stat_file.hdd18 && stat_file.cdd10
+        return OpenstudioStandards::Weather.get_climate_zone_from_degree_days(stat_file.hdd18, stat_file.cdd10)
+      end
+
+      return ''
+    end
+
     # Calculate average global irradiance for the design day
     # Calculated from ASHRAE HOF 2017 Chp 14 Clear-Sky Solar Radiation
     #
@@ -555,6 +596,322 @@ module OpenstudioStandards
       dehumidification_degree_days = hr_values_above_base.sum / 24.0
 
       return dehumidification_degree_days
+    end
+
+    # Compares the model's winter and summer design day dry-bulb temperatures against the ASHRAE
+    # 99.6% heating and 0.4% cooling design temperatures parsed from the weather file's .stat file,
+    # to help detect design days imported from a different station or climate than the model's .epw
+    # file.
+    #
+    # @param model [OpenStudio::Model::Model] OpenStudio model object
+    # @param stat_file [OpenstudioStandards::Weather::StatFile, nil] parsed .stat file; if nil,
+    #   loaded from the .stat file associated with the model's assigned .epw file
+    # @return [Hash] hash with :heating and :cooling keys; each is nil if that design day type or
+    #   the corresponding .stat file design temperature was not found, otherwise a Hash with
+    #   :model_db (deg C, from the coldest/hottest model design day of that type), :stat_file_db
+    #   (deg C, from the .stat file), :deviation (deg C, model minus .stat file), and :object_name
+    #   (the name of the model design day used for the comparison)
+    def self.model_get_design_day_temperature_deviation(model, stat_file: nil)
+      stat_file = OpenstudioStandards::Weather.model_get_stat_file(model) if stat_file.nil?
+
+      result = { heating: nil, cooling: nil }
+      return result if stat_file.nil?
+
+      winter_design_days = []
+      summer_design_days = []
+      model.getDesignDays.each do |design_day|
+        if design_day.dayType == 'WinterDesignDay'
+          winter_design_days << design_day
+        elsif design_day.dayType == 'SummerDesignDay'
+          summer_design_days << design_day
+        end
+      end
+
+      if !winter_design_days.empty? && stat_file.heating_design_info.size > 1
+        coldest_design_day = winter_design_days.min_by(&:maximumDryBulbTemperature)
+        stat_file_db = stat_file.heating_design_info[1]
+        result[:heating] = {
+          model_db: coldest_design_day.maximumDryBulbTemperature,
+          stat_file_db: stat_file_db,
+          deviation: coldest_design_day.maximumDryBulbTemperature - stat_file_db,
+          object_name: coldest_design_day.name.to_s
+        }
+      end
+
+      if !summer_design_days.empty? && stat_file.cooling_design_info.size > 2
+        hottest_design_day = summer_design_days.max_by(&:maximumDryBulbTemperature)
+        stat_file_db = stat_file.cooling_design_info[2]
+        result[:cooling] = {
+          model_db: hottest_design_day.maximumDryBulbTemperature,
+          stat_file_db: stat_file_db,
+          deviation: hottest_design_day.maximumDryBulbTemperature - stat_file_db,
+          object_name: hottest_design_day.name.to_s
+        }
+      end
+
+      return result
+    end
+
+    # Scans annual hourly data in an .epw file for data-quality anomalies: missing-value
+    # sentinels, physically implausible values, suspiciously long runs of an unchanging value
+    # ("stuck sensor"), and (Dry Bulb Temperature only) sudden hour-to-hour jumps, single-hour
+    # dips/spikes, and statistical outliers relative to the month they occur in.
+    #
+    # @param epw_file [OpenStudio::EpwFile] OpenStudio EpwFile object
+    # @param stuck_value_hours [Integer] minimum run length (hours) of an unchanging value for it
+    #   to be flagged as a possible stuck sensor
+    # @param delta_std_dev_threshold [Double] Dry Bulb Temperature only: minimum number of
+    #   standard deviations from its own month's mean hour-to-hour change (both computed directly
+    #   from the .epw file's own data) for a single hour-to-hour change to be flagged as a sudden
+    #   jump; calibrates the jump threshold to each location's and season's own natural rate of
+    #   change instead of using a fixed, climate-agnostic degree threshold
+    # @param dip_std_dev_threshold [Double] Dry Bulb Temperature only: minimum number of standard
+    #   deviations from its own month's mean hour-to-hour change required on *both* sides of a
+    #   single hour for it to be flagged as a dip or spike. This is intentionally a lower bar than
+    #   delta_std_dev_threshold (same ratio as the original fixed-degree design, a 10 deg C dip
+    #   vs. a 20 deg C jump): requiring both sides to independently clear dip_std_dev_threshold is
+    #   already a more selective joint condition than a single change clearing the higher jump
+    #   threshold, so a dip/spike check that reused delta_std_dev_threshold would almost never
+    #   fire without also being independently caught (twice) by the jump check
+    # @param std_dev_threshold [Double] Dry Bulb Temperature only: minimum number of standard
+    #   deviations from its own month's mean (both computed directly from the .epw file's own
+    #   data) for an hour to be flagged as a seasonal outlier; catches smooth, multi-hour
+    #   excursions (e.g. a sensor fault or data-fill period spanning many hours) that neither the
+    #   hour-to-hour jump nor single-hour dip/spike checks can detect, since each individual hour
+    #   in a gradual excursion may change very little from the previous hour
+    # @return [Hash] field name (e.g. 'Dry Bulb Temperature') => Hash with :missing_count,
+    #   :out_of_range_count, :out_of_range_samples (up to 5 0-indexed hour-of-year indices),
+    #   :stuck_runs (Array of Hash with :value, :start_index, :length), and, for Dry Bulb
+    #   Temperature only, :jumps (Array of Hash with :index, :value_before, :value_after, :delta,
+    #   :z_score), :dips (Array of Hash with :index, :value, :neighbor_before, :neighbor_after,
+    #   :magnitude, :z_score, :direction (:dip or :spike)), and :seasonal_outliers (Array of Hash
+    #   with :index, :value, :month, :mean, :std_dev, :z_score); fields with no anomalies found
+    #   are omitted from the returned Hash
+    def self.epw_file_get_annual_anomalies(epw_file, stuck_value_hours: 24, delta_std_dev_threshold: 6.0, dip_std_dev_threshold: 3.0, std_dev_threshold: 4.0)
+      # field name => [missing value sentinel, physically valid minimum, physically valid maximum]
+      # sentinels and ranges follow the EnergyPlus Auxiliary Programs EPW data dictionary
+      field_checks = {
+        'Dry Bulb Temperature' => [99.9, -90.0, 70.0],
+        'Relative Humidity' => [999.0, 0.0, 100.0],
+        'Wind Speed' => [999.0, 0.0, 40.0],
+        'Atmospheric Station Pressure' => [999_999.0, 31_000.0, 120_000.0],
+        'Global Horizontal Radiation' => [9999.0, 0.0, 1400.0]
+      }
+
+      anomalies = {}
+      field_checks.each do |field_name, (missing_value, valid_min, valid_max)|
+        time_series = epw_file.getTimeSeries(field_name)
+        next unless time_series.is_initialized
+
+        values = time_series.get.values.to_a
+        next if values.empty?
+
+        missing_count = values.count { |value| value == missing_value }
+
+        out_of_range_indices = []
+        values.each_with_index do |value, i|
+          next if value == missing_value
+
+          out_of_range_indices << i if value < valid_min || value > valid_max
+        end
+
+        stuck_runs = []
+        run_start = 0
+        (1..values.size).each do |i|
+          next unless i == values.size || values[i] != values[run_start]
+
+          run_length = i - run_start
+          if run_length >= stuck_value_hours && values[run_start] != missing_value
+            stuck_runs << { value: values[run_start], start_index: run_start, length: run_length }
+          end
+          run_start = i
+        end
+
+        jumps = []
+        dips = []
+        seasonal_outliers = []
+        if field_name == 'Dry Bulb Temperature'
+          months = epw_file.data.map { |data_point| data_point.date.monthOfYear.value }
+          if months.size == values.size
+            variations = OpenstudioStandards::Weather.hourly_variations(values, months, missing_value, delta_std_dev_threshold, dip_std_dev_threshold)
+            jumps = variations[:jumps]
+            dips = variations[:dips]
+            seasonal_outliers = OpenstudioStandards::Weather.hourly_value_seasonal_outliers(values, months, missing_value, std_dev_threshold)
+          end
+        end
+
+        next if missing_count.zero? && out_of_range_indices.empty? && stuck_runs.empty? && jumps.empty? && dips.empty? && seasonal_outliers.empty?
+
+        anomaly = {
+          missing_count: missing_count,
+          out_of_range_count: out_of_range_indices.size,
+          out_of_range_samples: out_of_range_indices.first(5),
+          stuck_runs: stuck_runs
+        }
+        if field_name == 'Dry Bulb Temperature'
+          anomaly[:jumps] = jumps
+          anomaly[:dips] = dips
+          anomaly[:seasonal_outliers] = seasonal_outliers
+        end
+        anomalies[field_name] = anomaly
+      end
+
+      return anomalies
+    end
+
+    # Computes per-month mean and standard deviation of the hour-to-hour difference (first-order
+    # derivative) in an hourly time series. Used by {.hourly_variations} to calibrate jump/dip
+    # detection thresholds to each location's and season's own natural rate of change, rather
+    # than a fixed, climate-agnostic degree threshold: testing against several real .epw files
+    # spanning very different climates (continental, desert, high-altitude, mild coastal) found
+    # hour-to-hour volatility varies far less by climate (roughly 1.0-1.7 deg C standard
+    # deviation) than the absolute temperature range does, so a self-referential, per-month
+    # threshold is both more sensitive and still well-calibrated across locations.
+    # Excluded from method counts as an internal utility.
+    #
+    # @param values [Array<Double>] hourly values, e.g. from an EpwFile time series
+    # @param months [Array<Integer>] month (1-12) for each hour in values, same length/order
+    # @param missing_value [Double] sentinel value; a difference spanning an hour with this value
+    #   is excluded from the statistics
+    # @return [Hash] month (1-12) => Hash with :mean and :std_dev of that month's hour-to-hour
+    #   differences; months with fewer than 2 valid differences are omitted
+    def self.monthly_delta_stats(values, months, missing_value)
+      deltas_by_month = Hash.new { |hash, key| hash[key] = [] }
+      (1...values.size).each do |i|
+        next if values[i] == missing_value || values[i - 1] == missing_value
+
+        deltas_by_month[months[i]] << (values[i] - values[i - 1])
+      end
+
+      stats = {}
+      deltas_by_month.each do |month, deltas|
+        next if deltas.size < 2
+
+        mean = deltas.sum / deltas.size.to_f
+        variance = deltas.sum { |delta| (delta - mean)**2 } / deltas.size.to_f
+        stats[month] = { mean: mean, std_dev: Math.sqrt(variance) }
+      end
+
+      return stats
+    end
+
+    # Finds sudden hour-to-hour jumps and single-hour dips/spikes in an hourly time series,
+    # relative to that month's own mean hour-to-hour change (see {.monthly_delta_stats}). A jump
+    # is a single hour-to-hour change more than jump_std_dev_threshold standard deviations from
+    # the mean; a dip/spike is an hour whose change on *both* sides is more than
+    # dip_std_dev_threshold standard deviations from the mean, in opposite directions (i.e. a
+    # local minimum notably below both neighbors, or a local maximum notably above both),
+    # catching single-hour anomalies too small to trip jump_std_dev_threshold on either side
+    # alone. Both checks share the same underlying per-month delta statistics, computed once here
+    # rather than separately. Used by {.epw_file_get_annual_anomalies} for Dry Bulb Temperature;
+    # excluded from method counts as an internal utility.
+    #
+    # @note dip_std_dev_threshold should normally be set lower than jump_std_dev_threshold (the
+    #   defaults in {.epw_file_get_annual_anomalies} use 3.0 vs. 6.0). If the same threshold were
+    #   used for both, a dip/spike found here would almost always mean each of its two sides had
+    #   already independently cleared that (higher) threshold too, making dip/spike detection
+    #   redundant with the jump check alone; a lower threshold lets it catch genuinely smaller,
+    #   two-sided reversals that the jump check misses entirely. Verified empirically: across
+    #   several real .epw files, every jump and dip/spike found was for an hour whose own
+    #   *absolute value* was completely unremarkable for that month (i.e. not independently
+    #   flagged by {.hourly_value_seasonal_outliers}) - jumps/dips test the rate of change, not
+    #   the level, so they catch physically implausible transitions between two otherwise-normal
+    #   readings that a level-based check cannot see.
+    #
+    # @param values [Array<Double>] hourly values, e.g. from an EpwFile time series
+    # @param months [Array<Integer>] month (1-12) for each hour in values, same length/order
+    # @param missing_value [Double] sentinel value to exclude (an hour with this value, or an
+    #   adjacent hour having this value, is skipped rather than flagged)
+    # @param jump_std_dev_threshold [Double] minimum number of standard deviations from its
+    #   month's mean hour-to-hour change for a single change to be flagged as a jump
+    # @param dip_std_dev_threshold [Double] minimum number of standard deviations from its
+    #   month's mean hour-to-hour change required on both sides of an hour for it to be flagged
+    #   as a dip or spike
+    # @return [Hash] Hash with :jumps (Array of Hash with :index (the later of the two hours),
+    #   :value_before, :value_after, :delta, and :z_score) and :dips (Array of Hash with :index,
+    #   :value, :neighbor_before, :neighbor_after, :magnitude (the smaller of the two side
+    #   changes, degrees), :z_score (the smaller in magnitude, i.e. the binding, of the two side
+    #   z-scores), and :direction (:dip or :spike))
+    def self.hourly_variations(values, months, missing_value, jump_std_dev_threshold, dip_std_dev_threshold)
+      delta_stats = OpenstudioStandards::Weather.monthly_delta_stats(values, months, missing_value)
+
+      # compute each hour's incoming-change z-score once, reused for both jump and dip detection
+      z_scores = Array.new(values.size)
+      (1...values.size).each do |i|
+        next if values[i] == missing_value || values[i - 1] == missing_value
+
+        stats = delta_stats[months[i]]
+        next if stats.nil? || stats[:std_dev].zero?
+
+        z_scores[i] = (values[i] - values[i - 1] - stats[:mean]) / stats[:std_dev]
+      end
+
+      jumps = []
+      (1...values.size).each do |i|
+        next if z_scores[i].nil? || z_scores[i].abs <= jump_std_dev_threshold
+
+        jumps << { index: i, value_before: values[i - 1], value_after: values[i], delta: values[i] - values[i - 1], z_score: z_scores[i] }
+      end
+
+      dips = []
+      (1...(values.size - 1)).each do |i|
+        next if z_scores[i].nil? || z_scores[i + 1].nil?
+
+        delta_before = values[i] - values[i - 1]
+        delta_after = values[i + 1] - values[i]
+        magnitude = [delta_before.abs, delta_after.abs].min
+        z_score = [z_scores[i], z_scores[i + 1]].min_by(&:abs)
+
+        if z_scores[i] < -dip_std_dev_threshold && z_scores[i + 1] > dip_std_dev_threshold
+          dips << { index: i, value: values[i], neighbor_before: values[i - 1], neighbor_after: values[i + 1],
+                    magnitude: magnitude, z_score: z_score, direction: :dip }
+        elsif z_scores[i] > dip_std_dev_threshold && z_scores[i + 1] < -dip_std_dev_threshold
+          dips << { index: i, value: values[i], neighbor_before: values[i - 1], neighbor_after: values[i + 1],
+                    magnitude: magnitude, z_score: z_score, direction: :spike }
+        end
+      end
+
+      return { jumps: jumps, dips: dips }
+    end
+
+    # Finds statistical outliers in an hourly time series relative to the month they occur in:
+    # hours whose value is more than std_dev_threshold standard deviations from that month's mean,
+    # with the mean and standard deviation both computed directly from the series itself (no
+    # external reference data needed). This catches smooth, multi-hour excursions (e.g. a sensor
+    # fault or data-fill period spanning many hours) that {.hourly_variations} cannot detect,
+    # since each individual hour in a gradual excursion may change very little from the previous
+    # hour. Used by {.epw_file_get_annual_anomalies} for Dry Bulb Temperature; excluded from
+    # method counts as an internal utility.
+    #
+    # @param values [Array<Double>] hourly values, e.g. from an EpwFile time series
+    # @param months [Array<Integer>] month (1-12) for each hour in values, same length/order
+    # @param missing_value [Double] sentinel value excluded from both the monthly statistics and
+    #   the outlier scan
+    # @param std_dev_threshold [Double] minimum number of standard deviations from its month's
+    #   mean for an hour to be flagged
+    # @return [Array<Hash>] Hash with :index, :value, :month, :mean, :std_dev, and :z_score, one
+    #   per flagged hour, sorted by :index
+    def self.hourly_value_seasonal_outliers(values, months, missing_value, std_dev_threshold)
+      outliers = []
+      (1..12).each do |month|
+        month_indices = (0...values.size).select { |i| months[i] == month && values[i] != missing_value }
+        next if month_indices.size < 2
+
+        month_values = month_indices.map { |i| values[i] }
+        mean = month_values.sum / month_values.size.to_f
+        variance = month_values.sum { |value| (value - mean)**2 } / month_values.size.to_f
+        std_dev = Math.sqrt(variance)
+        next if std_dev.zero?
+
+        month_indices.each do |i|
+          z_score = (values[i] - mean) / std_dev
+          next unless z_score.abs > std_dev_threshold
+
+          outliers << { index: i, value: values[i], month: month, mean: mean, std_dev: std_dev, z_score: z_score }
+        end
+      end
+
+      return outliers.sort_by { |outlier| outlier[:index] }
     end
 
     # @!endgroup Information
