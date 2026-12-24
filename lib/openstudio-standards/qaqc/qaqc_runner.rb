@@ -74,7 +74,8 @@ module OpenstudioStandards
         'check_unmet_hours',
         'check_hvac_capacity',
         'check_calibration',
-        'check_thermostat_demand_availability'
+        'check_thermostat_demand_availability',
+        'check_simulated_fixture_temperatures'
       ].freeze
 
       # Checklist phase is separate from SQL_REQUIRED_CHECKS: calibration additionally needs
@@ -84,7 +85,7 @@ module OpenstudioStandards
         :check_simultaneous_heating_and_cooling, :check_hvac_equipment_part_load_ratios,
         :check_unmet_hours, :check_hvac_capacity, :check_calibration,
         :check_heating_cooling_peak_demand, :check_annual_lighting_use, :check_energyplus_diagnostics,
-        :check_thermostat_demand_availability
+        :check_thermostat_demand_availability, :check_simulated_fixture_temperatures
       ].freeze
       BENCHMARK_EUI_CHECKS = [:check_eui, :check_eui_by_end_use, :check_benchmark_eui_comparison,
                               :check_heating_cooling_peak_demand].freeze
@@ -105,6 +106,8 @@ module OpenstudioStandards
         :check_zone_hvac_connectivity, :check_plant_hvac_connectivity, :check_outdoor_air_control_consistency,
         :check_hvac_hard_sized_inputs, :check_equipment_curve_physical_behavior,
         :check_equipment_curve_normalization, :check_vav_terminal_airflow, :check_combustion_elevation,
+        :check_service_water_connectivity, :check_water_heater_inputs,
+        :check_fixture_supply_temperatures, :check_simulated_fixture_temperatures,
         :check_plenum_loads, :check_occupied_zones_conditioned
       ].freeze
       WEATHER_CHECKS = [:check_site_location_matches_weather_file, :check_design_day_weather_file_alignment,
@@ -216,7 +219,8 @@ module OpenstudioStandards
 
       # Prepares SQL, summary reports, hourly heating/cooling meters, and the output variables
       # used by the HVAC temperature, equipment part-load, and simultaneous heating/cooling
-      # checks, plus thermostat-demand and equipment-availability comparisons.
+      # checks, thermostat-demand and equipment-availability comparisons, and fixture
+      # mixed-water temperature comparisons.
       # Call after HVAC is built and before simulation.
       # Existing unrestricted requests with the same frequency and matching key (or `*`) are
       # reused. Existing summary reports and other meter requests are preserved, including
@@ -285,6 +289,12 @@ module OpenstudioStandards
         end
         @model.getThermalZones.each do |zone|
           requests << ['Zone Predicted Sensible Load to Setpoint Heat Transfer Rate', 'Timestep', zone.nameString]
+        end
+        @model.getWaterUseEquipments.each do |fixture|
+          ['Water Use Equipment Mixed Water Temperature', 'Water Use Equipment Target Water Temperature',
+           'Water Use Equipment Total Mass Flow Rate'].each do |variable|
+            requests << [variable, 'Timestep', fixture.nameString]
+          end
         end
         OpenstudioStandards::QAQC.send(:operation_availability_targets, nil, model: @model).each do |target|
           target[:schedules].each do |schedule, _mode|
@@ -730,6 +740,10 @@ module OpenstudioStandards
         specs << { method: :check_occupied_zones_conditioned, category: 'Zone Conditions', args: [target_standard] }
         specs << { method: :check_unmet_hours, category: 'Zone Conditions', args: [target_standard] }
         specs << { method: :check_service_hot_water, category: 'Service Water Heating', args: [target_standard] }
+        specs << { method: :check_service_water_connectivity, category: 'Service Water Heating' }
+        specs << { method: :check_water_heater_inputs, category: 'Service Water Heating' }
+        specs << { method: :check_fixture_supply_temperatures, category: 'Service Water Heating' }
+        specs << { method: :check_simulated_fixture_temperatures, category: 'Service Water Heating' }
         specs << { method: :check_air_loop_temperatures, category: 'HVAC', args: [] }
         specs << { method: :check_air_loop_fan_power, category: 'HVAC', args: [target_standard] }
         specs << { method: :check_hvac_capacity, category: 'HVAC', args: [target_standard] }

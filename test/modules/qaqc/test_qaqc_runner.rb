@@ -105,6 +105,8 @@ class TestQAQCRunner < Minitest::Test
     heating_coil = OpenStudio::Model::CoilHeatingElectric.new(@model)
     terminal = OpenStudio::Model::AirTerminalSingleDuctVAVReheat.new(@model, @model.alwaysOnDiscreteSchedule, heating_coil)
     zone = OpenStudio::Model::ThermalZone.new(@model)
+    fixture_definition = OpenStudio::Model::WaterUseEquipmentDefinition.new(@model)
+    fixture = OpenStudio::Model::WaterUseEquipment.new(fixture_definition)
     wildcard = OpenStudio::Model::OutputVariable.new('system node temperature', @model)
     wildcard.setReportingFrequency('Timestep')
     scheduled = OpenStudio::Model::OutputVariable.new('Boiler Part Load Ratio', @model)
@@ -135,6 +137,10 @@ class TestQAQCRunner < Minitest::Test
     end
     assert_includes(tuples, ['Zone Air Terminal Sensible Cooling Rate', 'Hourly', "ADU #{terminal.nameString}"])
     assert_includes(tuples, ['Zone Predicted Sensible Load to Setpoint Heat Transfer Rate', 'Timestep', zone.nameString])
+    ['Water Use Equipment Mixed Water Temperature', 'Water Use Equipment Target Water Temperature',
+     'Water Use Equipment Total Mass Flow Rate'].each do |variable|
+      assert_includes(tuples, [variable, 'Timestep', fixture.nameString])
+    end
     assert_includes(tuples, ['Schedule Value', 'Timestep', air_loop.availabilitySchedule.nameString])
     assert_empty(runner.prepare_simulation_outputs)
     assert_equal(3 + added.size, @model.getOutputVariables.size)
