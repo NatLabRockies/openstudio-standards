@@ -16,6 +16,11 @@ class LoggerNamesTest < Minitest::Test
   # Folders that are not checked
   EXCLUDED_DIRS = ['btap'].freeze
 
+  # Generated, git-ignored files that are not checked. do_not_edit_metaclasses.rb is written by
+  # save_meta_classes_to_file (e.g. by `rake doc`) and logs to the logger of its generator,
+  # prototypes/common/prototype_metaprogramming.rb, which is checked instead.
+  EXCLUDED_FILES = ['prototypes/common/do_not_edit_metaclasses.rb'].freeze
+
   # Loggers that are intentionally not named after their file
   EXCLUDED_LOGGERS = ['prm.log'].freeze
 
@@ -58,7 +63,7 @@ class LoggerNamesTest < Minitest::Test
   # Ruby files of the library that are checked, as paths relative to lib/openstudio-standards
   def library_files
     files = Dir.glob("#{LIB_DIR}/**/*.rb").map { |path| path.delete_prefix("#{LIB_DIR}/") }.reject do |relative_path|
-      EXCLUDED_DIRS.include?(relative_path.split('/').first)
+      EXCLUDED_DIRS.include?(relative_path.split('/').first) || EXCLUDED_FILES.include?(relative_path)
     end
     return files + [ROOT_FILE]
   end
