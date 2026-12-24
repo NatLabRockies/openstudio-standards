@@ -1873,6 +1873,48 @@ class AppendixGPRMTests < Minitest::Test
     end
   end
 
+  # Check that baseline fenestration is flush with the exterior wall, has no frame and no shading devices
+  #
+  # @param prototypes [Hash] User models
+  # @param prototypes_base [Hash] Baseline models
+  def check_fenestration_shading_recess(prototypes, prototypes_base)
+    prototypes_base.each do |prototype, model_baseline|
+      building_type, template, climate_zone, user_data_dir, mod = prototype
+      model_user = prototypes[prototype]
+      model_desc = "#{building_type}, #{template}, #{climate_zone}"
+
+      # Make sure that the user model includes the features to be removed
+      user_windows = model_user.getSubSurfaces.select { |ss| ss.outsideBoundaryCondition == 'Outdoors' && ['FixedWindow', 'OperableWindow'].include?(ss.subSurfaceType) }
+      refute_empty(user_windows, "The #{model_desc} user model should have exterior windows.")
+      user_windows.each do |ss|
+        refute_empty(ss.shadingControls, "#{ss.name} in the #{model_desc} user model should have a shading control.")
+        assert(ss.windowPropertyFrameAndDivider.is_initialized, "#{ss.name} in the #{model_desc} user model should have a frame.")
+        plane = ss.surface.get.plane
+        assert(ss.vertices.any? { |v| (v - plane.project(v)).length > 0.1 }, "#{ss.name} in the #{model_desc} user model should be recessed.")
+      end
+      refute_empty(model_user.getShadingSurfaceGroups.reject { |g| g.shadingSurfaceType == 'Site' }, "The #{model_desc} user model should have overhangs.")
+
+      # Baseline: no shading controls
+      assert_empty(model_baseline.getShadingControls, "The #{model_desc} baseline model should not have shading controls.")
+
+      # Baseline: no overhangs or other building/space shading
+      model_baseline.getShadingSurfaceGroups.each do |group|
+        assert_equal('Site', group.shadingSurfaceType, "#{group.name} in the #{model_desc} baseline model should have been removed.")
+      end
+
+      # Baseline: exterior fenestration has no frame and is flush with its parent surface
+      baseline_sub_surfaces = model_baseline.getSubSurfaces.select { |ss| ss.outsideBoundaryCondition == 'Outdoors' }
+      refute_empty(baseline_sub_surfaces, "The #{model_desc} baseline model should have exterior fenestration.")
+      baseline_sub_surfaces.each do |ss|
+        assert(ss.windowPropertyFrameAndDivider.empty?, "#{ss.name} in the #{model_desc} baseline model should not have a frame.")
+        plane = ss.surface.get.plane
+        ss.vertices.each do |v|
+          assert_in_delta(0.0, (v - plane.project(v)).length, 1.0e-4, "#{ss.name} in the #{model_desc} baseline model should be flush with #{ss.surface.get.name}.")
+        end
+      end
+    end
+  end
+
   # Check that self-shading is disabled in the baseline models
   #
   # @param prototypes_base [Hash] Baseline prototypes
