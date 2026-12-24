@@ -160,7 +160,9 @@ class Standard
     air_loop_hvac_enable_optimum_start(air_loop_hvac) if air_loop_hvac_optimum_start_required?(air_loop_hvac)
 
     # Single zone systems
-    if air_loop_hvac.thermalZones.size == 1
+    # PRM baseline Systems 5 through 8 serving a single zone keep the
+    # multizone VAV controls applied by air_loop_hvac_apply_prm_baseline_controls
+    if air_loop_hvac.thermalZones.size == 1 && !air_loop_hvac_prm_baseline_system_5_to_8?(air_loop_hvac)
       OpenstudioStandards::HVAC.air_loop_hvac_supply_return_exhaust_relief_fans(air_loop_hvac).each do |fan|
         if fan.to_FanVariableVolume.is_initialized
           OpenstudioStandards::HVAC.fan_variable_volume_set_control_type(fan, control_type: 'Single Zone VAV')
@@ -186,6 +188,28 @@ class Standard
     air_loop_hvac_standby_mode_occupancy_control(air_loop_hvac, standby_mode_spaces) if standby_mode_spaces.any?
   end
 
+  # Determine if the air loop is a PRM baseline System 5, 6, 7 or 8
+  # (packaged or central VAV with reheat or parallel fan-powered boxes),
+  # including those that serve a single zone.
+  # The air loop baseline_system_type is inherited from its zone group, so
+  # zones split off to single zone systems (e.g. PSZ-AC) carry the type of
+  # the group's primary system; the VAV supply fan and the VAV reheat or
+  # parallel fan-powered box terminals are checked to exclude them.
+  #
+  # @param air_loop_hvac [OpenStudio::Model::AirLoopHVAC] air loop
+  # @return [Boolean] returns true if the air loop is a PRM baseline System 5 through 8, false if not
+  def air_loop_hvac_prm_baseline_system_5_to_8?(air_loop_hvac)
+    baseline_system_type = air_loop_hvac.additionalProperties.getFeatureAsString('baseline_system_type')
+    return false unless baseline_system_type.is_initialized
+    return false unless ['PVAV_Reheat', 'PVAV_PFP_Boxes', 'VAV_Reheat', 'VAV_PFP_Boxes'].include?(baseline_system_type.get)
+    return false unless OpenstudioStandards::HVAC.air_loop_hvac_vav_system?(air_loop_hvac)
+
+    terminals = air_loop_hvac.demandComponents.select { |comp| comp.iddObjectType.valueName.start_with?('OS_AirTerminal') }
+    return false if terminals.empty?
+
+    return terminals.all? { |term| term.to_AirTerminalSingleDuctVAVReheat.is_initialized || term.to_AirTerminalSingleDuctParallelPIUReheat.is_initialized }
+  end
+
   # Apply all PRM baseline required controls to the airloop.
   # Only applies those controls that differ from the normal prescriptive controls,
   # which are added via air_loop_hvac_apply_standard_controls(air_loop_hvac, climate_zone)
@@ -205,8 +229,9 @@ class Standard
       end
     end
 
-    # Multizone VAV Systems
-    if OpenstudioStandards::HVAC.air_loop_hvac_multizone_vav_system?(air_loop_hvac)
+    # Multizone VAV Systems, i.e. baseline Systems 5 through 8,
+    # including those serving a single zone
+    if air_loop_hvac_prm_baseline_system_5_to_8?(air_loop_hvac) || OpenstudioStandards::HVAC.air_loop_hvac_multizone_vav_system?(air_loop_hvac)
 
       # VSD no Static Pressure Reset on all VAV systems
       # per G3.1.3.15
@@ -218,7 +243,7 @@ class Standard
       end
 
       # SAT Reset
-      # G3.1.3.12 SAT reset required for all Multizone VAV systems,
+      # G3.1.3.12 SAT reset required for Systems 5 through 8,
       # even if not required by prescriptive section.
       air_loop_hvac_enable_supply_air_temperature_reset_warmest_zone(air_loop_hvac)
 
