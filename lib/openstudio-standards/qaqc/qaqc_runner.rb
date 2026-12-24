@@ -98,6 +98,8 @@ module OpenstudioStandards
         :check_ground_temperatures_set, :check_space_enclosure, :check_surface_matching,
         :check_geometry_boundary_conditions, :check_upper_floor_boundaries, :check_surface_geometry,
         :check_subsurface_geometry, :check_space_assignments, :check_space_dimensions,
+        :check_construction_completeness, :check_envelope_material_validity, :check_surface_exposure_consistency,
+        :check_window_shading_controls, :check_ground_model_applicability,
         :check_exterior_shade_properties, :check_schedule_coordination, :check_thermostat_setpoint_coordination,
         :check_thermostat_setbacks, :check_design_day_load_schedules, :check_zone_sizing_factors,
         :check_equipment_curve_normalization, :check_vav_terminal_airflow, :check_combustion_elevation,
@@ -685,6 +687,11 @@ module OpenstudioStandards
         specs << { method: :check_subsurface_geometry, category: 'Geometry', args: [] }
         specs << { method: :check_space_assignments, category: 'Geometry', args: [] }
         specs << { method: :check_space_dimensions, category: 'Geometry', args: [] }
+        specs << { method: :check_construction_completeness, category: 'Envelope' }
+        specs << { method: :check_envelope_material_validity, category: 'Envelope' }
+        specs << { method: :check_surface_exposure_consistency, category: 'Envelope' }
+        specs << { method: :check_window_shading_controls, category: 'Envelope' }
+        specs << { method: :check_ground_model_applicability, category: 'Envelope' }
         specs << { method: :check_envelope_conductance, category: 'Envelope', args: [target_standard] }
         specs << { method: :check_exterior_shade_properties, category: 'Envelope' }
         specs << { method: :check_thermal_mass, category: 'Envelope' }

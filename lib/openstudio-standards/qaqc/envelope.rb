@@ -452,5 +452,405 @@ module OpenstudioStandards
         end
       end
     end
+
+    # Check effective constructions independently of standards comparisons.
+    # @note Model input completeness; no standard requirement applies.
+    # @param category [String] reporting category
+    # @param name_only [Boolean] return metadata only
+    # @return [CheckResult, Array<String>] result or metadata
+    def self.check_construction_completeness(category, name_only: false)
+      controls_check(__method__, 'Construction Completeness', category,
+                     'Review effective surface, subsurface, interior partition, and internal-mass constructions, including unsupported assemblies.', name_only) do |result|
+        objects = @model.getSurfaces + @model.getSubSurfaces + @model.getInteriorPartitionSurfaces
+        objects += @model.getInternalMasss.map(&:internalMassDefinition).uniq
+        objects.sort.each do |object|
+          construction = object.construction
+          if construction.empty?
+            controls_flag(result, object, :error, 'No effective construction is assigned.',
+                          fix: 'Assign an appropriate construction directly or through an applicable default construction set; retain intentionally unused internal-mass definitions only when documented.')
+            next
+          end
+          construction = construction.get
+          layered = construction.to_LayeredConstruction
+          if layered.is_initialized
+            if layered.get.layers.empty?
+              controls_flag(result, object, :error, "Construction #{construction.name} has no material layers.",
+                            fix: 'Add appropriate layers in the correct order or assign a complete construction for this surface or internal mass.')
+            end
+          elsif construction.to_FFactorGroundFloorConstruction.empty? && construction.to_CFactorUndergroundWallConstruction.empty? &&
+                construction.to_ConstructionAirBoundary.empty?
+            controls_flag(result, object, :info, "Construction #{construction.name} uses an unsupported assembly type; its completeness was not assessed.",
+                          fix: 'Review the assembly and its required inputs using the applicable simulation documentation; retain valid specialized construction types.')
+          end
+        end
+      end
+    end
+
+    # Review physical properties of supported envelope materials and ground-factor constructions.
+    # @note Physical input screening, not a standards requirement or an exhaustive material validator.
+    # @param category [String] reporting category
+    # @param name_only [Boolean] return metadata only
+    # @return [CheckResult, Array<String>] result or metadata
+    def self.check_envelope_material_validity(category, name_only: false)
+      controls_check(__method__, 'Envelope Material and Construction Validity', category,
+                     'Review supported material physical and optical properties and ground-factor construction inputs; identify unsupported materials.', name_only) do |result|
+        @model.getMaterials.sort.each do |base|
+          envelope_input_material(result, base)
+        end
+        @model.getFFactorGroundFloorConstructions.sort.each do |construction|
+          envelope_input_values(result, construction, { fFactor: :positive, area: :positive, perimeterExposed: :nonnegative })
+        end
+        @model.getCFactorUndergroundWallConstructions.sort.each do |construction|
+          envelope_input_values(result, construction, { cFactor: :positive, height: :positive })
+        end
+      end
+    end
+
+    # Screen surface exposure settings against boundary condition and orientation.
+    # @note Exposure can be intentionally sheltered; no standard requirement applies.
+    # @param category [String] reporting category
+    # @param name_only [Boolean] return metadata only
+    # @return [CheckResult, Array<String>] result or metadata
+    def self.check_surface_exposure_consistency(category, name_only: false)
+      controls_check(__method__, 'Surface Exposure Consistency', category,
+                     'Review sun and wind exposure settings alongside surface boundary conditions, type, and orientation.', name_only) do |result|
+        @model.getSurfaces.sort.each do |surface|
+          boundary = surface.outsideBoundaryCondition
+          if ['Adiabatic', 'Surface', 'Ground', 'Foundation', 'GroundFCfactorMethod'].include?(boundary) || boundary.start_with?('GroundSlab', 'GroundBasement')
+            next if surface.sunExposure == 'NoSun' && surface.windExposure == 'NoWind'
+
+            controls_flag(result, surface, :warning, "A #{boundary} surface has sun or wind exposure enabled; review whether the setting is applicable.",
+                          fix: 'Verify the boundary condition and exposure settings. Use NoSun and NoWind for an intended internal or ground-contact surface, while retaining documented special cases.')
+          elsif boundary == 'Outdoors'
+            if surface.surfaceType == 'RoofCeiling' && (surface.sunExposure == 'NoSun' || surface.windExposure == 'NoWind')
+              controls_flag(result, surface, :info, 'An outdoor roof or ceiling has sun or wind exposure disabled; it may be intentionally sheltered.',
+                            fix: 'Review the roof geometry, shading, and exposure assumptions; enable exposure only when appropriate for the actual exterior surface.')
+            end
+            tilt = surface.tilt * 180.0 / Math::PI
+            if (surface.surfaceType == 'RoofCeiling' && tilt > 135.0) || (surface.surfaceType == 'Floor' && tilt < 45.0)
+              controls_flag(result, surface, :warning, "Outdoor #{surface.surfaceType} orientation is unusual (tilt #{tilt.round(1)} degrees).",
+                            actual: tilt,
+                            fix: 'Review surface vertex order, type, and boundary condition in the geometry model; retain intentional unusual orientations.')
+            end
+          end
+        end
+      end
+    end
+
+    # Review window shading-control references and supported device/control combinations.
+    # @note Control consistency screening; no standard requirement applies.
+    # @param category [String] reporting category
+    # @param name_only [Boolean] return metadata only
+    # @return [CheckResult, Array<String>] result or metadata
+    def self.check_window_shading_controls(category, name_only: false)
+      controls_check(__method__, 'Window Shading Controls', category,
+                     'Review window shading devices, served openings, schedule references, and control settings.', name_only) do |result|
+        @model.getShadingControls.sort.each do |control|
+          windows = control.subSurfaces
+          if windows.empty?
+            controls_flag(result, control, :info, 'No window or glass door references this shading control.',
+                          fix: 'Connect the control to its intended exterior glazing or remove it only if the control is unused.')
+          end
+          windows.each do |window|
+            next if ['FixedWindow', 'OperableWindow', 'GlassDoor'].include?(window.subSurfaceType) && window.outsideBoundaryCondition == 'Outdoors'
+
+            controls_flag(result, window, :warning, "Shading control #{control.name} is attached to a non-exterior window or a non-glazed opening.",
+                          fix: 'Verify the opening type and boundary condition; connect window shading controls to the intended exterior windows or glass doors.')
+          end
+          if control.isControlTypeValueRequiringSchedule && control.schedule.empty?
+            controls_flag(result, control, :error, 'The selected shading control requires a schedule, but none is assigned.',
+                          fix: 'Assign a schedule compatible with the selected shading control, or choose the intended non-scheduled control type.')
+          elsif !control.isControlTypeValueAllowingSchedule && control.schedule.is_initialized
+            controls_flag(result, control, :warning, 'The assigned schedule is not used by the selected shading control type.',
+                          fix: 'Review the control type and schedule intent; use a compatible scheduled control or remove only the unintended schedule.')
+          end
+          if control.isControlTypeValueNeedingSetpoint1 && control.setpoint.empty?
+            controls_flag(result, control, :error, 'The selected shading control requires a first setpoint.',
+                          fix: 'Provide the first control setpoint in the units required by the selected shading control type.')
+          end
+          if control.isControlTypeValueNeedingSetpoint2 && control.setpoint2.empty?
+            controls_flag(result, control, :error, 'The selected shading control requires a second setpoint.',
+                          fix: 'Provide the second control setpoint in the units required by the selected shading control type.')
+          end
+          if control.typeofSlatAngleControlforBlinds == 'ScheduledSlatAngle' && control.isTypeValueAllowingSlatAngleControl && control.slatAngleSchedule.empty?
+            controls_flag(result, control, :error, 'Scheduled blind slat-angle control has no slat-angle schedule.',
+                          fix: 'Assign the intended slat-angle schedule in degrees or select the intended non-scheduled slat-angle control.')
+          end
+          if control.shadingType == 'ExteriorScreen' && !['AlwaysOn', 'AlwaysOff', 'OnIfScheduleAllows'].include?(control.shadingControlType)
+            controls_flag(result, control, :error, 'Exterior screens use an incompatible shading control type.',
+                          fix: 'Choose AlwaysOn, AlwaysOff, or OnIfScheduleAllows for the exterior screen, or select the intended shading device.')
+          end
+          if control.shadingControlType == 'OnIfHighGlare' && !control.glareControlIsActive
+            controls_flag(result, control, :warning, 'Glare-based shading is selected but glare control is not active.',
+                          fix: 'Enable the intended glare control and verify daylighting inputs, or select the intended shading control type.')
+          end
+          envelope_input_shading_device(result, control)
+        end
+      end
+    end
+
+    # Review ground boundary conditions against supported ground treatments and inputs.
+    # @note Applicability screening only; detailed soil and foundation behavior is not assessed.
+    # @param category [String] reporting category
+    # @param name_only [Boolean] return metadata only
+    # @return [CheckResult, Array<String>] result or metadata
+    def self.check_ground_model_applicability(category, name_only: false)
+      controls_check(__method__, 'Ground Model Applicability', category,
+                     'Review ground-contact surface types, foundation references, factor constructions, and unused or unsupported ground inputs.', name_only) do |result|
+        @model.getSurfaces.sort.each do |surface|
+          boundary = surface.outsideBoundaryCondition
+          construction = surface.construction
+          factor_floor = construction.is_initialized && construction.get.to_FFactorGroundFloorConstruction.is_initialized
+          factor_wall = construction.is_initialized && construction.get.to_CFactorUndergroundWallConstruction.is_initialized
+          if boundary == 'Foundation'
+            if surface.adjacentFoundation.empty?
+              controls_flag(result, surface, :error, 'A Foundation boundary has no associated foundation model.',
+                            fix: 'Connect the intended FoundationKiva object or use the ground boundary appropriate to the modeled heat-transfer method.')
+            end
+            if !['Floor', 'Wall'].include?(surface.surfaceType)
+              controls_flag(result, surface, :warning, 'A Foundation boundary is assigned to a surface that is not a floor or wall.',
+                            fix: 'Review the foundation surface type and geometry; apply the foundation method to the intended slab and below-grade walls.')
+            end
+          elsif boundary == 'GroundFCfactorMethod'
+            valid = (surface.surfaceType == 'Floor' && factor_floor) || (surface.surfaceType == 'Wall' && factor_wall)
+            unless valid || construction.empty?
+              controls_flag(result, surface, :error, 'The ground F/C-factor boundary does not match an F-factor floor or C-factor wall construction.',
+                            fix: 'Assign an F-factor construction to the ground-contact floor or a C-factor construction to the underground wall, or choose the appropriate boundary method.')
+            end
+          end
+          if (factor_floor || factor_wall) && boundary != 'GroundFCfactorMethod'
+            controls_flag(result, surface, :warning, 'A ground F/C-factor construction is assigned without the matching ground F/C-factor boundary.',
+                          fix: 'Review the intended ground heat-transfer method and make the surface boundary and construction representation consistent.')
+          end
+          if boundary != 'Foundation' && surface.adjacentFoundation.is_initialized
+            controls_flag(result, surface, :warning, 'A foundation model is attached to a surface using a different boundary method.',
+                          fix: 'Review the intended ground treatment; remove a stale foundation reference or restore the Foundation boundary when appropriate.')
+          end
+          if boundary.start_with?('GroundSlab', 'GroundBasement')
+            controls_flag(result, surface, :info, "Ground preprocessor boundary #{boundary} requires separately generated ground temperatures; the preprocessor inputs were not assessed.",
+                          fix: 'Verify the matching slab or basement preprocessor workflow and generated ground-temperature inputs for this surface.')
+            wrong_type = (boundary.start_with?('GroundSlab') && surface.surfaceType != 'Floor') ||
+                         (boundary.start_with?('GroundBasement') && boundary.include?('Wall') && surface.surfaceType != 'Wall') ||
+                         (boundary.start_with?('GroundBasement') && boundary.include?('Floor') && surface.surfaceType != 'Floor')
+            if wrong_type
+              controls_flag(result, surface, :warning, 'The preprocessor boundary is inconsistent with the surface type.',
+                            fix: 'Assign the slab or basement floor/wall boundary to the corresponding surface type after verifying the geometry and ground model.')
+            end
+          end
+          perimeter = surface.surfacePropertyExposedFoundationPerimeter
+          if perimeter.is_initialized && (boundary != 'Foundation' || surface.surfaceType != 'Floor')
+            controls_flag(result, surface, :info, 'An exposed foundation perimeter is assigned outside a Foundation floor; its use was not assessed.',
+                          fix: 'Review whether the perimeter belongs to a Kiva foundation floor and remove or relocate it only if it is unused.')
+          end
+        end
+        ground = @model.getSurfaces.select { |surface| surface.outsideBoundaryCondition == 'Ground' }
+        if !ground.empty? && @model.getOptionalSiteGroundTemperatureBuildingSurface.empty?
+          simulation_flag(result, :info, 'Ground-contact surfaces use the simulation default ground temperatures; site-specific ground temperatures were not assessed.',
+                          fix: 'Review the ground-temperature assumptions for the intended site and slab or basement treatment; document defaults when they are appropriate.')
+        end
+        factors = @model.getSurfaces.select { |surface| surface.outsideBoundaryCondition == 'GroundFCfactorMethod' }
+        if !factors.empty? && @model.getOptionalSiteGroundTemperatureFCfactorMethod.empty?
+          simulation_flag(result, :info, 'F/C-factor ground surfaces have no explicit F/C-factor ground-temperature object; the simulation default was not assessed.',
+                          fix: 'Review the F/C-factor ground-temperature assumptions and provide site-specific inputs when needed; document intentional defaults.')
+        end
+        { @model.getOptionalSiteGroundTemperatureBuildingSurface => ground,
+          @model.getOptionalSiteGroundTemperatureFCfactorMethod => factors }.each do |optional, surfaces|
+          next if optional.empty? || !surfaces.empty?
+
+          temperature = optional.get
+          months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+          next if months.all? { |month| temperature.public_send("is#{month}GroundTemperatureDefaulted") }
+
+          controls_flag(result, temperature, :info, 'Explicit ground-temperature inputs have no matching ground surface boundary; other uses were not assessed.',
+                        fix: 'Review the intended ground boundary and any other uses of these temperatures; remove inputs only when they are confirmed to be unused.')
+        end
+        @model.getFoundationKivas.sort.each do |foundation|
+          next if foundation.surfaces.any? { |surface| surface.outsideBoundaryCondition == 'Foundation' }
+
+          controls_flag(result, foundation, :info, 'This foundation model is not used by a surface with a Foundation boundary.',
+                        fix: 'Connect the foundation to its intended floor and wall surfaces, or remove it only if it is unused.')
+        end
+      end
+    end
+
+    # @api private
+    def self.envelope_input_number(value)
+      return value if value.is_a?(Numeric)
+      return value.get if value.respond_to?(:is_initialized) && value.is_initialized
+
+      nil
+    end
+    private_class_method :envelope_input_number
+
+    # @api private
+    def self.envelope_input_values(result, object, properties)
+      properties.each do |name, rule|
+        value = envelope_input_number(object.public_send(name))
+        next if value.nil?
+
+        valid = value.finite? && case rule
+                                 when :positive then value > 0
+                                 when :nonnegative then value >= 0
+                                 when :fraction then value.between?(0, 1)
+                                 end
+        next if valid
+
+        controls_flag(result, object, :error, "#{name} has an invalid #{rule} value (#{value}).",
+                      actual: value,
+                      fix: 'Correct the affected material or construction property using physically valid product data and the field units; rerun the input checks.')
+      end
+    end
+    private_class_method :envelope_input_values
+
+    # @api private
+    def self.envelope_input_optical_pairs(result, object, pairs)
+      pairs.each do |transmittance, reflectance|
+        trans = envelope_input_number(object.public_send(transmittance))
+        reflect = envelope_input_number(object.public_send(reflectance))
+        next if trans.nil? || reflect.nil? || !trans.finite? || !reflect.finite?
+        next unless trans.between?(0, 1) && reflect.between?(0, 1) && trans + reflect > 1.000001
+
+        controls_flag(result, object, :error, "#{transmittance} plus #{reflectance} exceeds 1.",
+                      actual: trans + reflect, expected: 1.0,
+                      fix: 'Correct the optical transmittance and reflectance or emissivity using consistent product data; their sum for the same radiation band and side cannot exceed one.')
+      end
+    end
+    private_class_method :envelope_input_optical_pairs
+
+    # @api private
+    def self.envelope_input_material(result, base)
+      types = [:StandardOpaqueMaterial, :MasslessOpaqueMaterial, :AirGap, :SimpleGlazing, :StandardGlazing, :Shade, :Blind, :Screen, :Gas, :GasMixture]
+      type = types.find { |name| base.public_send("to_#{name}").is_initialized }
+      if type.nil?
+        controls_flag(result, base, :info, 'This material type is not supported by the physical-property screen; its properties were not assessed.',
+                      fix: 'Validate this material type and its applicable thermal and optical inputs separately using product and simulation documentation.')
+        return
+      end
+      material = base.public_send("to_#{type}").get
+      common = { thermalAbsorptance: :fraction, solarAbsorptance: :fraction, visibleAbsorptance: :fraction }
+      case type
+      when :StandardOpaqueMaterial
+        envelope_input_values(result, material, { thickness: :positive, conductivity: :positive, density: :positive, specificHeat: :positive }.merge(common))
+      when :MasslessOpaqueMaterial
+        envelope_input_values(result, material, { thermalResistance: :positive }.merge(common))
+      when :AirGap
+        envelope_input_values(result, material, { thermalResistance: :positive })
+      when :SimpleGlazing
+        envelope_input_values(result, material, { uFactor: :positive, solarHeatGainCoefficient: :fraction, visibleTransmittance: :fraction })
+      when :StandardGlazing
+        properties = { thickness: :positive, conductivity: :positive, infraredTransmittanceatNormalIncidence: :fraction,
+                       frontSideInfraredHemisphericalEmissivity: :fraction, backSideInfraredHemisphericalEmissivity: :fraction }
+        if material.opticalDataType == 'SpectralAverage'
+          optical = [:solarTransmittanceatNormalIncidence, :frontSideSolarReflectanceatNormalIncidence, :backSideSolarReflectanceatNormalIncidence,
+                     :visibleTransmittanceatNormalIncidence, :frontSideVisibleReflectanceatNormalIncidence, :backSideVisibleReflectanceatNormalIncidence]
+          properties.merge!(optical.to_h { |name| [name, :fraction] })
+          pairs = [[:solarTransmittanceatNormalIncidence, :frontSideSolarReflectanceatNormalIncidence],
+                   [:solarTransmittanceatNormalIncidence, :backSideSolarReflectanceatNormalIncidence],
+                   [:visibleTransmittanceatNormalIncidence, :frontSideVisibleReflectanceatNormalIncidence],
+                   [:visibleTransmittanceatNormalIncidence, :backSideVisibleReflectanceatNormalIncidence]]
+          envelope_input_optical_pairs(result, material, pairs)
+          if optical.any? { |name| material.public_send(name).empty? }
+            controls_flag(result, material, :info, 'Some spectral-average optical inputs are absent; their physical validity was not assessed.',
+                          fix: 'Verify the required solar and visible glazing inputs or use the intended supported optical-data representation.')
+          end
+        else
+          controls_flag(result, material, :info, "Optical data type #{material.opticalDataType} was not assessed.",
+                        fix: 'Validate the spectral or angle-dependent glazing data separately using the applicable optical-data documentation.')
+        end
+        envelope_input_values(result, material, properties)
+        envelope_input_optical_pairs(result, material, [[:infraredTransmittanceatNormalIncidence, :frontSideInfraredHemisphericalEmissivity],
+                                                        [:infraredTransmittanceatNormalIncidence, :backSideInfraredHemisphericalEmissivity]])
+      when :Shade
+        envelope_input_values(result, material, { thickness: :positive, conductivity: :positive, solarTransmittance: :fraction,
+                                                  solarReflectance: :fraction, visibleTransmittance: :fraction, visibleReflectance: :fraction,
+                                                  thermalHemisphericalEmissivity: :fraction, thermalTransmittance: :fraction })
+        envelope_input_optical_pairs(result, material, [[:solarTransmittance, :solarReflectance], [:visibleTransmittance, :visibleReflectance],
+                                                        [:thermalTransmittance, :thermalHemisphericalEmissivity]])
+      when :Blind
+        properties = { slatWidth: :positive, slatSeparation: :positive, slatThickness: :positive, slatConductivity: :positive }
+        pairs = []
+        ['BeamSolar', 'DiffuseSolar', 'BeamVisible', 'DiffuseVisible'].each do |band|
+          transmittance = :"slat#{band}Transmittance"
+          properties[transmittance] = :fraction
+          ['front', 'back'].each do |side|
+            reflectance = :"#{side}SideSlat#{band}Reflectance"
+            properties[reflectance] = :fraction
+            pairs << [transmittance, reflectance]
+          end
+        end
+        properties[:slatInfraredHemisphericalTransmittance] = :fraction
+        [:frontSideSlatInfraredHemisphericalEmissivity, :backSideSlatInfraredHemisphericalEmissivity].each do |emissivity|
+          properties[emissivity] = :fraction
+          pairs << [:slatInfraredHemisphericalTransmittance, emissivity]
+        end
+        envelope_input_values(result, material, properties)
+        envelope_input_optical_pairs(result, material, pairs)
+      when :Screen
+        envelope_input_values(result, material, { screenMaterialDiameter: :positive, screenMaterialSpacing: :positive,
+                                                  conductivity: :positive, diffuseSolarReflectance: :fraction, diffuseVisibleReflectance: :fraction,
+                                                  thermalHemisphericalEmissivity: :fraction })
+        if material.screenMaterialDiameter > material.screenMaterialSpacing
+          controls_flag(result, material, :error, 'The screen material diameter exceeds its spacing.',
+                        actual: material.screenMaterialDiameter, expected: material.screenMaterialSpacing,
+                        fix: 'Correct screen wire diameter and spacing using the manufacturer data; diameter must not exceed spacing.')
+        end
+      when :Gas, :GasMixture
+        envelope_input_values(result, material, { thickness: :positive })
+        controls_flag(result, material, :info, 'Gas-layer thickness was screened, but gas composition and temperature-dependent properties were not assessed.',
+                      fix: 'Review the gas mixture and temperature-dependent properties separately against the material specification and simulation documentation.')
+      end
+    end
+    private_class_method :envelope_input_material
+
+    # @api private
+    def self.envelope_input_shading_device(result, control)
+      type = control.shadingType
+      material = control.shadingMaterial
+      construction = control.construction
+      if construction.empty? && material.empty?
+        controls_flag(result, control, :error, 'The shading control has neither a shading construction nor a shading material.',
+                      fix: 'Assign the compatible shading material or construction required by the selected shading type.')
+        return
+      end
+      if construction.is_initialized
+        layers = construction.get.layers
+        if type == 'SwitchableGlazing'
+          if layers.none? { |layer| layer.to_Glazing.is_initialized }
+            controls_flag(result, control, :warning, 'Switchable glazing construction has no recognized glazing layer.',
+                          fix: 'Use a compatible switchable glazing construction and verify both clear and switched optical properties.')
+          end
+        else
+          required = if type.include?('Blind')
+                       :Blind
+                     elsif type.include?('Screen')
+                       :Screen
+                     else
+                       :Shade
+                     end
+          positions = layers.each_index.select { |index| layers[index].public_send("to_#{required}").is_initialized }
+          if positions.empty?
+            controls_flag(result, control, :error, "The shading construction has no #{required} layer for #{type}.",
+                          fix: 'Assign a construction with the shading device type and layer arrangement required by the selected shading control.')
+          elsif type.start_with?('BetweenGlass') && positions.none? { |index| index.positive? && index < layers.size - 1 }
+            controls_flag(result, control, :warning, 'The between-glass shading device is not between construction layers.',
+                          fix: 'Review the construction layer sequence and place the intended shading device between appropriate glazing layers.')
+          end
+        end
+        return
+      end
+      required = if type.include?('Blind')
+                   :Blind
+                 elsif type.include?('Screen')
+                   :Screen
+                 else
+                   :Shade
+                 end
+      invalid = type == 'SwitchableGlazing' || type.start_with?('BetweenGlass') || material.get.public_send("to_#{required}").empty?
+      return unless invalid
+
+      controls_flag(result, control, :error, "The shading material is incompatible with #{type}.",
+                    fix: 'Select the shading material required by the chosen device type; between-glass and switchable glazing controls require a compatible construction.')
+    end
+    private_class_method :envelope_input_shading_device
   end
 end

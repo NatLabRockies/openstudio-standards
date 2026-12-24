@@ -2,7 +2,9 @@ require_relative '../../helpers/minitest_helper'
 
 class TestQAQCEnvelopeProperties < Minitest::Test
   QAQC = OpenstudioStandards::QAQC
-  METHODS = [:check_exterior_shade_properties, :check_thermal_mass, :check_thermal_bridging].freeze
+  METHODS = [:check_exterior_shade_properties, :check_thermal_mass, :check_thermal_bridging,
+             :check_construction_completeness, :check_envelope_material_validity, :check_surface_exposure_consistency,
+             :check_window_shading_controls, :check_ground_model_applicability].freeze
 
   def setup
     @model = OpenStudio::Model::Model.new
@@ -373,5 +375,176 @@ class TestQAQCEnvelopeProperties < Minitest::Test
     flag = check(:check_thermal_bridging).flags.first
     assert_equal(:info, flag.severity)
     assert_includes(flag.message, 'verify actual treatment')
+  end
+
+  def test_construction_completeness_uses_effective_defaults_without_a_standard
+    room = space
+    opening = window(room)
+    findings = check(:check_construction_completeness).flags
+    assert(findings.any? { |flag| flag.object_name == opening.nameString && flag.severity == :error })
+    @model.getBuilding.setDefaultConstructionSet(default_constructions(simple_window))
+    findings = check(:check_construction_completeness).flags
+    refute(findings.any? { |flag| flag.object_name == opening.nameString })
+    room.surfaces.each { |surface| surface.setConstruction(construction(opaque_mass)) }
+    assert_empty(check(:check_construction_completeness).flags)
+  end
+
+  def test_construction_completeness_reports_empty_and_unsupported_assemblies
+    room = space
+    surface = room.surfaces.first
+    empty = OpenStudio::Model::Construction.new(@model)
+    surface.setConstruction(empty)
+    assert(check(:check_construction_completeness).flags.any? { |flag| flag.object_name == surface.nameString && flag.message.include?('no material layers') })
+    surface.setConstruction(OpenStudio::Model::ConstructionAirBoundary.new(@model))
+    refute(check(:check_construction_completeness).flags.any? { |flag| flag.object_name == surface.nameString })
+  end
+
+  def test_material_screen_checks_optical_energy_balance_and_unassessed_types
+    material = OpenStudio::Model::Shade.new(@model)
+    material.setSolarTransmittance(0.8)
+    material.setSolarReflectance(0.6)
+    flags = check(:check_envelope_material_validity).flags
+    error = flags.find { |flag| flag.object_name == material.nameString && flag.severity == :error }
+    assert_includes(error.message, 'exceeds 1')
+    assert_in_delta(1.4, error.actual_value)
+    material.setSolarReflectance(0.2)
+    refute(check(:check_envelope_material_validity).flags.any? { |flag| flag.severity == :error })
+    gas = OpenStudio::Model::Gas.new(@model)
+    assert(check(:check_envelope_material_validity).flags.any? { |flag| flag.object_name == gas.nameString && flag.message.include?('not assessed') })
+  end
+
+  def test_material_screen_checks_both_glazing_sides_and_unknown_optical_data
+    glazing = OpenStudio::Model::StandardGlazing.new(@model)
+    glazing.setSolarTransmittanceatNormalIncidence(0.7)
+    glazing.setFrontSideSolarReflectanceatNormalIncidence(0.1)
+    glazing.setBackSideSolarReflectanceatNormalIncidence(0.5)
+    glazing.setVisibleTransmittanceatNormalIncidence(0.4)
+    glazing.setFrontSideVisibleReflectanceatNormalIncidence(0.2)
+    glazing.setBackSideVisibleReflectanceatNormalIncidence(0.2)
+    flags = check(:check_envelope_material_validity).flags
+    assert(flags.any? { |flag| flag.severity == :error && flag.message.include?('backSideSolarReflectance') })
+    refute(flags.any? { |flag| flag.message.include?('frontSideSolarReflectance') })
+    glazing.resetVisibleTransmittanceatNormalIncidence
+    assert(check(:check_envelope_material_validity).flags.any? { |flag| flag.message.include?('optical inputs are absent') })
+  end
+
+  def test_blind_optics_and_screen_wire_geometry
+    blind = OpenStudio::Model::Blind.new(@model)
+    blind.setSlatDiffuseVisibleTransmittance(0.7)
+    blind.setBackSideSlatDiffuseVisibleReflectance(0.5)
+    screen = OpenStudio::Model::Screen.new(@model)
+    screen.setScreenMaterialDiameter(0.01)
+    screen.setScreenMaterialSpacing(0.001)
+    flags = check(:check_envelope_material_validity).flags
+    assert(flags.any? { |flag| flag.object_name == blind.nameString && flag.message.include?('backSideSlatDiffuseVisibleReflectance') })
+    assert(flags.any? { |flag| flag.object_name == screen.nameString && flag.message.include?('diameter exceeds') })
+    blind.setBackSideSlatDiffuseVisibleReflectance(0.3)
+    blind.setFrontSideSlatDiffuseVisibleReflectance(0.3)
+    screen.setScreenMaterialDiameter(0.001)
+    refute(check(:check_envelope_material_validity).flags.any? { |flag| flag.severity == :error })
+  end
+
+  def test_surface_exposure_reports_ground_conflicts_and_sheltered_roof_advisory
+    room = space
+    wall = room.surfaces.find { |surface| surface.surfaceType == 'Wall' }
+    wall.setOutsideBoundaryCondition('Ground')
+    wall.setSunExposure('SunExposed')
+    wall.setWindExposure('WindExposed')
+    roof = room.surfaces.find { |surface| surface.surfaceType == 'RoofCeiling' }
+    roof.setSunExposure('NoSun')
+    flags = check(:check_surface_exposure_consistency).flags
+    assert(flags.any? { |flag| flag.object_name == wall.nameString && flag.severity == :warning })
+    assert(flags.any? { |flag| flag.object_name == roof.nameString && flag.severity == :info && flag.message.include?('sheltered') })
+    wall.setSunExposure('NoSun')
+    wall.setWindExposure('NoWind')
+    refute(check(:check_surface_exposure_consistency).flags.any? { |flag| flag.object_name == wall.nameString })
+  end
+
+  def test_shading_control_requires_only_applicable_schedules_and_devices
+    room = space
+    opening = window(room)
+    material = OpenStudio::Model::Shade.new(@model)
+    control = OpenStudio::Model::ShadingControl.new(material)
+    control.addSubSurface(opening)
+    control.setShadingControlType('OnIfScheduleAllows')
+    flags = check(:check_window_shading_controls).flags
+    assert(flags.any? { |flag| flag.severity == :error && flag.message.include?('requires a schedule') })
+    control.setSchedule(schedule(1.0))
+    refute(check(:check_window_shading_controls).flags.any? { |flag| flag.message.include?('requires a schedule') })
+    control.setShadingType('ExteriorBlind')
+    assert(check(:check_window_shading_controls).flags.any? { |flag| flag.message.include?('incompatible with ExteriorBlind') })
+  end
+
+  def test_shading_control_flags_wrong_opening_type_and_inactive_references
+    room = space
+    opening = window(room)
+    control = OpenStudio::Model::ShadingControl.new(OpenStudio::Model::Screen.new(@model))
+    assert(check(:check_window_shading_controls).flags.any? { |flag| flag.message.include?('No window') })
+    control.setShadingType('ExteriorScreen')
+    control.addSubSurface(opening)
+    control.setShadingControlType('OnIfHighSolarOnWindow')
+    assert(check(:check_window_shading_controls).flags.any? { |flag| flag.message.include?('incompatible shading control type') })
+    control.setShadingControlType('AlwaysOn')
+    refute(check(:check_window_shading_controls).flags.any? { |flag| flag.severity == :error })
+  end
+
+  def test_shading_construction_checks_between_glass_layer_position
+    room = space
+    opening = window(room)
+    glass = OpenStudio::Model::StandardGlazing.new(@model)
+    blind = OpenStudio::Model::Blind.new(@model)
+    assembly = construction(blind)
+    assembly.insertLayer(1, glass)
+    control = OpenStudio::Model::ShadingControl.new(assembly)
+    control.setShadingType('BetweenGlassBlind')
+    control.addSubSurface(opening)
+    assert(check(:check_window_shading_controls).flags.any? { |flag| flag.message.include?('not between') })
+  end
+
+  def test_ground_model_checks_kiva_and_factor_boundaries_without_assuming_defaults_invalid
+    room = space
+    floor = room.surfaces.find { |surface| surface.surfaceType == 'Floor' }
+    ground = check(:check_ground_model_applicability)
+    assert(ground.flags.any? { |flag| flag.severity == :info && flag.message.include?('default ground temperatures') })
+    foundation = OpenStudio::Model::FoundationKiva.new(@model)
+    floor.setAdjacentFoundation(foundation)
+    refute(check(:check_ground_model_applicability).flags.any? { |flag| flag.object_name == foundation.nameString })
+    floor.setOutsideBoundaryCondition('GroundFCfactorMethod')
+    floor.setConstruction(construction(opaque_mass))
+    flags = check(:check_ground_model_applicability).flags
+    assert(flags.any? { |flag| flag.object_name == floor.nameString && flag.message.include?('does not match') })
+    assert(flags.any? { |flag| flag.object_name == floor.nameString && flag.message.include?('different boundary') })
+    assert(flags.any? { |flag| flag.object_name == foundation.nameString && flag.message.include?('not used') })
+    floor.setConstruction(OpenStudio::Model::FFactorGroundFloorConstruction.new(@model))
+    refute(check(:check_ground_model_applicability).flags.any? { |flag| flag.message.include?('does not match') })
+  end
+
+  def test_ground_preprocessor_is_unassessed_and_checks_floor_wall_type
+    wall = space.surfaces.find { |surface| surface.surfaceType == 'Wall' }
+    wall.setOutsideBoundaryCondition('GroundSlabPreprocessorAverage')
+    flags = check(:check_ground_model_applicability).flags
+    assert(flags.any? { |flag| flag.severity == :info && flag.message.include?('preprocessor inputs were not assessed') })
+    assert(flags.any? { |flag| flag.severity == :warning && flag.message.include?('inconsistent with the surface type') })
+  end
+
+  def test_missing_foundation_and_unused_explicit_ground_temperature
+    floor = space.surfaces.find { |surface| surface.surfaceType == 'Floor' }
+    floor.setOutsideBoundaryCondition('Foundation')
+    temperature = @model.getSiteGroundTemperatureFCfactorMethod
+    temperature.setJanuaryGroundTemperature(10)
+    flags = check(:check_ground_model_applicability).flags
+    assert(flags.any? { |flag| flag.object_name == floor.nameString && flag.message.include?('no associated foundation') })
+    assert(flags.any? { |flag| flag.object_name == temperature.nameString && flag.message.include?('other uses were not assessed') })
+    floor.setOutsideBoundaryCondition('GroundFCfactorMethod')
+    refute(check(:check_ground_model_applicability).flags.any? { |flag| flag.object_name == temperature.nameString })
+  end
+
+  def test_blind_slat_schedule_requirement
+    control = OpenStudio::Model::ShadingControl.new(OpenStudio::Model::Blind.new(@model))
+    control.setShadingType('InteriorBlind')
+    control.setTypeofSlatAngleControlforBlinds('ScheduledSlatAngle')
+    assert(check(:check_window_shading_controls).flags.any? { |flag| flag.message.include?('no slat-angle schedule') })
+    control.setSlatAngleSchedule(schedule(45))
+    refute(check(:check_window_shading_controls).flags.any? { |flag| flag.message.include?('no slat-angle schedule') })
   end
 end
