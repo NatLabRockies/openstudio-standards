@@ -73,7 +73,8 @@ module OpenstudioStandards
         'check_hvac_equipment_part_load_ratios',
         'check_unmet_hours',
         'check_hvac_capacity',
-        'check_calibration'
+        'check_calibration',
+        'check_thermostat_demand_availability'
       ].freeze
 
       # Checklist phase is separate from SQL_REQUIRED_CHECKS: calibration additionally needs
@@ -82,7 +83,8 @@ module OpenstudioStandards
         :check_eui, :check_eui_by_end_use, :check_air_loop_temperatures, :check_plant_loop_temperatures,
         :check_simultaneous_heating_and_cooling, :check_hvac_equipment_part_load_ratios,
         :check_unmet_hours, :check_hvac_capacity, :check_calibration,
-        :check_heating_cooling_peak_demand, :check_annual_lighting_use, :check_energyplus_diagnostics
+        :check_heating_cooling_peak_demand, :check_annual_lighting_use, :check_energyplus_diagnostics,
+        :check_thermostat_demand_availability
       ].freeze
       BENCHMARK_EUI_CHECKS = [:check_eui, :check_eui_by_end_use, :check_benchmark_eui_comparison,
                               :check_heating_cooling_peak_demand].freeze
@@ -90,6 +92,9 @@ module OpenstudioStandards
       NUMERIC_STANDARD_COMPARISONS = [:check_envelope_conductance, :check_hvac_efficiency, :check_interior_lighting].freeze
       GENERAL_MODEL_CHECKS = [
         :check_run_configuration, :check_calendar_schedule_coverage, :check_schedule_validity,
+        :check_load_schedule_assignments, :check_load_accounting, :check_occupied_space_loads,
+        :check_occupancy_totals, :check_coincident_load_coordination, :check_equipment_availability,
+        :check_thermostat_demand_availability,
         :check_ground_temperatures_set, :check_space_enclosure, :check_surface_matching,
         :check_geometry_boundary_conditions, :check_upper_floor_boundaries, :check_surface_geometry,
         :check_subsurface_geometry, :check_space_assignments, :check_space_dimensions,
@@ -207,7 +212,8 @@ module OpenstudioStandards
 
       # Prepares SQL, summary reports, hourly heating/cooling meters, and the output variables
       # used by the HVAC temperature, equipment part-load, and simultaneous heating/cooling
-      # checks. Call after HVAC is built and before simulation.
+      # checks, plus thermostat-demand and equipment-availability comparisons.
+      # Call after HVAC is built and before simulation.
       # Existing unrestricted requests with the same frequency and matching key (or `*`) are
       # reused. Existing summary reports and other meter requests are preserved, including
       # the forward translator's AllSummary default for an empty summary-report list.
@@ -272,6 +278,14 @@ module OpenstudioStandards
             requests << [variable, 'Hourly', terminal.reheatCoil.nameString]
           end
           requests << ['Zone Air Terminal Sensible Cooling Rate', 'Hourly', "ADU #{terminal.nameString}"]
+        end
+        @model.getThermalZones.each do |zone|
+          requests << ['Zone Predicted Sensible Load to Setpoint Heat Transfer Rate', 'Timestep', zone.nameString]
+        end
+        OpenstudioStandards::QAQC.send(:operation_availability_targets, nil, model: @model).each do |target|
+          target[:schedules].each do |schedule, _mode|
+            requests << ['Schedule Value', 'Timestep', schedule.nameString]
+          end
         end
 
         existing = @model.getOutputVariables.select { |output| output.schedule.empty? }.map do |output|
@@ -616,7 +630,7 @@ module OpenstudioStandards
           return "Standard-derived reference (#{dataset}; reasonableness screen)"
         end
         if [:check_interior_lighting, :check_electric_equipment, :check_gas_equipment, :check_occupancy,
-            :check_internal_loads_schedules, :check_hvac_part_load_efficiency].include?(method)
+            :check_internal_loads_schedules, :check_hvac_part_load_efficiency, :check_occupant_activity].include?(method)
           dataset = args.first
           return 'Typical building defaults (dataset not specified)' if method == :check_hvac_part_load_efficiency && dataset.nil?
 
@@ -649,6 +663,14 @@ module OpenstudioStandards
         specs << { method: :check_run_configuration, category: 'Simulation Configuration' }
         specs << { method: :check_calendar_schedule_coverage, category: 'Schedules' }
         specs << { method: :check_schedule_validity, category: 'Schedules' }
+        specs << { method: :check_load_schedule_assignments, category: 'Internal Loads' }
+        specs << { method: :check_load_accounting, category: 'Internal Loads' }
+        specs << { method: :check_occupied_space_loads, category: 'Internal Loads' }
+        specs << { method: :check_occupant_activity, category: 'Occupancy', args: [defaults_template], requires_standard: false }
+        specs << { method: :check_occupancy_totals, category: 'Occupancy' }
+        specs << { method: :check_coincident_load_coordination, category: 'Schedules' }
+        specs << { method: :check_equipment_availability, category: 'HVAC' }
+        specs << { method: :check_thermostat_demand_availability, category: 'HVAC' }
         specs << { method: :check_site_location_matches_weather_file, category: 'Site', args: [] }
         specs << { method: :check_design_day_weather_file_alignment, category: 'Site', args: [] }
         specs << { method: :check_climate_zone_matches_weather_file, category: 'Site', args: [] }

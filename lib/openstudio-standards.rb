@@ -137,6 +137,8 @@ module OpenstudioStandards
   require_relative 'openstudio-standards/qaqc/geometry'
   require_relative 'openstudio-standards/qaqc/controls'
   require_relative 'openstudio-standards/qaqc/simulation'
+  require_relative 'openstudio-standards/qaqc/operation_profiles'
+  require_relative 'openstudio-standards/qaqc/hvac_availability'
   require_relative 'openstudio-standards/qaqc/ventilation'
   require_relative 'openstudio-standards/qaqc/hvac'
   require_relative 'openstudio-standards/qaqc/internal_loads'

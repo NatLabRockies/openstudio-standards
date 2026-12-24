@@ -1005,5 +1005,168 @@ module OpenstudioStandards
       # will get to this if no flag was thrown
       return false
     end
+
+    # Report effective direct and inherited loads and potential duplicate assignments.
+    # @note Multiple assignments and multipliers are not inherently wrong; no standard applies.
+    # @param category [String] reporting category
+    # @param name_only [Boolean] return metadata only
+    # @return [CheckResult, Array<String>] result or metadata
+    def self.check_load_accounting(category, name_only: false)
+      controls_check(__method__, 'Aggregate Load Accounting', category,
+                     'Report combined direct and inherited loads with instance and zone multipliers applied once; screen potential duplicate definitions without assuming they are errors.', name_only) do |result|
+        entries = operation_load_entries
+        result.details = { spaces: @model.getSpaces.sort.map do |space|
+          totals = entries.select { |entry| entry[:space].handle == space.handle }.group_by { |entry| entry[:kind] }
+          effective = totals.transform_values { |loads| loads.sum { |entry| entry[:amount] * entry[:factor] } }
+          controls_flag(result, space, :info, "Combined effective loads: #{effective.fetch(:people, 0).round(2)} people, #{effective.fetch(:lights, 0).round(2)} W lighting, #{effective.fetch(:equipment, 0).round(2)} W equipment, and #{effective.fetch(:water, 0).round(6)} m^3/s water.",
+                        actual: effective,
+                        fix: 'Review the combined direct and inherited design loads, instance multipliers, and repeated-space multipliers against the building program; multiple additive assignments can be intentional.')
+          { space: space.nameString, units: 'people, W, and m^3/s for water',
+            effective_loads: effective }
+        end }
+        entries.group_by { |entry| [entry[:space].handle.to_s, entry[:kind], entry[:object].definition.handle.to_s] }.each_value do |loads|
+          next unless loads.any? { |entry| entry[:inherited] } && loads.any? { |entry| !entry[:inherited] }
+          next unless loads.any? { |entry| entry[:amount].positive? }
+
+          controls_flag(result, loads.first[:space], :warning, "The same #{loads.first[:kind]} definition is assigned directly and through the space type; both contributions are included in the effective total.",
+                        actual: loads.sum { |entry| entry[:amount] * entry[:factor] },
+                        fix: 'Compare the direct and inherited instances, schedules, and design levels. Remove only unintended duplicates; retain documented additive loads.')
+        end
+        entries.each do |entry|
+          next unless entry[:object].multiplier > 1 && entry[:factor] > 1
+
+          controls_flag(result, entry[:object], :info, "Load-instance multiplier #{entry[:object].multiplier} and zone multiplier #{entry[:factor]} both scale the effective load in #{entry[:space].name}.",
+                        actual: entry[:object].multiplier * entry[:factor],
+                        fix: 'Verify that load-instance and zone multipliers represent distinct repetitions and have not counted the same repeated loads twice. OpenStudio Space#multiplier already reflects its zone multiplier.')
+        end
+      end
+    end
+
+    # Identify occupied spaces with no lighting or equipment design load.
+    # @note General model completeness screening; no standard requirement applies.
+    # @param category [String] reporting category
+    # @param name_only [Boolean] return metadata only
+    # @return [CheckResult, Array<String>] result or metadata
+    def self.check_occupied_space_loads(category, name_only: false)
+      controls_check(__method__, 'Occupied Space Load Coverage', category,
+                     'Identify spaces with positive design occupancy but no effective lighting or other equipment loads, including inherited assignments.', name_only) do |result|
+        operation_load_entries.group_by { |entry| entry[:space] }.each do |space, entries|
+          next unless entries.any? { |entry| entry[:kind] == :people && entry[:amount].positive? }
+
+          [:lights, :equipment].each do |kind|
+            next if entries.any? { |entry| entry[:kind] == kind && entry[:amount].positive? }
+
+            if kind == :lights
+              controls_flag(result, space, :warning, 'The space has design occupants but no effective lighting load.',
+                            fix: 'Verify direct and inherited lighting assignments and intended use. Add only missing lighting; document intentionally daylight-only occupied spaces.')
+            else
+              controls_flag(result, space, :warning, 'The space has design occupants but no effective equipment load.',
+                            fix: 'Verify direct and inherited plug, process, and other equipment assignments. Add only missing loads; document intentionally equipment-free occupied spaces.')
+            end
+          end
+        end
+      end
+    end
+
+    # Compare occupant activity with an available space-type activity reference.
+    # @note Typical-dataset comparison, not a standards requirement or occupant classification.
+    # @param category [String] reporting category
+    # @param template [String] typical-building reference dataset
+    # @param tolerance [Numeric] allowed fractional departure from the reference range
+    # @param name_only [Boolean] return metadata only
+    # @return [CheckResult, Array<String>] result or metadata
+    def self.check_occupant_activity(category, template = '90.1-2019', tolerance: 0.2, name_only: false)
+      controls_check(__method__, 'Occupant Activity Schedules', category,
+                     'Review effective activity schedules in W/person against available typical-dataset space-type activity ranges; unmatched occupant types remain unassessed.', name_only) do |result|
+        controls_validate_number!('tolerance', tolerance)
+        std = Standard.build(template)
+        context = operation_context(result)
+        context[:entries].select { |entry| entry[:kind] == :people && entry[:amount].positive? }.each do |entry|
+          people = entry[:object]
+          activity = people.activityLevelSchedule
+          if activity.empty?
+            controls_flag(result, people, :warning, "No effective occupant activity schedule is assigned in #{entry[:space].name}.",
+                          fix: 'Assign an activity schedule in W/person appropriate to the occupants and their activities, directly or through inherited defaults.')
+            next
+          end
+          type = entry[:space].spaceType
+          data = type.empty? ? {} : std.space_type_get_standards_data(type.get)
+          reference_name = data && data['occupancy_activity_schedule']
+          records = (std.standards_data['schedules'] || []).select { |row| row['name'] == reference_name && !reference_name.nil? }
+          reference = records.flat_map { |row| Array(row['values']) }
+          unless !reference.empty? && reference.all? { |value| value.is_a?(Numeric) && value.finite? && value > 0 }
+            controls_flag(result, people, :info, "No interpretable #{template} activity reference is available for #{entry[:space].name}; occupant-type matching was not assessed.",
+                          fix: 'Verify the space-type classification or review the activity schedule against a documented occupant activity reference; do not infer occupant type from an unmatched schedule.')
+            next
+          end
+          values = operation_profile(activity.get, context)
+          next if values.nil?
+
+          occupancy = operation_profile(operation_load_schedule(entry), context)
+          next if occupancy.nil?
+
+          active = values.each_with_index.filter_map { |value, index| value if occupancy[index] > 0 }
+          next if active.empty? || active.all? { |value| value.between?(reference.min * (1 - tolerance), reference.max * (1 + tolerance)) }
+
+          controls_flag(result, people, :warning, "Occupied-period activity in #{entry[:space].name} is #{active.minmax.join(' to ')} W/person, outside the selected typical activity range.",
+                        actual: active.minmax, expected: reference.minmax,
+                        fix: 'Review the occupant classification, activity schedule units, and occupied-period values against the typical reference. Preserve documented differences for children, sleeping occupants, exercise, or other distinct activities.')
+        end
+      end
+    end
+
+    # Report design and coincident occupancy with optional unique-population references.
+    # @note Room capacities do not establish unique building population; no standard applies.
+    # @param category [String] reporting category
+    # @param population_limit [Numeric, nil] documented unique building population
+    # @param shared_population_groups [Array<Hash>] groups with :spaces (names) and :population_limit
+    # @param jump_fraction [Numeric] advisory one-timestep change as a fraction of design occupancy
+    # @param name_only [Boolean] return metadata only
+    # @return [CheckResult, Array<String>] result or metadata
+    def self.check_occupancy_totals(category, population_limit: nil, shared_population_groups: [], jump_fraction: 0.5, name_only: false)
+      controls_check(__method__, 'Occupancy Totals and Anomalies', category,
+                     'Report multiplier-adjusted design and coincident occupancy, abrupt scheduled changes, and exceedances of explicitly supplied unique-population limits or shared-population groups.', name_only) do |result|
+        controls_validate_number!('population_limit', population_limit) unless population_limit.nil?
+        controls_validate_number!('jump_fraction', jump_fraction, maximum: 1)
+        raise ArgumentError, 'shared_population_groups must be an array.' unless shared_population_groups.is_a?(Array)
+
+        context = operation_context(result)
+        entries = context[:entries].select { |entry| entry[:kind] == :people }
+        design = entries.sum { |entry| entry[:amount] * entry[:factor] }
+        total = operation_sum_profiles(entries, context)
+        result.details = { design_people: design, coincident_peak_people: total&.max, population_limit: population_limit,
+                           scope: 'All modeled spaces with People objects; design people are room capacities, not a unique population.' }
+        simulation_flag(result, :info, "Design occupancy is #{design.round(2)} people; coincident scheduled peak is #{total.nil? ? 'unassessed' : total.max.round(2)}.",
+                        actual: result.details,
+                        fix: 'Review the occupancy totals with the building program and documented unique population; account for people moving between spaces before interpreting summed room capacities.')
+        unless population_limit.nil? || total.nil? || total.max <= population_limit
+          simulation_flag(result, :warning, 'Coincident scheduled occupancy exceeds the supplied unique building population.',
+                          actual: total.max, expected: population_limit,
+                          fix: 'Review occupant counts, multipliers, and movement between spaces. Correct unintended overlaps or revise the supplied population limit using documented operating assumptions.')
+        end
+        if total && design > 0
+          changes = total.each_cons(2).map { |before, after| (after - before).abs }
+          if changes.any? { |change| change > design * jump_fraction }
+            simulation_flag(result, :warning, 'The scheduled building population changes abruptly between adjacent modeled timesteps.',
+                            actual: changes.max, expected: design * jump_fraction,
+                            fix: 'Review arrival, departure, and inter-space transfer schedules. Preserve intentional shift changes; remove artificial population jumps caused by overlapping or inconsistent schedules.')
+          end
+        end
+        shared_population_groups.each do |group|
+          raise ArgumentError, 'Each shared population group requires :spaces and :population_limit.' unless group.is_a?(Hash) && group[:spaces].is_a?(Array) && !group[:spaces].empty? && group.key?(:population_limit)
+
+          controls_validate_number!('group population_limit', group[:population_limit])
+          names = @model.getSpaces.map(&:nameString)
+          raise ArgumentError, 'Shared population group contains an unknown space.' unless (group[:spaces] - names).empty?
+
+          profile = operation_sum_profiles(entries.select { |entry| group[:spaces].include?(entry[:space].nameString) }, context)
+          next if profile.nil? || profile.max <= group[:population_limit]
+
+          simulation_flag(result, :warning, "Coincident occupancy in shared-population spaces #{group[:spaces].join(', ')} exceeds the supplied group population.",
+                          actual: profile.max, expected: group[:population_limit],
+                          fix: 'Coordinate the occupancy schedules of spaces sharing the same people, such as classrooms and a cafeteria; retain simultaneous use only when the documented group population supports it.')
+        end
+      end
+    end
   end
 end

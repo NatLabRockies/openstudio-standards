@@ -147,9 +147,9 @@ module OpenstudioStandards
     private_class_method :simulation_run_dates
 
     # @api private
-    def self.simulation_flag(result, severity, message, fix: nil, unassessed: false)
+    def self.simulation_flag(result, severity, message, fix: nil, unassessed: false, actual: nil, expected: nil)
       result.flags << QAQCFlag.new(severity: severity, message: message, object_type: 'Model',
-                                   check_method: result.check_method, fix: fix,
+                                   check_method: result.check_method, fix: fix, actual_value: actual, expected_value: expected,
                                    suppress_fix: unassessed)
     end
     private_class_method :simulation_flag

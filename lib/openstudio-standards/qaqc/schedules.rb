@@ -251,5 +251,97 @@ module OpenstudioStandards
 
       return result
     end
+
+    # Check effective load schedules, including inherited defaults.
+    # @note General reasonableness screening; no standard requirement applies.
+    # @param category [String] reporting category
+    # @param name_only [Boolean] return metadata only
+    # @return [CheckResult, Array<String>] result or metadata
+    def self.check_load_schedule_assignments(category, name_only: false)
+      controls_check(__method__, 'Load Schedule Assignments', category,
+                     'Review missing effective schedules and loads that remain inactive throughout the modeled weather-run period.', name_only) do |result|
+        context = operation_context(result)
+        context[:entries].each do |entry|
+          next unless entry[:amount].positive?
+
+          schedule = operation_load_schedule(entry)
+          if schedule.nil?
+            next if entry[:kind] == :water
+
+            controls_flag(result, entry[:object], :warning, "No effective #{entry[:kind]} schedule is assigned in #{entry[:space].name}.",
+                          fix: 'Assign an appropriate operating schedule directly or through a DefaultScheduleSet; preserve intentional unscheduled or inactive loads.')
+            next
+          end
+          values = operation_profile(schedule, context)
+          next if values.nil? || values.any? { |value| value > 0 }
+
+          controls_flag(result, entry[:object], :warning, "The effective #{entry[:kind]} schedule is never positive during the modeled period in #{entry[:space].name}.",
+                        fix: 'Review the modeled dates, inherited schedule, and intended use. Activate the load only if it should operate during this period; retain intentional seasonal shutdowns.')
+        end
+        @model.getWaterUseEquipments.select { |fixture| fixture.space.empty? && fixture.spaceType.empty? }.each do |fixture|
+          next unless fixture.waterUseEquipmentDefinition.peakFlowRate * fixture.multiplier > 0
+          next if fixture.flowRateFractionSchedule.empty?
+
+          values = operation_profile(fixture.flowRateFractionSchedule.get, context)
+          next if values.nil? || values.any? { |value| value > 0 }
+
+          controls_flag(result, fixture, :warning, 'The water-use flow schedule is never positive during the modeled period.',
+                        fix: 'Review the fixture flow schedule and modeled dates; preserve an intentional seasonal or unused fixture.')
+        end
+      end
+    end
+
+    # Compare coincident effective occupancy, lighting, equipment, and outdoor-air schedules.
+    # @note No standard applies. Schedule screening does not prove actual ventilation or operation.
+    # @param category [String] reporting category
+    # @param occupied_fraction [Numeric] occupancy threshold relative to space design occupancy
+    # @param substantial_fraction [Numeric] load threshold relative to design power
+    # @param minimum_hours [Numeric] mismatch duration required before reporting
+    # @param name_only [Boolean] return metadata only
+    # @return [CheckResult, Array<String>] result or metadata
+    def self.check_coincident_load_coordination(category, occupied_fraction: 0.05, substantial_fraction: 0.25, minimum_hours: 1.0, name_only: false)
+      controls_check(__method__, 'Coincident Occupancy and Loads', category,
+                     'Screen coincident scheduled occupancy, lighting, equipment, and outdoor-air inputs for occupied/off and unoccupied/substantial-operation periods.', name_only) do |result|
+        controls_validate_number!('occupied_fraction', occupied_fraction, maximum: 1)
+        controls_validate_number!('substantial_fraction', substantial_fraction, maximum: 1)
+        controls_validate_number!('minimum_hours', minimum_hours)
+        context = operation_context(result)
+        context[:entries].group_by { |entry| entry[:space] }.each do |space, entries|
+          people = entries.select { |entry| entry[:kind] == :people }
+          design = people.sum { |entry| entry[:amount] * entry[:factor] }
+          next unless design > 0
+
+          occupancy = operation_sum_profiles(people, context)
+          next if occupancy.nil?
+
+          [:lights, :equipment].each do |kind|
+            loads = entries.select { |entry| entry[:kind] == kind }
+            capacity = loads.sum { |entry| entry[:amount] * entry[:factor] }
+            next unless capacity > 0
+
+            values = operation_sum_profiles(loads, context)
+            next if values.nil?
+
+            off = values.each_index.count { |index| occupancy[index] > design * occupied_fraction && values[index] <= 0 }
+            excess = values.each_index.count { |index| occupancy[index] <= design * occupied_fraction && values[index] > capacity * substantial_fraction }
+            operation_mismatch(result, space, off, context, minimum_hours, "Occupied periods have #{kind} scheduled off.",
+                               'Review coincident occupancy and load schedules, inherited defaults, daylight-only operation, and independent controls before changing intentional occupied-period shutdowns.')
+            operation_mismatch(result, space, excess, context, minimum_hours, "Substantial #{kind} operation occurs during scheduled unoccupied periods.",
+                               'Review after-hours lighting, cleaning, standby, and process loads. Align only unintended operation with occupancy; preserve documented continuous or independent uses.')
+          end
+          oa = space.designSpecificationOutdoorAir
+          next if oa.empty? || oa.get.outdoorAirMethod == 'IndoorAirQualityProcedure'
+          next unless [oa.get.outdoorAirFlowperPerson, oa.get.outdoorAirFlowperFloorArea, oa.get.outdoorAirFlowRate, oa.get.outdoorAirFlowAirChangesperHour].any?(&:positive?)
+          next if oa.get.outdoorAirFlowRateFractionSchedule.empty?
+
+          values = operation_profile(oa.get.outdoorAirFlowRateFractionSchedule.get, context)
+          next if values.nil?
+
+          off = values.each_index.count { |index| occupancy[index] > design * occupied_fraction && values[index] <= 0 }
+          operation_mismatch(result, space, off, context, minimum_hours, 'Occupied periods have the outdoor-air fraction schedule off; actual ventilation was not established.',
+                             'Review the effective outdoor-air schedule, occupancy, demand controls, and alternative ventilation paths. Confirm actual ventilation separately before changing intentional schedule settings.')
+        end
+      end
+    end
   end
 end

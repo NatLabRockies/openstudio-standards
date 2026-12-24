@@ -104,6 +104,7 @@ class TestQAQCRunner < Minitest::Test
     cooling_coil = OpenStudio::Model::CoilCoolingDXSingleSpeed.new(@model)
     heating_coil = OpenStudio::Model::CoilHeatingElectric.new(@model)
     terminal = OpenStudio::Model::AirTerminalSingleDuctVAVReheat.new(@model, @model.alwaysOnDiscreteSchedule, heating_coil)
+    zone = OpenStudio::Model::ThermalZone.new(@model)
     wildcard = OpenStudio::Model::OutputVariable.new('system node temperature', @model)
     wildcard.setReportingFrequency('Timestep')
     scheduled = OpenStudio::Model::OutputVariable.new('Boiler Part Load Ratio', @model)
@@ -133,6 +134,8 @@ class TestQAQCRunner < Minitest::Test
       assert_includes(tuples, [variable, 'Hourly', component.nameString])
     end
     assert_includes(tuples, ['Zone Air Terminal Sensible Cooling Rate', 'Hourly', "ADU #{terminal.nameString}"])
+    assert_includes(tuples, ['Zone Predicted Sensible Load to Setpoint Heat Transfer Rate', 'Timestep', zone.nameString])
+    assert_includes(tuples, ['Schedule Value', 'Timestep', air_loop.availabilitySchedule.nameString])
     assert_empty(runner.prepare_simulation_outputs)
     assert_equal(3 + added.size, @model.getOutputVariables.size)
     wildcard.remove
