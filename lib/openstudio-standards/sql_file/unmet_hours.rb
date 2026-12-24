@@ -65,7 +65,7 @@ module OpenstudioStandards
         zone_temperature_diff = zone_setpoint_temp_timeseries.map.with_index { |t, x| (zone_temp_timeseries[x] - t) }
         zone_unmet_hours = zone_temperature_diff.map { |x| (x + tolerance_k) < 0 ? 1 : 0 }
         zone_occ_unmet_hours = []
-        for i in (0..zone_unmet_hours.size - 1)
+        for i in 0..(zone_unmet_hours.size - 1)
           bldg_unmet_hours[i] = 0 if bldg_unmet_hours[i].nil?
           bldg_occ_unmet_hours[i] = 0 if bldg_occ_unmet_hours[i].nil?
           bldg_unmet_hours[i] += zone_unmet_hours[i]
@@ -163,7 +163,7 @@ module OpenstudioStandards
         zone_temperature_diff = zone_setpoint_temp_timeseries.map.with_index { |t, x| (t - zone_temp_timeseries[x]) }
         zone_unmet_hours = zone_temperature_diff.map { |x| (x - tolerance_k) > 0 ? 1 : 0 }
         zone_occ_unmet_hours = []
-        for i in (0..zone_unmet_hours.size - 1)
+        for i in 0..(zone_unmet_hours.size - 1)
           bldg_unmet_hours[i] = 0 if bldg_unmet_hours[i].nil?
           bldg_occ_unmet_hours[i] = 0 if bldg_occ_unmet_hours[i].nil?
           bldg_unmet_hours[i] += zone_unmet_hours[i]
@@ -320,10 +320,11 @@ module OpenstudioStandards
     # Gets the annual occupied unmet hours from the sql file
     #
     # @param model [OpenStudio::Model::Model] OpenStudio model object
-    # @return [Double] the total number of unmet heating or cooling hours
+    # @return [Double, Boolean] the total number of unmet heating or cooling hours, or false if results are missing
     def self.model_get_annual_occupied_unmet_hours(model)
       heating_setpoint_unmet = OpenstudioStandards::SqlFile.model_get_annual_occupied_unmet_heating_hours(model)
       cooling_setpoint_unmet = OpenstudioStandards::SqlFile.model_get_annual_occupied_unmet_cooling_hours(model)
+      return false unless heating_setpoint_unmet && cooling_setpoint_unmet
 
       # aggregate heating and cooling hrs
       heating_or_cooling_setpoint_unmet = heating_setpoint_unmet + cooling_setpoint_unmet

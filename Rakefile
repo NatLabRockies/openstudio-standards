@@ -38,9 +38,13 @@ namespace :test do
     t.verbose = false
   end
 
-  desc 'Run costing on each permutation of building type, fuel, and template.'
-  Rake::TestTask.new('costing_tests') do |t|
-    file_list = FileList.new('lib/openstudio-standards/btap/costing/test_run_costing_tests.rb')
+  desc 'Run the DOE prototype regression tests in parallel across local CPUs'
+  Rake::TestTask.new('parallel_doe_regression') do |t|
+    # Make an empty test/reports directory
+    report_dir = 'test/reports'
+    FileUtils.rm_rf(report_dir)
+    Dir.mkdir(report_dir)
+    file_list = FileList.new('test/doe_prototype/run_regression_parallel.rb')
     t.libs << 'test'
     t.test_files = file_list
     t.verbose = false
@@ -175,7 +179,7 @@ namespace :data do
 
   desc 'BTAP Costing: Validate the costing database'
   task 'validate_costing' do
-    require_relative './lib/openstudio-standards/btap/costing/btap_costing'
+    require_relative 'lib/openstudio-standards/btap/costing/btap_costing'
     data = BTAPCosting.new
     data.validate_database
   end

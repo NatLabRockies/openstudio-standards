@@ -143,6 +143,7 @@ class Standard
       proposed_model.getSpaces.sort.each do |space|
         space_cond_type = space_conditioning_category(space)
         next if space_cond_type == 'Unconditioned'
+
         OpenStudioStandards::RulesetChecking.tag_spaces(idf, space)
       end
       idf_path = OpenStudio::Path.new("#{sizing_run_dir}/proposed_final.idf")
@@ -226,6 +227,11 @@ class Standard
       OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', '*** Removing External Shading Devices ***')
       model_remove_external_shading_devices(model)
 
+      # The baseline should not shade itself, so disable self-shading
+      shadow_calculation = model.getShadowCalculation
+      shadow_calculation.setDisableSelfShadingWithinShadingZoneGroups(true)
+      shadow_calculation.setDisableSelfShadingFromShadingZoneGroupstoOtherZones(true)
+
       # Reduce the WWR and SRR, if necessary
       OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', '*** Adjusting Window and Skylight Ratios ***')
       success, wwr_info = model_apply_prm_baseline_window_to_wall_ratio(model, climate_zone, wwr_building_type: wwr_building_type)
@@ -273,8 +279,8 @@ class Standard
 
       # Run a sizing run to calculate VLT for layer-by-layer windows.
       if model_create_prm_baseline_building_requires_vlt_sizing_run(model) && (model_run_sizing_run(model, "#{sizing_run_dir}/SRVLT") == false)
-          return false
-        end
+        return false
+      end
 
       # Add or remove daylighting controls to each space
       # Add daylighting controls for 90.1-2013 and prior
@@ -313,9 +319,9 @@ class Standard
       # Get supply, return, relief fan power for each air loop
       if model_get_fan_power_breakdown
         model.getAirLoopHVACs.sort.each do |air_loop|
-          supply_fan_w = air_loop_hvac_get_supply_fan_power(air_loop)
-          return_fan_w = air_loop_hvac_get_return_fan_power(air_loop)
-          relief_fan_w = air_loop_hvac_get_relief_fan_power(air_loop)
+          supply_fan_w = OpenstudioStandards::HVAC.air_loop_hvac_supply_fan_power(air_loop)
+          return_fan_w = OpenstudioStandards::HVAC.air_loop_hvac_return_fan_power(air_loop)
+          relief_fan_w = OpenstudioStandards::HVAC.air_loop_hvac_relief_fan_power(air_loop)
 
           # Save fan power at the zone to determining
           # baseline fan power
@@ -423,7 +429,7 @@ class Standard
       # Apply the baseline system water loop temperature reset control
       model.getPlantLoops.sort.each do |plant_loop|
         # Skip the SWH loops
-        next if plant_loop_swh_loop?(plant_loop)
+        next if OpenstudioStandards::HVAC.plant_loop_swh_loop?(plant_loop)
 
         plant_loop_apply_prm_baseline_temperatures(plant_loop)
       end
@@ -442,6 +448,11 @@ class Standard
       # following the ventilation rate procedure from 62.1
       model_apply_multizone_vav_outdoor_air_sizing(model)
 
+      # Re-apply the minimum damper positions after multizone VAV sizing to ensure they reflect the final zone OA requirements
+      model.getAirLoopHVACs.sort.each do |air_loop|
+        air_loop_hvac_apply_minimum_vav_damper_positions(air_loop, false)
+      end
+
       # Set the baseline fan power for all air loops
       model.getAirLoopHVACs.sort.each do |air_loop|
         air_loop_hvac_apply_prm_baseline_fan_power(air_loop)
@@ -455,7 +466,7 @@ class Standard
       # Set the baseline number of boilers and chillers
       model.getPlantLoops.sort.each do |plant_loop|
         # Skip the SWH loops
-        next if plant_loop_swh_loop?(plant_loop)
+        next if OpenstudioStandards::HVAC.plant_loop_swh_loop?(plant_loop)
 
         plant_loop_apply_prm_number_of_boilers(plant_loop)
         plant_loop_apply_prm_number_of_chillers(plant_loop)
@@ -465,7 +476,7 @@ class Standard
       # Must be done after all chillers are added
       model.getPlantLoops.sort.each do |plant_loop|
         # Skip the SWH loops
-        next if plant_loop_swh_loop?(plant_loop)
+        next if OpenstudioStandards::HVAC.plant_loop_swh_loop?(plant_loop)
 
         plant_loop_apply_prm_number_of_cooling_towers(plant_loop)
       end
@@ -479,7 +490,7 @@ class Standard
       # Must be done after sizing components
       model.getPlantLoops.sort.each do |plant_loop|
         # Skip the SWH loops
-        next if plant_loop_swh_loop?(plant_loop)
+        next if OpenstudioStandards::HVAC.plant_loop_swh_loop?(plant_loop)
 
         plant_loop_apply_prm_baseline_pump_power(plant_loop)
         plant_loop_apply_prm_baseline_pumping_type(plant_loop)
@@ -638,11 +649,8 @@ class Standard
       end
     end
 
-    # If needed, remove all non-adiabatic pipes of SWH loops
+    # If needed, remove all non-adiabatic pipes of the plant loops
     proposed_model.getPlantLoops.sort.each do |plant_loop|
-      # Skip non service water heating loops
-      next unless plant_loop_swh_loop?(plant_loop)
-
       plant_loop_adiabatic_pipes_only(plant_loop)
     end
 
@@ -700,8 +708,8 @@ class Standard
       # Check if the object needs to be checked for autosizing
       obj_to_be_checked_for_autosizing = false
       if (obj_type.include?('chiller') || obj_type.include?('boiler') || obj_type.include?('coil') || obj_type.include?('fan') || obj_type.include?('pump') || obj_type.include?('waterheater')) && !obj_type.include?('controller')
-          obj_to_be_checked_for_autosizing = true
-        end
+        obj_to_be_checked_for_autosizing = true
+      end
 
       # Check for autosizing
       if obj_to_be_checked_for_autosizing
@@ -711,9 +719,9 @@ class Standard
 
         casted_obj.methods.each do |method|
           if method.to_s.include?('is') && method.to_s.include?('Autosized') && (casted_obj.public_send(method) == true)
-              is_hvac_autosized = true
-              OpenStudio.logFree(OpenStudio::Info, 'prm.log', "The #{method.to_s.sub('is', '').sub('Autosized', '').sub(':', '')} field of the #{obj_type} named #{casted_obj.name} is autosized. It should be hard sized.")
-            end
+            is_hvac_autosized = true
+            OpenStudio.logFree(OpenStudio::Info, 'prm.log', "The #{method.to_s.sub('is', '').sub('Autosized', '').sub(':', '')} field of the #{obj_type} named #{casted_obj.name} is autosized. It should be hard sized.")
+          end
         end
       end
     end
@@ -1395,6 +1403,52 @@ class Standard
     return fuel_type
   end
 
+  # Retrieves the baseline chilled water loop or adds it to the model if it does not exist yet.
+  # Used by the baseline systems that rely on a chilled water plant (systems 7, 8, 11, 12 and 13).
+  #
+  # Per Section G3.1.3.10 in 90.1-2019 and 90.1 Section G3.2.3.10 in 90.1-2022 chilled water systems are modeled as primary/secondary
+  # systems with a constant-flow primary loop and a variable-flow secondary loop, served by liquid-cooled chillers
+  # (G3.1.3.7 in 90.1-2019 and G3.2.3.7 in 90.1-2022) rejecting heat through a cooling tower (G3.1.3.11 in 90.1-2019 and G3.2.3.11 in 90.1-2022). For purchased chilled water, the loop only has
+  # a constant-flow primary loop (distribution pump) fed by the district cooling plant.
+  #
+  # @param model [OpenStudio::Model::Model] OpenStudio model object
+  # @param cool_fuel [String] cooling fuel.  Valid choices are Electricity, DistrictCooling
+  # @return [OpenStudio::Model::PlantLoop] the chilled water loop that the cooling coils must be connected to.
+  #   For a primary/secondary system, this is the secondary loop.
+  def model_get_or_add_prm_baseline_chilled_water_loop(model, cool_fuel)
+    # Use the existing chilled water loop if there is one
+    chilled_water_loop_opt = model.getPlantLoopByName('Chilled Water Loop')
+    return chilled_water_loop_opt.get if chilled_water_loop_opt.is_initialized
+
+    if cool_fuel == 'DistrictCooling'
+      return OpenstudioStandards::HVAC.model_add_chw_loop(model,
+                                                          cooling_fuel: cool_fuel,
+                                                          chw_pumping_configuration: 'constant primary',
+                                                          outdoor_air_reset: true)
+    end
+
+    fan_type = model_cw_loop_cooling_tower_fan_type(model)
+    condenser_water_loop = OpenstudioStandards::HVAC.model_add_cw_loop(model,
+                                                                       cooling_tower_type: 'Open Cooling Tower',
+                                                                       cooling_tower_fan_type: 'Propeller or Axial',
+                                                                       cooling_tower_capacity_control: fan_type,
+                                                                       number_of_cells_per_tower: 1,
+                                                                       number_cooling_towers: 1)
+    chilled_water_loop = OpenstudioStandards::HVAC.model_add_chw_loop(model,
+                                                                      chw_pumping_configuration: 'constant primary variable secondary heat exchanger',
+                                                                      chiller_cooling_type: 'WaterCooled',
+                                                                      chiller_compressor_type: 'Rotary Screw',
+                                                                      condenser_water_loop: condenser_water_loop,
+                                                                      outdoor_air_reset: true)
+
+    # The cooling coils are connected to the secondary loop of the primary/secondary system
+    if chilled_water_loop.additionalProperties.hasFeature('secondary_loop_name')
+      secondary_loop_name = chilled_water_loop.additionalProperties.getFeatureAsString('secondary_loop_name').get
+      chilled_water_loop = model.getPlantLoopByName(secondary_loop_name).get
+    end
+    return chilled_water_loop
+  end
+
   # Add the specified baseline system type to the specified zones based on the specified template.
   # For some multi-zone system types, the standards require identifying zones whose loads or schedules
   # are outliers and putting these systems on separate single-zone systems.  This method does that.
@@ -1418,24 +1472,26 @@ class Standard
           hot_water_loop = if model.getPlantLoopByName('Hot Water Loop').is_initialized
                              model.getPlantLoopByName('Hot Water Loop').get
                            else
-                             model_add_hw_loop(model, main_heat_fuel)
+                             OpenstudioStandards::HVAC.model_add_hw_loop(model, main_heat_fuel)
                            end
 
           # Add a hot water PTAC to each zone
-          model_add_ptac(model,
-                         zones,
-                         cooling_type: 'Single Speed DX AC',
-                         heating_type: 'Water',
-                         hot_water_loop: hot_water_loop,
-                         fan_type: 'ConstantVolume')
+          # A cycling fan lets the standard controls run it continuously only when the zone is occupied (90.1-2019 Section G3.1.2.4).
+          OpenstudioStandards::HVAC.model_add_ptac(model,
+                                                   zones,
+                                                   cooling_type: 'Single Speed DX AC',
+                                                   heating_type: 'Water',
+                                                   hot_water_loop: hot_water_loop,
+                                                   fan_type: 'Cycling')
         end
 
       when 'PTHP' # System 2
         unless zones.empty?
           # add an air-source packaged terminal heat pump with electric supplemental heat to each zone.
-          model_add_pthp(model,
-                         zones,
-                         fan_type: 'ConstantVolume')
+          # A cycling fan lets the standard controls run it continuously only when the zone is occupied (90.1-2019 Section G3.1.2.4).
+          OpenstudioStandards::HVAC.model_add_pthp(model,
+                                                   zones,
+                                                   fan_type: 'Cycling')
         end
 
       when 'PSZ_AC' # System 3
@@ -1448,7 +1504,7 @@ class Standard
             hot_water_loop = if model.getPlantLoopByName('Hot Water Loop').is_initialized
                                model.getPlantLoopByName('Hot Water Loop').get
                              else
-                               model_add_hw_loop(model, main_heat_fuel)
+                               OpenstudioStandards::HVAC.model_add_hw_loop(model, main_heat_fuel)
                              end
           end
 
@@ -1460,35 +1516,36 @@ class Standard
             chilled_water_loop = if model.getPlantLoopByName('Chilled Water Loop').is_initialized
                                    model.getPlantLoopByName('Chilled Water Loop').get
                                  else
-                                   model_add_chw_loop(model,
+                                   OpenstudioStandards::HVAC.model_add_chw_loop(model,
                                                       cooling_fuel: cool_fuel,
-                                                      chw_pumping_type: 'const_pri')
+                                                      chw_pumping_configuration: 'constant primary',
+                                                      outdoor_air_reset: true)
                                  end
           end
 
           # Add a PSZ-AC to each zone
-          model_add_psz_ac(model,
-                           zones,
-                           cooling_type: cooling_type,
-                           chilled_water_loop: chilled_water_loop,
-                           heating_type: heating_type,
-                           supplemental_heating_type: 'Gas',
-                           hot_water_loop: hot_water_loop,
-                           fan_location: 'DrawThrough',
-                           fan_type: 'ConstantVolume')
+          OpenstudioStandards::HVAC.model_add_psz_ac(model,
+                                                     zones,
+                                                     cooling_type: cooling_type,
+                                                     chilled_water_loop: chilled_water_loop,
+                                                     heating_type: heating_type,
+                                                     supplemental_heating_type: 'Gas',
+                                                     hot_water_loop: hot_water_loop,
+                                                     fan_location: 'DrawThrough',
+                                                     fan_type: 'ConstantVolume')
         end
 
       when 'PSZ_HP' # System 4
         unless zones.empty?
           # Add an air-source packaged single zone heat pump with electric supplemental heat to each zone.
-          model_add_psz_ac(model,
-                           zones,
-                           system_name: 'PSZ-HP',
-                           cooling_type: 'Single Speed Heat Pump',
-                           heating_type: 'Single Speed Heat Pump',
-                           supplemental_heating_type: 'Electric',
-                           fan_location: 'DrawThrough',
-                           fan_type: 'ConstantVolume')
+          OpenstudioStandards::HVAC.model_add_psz_ac(model,
+                                                     zones,
+                                                     system_name: 'PSZ-HP',
+                                                     cooling_type: 'Single Speed Heat Pump',
+                                                     heating_type: 'Single Speed Heat Pump',
+                                                     supplemental_heating_type: 'Electric',
+                                                     fan_location: 'DrawThrough',
+                                                     fan_type: 'ConstantVolume')
         end
 
       when 'PVAV_Reheat' # System 5
@@ -1497,7 +1554,7 @@ class Standard
         hot_water_loop = if model.getPlantLoopByName('Hot Water Loop').is_initialized
                            model.getPlantLoopByName('Hot Water Loop').get
                          else
-                           model_add_hw_loop(model, main_heat_fuel)
+                           OpenstudioStandards::HVAC.model_add_hw_loop(model, main_heat_fuel)
                          end
 
         # If district cooling
@@ -1506,9 +1563,10 @@ class Standard
           chilled_water_loop = if model.getPlantLoopByName('Chilled Water Loop').is_initialized
                                  model.getPlantLoopByName('Chilled Water Loop').get
                                else
-                                 model_add_chw_loop(model,
-                                                    cooling_fuel: cool_fuel,
-                                                    chw_pumping_type: 'const_pri')
+                                 OpenstudioStandards::HVAC.model_add_chw_loop(model,
+                                                                              cooling_fuel: cool_fuel,
+                                                                              chw_pumping_configuration: 'constant primary',
+                                                                              outdoor_air_reset: true)
                                end
         end
 
@@ -1544,12 +1602,12 @@ class Standard
           # If and only if there are primary zones to attach to the loop
           # counter example: floor with only one elevator machine room that get classified as sec_zones
           unless pri_zones.empty?
-            air_loop = model_add_pvav(model,
-                                      pri_zones,
-                                      system_name: system_name,
-                                      hot_water_loop: hot_water_loop,
-                                      chilled_water_loop: chilled_water_loop,
-                                      electric_reheat: electric_reheat)
+            air_loop = OpenstudioStandards::HVAC.model_add_pvav(model,
+                                                                pri_zones,
+                                                                system_name: system_name,
+                                                                hot_water_loop: hot_water_loop,
+                                                                chilled_water_loop: chilled_water_loop,
+                                                                electric_reheat: electric_reheat)
             model_system_outdoor_air_sizing_vrp_method(air_loop)
             air_loop_hvac_apply_vav_damper_action(air_loop)
             model_create_multizone_fan_schedule(model, zone_op_hrs, pri_zones, system_name)
@@ -1568,9 +1626,10 @@ class Standard
           chilled_water_loop = if model.getPlantLoopByName('Chilled Water Loop').is_initialized
                                  model.getPlantLoopByName('Chilled Water Loop').get
                                else
-                                 model_add_chw_loop(model,
-                                                    cooling_fuel: cool_fuel,
-                                                    chw_pumping_type: 'const_pri')
+                                 OpenstudioStandards::HVAC.model_add_chw_loop(model,
+                                                                              cooling_fuel: cool_fuel,
+                                                                              chw_pumping_configuration: 'constant primary',
+                                                                              outdoor_air_reset: true)
                                end
         end
 
@@ -1598,13 +1657,13 @@ class Standard
           system_name = "#{story_name} PVAV_PFP_Boxes (Sys6)"
           # If and only if there are primary zones to attach to the loop
           unless pri_zones.empty?
-            model_add_pvav_pfp_boxes(model,
-                                     pri_zones,
-                                     system_name: system_name,
-                                     chilled_water_loop: chilled_water_loop,
-                                     fan_efficiency: 0.62,
-                                     fan_motor_efficiency: 0.9,
-                                     fan_pressure_rise: 4.0)
+            OpenstudioStandards::HVAC.model_add_pvav_pfp_boxes(model,
+                                                               pri_zones,
+                                                               system_name: system_name,
+                                                               chilled_water_loop: chilled_water_loop,
+                                                               fan_efficiency: 0.62,
+                                                               fan_motor_efficiency: 0.9,
+                                                               fan_pressure_rise: 4.0)
             model_create_multizone_fan_schedule(model, zone_op_hrs, pri_zones, system_name)
           end
           # Add a PSZ_HP for each secondary zone
@@ -1619,33 +1678,11 @@ class Standard
         hot_water_loop = if model.getPlantLoopByName('Hot Water Loop').is_initialized
                            model.getPlantLoopByName('Hot Water Loop').get
                          else
-                           model_add_hw_loop(model, main_heat_fuel)
+                           OpenstudioStandards::HVAC.model_add_hw_loop(model, main_heat_fuel)
                          end
 
         # Retrieve the existing chilled water loop or add a new one if necessary.
-        chilled_water_loop = nil
-        if model.getPlantLoopByName('Chilled Water Loop').is_initialized
-          chilled_water_loop = model.getPlantLoopByName('Chilled Water Loop').get
-        else
-          if cool_fuel == 'DistrictCooling'
-            chilled_water_loop = model_add_chw_loop(model,
-                                                    cooling_fuel: cool_fuel,
-                                                    chw_pumping_type: 'const_pri')
-          else
-            fan_type = model_cw_loop_cooling_tower_fan_type(model)
-            condenser_water_loop = model_add_cw_loop(model,
-                                                     cooling_tower_type: 'Open Cooling Tower',
-                                                     cooling_tower_fan_type: 'Propeller or Axial',
-                                                     cooling_tower_capacity_control: fan_type,
-                                                     number_of_cells_per_tower: 1,
-                                                     number_cooling_towers: 1)
-            chilled_water_loop = model_add_chw_loop(model,
-                                                    chw_pumping_type: 'const_pri_var_sec',
-                                                    chiller_cooling_type: 'WaterCooled',
-                                                    chiller_compressor_type: 'Rotary Screw',
-                                                    condenser_water_loop: condenser_water_loop)
-          end
-        end
+        chilled_water_loop = model_get_or_add_prm_baseline_chilled_water_loop(model, cool_fuel)
 
         # If electric zone heat
         reheat_type = 'Water'
@@ -1681,19 +1718,15 @@ class Standard
           # If and only if there are primary zones to attach to the loop
           # counter example: floor with only one elevator machine room that get classified as sec_zones
           unless pri_zones.empty?
-            # if the loop configuration is primary / secondary loop
-            if chilled_water_loop.additionalProperties.hasFeature('secondary_loop_name')
-              chilled_water_loop = model.getPlantLoopByName(chilled_water_loop.additionalProperties.getFeatureAsString('secondary_loop_name').get).get
-            end
-            air_loop = model_add_vav_reheat(model,
-                                            pri_zones,
-                                            system_name: system_name,
-                                            reheat_type: reheat_type,
-                                            hot_water_loop: hot_water_loop,
-                                            chilled_water_loop: chilled_water_loop,
-                                            fan_efficiency: 0.62,
-                                            fan_motor_efficiency: 0.9,
-                                            fan_pressure_rise: 4.0)
+            air_loop = OpenstudioStandards::HVAC.model_add_vav_reheat(model,
+                                                                      pri_zones,
+                                                                      system_name: system_name,
+                                                                      reheat_type: reheat_type,
+                                                                      hot_water_loop: hot_water_loop,
+                                                                      chilled_water_loop: chilled_water_loop,
+                                                                      fan_efficiency: 0.62,
+                                                                      fan_motor_efficiency: 0.9,
+                                                                      fan_pressure_rise: 4.0)
             model_system_outdoor_air_sizing_vrp_method(air_loop)
             air_loop_hvac_apply_vav_damper_action(air_loop)
             model_create_multizone_fan_schedule(model, zone_op_hrs, pri_zones, system_name)
@@ -1707,29 +1740,7 @@ class Standard
 
       when 'VAV_PFP_Boxes' # System 8
         # Retrieve the existing chilled water loop or add a new one if necessary.
-        chilled_water_loop = nil
-        if model.getPlantLoopByName('Chilled Water Loop').is_initialized
-          chilled_water_loop = model.getPlantLoopByName('Chilled Water Loop').get
-        else
-          if cool_fuel == 'DistrictCooling'
-            chilled_water_loop = model_add_chw_loop(model,
-                                                    cooling_fuel: cool_fuel,
-                                                    chw_pumping_type: 'const_pri')
-          else
-            fan_type = model_cw_loop_cooling_tower_fan_type(model)
-            condenser_water_loop = model_add_cw_loop(model,
-                                                     cooling_tower_type: 'Open Cooling Tower',
-                                                     cooling_tower_fan_type: 'Propeller or Axial',
-                                                     cooling_tower_capacity_control: fan_type,
-                                                     number_of_cells_per_tower: 1,
-                                                     number_cooling_towers: 1)
-            chilled_water_loop = model_add_chw_loop(model,
-                                                    chw_pumping_type: 'const_pri_var_sec',
-                                                    chiller_cooling_type: 'WaterCooled',
-                                                    chiller_compressor_type: 'Rotary Screw',
-                                                    condenser_water_loop: condenser_water_loop)
-          end
-        end
+        chilled_water_loop = model_get_or_add_prm_baseline_chilled_water_loop(model, cool_fuel)
 
         # Group zones by story
         story_zone_lists = OpenstudioStandards::Geometry.model_group_thermal_zones_by_building_story(model, zones)
@@ -1755,16 +1766,13 @@ class Standard
           system_name = "#{story_name} VAV_PFP_Boxes (Sys8)"
           # If and only if there are primary zones to attach to the loop
           unless pri_zones.empty?
-            if chilled_water_loop.additionalProperties.hasFeature('secondary_loop_name')
-              chilled_water_loop = model.getPlantLoopByName(chilled_water_loop.additionalProperties.getFeatureAsString('secondary_loop_name').get).get
-            end
-            model_add_vav_pfp_boxes(model,
-                                    pri_zones,
-                                    system_name: system_name,
-                                    chilled_water_loop: chilled_water_loop,
-                                    fan_efficiency: 0.62,
-                                    fan_motor_efficiency: 0.9,
-                                    fan_pressure_rise: 4.0)
+            OpenstudioStandards::HVAC.model_add_vav_pfp_boxes(model,
+                                                              pri_zones,
+                                                              system_name: system_name,
+                                                              chilled_water_loop: chilled_water_loop,
+                                                              fan_efficiency: 0.62,
+                                                              fan_motor_efficiency: 0.9,
+                                                              fan_pressure_rise: 4.0)
 
             model_create_multizone_fan_schedule(model, zone_op_hrs, pri_zones, system_name)
           end
@@ -1782,26 +1790,26 @@ class Standard
             hot_water_loop = if model.getPlantLoopByName('Hot Water Loop').is_initialized
                                model.getPlantLoopByName('Hot Water Loop').get
                              else
-                               model_add_hw_loop(model, main_heat_fuel)
+                               OpenstudioStandards::HVAC.model_add_hw_loop(model, main_heat_fuel)
                              end
           end
           # Add a System 9 - Gas Unit Heater to each zone
-          model_add_unitheater(model,
-                               zones,
-                               fan_control_type: 'ConstantVolume',
-                               fan_pressure_rise: 0.2,
-                               heating_type: main_heat_fuel,
-                               hot_water_loop: hot_water_loop)
+          OpenstudioStandards::HVAC.model_add_unitheater(model,
+                                                         zones,
+                                                         fan_control_type: 'ConstantVolume',
+                                                         fan_pressure_rise: 0.2,
+                                                         heating_type: main_heat_fuel,
+                                                         hot_water_loop: hot_water_loop)
         end
 
       when 'Electric_Furnace' # System 10
         unless zones.empty?
           # Add a System 10 - Electric Unit Heater to each zone
-          model_add_unitheater(model,
-                               zones,
-                               fan_control_type: 'ConstantVolume',
-                               fan_pressure_rise: 0.2,
-                               heating_type: main_heat_fuel)
+          OpenstudioStandards::HVAC.model_add_unitheater(model,
+                                                         zones,
+                                                         fan_control_type: 'ConstantVolume',
+                                                         fan_pressure_rise: 0.2,
+                                                         heating_type: main_heat_fuel)
         end
 
       when 'SZ_CV' # System 12 (gas or district heat) or System 13 (electric resistance heat)
@@ -1812,27 +1820,21 @@ class Standard
             hot_water_loop = if model.getPlantLoopByName('Hot Water Loop').is_initialized
                                model.getPlantLoopByName('Hot Water Loop').get
                              else
-                               model_add_hw_loop(model, main_heat_fuel)
+                               OpenstudioStandards::HVAC.model_add_hw_loop(model, main_heat_fuel)
                              end
           else
             # If no hot water loop is defined, heat will default to electric resistance
             heating_type = 'Electric'
           end
           cooling_type = 'Water'
-          chilled_water_loop = if model.getPlantLoopByName('Chilled Water Loop').is_initialized
-                                 model.getPlantLoopByName('Chilled Water Loop').get
-                               else
-                                 model_add_chw_loop(model,
-                                                    cooling_fuel: cool_fuel,
-                                                    chw_pumping_type: 'const_pri')
-                               end
+          chilled_water_loop = model_get_or_add_prm_baseline_chilled_water_loop(model, cool_fuel)
 
-          model_add_four_pipe_fan_coil(model,
-                                       zones,
-                                       chilled_water_loop,
-                                       hot_water_loop: hot_water_loop,
-                                       ventilation: true,
-                                       capacity_control_method: 'ConstantVolume')
+          OpenstudioStandards::HVAC.model_add_four_pipe_fan_coil(model,
+                                                                 zones,
+                                                                 chilled_water_loop,
+                                                                 hot_water_loop: hot_water_loop,
+                                                                 ventilation: true,
+                                                                 capacity_control_method: 'ConstantVolume')
         end
       when 'SZ_VAV' # System 11, chilled water, heating type varies by climate zone
         unless zones.empty?
@@ -1857,29 +1859,25 @@ class Standard
               hot_water_loop = if model.getPlantLoopByName('Hot Water Loop').is_initialized
                                  model.getPlantLoopByName('Hot Water Loop').get
                                else
-                                 hot_water_loop = model_add_hw_loop(model, main_heat_fuel)
+                                 hot_water_loop = OpenstudioStandards::HVAC.model_add_hw_loop(model, main_heat_fuel)
                                end
               heating_type = 'Water'
           end
 
           # clg type
-          chilled_water_loop = if model.getPlantLoopByName('Chilled Water Loop').is_initialized
-                                 model.getPlantLoopByName('Chilled Water Loop').get
-                               else
-                                 chilled_water_loop = model_add_chw_loop(model, chw_pumping_type: 'const_pri')
-                               end
+          chilled_water_loop = model_get_or_add_prm_baseline_chilled_water_loop(model, cool_fuel)
 
-          model_add_psz_vav(model,
-                            zones,
-                            heating_type: heating_type,
-                            cooling_type: 'WaterCooled',
-                            supplemental_heating_type: nil,
-                            hvac_op_sch: nil,
-                            fan_type: 'PSZ_VAV_System_Fan',
-                            oa_damper_sch: nil,
-                            hot_water_loop: hot_water_loop,
-                            chilled_water_loop: chilled_water_loop,
-                            minimum_volume_setpoint: 0.5)
+          OpenstudioStandards::HVAC.model_add_psz_vav(model,
+                                                      zones,
+                                                      heating_type: heating_type,
+                                                      cooling_type: 'WaterCooled',
+                                                      supplemental_heating_type: nil,
+                                                      hvac_op_sch: nil,
+                                                      fan_type: 'PSZ_VAV_System_Fan',
+                                                      oa_damper_sch: nil,
+                                                      hot_water_loop: hot_water_loop,
+                                                      chilled_water_loop: chilled_water_loop,
+                                                      minimum_volume_setpoint: 0.5)
         end
       else
         OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', "System type #{system_type} is not a valid choice, nothing will be added to the model.")
@@ -2227,6 +2225,18 @@ class Standard
     OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished applying multizone vav OA sizing.')
   end
 
+  # Applies zone outdoor-air minimums to VAV terminals after a sizing run.
+  #
+  # @param model [OpenStudio::Model::Model] model to update
+  # @return [Integer] number of terminals whose minimum was raised
+  def model_apply_vav_terminal_minimum_outdoor_air(model)
+    raised = model.getAirLoopHVACs.sort.sum do |air_loop|
+      air_loop_hvac_apply_vav_terminal_minimum_outdoor_air(air_loop)
+    end
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "Raised the minimum airflow of #{raised} VAV terminals to cover their zone outdoor air.") if raised.positive?
+    raised
+  end
+
   # Applies the HVAC parts of the template to all objects in the model using the the template specified in the model.
   #
   # @param model [OpenStudio::Model::Model] OpenStudio model object
@@ -2256,10 +2266,10 @@ class Standard
     ##### Apply equipment efficiencies
 
     # Fans
-    model.getFanVariableVolumes.sort.each { |obj| fan_apply_standard_minimum_motor_efficiency(obj, fan_brake_horsepower(obj)) }
-    model.getFanConstantVolumes.sort.each { |obj| fan_apply_standard_minimum_motor_efficiency(obj, fan_brake_horsepower(obj)) }
-    model.getFanOnOffs.sort.each { |obj| fan_apply_standard_minimum_motor_efficiency(obj, fan_brake_horsepower(obj)) }
-    model.getFanZoneExhausts.sort.each { |obj| fan_apply_standard_minimum_motor_efficiency(obj, fan_brake_horsepower(obj)) }
+    model.getFanVariableVolumes.sort.each { |obj| fan_apply_standard_minimum_motor_efficiency(obj, OpenstudioStandards::HVAC.fan_brake_horsepower(obj)) }
+    model.getFanConstantVolumes.sort.each { |obj| fan_apply_standard_minimum_motor_efficiency(obj, OpenstudioStandards::HVAC.fan_brake_horsepower(obj)) }
+    model.getFanOnOffs.sort.each { |obj| fan_apply_standard_minimum_motor_efficiency(obj, OpenstudioStandards::HVAC.fan_brake_horsepower(obj)) }
+    model.getFanZoneExhausts.sort.each { |obj| fan_apply_standard_minimum_motor_efficiency(obj, OpenstudioStandards::HVAC.fan_brake_horsepower(obj)) }
 
     # Pumps
     model.getPumpConstantSpeeds.sort.each { |obj| pump_apply_standard_minimum_motor_efficiency(obj) }
@@ -2813,9 +2823,10 @@ class Standard
 
       # Winter Design Day
       if day_types.include?('WntrDsn')
-        day_sch = OpenStudio::Model::ScheduleDay.new(model)
-        sch_ruleset.setWinterDesignDaySchedule(day_sch)
+        # Setters clone the schedule day; populate the ruleset-owned clone to avoid an orphan.
+        sch_ruleset.setWinterDesignDaySchedule(sch_ruleset.winterDesignDaySchedule)
         day_sch = sch_ruleset.winterDesignDaySchedule
+        day_sch.clearValues
         day_sch.setName("#{schedule_name} Winter Design Day")
         model_add_vals_to_sch(model, day_sch, sch_type, values)
         if model.version < OpenStudio::VersionString.new('3.8.0')
@@ -2827,9 +2838,9 @@ class Standard
 
       # Summer Design Day
       if day_types.include?('SmrDsn')
-        day_sch = OpenStudio::Model::ScheduleDay.new(model)
-        sch_ruleset.setSummerDesignDaySchedule(day_sch)
+        sch_ruleset.setSummerDesignDaySchedule(sch_ruleset.summerDesignDaySchedule)
         day_sch = sch_ruleset.summerDesignDaySchedule
+        day_sch.clearValues
         day_sch.setName("#{schedule_name} Summer Design Day")
         model_add_vals_to_sch(model, day_sch, sch_type, values)
         if model.version < OpenStudio::VersionString.new('3.8.0')
@@ -3066,6 +3077,7 @@ class Standard
         if valid
           return construction
         end
+
         OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Model', "Already added construction: '#{construction_name}' but its type '#{construction.iddObjectType.valueName}' is not valid for the intended surface type '#{intended_surface_type}'. A new construction will be created.")
       end
     end
@@ -3084,7 +3096,7 @@ class Standard
       return OpenStudio::Model::OptionalConstruction.new
     end
 
-    intended_surface_type = data["intended_surface_type"]
+    intended_surface_type = data['intended_surface_type']
     intended_surface_type ||= ''
 
     # Make a new construction and set the standards details
@@ -4975,7 +4987,7 @@ class Standard
     # Plant loops
     model.getPlantLoops.sort.each do |loop|
       # Don't remove service water heating loops
-      next if plant_loop_swh_loop?(loop)
+      next if OpenstudioStandards::HVAC.plant_loop_swh_loop?(loop)
 
       loop.remove
     end
@@ -5806,12 +5818,12 @@ class Standard
                                      swh_building_type = 'All others')
     model.getPlantLoops.sort.each do |plant_loop|
       # Skip non service water heating loops
-      next unless plant_loop_swh_loop?(plant_loop)
+      next unless OpenstudioStandards::HVAC.plant_loop_swh_loop?(plant_loop)
 
       # Rename the loop to avoid accidentally hooking up the HVAC systems to this loop later.
       plant_loop.setName('Service Water Heating Loop')
 
-      htg_fuels, combination_system, storage_capacity, total_heating_capacity = plant_loop_swh_system_type(plant_loop)
+      htg_fuels, combination_system, storage_capacity, total_heating_capacity = OpenstudioStandards::HVAC.plant_loop_swh_system_type(plant_loop)
 
       # htg_fuels.size == 0 shoudln't happen
 
@@ -6116,17 +6128,6 @@ class Standard
     return true
   end
 
-  # Template method for adding a setpoint manager for a coil control logic to a heating coil.
-  # ASHRAE 90.1-2019 Appendix G.
-  #
-  # @param model [OpenStudio::Model::Model] OpenStudio model
-  # @param thermal_zones [Array<OpenStudio::Model::ThermalZone>] thermal zone array
-  # @param coil [OpenStudio::Model::StraightComponent] heating coil
-  # @return [Boolean] returns true if successful, false if not
-  def model_set_central_preheat_coil_spm(model, thermal_zones, coil)
-    return true
-  end
-
   # Template method for evaluate DCV requirements in the user model
   #
   # @param model [OpenStudio::Model::Model] OpenStudio model
@@ -6204,7 +6205,7 @@ class Standard
         # Check heating air loop first
         if !heating_equipment.nil? && heating_equipment.to_StraightComponent.is_initialized
           air_loop = heating_equipment.to_StraightComponent.get.airLoopHVAC.get
-          return_plenum = air_loop_hvac_return_air_plenum(air_loop)
+          return_plenum = OpenstudioStandards::HVAC.air_loop_hvac_return_air_plenum(air_loop)
           return_air_type = return_plenum.nil? ? 'ducted_return_or_direct_to_unit' : 'return_plenum'
           return_plenum = return_plenum.nil? ? nil : return_plenum.name.to_s
         end
@@ -6214,7 +6215,7 @@ class Standard
            (return_air_type != 'return_plenum') &&
            cooling_equipment.to_StraightComponent.is_initialized
           air_loop = cooling_equipment.to_StraightComponent.get.airLoopHVAC.get
-          return_plenum = air_loop_hvac_return_air_plenum(air_loop)
+          return_plenum = OpenstudioStandards::HVAC.air_loop_hvac_return_air_plenum(air_loop)
           return_air_type = return_plenum.nil? ? 'ducted_return_or_direct_to_unit' : 'return_plenum'
           return_plenum = return_plenum.nil? ? nil : return_plenum.name.to_s
         end

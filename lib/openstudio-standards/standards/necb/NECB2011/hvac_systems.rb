@@ -33,7 +33,7 @@ class NECB2011
     # Determine if the airloop serves any computer rooms
     # / data centers, which changes the economizer.
     is_dc = false
-    if air_loop_hvac_data_center_area_served(air_loop_hvac) > 0
+    if OpenstudioStandards::HVAC.air_loop_hvac_data_center_area(air_loop_hvac) > 0
       is_dc = true
     end
 
@@ -58,7 +58,7 @@ class NECB2011
     end
     # Check whether the system requires an economizer by comparing
     # the system capacity to the minimum capacity.
-    total_cooling_capacity_w = air_loop_hvac_total_cooling_capacity(air_loop_hvac)
+    total_cooling_capacity_w = OpenstudioStandards::HVAC.air_loop_hvac_total_cooling_capacity(air_loop_hvac)
     total_cooling_capacity_btu_per_hr = OpenStudio.convert(total_cooling_capacity_w, 'W', 'Btu/hr').get
     if total_cooling_capacity_btu_per_hr >= minimum_capacity_btu_per_hr
       if is_dc
@@ -1105,11 +1105,19 @@ class NECB2011
     avail_manager_out_var.setReportingFrequency('Timestep')
     night_cycle_sensor = OpenStudio::Model::EnergyManagementSystemSensor.new(model, avail_manager_out_var)
     heat_pump_avail_sch = nil
-    if multi_speed_heat_pump.availabilitySchedule.is_initialized
-      heat_pump_avail_sch = multi_speed_heat_pump.availabilitySchedule.get
-    elsif multi_speed_heat_pump.airLoopHVAC.get.availabilitySchedule.is_initialized
-      heat_pump_avail_sch = multi_speed_heat_pump.airLoopHVAC.get.availabilitySchedule.get
-    else
+    # In OpenStudio 3.x, availabilitySchedule returns Schedule directly, not OptionalSchedule
+    hp_sch = multi_speed_heat_pump.availabilitySchedule
+    if hp_sch.is_a?(OpenStudio::Model::Schedule)
+      heat_pump_avail_sch = hp_sch
+    elsif multi_speed_heat_pump.airLoopHVAC.is_initialized
+      loop_sch = multi_speed_heat_pump.airLoopHVAC.get.availabilitySchedule
+      if loop_sch.is_a?(OpenStudio::Model::Schedule)
+        heat_pump_avail_sch = loop_sch
+      end
+    end
+
+    # Create default schedule if none found
+    if heat_pump_avail_sch.nil?
       heat_pump_avail_sch = OpenStudio::Model::ScheduleConstant.new(model)
       heat_pump_avail_sch.setValue(1.0)
     end
@@ -1407,7 +1415,7 @@ class NECB2011
     # Exception for small fans, including
     # zone exhaust, fan coil, and fan powered terminals.
     # In this case, use the 0.5 HP for the lookup.
-    if fan_small_fan?(fan)
+    if OpenstudioStandards::HVAC.fan_small_fan?(fan)
       nominal_hp = 0.5
     else
       motor_properties = model_find_object(motors_table, search_criteria, motor_bhp)
@@ -2191,7 +2199,7 @@ class NECB2011
   def assign_base_sys_name(air_loop:, sys_abbr:, sys_oa:, sys_name_pars:)
     sys_name = "#{sys_abbr}|#{sys_oa}|"
     sys_name_pars.each do |key, value|
-      case key.downcase
+      case key.to_s.downcase
       when 'sys_hr'
         case value.downcase
         when 'none'

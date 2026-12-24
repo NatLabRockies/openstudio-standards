@@ -160,11 +160,12 @@ Standard.class_eval do
     # Check that the run completed successfully
     end_file_stringpath = "#{run_dir}/run/eplusout.end"
     end_file_path = OpenStudio::Path.new(end_file_stringpath)
+    endstring = nil
     if OpenStudio.exists(end_file_path)
       endstring = File.read(end_file_stringpath)
     end
 
-    if !endstring.include?('EnergyPlus Completed Successfully')
+    if endstring.nil? || !endstring.include?('EnergyPlus Completed Successfully')
       OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "The run did not finish and had following errors: #{errs.join('\n')}")
       return false
     end
@@ -195,7 +196,12 @@ Standard.class_eval do
     if model.version >= OpenStudio::VersionString.new('3.8.0')
       sim_control.setDoZoneSizingCalculation(true)
       sim_control.setDoSystemSizingCalculation(true)
-      sim_control.setDoPlantSizingCalculation(true)
+      # Do plant sizing only if there are Sizing:Plant objects in the model, or else E+ version 25.2+ will error out
+      if model.getSizingPlants.size > 0
+        sim_control.setDoPlantSizingCalculation(true)
+      else
+        sim_control.setDoPlantSizingCalculation(false)
+      end
     end
 
     # check that all zones have surfaces.

@@ -679,6 +679,8 @@ class ECMS
     when 'scheduled'
       sat = 20.0
       sat_sch = OpenStudio::Model::ScheduleRuleset.new(model)
+      sat_sch.setName("Air System Setpoint Schedule Ruleset")
+      sat_sch.defaultDaySchedule.setName("Air System Setpoint Day Schedule")
       sat_sch.defaultDaySchedule.addValue(OpenStudio::Time.new(0, 24, 0, 0), sat)
       spm = OpenStudio::Model::SetpointManagerScheduled.new(model, sat_sch)
     when 'single_zone_reheat'
@@ -1998,9 +2000,11 @@ class ECMS
     chiller_water_cooled.setReferenceCapacity(chiller_siz_f*cap)
     chiller_air_cooled.setReferenceCapacity((1.0-chiller_siz_f)*cap)
     # call standard efficiency method again for water-cooled chiller
-    new_chlr_name = chiller_water_cooled.name.to_s.chomp!(chiller_water_cooled.name.to_s.split.last).strip
-    new_chlr_name = new_chlr_name.chomp!(new_chlr_name.split.last).strip
-    new_chlr_name = new_chlr_name.chomp!(new_chlr_name.split.last).strip
+    # Remove last 3 words from chiller name (e.g., "ChillerWaterCooled Hermetic Screw 500kW" → "ChillerWaterCooled")
+    name_parts = chiller_water_cooled.name.to_s.split
+    new_chlr_name = name_parts[0...-3].join(' ').strip
+    # If name has fewer than 3 parts, just use the first word
+    new_chlr_name = name_parts[0] if new_chlr_name.empty? && !name_parts.empty?
     chiller_water_cooled.setName(new_chlr_name)
     standard.chiller_electric_eir_apply_efficiency_and_curves(chiller_water_cooled,nil)
     # set curves and cop of air-cooled chiller
@@ -2144,7 +2148,7 @@ class ECMS
            loop_setpoint: 60.0,
            loop_temp_diff: 5.0)
     # set additional parameters for heating heat pump
-    hw_loop_htg_eqpt.setCondenserType('AirSoure')
+    hw_loop_htg_eqpt.setCondenserType('AirSource')
     hw_loop_htg_eqpt.setMinimumSourceInletTemperature(-15.0)
     hw_loop_htg_eqpt.setReferenceCoefficientofPerformance(3.0)
     hw_loop_htg_eqpt.setHeatPumpSizingMethod('CoolingCapacity')
@@ -2737,8 +2741,11 @@ class ECMS
     search_criteria = {}
     search_criteria['name'] = eqpt_name
     # Get the capacity
-    capacity_w = airconditioner_variablerefrigerantflow_cooling_find_capacity(airconditioner_variablerefrigerantflow)
-    capacity_w = [1.0,capacity_w].max
+    capacity_w = OpenstudioStandards::HVAC.air_conditioner_variable_refrigerant_flow_get_cooling_capacity(airconditioner_variablerefrigerantflow)
+    if airconditioner_variablerefrigerantflow.autosizedGrossRatedTotalCoolingCapacity.is_initialized
+      airconditioner_variablerefrigerantflow.setGrossRatedTotalCoolingCapacity(capacity_w)
+    end
+    capacity_w = [1.0, capacity_w].max
     capacity_btu_per_hr = OpenStudio.convert(capacity_w, 'W', 'Btu/hr').get
 
     # Lookup performance curves
@@ -2868,8 +2875,11 @@ class ECMS
     search_criteria = {}
     search_criteria['name'] = eqpt_name
     # Get the capacity
-    capacity_w = airconditioner_variablerefrigerantflow_heating_find_capacity(airconditioner_variablerefrigerantflow)
-    capacity_w = [1.0,capacity_w].max
+    capacity_w = OpenstudioStandards::HVAC.air_conditioner_variable_refrigerant_flow_get_heating_capacity(airconditioner_variablerefrigerantflow)
+    if airconditioner_variablerefrigerantflow.autosizedGrossRatedHeatingCapacity.is_initialized
+      airconditioner_variablerefrigerantflow.setGrossRatedHeatingCapacity(capacity_w)
+    end
+    capacity_w = [1.0, capacity_w].max
     capacity_btu_per_hr = OpenStudio.convert(capacity_w, 'W', 'Btu/hr').get
 
     # Lookup performance curves
@@ -3266,7 +3276,10 @@ class ECMS
                                                                search_criteria,
                                                                rename = false)
 
-    capacity_w = airconditioner_variablerefrigerantflow_cooling_find_capacity(airconditioner_variablerefrigerantflow)
+    capacity_w = OpenstudioStandards::HVAC.air_conditioner_variable_refrigerant_flow_get_cooling_capacity(airconditioner_variablerefrigerantflow)
+    if airconditioner_variablerefrigerantflow.autosizedGrossRatedTotalCoolingCapacity.is_initialized
+      airconditioner_variablerefrigerantflow.setGrossRatedTotalCoolingCapacity(capacity_w)
+    end
     capacity_btu_per_hr = OpenStudio.convert(capacity_w, 'W', 'Btu/hr').get
     capacity_kbtu_per_hr = OpenStudio.convert(capacity_w, 'W', 'kBtu/hr').get
 
@@ -3335,7 +3348,10 @@ class ECMS
                                                                search_criteria,
                                                                rename = false)
 
-    capacity_w = airconditioner_variablerefrigerantflow_heating_find_capacity(airconditioner_variablerefrigerantflow)
+    capacity_w = OpenstudioStandards::HVAC.air_conditioner_variable_refrigerant_flow_get_heating_capacity(airconditioner_variablerefrigerantflow)
+    if airconditioner_variablerefrigerantflow.autosizedGrossRatedHeatingCapacity.is_initialized
+      airconditioner_variablerefrigerantflow.setGrossRatedHeatingCapacity(capacity_w)
+    end
     capacity_btu_per_hr = OpenStudio.convert(capacity_w, 'W', 'Btu/hr').get
     capacity_kbtu_per_hr = OpenStudio.convert(capacity_w, 'W', 'kBtu/hr').get
 
@@ -3420,40 +3436,6 @@ class ECMS
       capacity_w = coil_heating_dx_variable_speed.autosizedRatedHeatingCapacityAtSelectedNominalSpeedLevel.get
     else
       OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CoilHeatingDXVariableSpeed', "For #{coil_heating_dx_variable_speed.name} capacity is not available.")
-      return 0.0
-    end
-
-    return capacity_w
-  end
-
-  # =============================================================================================================================
-  # Find cooling capacity for "AirConditionerVariableRefrigerantFlow" object
-  def airconditioner_variablerefrigerantflow_cooling_find_capacity(airconditioner_variablerefrigerantflow)
-    capacity_w = nil
-    if airconditioner_variablerefrigerantflow.ratedTotalCoolingCapacity.is_initialized
-      capacity_w = airconditioner_variablerefrigerantflow.ratedTotalCoolingCapacity.get
-    elsif airconditioner_variablerefrigerantflow.autosizedRatedTotalCoolingCapacity.is_initialized
-      capacity_w = airconditioner_variablerefrigerantflow.autosizedRatedTotalCoolingCapacity.get
-      airconditioner_variablerefrigerantflow.setRatedTotalCoolingCapacity(capacity_w)
-    else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirConditionerVariableRefrigerantFlow', "For #{airconditioner_variablerefrigerantflow.name} cooling capacity is not available.")
-      return 0.0
-    end
-
-    return capacity_w
-  end
-
-  # =============================================================================================================================
-  # Find heating capacity for "AirConditionerVariableRefrigerantFlow" object
-  def airconditioner_variablerefrigerantflow_heating_find_capacity(airconditioner_variablerefrigerantflow)
-    capacity_w = nil
-    if airconditioner_variablerefrigerantflow.ratedTotalHeatingCapacity.is_initialized
-      capacity_w = airconditioner_variablerefrigerantflow.ratedTotalHeatingCapacity.get
-    elsif airconditioner_variablerefrigerantflow.autosizedRatedTotalHeatingCapacity.is_initialized
-      capacity_w = airconditioner_variablerefrigerantflow.autosizedRatedTotalHeatingCapacity.get
-      airconditioner_variablerefrigerantflow.setRatedTotalHeatingCapacity(capacity_w)
-    else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirConditionerVariableRefrigerantFlow', "For #{airconditioner_variablerefrigerantflow.name} heating capacity is not available.")
       return 0.0
     end
 

@@ -602,10 +602,10 @@ class ASHRAE901PRM < Standard
       # - No cooling coil and/or,
       # - An evaporative cooling coil
       zone.airLoopHVACs.each do |air_loop|
-        if (!air_loop_hvac_include_cooling_coil?(air_loop) &&
-          air_loop_hvac_include_evaporative_cooler?(air_loop)) ||
-           (!air_loop_hvac_include_cooling_coil?(air_loop) &&
-             air_loop_hvac_include_economizer?(air_loop))
+        if (!OpenstudioStandards::HVAC.air_loop_hvac_cooling_coil?(air_loop) &&
+          OpenstudioStandards::HVAC.air_loop_hvac_direct_evap?(air_loop)) ||
+           (!OpenstudioStandards::HVAC.air_loop_hvac_cooling_coil?(air_loop) &&
+             OpenstudioStandards::HVAC.air_loop_hvac_economizer?(air_loop))
           air_loop.additionalProperties.setFeature('non_mechanically_cooled', true)
           zone.additionalProperties.setFeature('non_mechanically_cooled', true)
         end
@@ -676,10 +676,10 @@ class ASHRAE901PRM < Standard
 
     # @todo The fan and pump efficiency will be done by another task.
     # Fans
-    # model.getFanVariableVolumes.sort.each { |obj| fan_apply_standard_minimum_motor_efficiency(obj, fan_brake_horsepower(obj)) }
-    # model.getFanConstantVolumes.sort.each { |obj| fan_apply_standard_minimum_motor_efficiency(obj, fan_brake_horsepower(obj)) }
-    # model.getFanOnOffs.sort.each { |obj| fan_apply_standard_minimum_motor_efficiency(obj, fan_brake_horsepower(obj)) }
-    # model.getFanZoneExhausts.sort.each { |obj| fan_apply_standard_minimum_motor_efficiency(obj, fan_brake_horsepower(obj)) }
+    # model.getFanVariableVolumes.sort.each { |obj| fan_apply_standard_minimum_motor_efficiency(obj, OpenstudioStandards::HVAC.fan_brake_horsepower(obj)) }
+    # model.getFanConstantVolumes.sort.each { |obj| fan_apply_standard_minimum_motor_efficiency(obj, OpenstudioStandards::HVAC.fan_brake_horsepower(obj)) }
+    # model.getFanOnOffs.sort.each { |obj| fan_apply_standard_minimum_motor_efficiency(obj, OpenstudioStandards::HVAC.fan_brake_horsepower(obj)) }
+    # model.getFanZoneExhausts.sort.each { |obj| fan_apply_standard_minimum_motor_efficiency(obj, OpenstudioStandards::HVAC.fan_brake_horsepower(obj)) }
 
     # Pumps
     # model.getPumpConstantSpeeds.sort.each { |obj| pump_apply_standard_minimum_motor_efficiency(obj) }
@@ -831,12 +831,12 @@ class ASHRAE901PRM < Standard
         end
       end
     end
-    # in this situation, we hard set the temperature to be 22 F
-    # (ASHRAE 90.1 Room heating stepoint temperature is 72 F)
+    # in this situation, we hard set the temperature to be 22 C
+    # (ASHRAE 90.1 Room heating setpoint temperature is 72 F)
     max_heat_setpoint = 22.2 if max_heat_setpoint.zero?
 
     max_heat_setpoint_f = OpenStudio.convert(max_heat_setpoint, 'C', 'F').get
-    preheat_setpoint_f = max_heat_setpoint_f - 20
+    preheat_setpoint_f = max_heat_setpoint_f - 20.0
     preheat_setpoint_c = OpenStudio.convert(preheat_setpoint_f, 'F', 'C').get
 
     # create a new constant schedule and this method will add schedule limit type
@@ -1011,10 +1011,9 @@ class ASHRAE901PRM < Standard
          (!thermal_zone.additionalProperties.getFeatureAsBoolean('zone dcv required by 901').get ||
            !thermal_zone.additionalProperties.getFeatureAsBoolean('airloop dcv required by 901').get)
         OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Model', "For thermal zone #{thermal_zone.name}, ASHRAE 90.1 2019 6.4.3.8 does NOT require this zone to have demand control ventilation, but it was implemented in the user model, Appendix G baseline generation will continue!")
-        if thermal_zone.additionalProperties.hasFeature('apxg no need to have DCV')
-          if !thermal_zone.additionalProperties.getFeatureAsBoolean('apxg no need to have DCV').get
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Model', "Moreover, for thermal zone #{thermal_zone.name}, Appendix G baseline model will have DCV based on ASHRAE 90.1 2019 G3.1.2.5")
-          end
+        if thermal_zone.additionalProperties.hasFeature('apxg no need to have DCV') &&
+           !thermal_zone.additionalProperties.getFeatureAsBoolean('apxg no need to have DCV').get
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Model', "Moreover, for thermal zone #{thermal_zone.name}, Appendix G baseline model will have DCV based on ASHRAE 90.1 2019 G3.1.2.5")
         end
       end
       if thermal_zone.additionalProperties.getFeatureAsBoolean('zone dcv required by 901').get &&
@@ -1036,7 +1035,7 @@ class ASHRAE901PRM < Standard
         oa_flow_m3_per_s = get_airloop_hvac_design_oa_from_sql(air_loop_hvac)
       else
         OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}, DCV not applicable because it has no OA intake.")
-        return false
+        next
       end
       oa_flow_cfm = OpenStudio.convert(oa_flow_m3_per_s, 'm^3/s', 'cfm').get
       if oa_flow_cfm <= 3000
@@ -1563,22 +1562,20 @@ class ASHRAE901PRM < Standard
         thermal_zone = zone_hvac_eqp.thermalZone.get
 
         zone_hvac_eqp_info.each_key do |info_key|
-          if info_key.include?('fan_power_credit')
-            if !zone_hvac_eqp_info[info_key].to_s.empty?
-              if info_key.include?('has_')
-                if thermal_zone.additionalProperties.hasFeature(info_key)
-                  current_value = thermal_zone.additionalProperties.getFeatureAsDouble(info_key).to_f
-                  thermal_zone.additionalProperties.setFeature(info_key, current_value + 1.0)
-                else
-                  thermal_zone.additionalProperties.setFeature(info_key, 1.0)
-                end
+          if info_key.include?('fan_power_credit') && !zone_hvac_eqp_info[info_key].to_s.empty?
+            if info_key.include?('has_')
+              if thermal_zone.additionalProperties.hasFeature(info_key)
+                current_value = thermal_zone.additionalProperties.getFeatureAsDouble(info_key).to_f
+                thermal_zone.additionalProperties.setFeature(info_key, current_value + 1.0)
               else
-                if thermal_zone.additionalProperties.hasFeature(info_key)
-                  current_value = thermal_zone.additionalProperties.getFeatureAsDouble(info_key).to_f
-                  thermal_zone.additionalProperties.setFeature(info_key, current_value + zone_hvac_eqp_info[info_key])
-                else
-                  thermal_zone.additionalProperties.setFeature(info_key, zone_hvac_eqp_info[info_key])
-                end
+                thermal_zone.additionalProperties.setFeature(info_key, 1.0)
+              end
+            else
+              if thermal_zone.additionalProperties.hasFeature(info_key)
+                current_value = thermal_zone.additionalProperties.getFeatureAsDouble(info_key).to_f
+                thermal_zone.additionalProperties.setFeature(info_key, current_value + zone_hvac_eqp_info[info_key])
+              else
+                thermal_zone.additionalProperties.setFeature(info_key, zone_hvac_eqp_info[info_key])
               end
             end
           end
@@ -1797,10 +1794,8 @@ class ASHRAE901PRM < Standard
       # Check for 2nd level hierarchy
       if user_spaces
         user_spaces.each do |user_space|
-          unless user_space['building_type_for_wwr'].nil?
-            if UserData.compare(space.name.get, user_space['name'])
-              type_for_wwr = user_space['building_type_for_wwr']
-            end
+          if !user_space['building_type_for_wwr'].nil? && UserData.compare(space.name.get, user_space['name'])
+            type_for_wwr = user_space['building_type_for_wwr']
           end
         end
       end
@@ -1810,10 +1805,8 @@ class ASHRAE901PRM < Standard
         building_name = prm_get_optional_handler(space.model, @sizing_run_dir, 'building', 'name')
         if user_buildings
           user_buildings.each do |user_building|
-            unless user_building['building_type_for_wwr'].nil?
-              if UserData.compare(user_building['name'], building_name)
-                type_for_wwr = user_building['building_type_for_wwr']
-              end
+            if !user_building['building_type_for_wwr'].nil? && UserData.compare(user_building['name'], building_name)
+              type_for_wwr = user_building['building_type_for_wwr']
             end
           end
         end
@@ -1833,10 +1826,8 @@ class ASHRAE901PRM < Standard
       # Check for 2nd hierarchy
       if user_wateruse_equipments
         user_wateruse_equipments.each do |user_wateruse_equipment|
-          unless user_wateruse_equipment['building_type_for_swh'].nil?
-            if UserData.compare(wateruse_equipment.name.get, user_wateruse_equipment['name'])
-              type_for_swh = user_wateruse_equipment['building_type_for_swh']
-            end
+          if !user_wateruse_equipment['building_type_for_swh'].nil? && UserData.compare(wateruse_equipment.name.get, user_wateruse_equipment['name'])
+            type_for_swh = user_wateruse_equipment['building_type_for_swh']
           end
         end
       end
@@ -1847,10 +1838,8 @@ class ASHRAE901PRM < Standard
         building_name = prm_get_optional_handler(wateruse_equipment.model, @sizing_run_dir, 'building', 'name')
         if user_buildings
           user_buildings.each do |user_building|
-            unless user_building['building_type_for_swh'].nil?
-              if UserData.compare(user_building['name'], building_name)
-                type_for_swh = user_building['building_type_for_swh']
-              end
+            if !user_building['building_type_for_swh'].nil? && UserData.compare(user_building['name'], building_name)
+              type_for_swh = user_building['building_type_for_swh']
             end
           end
         end
@@ -1874,12 +1863,12 @@ class ASHRAE901PRM < Standard
   def model_apply_baseline_swh_loops(model, building_type)
     model.getPlantLoops.each do |plant_loop|
       # Skip non service water heating loops
-      next unless plant_loop_swh_loop?(plant_loop)
+      next unless OpenstudioStandards::HVAC.plant_loop_swh_loop?(plant_loop)
 
       # Rename the loop to avoid accidentally hooking up the HVAC systems to this loop later.
       plant_loop.setName('Service Water Heating Loop')
 
-      htg_fuels, combination_system, storage_capacity, total_heating_capacity = plant_loop_swh_system_type(plant_loop)
+      htg_fuels, combination_system, storage_capacity, total_heating_capacity = OpenstudioStandards::HVAC.plant_loop_swh_system_type(plant_loop)
 
       electric = true
       if htg_fuels.include?('NaturalGas') ||

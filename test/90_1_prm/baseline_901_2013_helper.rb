@@ -422,7 +422,7 @@ module Baseline9012013
     prm_maj_sec = 'G3.1.1 Baseline HVAC System Type'
 
     # get model objects
-    climate_zone = climate_zone.gsub('ASHRAE 169-2013-', '')
+    climate_zone = climate_zone.gsub(/ASHRAE .*-.*-/, '')
     model_area_si = prop_model.getBuilding.floorArea
     model_area_ip = OpenStudio.convert(model_area_si, 'm^2', 'ft^2').get
     building_storys = prop_model.getBuildingStorys.size
@@ -710,7 +710,7 @@ module Baseline9012013
         case loop_type
         when 'Heating'
           # Don't check Service Water Heating loops
-          next if standard.plant_loop_swh_loop?(pl)
+          next if OpenstudioStandards::HVAC.plant_loop_swh_loop?(pl)
 
           # G3.1.3.3 Hot-Water Supply Temperature (Systems 1, 5, 7, and 12)
           prm_min_sec = 'Hot-Water Supply Temperature'

@@ -20,11 +20,7 @@ module OpenstudioStandards
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
-        results = []
-        check_elems.each do |elem|
-          results << elem.valueAsString
-        end
-        return results
+        return check_elems.map(&:valueAsString)
       end
 
       begin
@@ -163,11 +159,8 @@ module OpenstudioStandards
             next
           else
             # convert to ruby array
-            temperatures = []
             supply_temp_vector = supply_temp_timeseries.get.values
-            for i in (0..supply_temp_vector.size - 1)
-              temperatures << supply_temp_vector[i]
-            end
+            temperatures = (0...supply_temp_vector.size).map { |i| supply_temp_vector[i] }
           end
 
           # get supply air flow rates for supply outlet node
@@ -177,11 +170,8 @@ module OpenstudioStandards
             next
           else
             # convert to ruby array
-            flowrates = []
             supply_flow_vector = supply_flow_timeseries.get.values
-            for i in (0..supply_flow_vector.size - 1)
-              flowrates << supply_flow_vector[i]
-            end
+            flowrates = (0...supply_flow_vector.size).map { |i| supply_flow_vector[i] }
           end
           # check reasonableness of supply air temperatures when supply air flow rate is operating
           flow_tolerance = OpenStudio.convert(10.0, 'cfm', 'm^3/s').get
@@ -191,7 +181,7 @@ module OpenstudioStandards
           next if operating_temperatures.empty?
 
           runtime_fraction = operating_temperatures.size.to_f / temperatures.size
-          temps_out_of_bounds = operating_temperatures.select { |t| ((t < 40.0) || (t > 110.0) || ((t + max_operating_temp_delta) < expected_min) || ((t - max_operating_temp_delta) > expected_max)) }
+          temps_out_of_bounds = operating_temperatures.select { |t| (t < 40.0) || (t > 110.0) || ((t + max_operating_temp_delta) < expected_min) || ((t - max_operating_temp_delta) > expected_max) }
 
           next if temps_out_of_bounds.empty?
 
@@ -218,7 +208,7 @@ module OpenstudioStandards
           err << "Out of #{operating_temperatures.size}/#{temperatures.size} (#{(runtime_fraction * 100.0).round(1)}%) operating supply air temperatures"
           err << "#{temps_out_of_bounds.size}/#{operating_temperatures.size} (#{((temps_out_of_bounds.size.to_f / operating_temperatures.size) * 100.0).round(1)}%)"
           err << "are out of bounds with #{min_op_temp_f.round(1)}F min and #{max_op_temp_f.round(1)}F max."
-          check_elems << OpenStudio::Attribute.new('flag', err.join(' ').gsub(/\n/, ''))
+          check_elems << OpenStudio::Attribute.new('flag', err.join(' ').gsub("\n", ''))
         end
       rescue StandardError => e
         # brief description of ruby error
@@ -250,11 +240,7 @@ module OpenstudioStandards
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
-        results = []
-        check_elems.each do |elem|
-          results << elem.valueAsString
-        end
-        return results
+        return check_elems.map(&:valueAsString)
       end
 
       std = Standard.build(target_standard)
@@ -276,11 +262,11 @@ module OpenstudioStandards
             obj_type = component.iddObjectType.valueName.to_s
             case obj_type
             when 'OS_Fan_ConstantVolume'
-              actual_w_per_cfm = std.fan_rated_w_per_cfm(component.to_FanConstantVolume.get)
+              actual_w_per_cfm = OpenstudioStandards::HVAC.fan_rated_w_per_cfm(component.to_FanConstantVolume.get)
             when 'OS_Fan_OnOff'
-              actual_w_per_cfm = std.fan_rated_w_per_cfm(component.to_FanOnOff.get)
+              actual_w_per_cfm = OpenstudioStandards::HVAC.fan_rated_w_per_cfm(component.to_FanOnOff.get)
             when 'OS_Fan_VariableVolume'
-              actual_w_per_cfm = std.fan_rated_w_per_cfm(component.to_FanVariableVolume.get)
+              actual_w_per_cfm = OpenstudioStandards::HVAC.fan_rated_w_per_cfm(component.to_FanVariableVolume.get)
             else
               next # Skip non-fan objects
             end
@@ -326,11 +312,7 @@ module OpenstudioStandards
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
-        results = []
-        check_elems.each do |elem|
-          results << elem.valueAsString
-        end
-        return results
+        return check_elems.map(&:valueAsString)
       end
 
       std = Standard.build(target_standard)
@@ -393,11 +375,7 @@ module OpenstudioStandards
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
-        results = []
-        check_elems.each do |elem|
-          results << elem.valueAsString
-        end
-        return results
+        return check_elems.map(&:valueAsString)
       end
 
       std = Standard.build(target_standard)
@@ -430,11 +408,11 @@ module OpenstudioStandards
           chiller_max_flow_rate_units_ip = options['chiller_max_flow_rate']['units']
 
           # get capacity of loop (not individual chiller but entire loop)
-          total_cooling_capacity_w = std.plant_loop_total_cooling_capacity(plant_loop)
+          total_cooling_capacity_w = OpenstudioStandards::HVAC.plant_loop_total_cooling_capacity(plant_loop)
           total_cooling_capacity_ton = OpenStudio.convert(total_cooling_capacity_w, 'W', 'Btu/h').get / 12_000.0
 
           # get the max flow rate (not individual chiller)
-          maximum_loop_flow_rate = std.plant_loop_find_maximum_loop_flow_rate(plant_loop)
+          maximum_loop_flow_rate = OpenstudioStandards::HVAC.plant_loop_maximum_loop_flow_rate(plant_loop)
           maximum_loop_flow_rate_ip = OpenStudio.convert(maximum_loop_flow_rate, 'm^3/s', 'gal/min').get
 
           if total_cooling_capacity_ton < 0.01
@@ -470,8 +448,8 @@ module OpenstudioStandards
           air_loop_max_flow_rate_units_ip = sizing_benchmarks['air_loop_max_flow_rate']['units']
 
           # get values from model for air loop checks
-          floor_area_served = std.air_loop_hvac_floor_area_served(air_loop)
-          design_supply_air_flow_rate = std.air_loop_hvac_find_design_supply_air_flow_rate(air_loop)
+          floor_area_served = OpenstudioStandards::HVAC.air_loop_hvac_floor_area(air_loop)
+          design_supply_air_flow_rate = OpenstudioStandards::HVAC.air_loop_hvac_design_supply_air_flow_rate(air_loop)
 
           # check max flow rate of air loops in the model
           model_normalized_flow_rate_si = design_supply_air_flow_rate / floor_area_served
@@ -500,8 +478,8 @@ module OpenstudioStandards
           air_loop_cooling_capacity_units_ip = sizing_benchmarks['air_loop_cooling_capacity']['units']
 
           # check cooling capacity of air loops in the model
-          floor_area_served = std.air_loop_hvac_floor_area_served(air_loop)
-          capacity = std.air_loop_hvac_total_cooling_capacity(air_loop)
+          floor_area_served = OpenstudioStandards::HVAC.air_loop_hvac_floor_area(air_loop)
+          capacity = OpenstudioStandards::HVAC.air_loop_hvac_total_cooling_capacity(air_loop)
           model_normalized_capacity_si = capacity / floor_area_served
           model_normalized_capacity_ip = OpenStudio.convert(model_normalized_capacity_si, 'W/m^2', 'Btu/ft^2*h').get / 12_000.0
 
@@ -584,11 +562,7 @@ module OpenstudioStandards
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
-        results = []
-        check_elems.each do |elem|
-          results << elem.valueAsString
-        end
-        return results
+        return check_elems.map(&:valueAsString)
       end
 
       std = Standard.build(target_standard)
@@ -699,7 +673,7 @@ module OpenstudioStandards
           motor_eff = component.motorEfficiency
 
           # get eff values from standards
-          motor_bhp = std.fan_brake_horsepower(component)
+          motor_bhp = OpenstudioStandards::HVAC.fan_brake_horsepower(component)
           standard_minimum_motor_efficiency_and_size = std.fan_standard_minimum_motor_efficiency_and_size(component, motor_bhp)[0]
 
           # check actual against target
@@ -718,7 +692,7 @@ module OpenstudioStandards
           motor_eff = component.motorEfficiency
 
           # get eff values from standards
-          motor_bhp = std.fan_brake_horsepower(component)
+          motor_bhp = OpenstudioStandards::HVAC.fan_brake_horsepower(component)
           standard_minimum_motor_efficiency_and_size = std.fan_standard_minimum_motor_efficiency_and_size(component, motor_bhp)[0]
 
           # check actual against target
@@ -805,11 +779,7 @@ module OpenstudioStandards
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
-        results = []
-        check_elems.each do |elem|
-          results << elem.valueAsString
-        end
-        return results
+        return check_elems.map(&:valueAsString)
       end
 
       std = Standard.build(target_standard)
@@ -1045,7 +1015,7 @@ module OpenstudioStandards
           end
 
           # skip of brake horsepower is 0
-          next if std.fan_brake_horsepower(component) < 0.0001 # less than 1 wat
+          next if OpenstudioStandards::HVAC.fan_brake_horsepower(component) < 0.0001 # less than 1 wat
 
           # temp model for use by temp model and target curve
           model_temp = OpenStudio::Model::Model.new
@@ -1132,11 +1102,7 @@ module OpenstudioStandards
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
-        results = []
-        check_elems.each do |elem|
-          results << elem.valueAsString
-        end
-        return results
+        return check_elems.map(&:valueAsString)
       end
 
       std = Standard.build(target_standard)
@@ -1145,10 +1111,10 @@ module OpenstudioStandards
         # Check the heating and cooling capacity of the plant loops against their coil loads
         @model.getPlantLoops.sort.each do |plant_loop|
           # Heating capacity
-          htg_cap_w = std.plant_loop_total_heating_capacity(plant_loop)
+          htg_cap_w = OpenstudioStandards::HVAC.plant_loop_total_heating_capacity(plant_loop)
 
           # Cooling capacity
-          clg_cap_w = std.plant_loop_total_cooling_capacity(plant_loop)
+          clg_cap_w = OpenstudioStandards::HVAC.plant_loop_total_cooling_capacity(plant_loop)
 
           # Sum the load for each coil on the loop
           htg_load_w = 0.0
@@ -1221,11 +1187,7 @@ module OpenstudioStandards
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
-        results = []
-        check_elems.each do |elem|
-          results << elem.valueAsString
-        end
-        return results
+        return check_elems.map(&:valueAsString)
       end
 
       begin
@@ -1233,11 +1195,9 @@ module OpenstudioStandards
         ann_env_pd = nil
         @sql.availableEnvPeriods.each do |env_pd|
           env_type = @sql.environmentType(env_pd)
-          if env_type.is_initialized
-            if env_type.get == OpenStudio::EnvironmentType.new('WeatherRunPeriod')
-              ann_env_pd = env_pd
-              break
-            end
+          if env_type.is_initialized && (env_type.get == OpenStudio::EnvironmentType.new('WeatherRunPeriod'))
+            ann_env_pd = env_pd
+            break
           end
         end
 
@@ -1289,11 +1249,8 @@ module OpenstudioStandards
             next
           else
             # convert to ruby array
-            temperatures = []
             supply_temp_vector = supply_temp_timeseries.get.values
-            for i in (0..supply_temp_vector.size - 1)
-              temperatures << supply_temp_vector[i]
-            end
+            temperatures = (0...supply_temp_vector.size).map { |i| supply_temp_vector[i] }
           end
 
           # get supply water flow rates for supply outlet node
@@ -1303,11 +1260,8 @@ module OpenstudioStandards
             next
           else
             # convert to ruby array
-            flowrates = []
             supply_flow_vector = supply_flow_timeseries.get.values
-            for i in (0..supply_flow_vector.size - 1)
-              flowrates << supply_flow_vector[i].to_f
-            end
+            flowrates = (0...supply_flow_vector.size).map { |i| supply_flow_vector[i].to_f }
           end
 
           # check reasonableness of supply water temperatures when supply water flow rate is operating
@@ -1326,16 +1280,16 @@ module OpenstudioStandards
             design_return_temperature = design_supply_temperature - design_temperature_difference
             expected_max = spm_max_temp_f.nil? ? design_supply_temperature : [design_supply_temperature, spm_max_temp_f].max
             expected_min = spm_min_temp_f.nil? ? design_return_temperature : [design_return_temperature, spm_min_temp_f].min
-            temps_out_of_bounds = (operating_temperatures.select { |t| (((t + max_operating_temp_delta) < expected_min) || ((t - max_operating_temp_delta) > expected_max)) })
+            temps_out_of_bounds = operating_temperatures.select { |t| ((t + max_operating_temp_delta) < expected_min) || ((t - max_operating_temp_delta) > expected_max) }
           when 'Cooling'
             design_return_temperature = design_supply_temperature + design_temperature_difference
             expected_max = spm_max_temp_f.nil? ? design_return_temperature : [design_return_temperature, spm_max_temp_f].max
             expected_min = spm_min_temp_f.nil? ? design_supply_temperature : [design_supply_temperature, spm_min_temp_f].min
-            temps_out_of_bounds = (operating_temperatures.select { |t| (((t + max_operating_temp_delta) < expected_min) || ((t - max_operating_temp_delta) > expected_max)) })
+            temps_out_of_bounds = operating_temperatures.select { |t| ((t + max_operating_temp_delta) < expected_min) || ((t - max_operating_temp_delta) > expected_max) }
           when 'Condenser'
             design_return_temperature = design_supply_temperature + design_temperature_difference
             expected_max = spm_max_temp_f.nil? ? design_return_temperature : [design_return_temperature, spm_max_temp_f].max
-            temps_out_of_bounds = (operating_temperatures.select { |t| ((t < 35.0) || (t > 100.0) || ((t - max_operating_temp_delta) > expected_max)) })
+            temps_out_of_bounds = operating_temperatures.select { |t| (t < 35.0) || (t > 100.0) || ((t - max_operating_temp_delta) > expected_max) }
           end
 
           next if temps_out_of_bounds.empty?
@@ -1357,7 +1311,7 @@ module OpenstudioStandards
           err << "Out of #{operating_temperatures.size}/#{temperatures.size} (#{(runtime_fraction * 100.0).round(1)}%) operating supply water temperatures"
           err << "#{temps_out_of_bounds.size}/#{operating_temperatures.size} (#{((temps_out_of_bounds.size.to_f / operating_temperatures.size) * 100.0).round(1)}%)"
           err << "are out of bounds with #{min_op_temp_f.round(1)}F min and #{max_op_temp_f.round(1)}F max."
-          check_elems << OpenStudio::Attribute.new('flag', err.join(' ').gsub(/\n/, ''))
+          check_elems << OpenStudio::Attribute.new('flag', err.join(' ').gsub("\n", ''))
         end
       rescue StandardError => e
         # brief description of ruby error
@@ -1389,11 +1343,7 @@ module OpenstudioStandards
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
-        results = []
-        check_elems.each do |elem|
-          results << elem.valueAsString
-        end
-        return results
+        return check_elems.map(&:valueAsString)
       end
 
       std = Standard.build(target_standard)
@@ -1467,11 +1417,7 @@ module OpenstudioStandards
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
-        results = []
-        check_elems.each do |elem|
-          results << elem.valueAsString
-        end
-        return results
+        return check_elems.map(&:valueAsString)
       end
 
       begin
@@ -1496,7 +1442,7 @@ module OpenstudioStandards
         @model.getAirTerminalSingleDuctVAVReheats.sort.each do |term|
           # Reheat coil heating rate
           rht_coil = term.reheatCoil
-          key_value =  rht_coil.name.get.to_s.upcase # must be in all caps.
+          key_value = rht_coil.name.get.to_s.upcase # must be in all caps.
           time_step = 'Hourly' # "Zone Timestep", "Hourly", "HVAC System Timestep"
           variable_name = 'Heating Coil Heating Rate'
           variable_name_alt = 'Heating Coil Air Heating Rate'
@@ -1692,11 +1638,7 @@ module OpenstudioStandards
 
       # stop here if only name is requested this is used to populate display name for arguments
       if name_only == true
-        results = []
-        check_elems.each do |elem|
-          results << elem.valueAsString
-        end
-        return results
+        return check_elems.map(&:valueAsString)
       end
 
       begin

@@ -39,7 +39,7 @@ class ASHRAE901PRM < Standard
     # the load is met by running the central system which stays off during heating
     # operation
     air_loop_hvac.setNightCycleControlType('CycleOnAny')
-    if air_loop_hvac_has_parallel_piu_air_terminals?(air_loop_hvac)
+    if OpenstudioStandards::HVAC.air_loop_hvac_parallel_piu_air_terminals?(air_loop_hvac)
       avail_mgrs = air_loop_hvac.availabilityManagers
       if !avail_mgrs.nil?
         avail_mgrs.each do |avail_mgr|
@@ -87,15 +87,6 @@ class ASHRAE901PRM < Standard
     end
 
     return true
-  end
-
-  # Determine if the system is a multizone VAV system
-  # @param air_loop_hvac [OpenStudio::Model::AirLoopHVAC] air loop
-  # @return [Boolean] Returns true if required, false if not.
-  def air_loop_hvac_multizone_vav_system?(air_loop_hvac)
-    return true if air_loop_hvac.name.to_s.include?('Sys5') || air_loop_hvac.name.to_s.include?('Sys6') || air_loop_hvac.name.to_s.include?('Sys7') || air_loop_hvac.name.to_s.include?('Sys8')
-
-    return false
   end
 
   # Determine whether the VAV damper control is single maximum or dual maximum control.
@@ -158,17 +149,15 @@ class ASHRAE901PRM < Standard
     baseline_system_type = air_loop_hvac.additionalProperties.getFeatureAsString('baseline_system_type').get
     climate_zone_code = climate_zone.split('-')[-1]
     # System type 3 through 8 and 11, 12 and 13
-    if ['SZ_AC', 'PSZ_AC', 'PVAV_Reheat', 'VAV_Reheat', 'SZ_VAV', 'PSZ_HP', 'SZ_CV', 'PSZ_HP', 'PVAV_PFP_Boxes', 'VAV_PFP_Boxes'].include? baseline_system_type
-      unless ['0A', '0B', '1A', '1B', '2A', '3A', '4A'].include? climate_zone_code
-        economizer_required = true
-      end
+    if ['SZ_AC', 'PSZ_AC', 'PVAV_Reheat', 'VAV_Reheat', 'SZ_VAV', 'PSZ_HP', 'SZ_CV', 'PSZ_HP', 'PVAV_PFP_Boxes', 'VAV_PFP_Boxes'].include?(baseline_system_type) &&
+       !['0A', '0B', '1A', '1B', '2A', '3A', '4A'].include?(climate_zone_code)
+      economizer_required = true
     end
 
     # System type 3 and 4 in computer rooms are subject to exceptions
-    if baseline_system_type == 'PSZ_AC' || baseline_system_type == 'PSZ_HP'
-      if air_loop_hvac.additionalProperties.hasFeature('zone_group_type') && air_loop_hvac.additionalProperties.getFeatureAsString('zone_group_type').get == 'computer_zones'
-        economizer_required = false
-      end
+    if (baseline_system_type == 'PSZ_AC' || baseline_system_type == 'PSZ_HP') &&
+       air_loop_hvac.additionalProperties.hasFeature('zone_group_type') && air_loop_hvac.additionalProperties.getFeatureAsString('zone_group_type').get == 'computer_zones'
+      economizer_required = false
     end
 
     # Check user_data in the zones
@@ -224,7 +213,7 @@ class ASHRAE901PRM < Standard
     is_nmc = true if air_loop_hvac.additionalProperties.hasFeature('non_mechanically_cooled')
 
     # Get all air loop fans
-    all_fans = air_loop_hvac_supply_return_exhaust_relief_fans(air_loop_hvac)
+    all_fans = OpenstudioStandards::HVAC.air_loop_hvac_supply_return_exhaust_relief_fans(air_loop_hvac)
 
     allowable_fan_bhp = 0.0
     allowable_power_w = 0.0
@@ -289,7 +278,7 @@ class ASHRAE901PRM < Standard
       supply_fan_power_fraction = 1.0
     end
 
-    supply_fan = air_loop_hvac_get_supply_fan(air_loop_hvac)
+    supply_fan = OpenstudioStandards::HVAC.air_loop_hvac_supply_fan(air_loop_hvac)
     if supply_fan.nil?
       OpenStudio.logFree(OpenStudio::Error, 'openstudio.ashrae_90_1_prm.AirLoopHVAC', "Supply not found on #{airloop.name}.")
     end
@@ -337,7 +326,7 @@ class ASHRAE901PRM < Standard
     end
 
     # Get all air loop fans
-    all_fans = air_loop_hvac_supply_return_exhaust_relief_fans(air_loop_hvac)
+    all_fans = OpenstudioStandards::HVAC.air_loop_hvac_supply_return_exhaust_relief_fans(air_loop_hvac)
 
     # Set the motor efficiencies
     # for all fans based on the calculated
@@ -349,10 +338,10 @@ class ASHRAE901PRM < Standard
       if fan_efficacy_w_per_cfm > 0
         # Convert efficacy to metric
         fan_efficacy_w_per_m3_per_s = OpenStudio.convert(fan_efficacy_w_per_cfm, 'm^3/s', 'cfm').get
-        fan_change_impeller_efficiency(fan, fan_baseline_impeller_efficiency(fan))
+        OpenstudioStandards::HVAC.fan_change_impeller_efficiency(fan, fan_baseline_impeller_efficiency(fan))
 
         # Get fan BHP
-        fan_bhp = fan_brake_horsepower(fan)
+        fan_bhp = OpenstudioStandards::HVAC.fan_brake_horsepower(fan)
 
         # Set the motor efficiency, preserving the impeller efficiency.
         # For zone HVAC fans, a bhp lookup of 0.5bhp is always used because
@@ -429,8 +418,10 @@ class ASHRAE901PRM < Standard
     case system_type
       when 'PSZ_HP', 'PSZ_AC', 'SZ_CV' # 3, 4, 12, 13
         allowable_fan_bhp = (dsn_air_flow_cfm * 0.00094) + fan_pwr_adjustment_bhp
-      when 'PVAV_Reheat', 'PVAV_PFP_Boxes', 'VAV_Reheat', 'VAV_PFP_Boxes', 'SZ_VAV' # 5, 6, 7, 8, 11
+      when 'PVAV_Reheat', 'PVAV_PFP_Boxes', 'VAV_Reheat', 'VAV_PFP_Boxes' # 5, 6, 7, 8
         allowable_fan_bhp = (dsn_air_flow_cfm * 0.0013) + fan_pwr_adjustment_bhp
+      when 'SZ_VAV' # 11
+        allowable_fan_bhp = (dsn_air_flow_cfm * 0.00062) + fan_pwr_adjustment_bhp
       else
         OpenStudio.logFree(OpenStudio::Error, 'openstudio.ashrae_90_1_prm.AirLoopHVAC', "Air loop #{air_loop_hvac.name} is not associated with a baseline system.")
     end
@@ -451,7 +442,7 @@ class ASHRAE901PRM < Standard
     # check the following conditions at airloop level
     # has air economizer OR design outdoor airflow > 3000 cfm
 
-    has_economizer = air_loop_hvac_economizer?(air_loop_hvac)
+    has_economizer = OpenstudioStandards::HVAC.air_loop_hvac_economizer?(air_loop_hvac)
 
     if air_loop_hvac.airLoopHVACOutdoorAirSystem.is_initialized
       oa_flow_m3_per_s = get_airloop_hvac_design_oa_from_sql(air_loop_hvac)
@@ -521,13 +512,10 @@ class ASHRAE901PRM < Standard
   # @return [Boolean] flag of whether thermal zone in baseline is required to have DCV
   def baseline_thermal_zone_demand_control_ventilation_required?(thermal_zone)
     # zone needs dcv if user model has dcv and baseline does not meet apxg exception
-    if thermal_zone.additionalProperties.hasFeature('apxg no need to have DCV')
-      # meaning it was served by an airloop in the user model, does not mean much here, conditional as a safeguard
-      # in case it was not served by an airloop in the user model
-      if !thermal_zone.additionalProperties.getFeatureAsBoolean('apxg no need to have DCV').get && # does not meet apxg exception (need to have dcv if user model has it
-         thermal_zone.additionalProperties.getFeatureAsBoolean('zone DCV implemented in user model').get
-        return true
-      end
+    if thermal_zone.additionalProperties.hasFeature('apxg no need to have DCV') &&
+       !thermal_zone.additionalProperties.getFeatureAsBoolean('apxg no need to have DCV').get && # does not meet apxg exception (need to have dcv if user model has it
+       thermal_zone.additionalProperties.getFeatureAsBoolean('zone DCV implemented in user model').get
+      return true
     end
     return false
   end
