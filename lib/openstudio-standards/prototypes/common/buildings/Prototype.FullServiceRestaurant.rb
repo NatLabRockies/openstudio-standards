@@ -9,7 +9,7 @@ module FullServiceRestaurant
   # @param prototype_input [Hash] hash of prototype inputs
   # @return [Boolean] returns true if successful, false if not
   def model_custom_hvac_tweaks(model, building_type, climate_zone, prototype_input)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started building type specific adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.FullServiceRestaurant', 'Started building type specific adjustments')
 
     # add extra equipment for kitchen
     add_extra_equip_kitchen(model)
@@ -24,7 +24,7 @@ module FullServiceRestaurant
     # reset the design OA of kitchen
     reset_kitchen_oa(model)
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished building type specific adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.FullServiceRestaurant', 'Finished building type specific adjustments')
 
     return true
   end

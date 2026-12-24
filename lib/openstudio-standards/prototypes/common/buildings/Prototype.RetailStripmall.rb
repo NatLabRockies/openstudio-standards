@@ -9,7 +9,7 @@ module RetailStripmall
   # @param prototype_input [Hash] hash of prototype inputs
   # @return [Boolean] returns true if successful, false if not
   def model_custom_hvac_tweaks(model, building_type, climate_zone, prototype_input)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started building type specific adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.RetailStripmall', 'Started building type specific adjustments')
 
     system_to_space_map = define_hvac_system_map(building_type, climate_zone)
 
@@ -59,7 +59,7 @@ module RetailStripmall
         infiltration.setVelocityTermCoefficient(0.0)
         infiltration.setVelocitySquaredTermCoefficient(0.0)
         if infiltration_schedule.nil?
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Can't find infiltration schedule for #{space_name}.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.buildings.Prototype.RetailStripmall', "Can't find infiltration schedule for #{space_name}.")
           return false
         else
           infiltration.setSchedule(infiltration_schedule)
@@ -81,7 +81,7 @@ module RetailStripmall
       end
     end
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished building type specific adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.RetailStripmall', 'Finished building type specific adjustments')
     return true
   end
 

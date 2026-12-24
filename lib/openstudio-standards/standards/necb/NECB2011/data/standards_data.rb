@@ -124,7 +124,7 @@ class StandardsData
   # @example Find all the schedule rules that match the name
   #   rules = model_find_objects(self, standards_data['schedules'], {'name'=>schedule_name})
   #   if rules.size == 0
-  #     OpenStudio::logFree(OpenStudio::Warn, 'openstudio.standards.Model', "Cannot find data for schedule: #{schedule_name}, will not be created.")
+  #     OpenStudio::logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.data.standards_data', "Cannot find data for schedule: #{schedule_name}, will not be created.")
   #     return false # @todo change to return empty optional schedule:ruleset?
   #   end
   def model_find_objects(table_name: , search_criteria: {}, capacity:nil)
@@ -153,7 +153,7 @@ class StandardsData
     #
     #    # Check the number of matching objects found
     #    if matching_objects.size == 0
-    #      OpenStudio::logFree(OpenStudio::Warn, 'openstudio.standards.Model', "Find objects search criteria returned no results. Search criteria: #{search_criteria}, capacity = #{capacity}.  Called from #{caller(0)[1]}.")
+    #      OpenStudio::logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.data.standards_data', "Find objects search criteria returned no results. Search criteria: #{search_criteria}, capacity = #{capacity}.  Called from #{caller(0)[1]}.")
     #
     #    end
     #    new_matching_objects =  matching_objects
@@ -227,7 +227,7 @@ class StandardsData
     # Check the number of matching objects found
     if matching_objects.empty?
       desired_object = nil
-      # OpenStudio::logFree(OpenStudio::Warn, 'openstudio.standards.Model', "Find objects search criteria returned no results. Search criteria: #{search_criteria}, capacity = #{capacity}.  Called from #{caller(0)[1]}.")
+      # OpenStudio::logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.data.standards_data', "Find objects search criteria returned no results. Search criteria: #{search_criteria}, capacity = #{capacity}.  Called from #{caller(0)[1]}.")
     end
 
     #    if new_matching_objects != matching_objects
@@ -345,12 +345,12 @@ class StandardsData
     # Check the number of matching objects found
     if matching_objects.empty?
       desired_object = nil
-      # OpenStudio::logFree(OpenStudio::Warn, 'openstudio.standards.Model', "Find object search criteria returned no results. Search criteria: #{search_criteria}, capacity = #{capacity}.  Called from #{caller(0)[1]}")
+      # OpenStudio::logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.data.standards_data', "Find object search criteria returned no results. Search criteria: #{search_criteria}, capacity = #{capacity}.  Called from #{caller(0)[1]}")
     elsif matching_objects.size == 1
       desired_object = matching_objects[0]
     else
       desired_object = matching_objects[0]
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Model', "Find object search criteria returned #{matching_objects.size} results, the first one will be returned. Called from #{caller(0)[1]}. \n Search criteria: \n #{search_criteria}, capacity = #{capacity} \n  All results: \n #{matching_objects.join("\n")}")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.data.standards_data', "Find object search criteria returned #{matching_objects.size} results, the first one will be returned. Called from #{caller(0)[1]}. \n Search criteria: \n #{search_criteria}, capacity = #{capacity} \n  All results: \n #{matching_objects.join("\n")}")
     end
 
     return desired_object

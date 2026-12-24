@@ -31,15 +31,15 @@ class ASHRAE9012013 < ASHRAE901
     # Primary Sidelighting
     # Check if the primary sidelit area contains less than 150W of lighting
     if areas['primary_sidelighted_area'] < 0.01
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.model.Space', "For #{space.name}, primary sidelighting control not required because primary sidelighted area = 0ft2 per 9.4.1.1(e).")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2013.Space', "For #{space.name}, primary sidelighting control not required because primary sidelighted area = 0ft2 per 9.4.1.1(e).")
       req_pri_ctrl = false
     elsif areas['primary_sidelighted_area'] * space_lpd_w_per_m2 < 150.0
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Space', "For #{space.name}, primary sidelighting control not required because less than 150W of lighting are present in the primary daylighted area per 9.4.1.1(e).")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2013.Space', "For #{space.name}, primary sidelighting control not required because less than 150W of lighting are present in the primary daylighted area per 9.4.1.1(e).")
       req_pri_ctrl = false
     else
       # Check the size of the windows
       if areas['total_window_area'] < OpenStudio.convert(20.0, 'ft^2', 'm^2').get
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Space', "For #{space.name}, primary sidelighting control not required because there are less than 20ft2 of window per 9.4.1.1(e) Exception 2.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2013.Space', "For #{space.name}, primary sidelighting control not required because there are less than 20ft2 of window per 9.4.1.1(e) Exception 2.")
         req_pri_ctrl = false
       end
     end
@@ -47,15 +47,15 @@ class ASHRAE9012013 < ASHRAE901
     # Secondary Sidelighting
     # Check if the primary and secondary sidelit areas contains less than 300W of lighting
     if areas['secondary_sidelighted_area'] < 0.01
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.model.Space', "For #{space.name}, secondary sidelighting control not required because secondary sidelighted area = 0ft2 per 9.4.1.1(e).")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2013.Space', "For #{space.name}, secondary sidelighting control not required because secondary sidelighted area = 0ft2 per 9.4.1.1(e).")
       req_sec_ctrl = false
     elsif (areas['primary_sidelighted_area'] + areas['secondary_sidelighted_area']) * space_lpd_w_per_m2 < 300
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Space', "For #{space.name}, secondary sidelighting control not required because less than 300W of lighting are present in the combined primary and secondary daylighted areas per 9.4.1.1(e).")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2013.Space', "For #{space.name}, secondary sidelighting control not required because less than 300W of lighting are present in the combined primary and secondary daylighted areas per 9.4.1.1(e).")
       req_sec_ctrl = false
     else
       # Check the size of the windows
       if areas['total_window_area'] < OpenStudio.convert(20.0, 'ft^2', 'm^2').get
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Space', "For #{space.name}, secondary sidelighting control not required because there are less than 20ft2 of window per 9.4.1.1(e) Exception 2.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2013.Space', "For #{space.name}, secondary sidelighting control not required because there are less than 20ft2 of window per 9.4.1.1(e) Exception 2.")
         req_sec_ctrl = false
       end
     end
@@ -63,10 +63,10 @@ class ASHRAE9012013 < ASHRAE901
     # Toplighting
     # Check if the toplit area contains less than 150W of lighting
     if areas['toplighted_area'] < 0.01
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.model.Space', "For #{space.name}, toplighting control not required because toplighted area = 0ft2 per 9.4.1.1(f).")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2013.Space', "For #{space.name}, toplighting control not required because toplighted area = 0ft2 per 9.4.1.1(f).")
       req_top_ctrl = false
     elsif areas['toplighted_area'] * space_lpd_w_per_m2 < 150
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Space', "For #{space.name}, toplighting control not required because less than 150W of lighting are present in the toplighted area per 9.4.1.1(f).")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2013.Space', "For #{space.name}, toplighting control not required because less than 150W of lighting are present in the toplighted area per 9.4.1.1(f).")
       req_top_ctrl = false
     end
 

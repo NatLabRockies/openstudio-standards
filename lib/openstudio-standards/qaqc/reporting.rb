@@ -103,7 +103,7 @@ module OpenstudioStandards
           else # should be flag
             flags << value.valueAsString
             qaqc_flag_details[:data] << [value.valueAsString]
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.QAQC', "#{check_name} - #{value.valueAsString}")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.qaqc.reporting', "#{check_name} - #{value.valueAsString}")
             num_flags += 1
           end
         end
@@ -113,16 +113,16 @@ module OpenstudioStandards
 
         # add info message for check if no flags found (this way user still knows what ran)
         if check.valueAsAttributeVector.size < 4
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.QAQC', "#{check_name} - no flags.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.qaqc.reporting', "#{check_name} - no flags.")
         end
 
         # color cells based and add logging messages based on flag status
         if flags.empty?
           qaqc_check_summary[:data_color] << ['', '', 'lightgreen', '']
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.QAQC', "#{check_name.downcase.tr(' ', '_')} #{flags.size} flags")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.qaqc.reporting', "#{check_name.downcase.tr(' ', '_')} #{flags.size} flags")
         else
           qaqc_check_summary[:data_color] << ['', '', 'indianred', '']
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.QAQC', "#{check_name.downcase.tr(' ', '_')} #{flags.size} flags")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.qaqc.reporting', "#{check_name.downcase.tr(' ', '_')} #{flags.size} flags")
         end
 
         # add table for this check if there are flags
@@ -132,7 +132,7 @@ module OpenstudioStandards
       end
 
       # add total flags registerValue
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.QAQC', "total flags: #{num_flags}")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.qaqc.reporting', "total flags: #{num_flags}")
 
       return sections
     end

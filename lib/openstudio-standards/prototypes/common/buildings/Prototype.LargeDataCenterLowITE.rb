@@ -9,7 +9,7 @@ module LargeDataCenterLowITE
   # @param prototype_input [Hash] hash of prototype inputs
   # @return [Boolean] returns true if successful, false if not
   def model_custom_hvac_tweaks(model, building_type, climate_zone, prototype_input)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started building type specific adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.LargeDataCenterLowITE', 'Started building type specific adjustments')
 
     # add IT equipment (ITE object) for data center building types
     add_data_center_load(model)
@@ -18,7 +18,7 @@ module LargeDataCenterLowITE
     # modify CRAH supply air setpoint manager
     # modify_crah_sa_stpt_manager(model)
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished building type specific adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.LargeDataCenterLowITE', 'Finished building type specific adjustments')
 
     return true
   end
@@ -60,7 +60,7 @@ module LargeDataCenterLowITE
         it_equipment.setName("#{space_type.name} IT equipment")
         unless elec_equip_sch.nil?
           it_equipment.setDesignPowerInputSchedule(model_add_schedule(model, elec_equip_sch))
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set Design Power Input Schedule to #{elec_equip_sch}.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.LargeDataCenterLowITE', "#{space_type.name} set Design Power Input Schedule to #{elec_equip_sch}.")
         end
         it_equipment.setCPULoadingSchedule(model.alwaysOnDiscreteSchedule)
       end
@@ -78,7 +78,7 @@ module LargeDataCenterLowITE
   #   if model.getPlantLoopByName('Chilled Water Loop').is_initialized
   #     chilled_water_loop = model.getPlantLoopByName('Chilled Water Loop').get
   #   else
-  #     OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Chilled water loop doesn't exist for CRAH system. Failed to update CRAH number.")
+  #     OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.buildings.Prototype.LargeDataCenterLowITE', "Chilled water loop doesn't exist for CRAH system. Failed to update CRAH number.")
   #   end
   #   # set no return plenum
   #   return_plenum = nil
@@ -88,12 +88,12 @@ module LargeDataCenterLowITE
   #   space_name = 'DataCenter'
   #   space = model.getSpaceByName(space_name)
   #   if space.empty?
-  #     OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "No space called #{space_name} was found in the model")
+  #     OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.buildings.Prototype.LargeDataCenterLowITE', "No space called #{space_name} was found in the model")
   #   end
   #   space = space.get
   #   zone = space.thermalZone
   #   if zone.empty?
-  #     OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Space #{space_name} has no thermal zone; cannot add an HVAC system to this space.")
+  #     OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.buildings.Prototype.LargeDataCenterLowITE', "Space #{space_name} has no thermal zone; cannot add an HVAC system to this space.")
   #   end
   #   thermal_zones << zone.get
   #   puts "thermal_zones = #{thermal_zones}"

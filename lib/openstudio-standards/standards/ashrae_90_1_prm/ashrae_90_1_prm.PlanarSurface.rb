@@ -79,7 +79,7 @@ class ASHRAE901PRM < Standard
     surf_type = standards_info.intendedSurfaceType
 
     if surf_type.empty?
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.PlanarSurface', "Could not determine the intended surface type for #{planar_surface.name} from #{construction.name}.  This surface will not have the standard applied.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1_prm.PlanarSurface', "Could not determine the intended surface type for #{planar_surface.name} from #{construction.name}.  This surface will not have the standard applied.")
       return previous_construction_map
     end
     surf_type = surf_type.get
@@ -106,12 +106,12 @@ class ASHRAE901PRM < Standard
         when 'Any Vertical Glazing'
           stds_type = 'Any Vertical Glazing'
         else
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.PlanarSurface', "The standards fenestration frame type #{stds_type} cannot be used on #{surf_type} in #{planar_surface.name}.  This surface will not have the standard applied.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1_prm.PlanarSurface', "The standards fenestration frame type #{stds_type} cannot be used on #{surf_type} in #{planar_surface.name}.  This surface will not have the standard applied.")
           return previous_construction_map
         end
       else
         if wwr_building_type.nil?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.PlanarSurface', "Could not determine the standards fenestration frame type for #{planar_surface.name} from #{construction.name}.  This surface will not have the standard applied.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1_prm.PlanarSurface', "Could not determine the standards fenestration frame type for #{planar_surface.name} from #{construction.name}.  This surface will not have the standard applied.")
           return previous_construction_map
         else
           stds_type = 'Any Vertical Glazing'
@@ -140,9 +140,9 @@ class ASHRAE901PRM < Standard
         stds_type = stds_type.get
       else
         if planar_surface.outsideBoundaryCondition == 'Surface' && surface_category == 'NA'
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.PlanarSurface', "Standards construction is not needed and not applied for interior wall: #{planar_surface.name}.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.PlanarSurface', "Standards construction is not needed and not applied for interior wall: #{planar_surface.name}.")
         else
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.PlanarSurface', "Could not determine the standards construction type for #{planar_surface.name}.  This surface will not have the standard applied.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1_prm.PlanarSurface', "Could not determine the standards construction type for #{planar_surface.name}.  This surface will not have the standard applied.")
         end
         return previous_construction_map
       end
@@ -183,9 +183,9 @@ class ASHRAE901PRM < Standard
     # Assign the new construction to the surface
     if new_construction
       planar_surface.setConstruction(new_construction)
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.PlanarSurface', "Set the construction for #{planar_surface.name} to #{new_construction.name}.")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ashrae_90_1_prm.PlanarSurface', "Set the construction for #{planar_surface.name} to #{new_construction.name}.")
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.PlanarSurface', "Could not generate a standard construction for #{planar_surface.name}.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1_prm.PlanarSurface', "Could not generate a standard construction for #{planar_surface.name}.")
       return previous_construction_map
     end
 

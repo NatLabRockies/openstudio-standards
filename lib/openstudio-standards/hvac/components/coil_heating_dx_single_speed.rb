@@ -210,7 +210,7 @@ module OpenstudioStandards
       elsif coil_heating_dx_single_speed.autosizedRatedTotalHeatingCapacity.is_initialized
         capacity_w = coil_heating_dx_single_speed.autosizedRatedTotalHeatingCapacity.get
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.HVAC.coil_heating_dx_single_speed', "For #{coil_heating_dx_single_speed.name} capacity is not available.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.components.coil_heating_dx_single_speed', "For #{coil_heating_dx_single_speed.name} capacity is not available.")
         return capacity_w
       end
 

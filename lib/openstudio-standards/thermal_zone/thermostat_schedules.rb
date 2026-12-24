@@ -86,7 +86,7 @@ module OpenstudioStandards
 
       merged = (record || {}).merge(setpoint_overrides)
       if merged[:heating_setpoint_c].nil? || merged[:cooling_setpoint_c].nil?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ThermalZone',
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.thermal_zone.thermostat_schedules',
                            "Thermostat override for '#{space_type_name}' sets no setpoints and the space type has none of its own. Ignoring the override.")
         return record
       end
@@ -152,7 +152,7 @@ module OpenstudioStandards
 
       lowered = cooling - MINIMUM_DEADBAND_K
       setback_temperature = heating - record[:heating_setback_delta_c].to_f
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ThermalZone',
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.thermal_zone.thermostat_schedules',
                          "Heating setpoint of #{heating.round(2)} C leaves less than #{MINIMUM_DEADBAND_K} K below the " \
                          "cooling setpoint of #{cooling.round(2)} C. Using #{lowered.round(2)} C for heating.")
       record.merge(heating_setpoint_c: lowered,
@@ -370,13 +370,13 @@ module OpenstudioStandards
         base_space_type_name = space_type_name.split(' - ').first
         space_type_data = thermostat_data.select { |row| row[:space_type] == base_space_type_name }
         unless space_type_data.empty?
-          OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ThermalZone',
+          OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.thermal_zone.thermostat_schedules',
                              "No thermostat schedule data for '#{space_type_name}', using '#{base_space_type_name}'.")
         end
       end
 
       if space_type_data.empty?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ThermalZone',
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.thermal_zone.thermostat_schedules',
                            "No thermostat schedule data for space type '#{space_type_name}'. The zone will be left without setpoint schedules.")
         return [nil, nil]
       end
@@ -393,13 +393,13 @@ module OpenstudioStandards
         lookup_building_type = std.model_get_lookup_name(space_type.standardsBuildingType.get)
         building_type_data = space_type_data.select { |row| row[:standards_building_type] == lookup_building_type }
         if building_type_data.empty?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ThermalZone', "No thermostat schedule data is available for space type '#{space_type.name}' with standards space type #{space_type_name} and standards building type #{space_type.standardsBuildingType.get}. Using a default schedule for this space type.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.thermal_zone.thermostat_schedules', "No thermostat schedule data is available for space type '#{space_type.name}' with standards space type #{space_type_name} and standards building type #{space_type.standardsBuildingType.get}. Using a default schedule for this space type.")
           building_type_data = [space_type_data[0]]
         end
         heating_name = building_type_data[0][:heating_setpoint_schedule]
         cooling_name = building_type_data[0][:cooling_setpoint_schedule]
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ThermalZone', "Multiple thermostat schedules are available for space type '#{space_type.name} with standards space type #{space_type_name} depending on building type, but building type is not specified. Using a default schedule for this space type.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.thermal_zone.thermostat_schedules', "Multiple thermostat schedules are available for space type '#{space_type.name} with standards space type #{space_type_name} depending on building type, but building type is not specified. Using a default schedule for this space type.")
         heating_name = space_type_data[0][:heating_setpoint_schedule]
         cooling_name = space_type_data[0][:cooling_setpoint_schedule]
       end
@@ -425,7 +425,7 @@ module OpenstudioStandards
       return nil if schedule.nil? || !schedule.respond_to?(:name)
       return schedule if schedule.name.get.to_s == name
 
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ThermalZone',
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.thermal_zone.thermostat_schedules',
                          "The standards have no thermostat schedule named '#{name}'. Ignoring it rather than using the schedule returned in its place.")
       nil
     end
@@ -483,7 +483,7 @@ module OpenstudioStandards
       thermal_zones.each do |thermal_zone|
         # skip plenums
         if OpenstudioStandards::ThermalZone.thermal_zone_plenum?(thermal_zone)
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ThermalZone', "Thermal Zone '#{thermal_zone.name}' is a plenum. Not adding thermostat schedules.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.thermal_zone.thermostat_schedules', "Thermal Zone '#{thermal_zone.name}' is a plenum. Not adding thermostat schedules.")
           next
         end
 
@@ -494,7 +494,7 @@ module OpenstudioStandards
         end
         thermal_zone_space_types = thermal_zone_space_types.uniq { |space_type| space_type.handle.to_s }
         if thermal_zone_space_types.empty?
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ThermalZone', "Thermal zone #{thermal_zone.name} has no space types. Not adding thermostat schedules.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.thermal_zone.thermostat_schedules', "Thermal zone #{thermal_zone.name} has no space types. Not adding thermostat schedules.")
           next
         end
 
@@ -530,7 +530,7 @@ module OpenstudioStandards
           setpoints = OpenstudioStandards::ThermalZone.most_restrictive_thermostat_setpoints(setpoint_records)
           hours = OpenstudioStandards::ThermalZone.widest_operating_hours(hours_options)
           if setpoint_records.size > 1
-            OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ThermalZone',
+            OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.thermal_zone.thermostat_schedules',
                                "Thermal zone #{thermal_zone.name} holds #{setpoint_records.size} space types; using setpoints of #{setpoints[:heating_setpoint_c].round(2)} C heating and #{setpoints[:cooling_setpoint_c].round(2)} C cooling.")
           end
           heating_schedule = OpenstudioStandards::ThermalZone.thermostat_schedule_for(
@@ -552,7 +552,7 @@ module OpenstudioStandards
         )
 
         if heating_schedule.nil? && cooling_schedule.nil?
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ThermalZone', "Unable to find valid thermostat options for thermal zone #{thermal_zone.name} depending on space types.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.thermal_zone.thermostat_schedules', "Unable to find valid thermostat options for thermal zone #{thermal_zone.name} depending on space types.")
           loaded = thermal_zone.spaces.any? { |space| space.numberOfPeople > 0.0 || space.lightingPower > 0.0 }
           unconditioned_space_types.concat(thermal_zone_space_types.map { |space_type| space_type.name.to_s }) if loaded
           next
@@ -570,7 +570,7 @@ module OpenstudioStandards
       # outdoor air requirement still counted. Name the gap once, at warning level.
       unless unconditioned_space_types.empty?
         names = unconditioned_space_types.uniq.sort
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ThermalZone',
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.thermal_zone.thermostat_schedules',
                            "#{names.size} space type(s) with people or lighting resolved to no thermostat setpoint data and their zones are built unconditioned: #{names.join(', ')}. Add a record to thermostat_setpoints.json or a thermostat_overrides entry with both setpoints.")
       end
 
@@ -621,7 +621,7 @@ module OpenstudioStandards
       critical = OpenstudioStandards::ThermalZone.thermal_zones_critical_operation_space_types(thermal_zones)
       return nil if critical.empty?
 
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ThermalZone',
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.thermal_zone.thermostat_schedules',
                          "#{sch_name} is always on: the zones serve #{critical.join(', ')}, whose systems run regardless of occupancy.")
       OpenstudioStandards::Schedules.create_constant_schedule_ruleset(thermal_zones.first.model, 1.0,
                                                                       name: sch_name,

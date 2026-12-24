@@ -306,7 +306,7 @@ class Standard
       subsurface_construction = subsurface.construction.get
       u_factor = OpenstudioStandards::SqlFile.construction_calculated_fenestration_u_factor(subsurface_construction)
       if !u_factor && subsurface.uFactor.is_initialized
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.surface', "Failed to search subsurface construction: #{subsurface_construction.name.get} u factor from simulation output file (SQL). It is likely due to the model is not simulated.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Surface', "Failed to search subsurface construction: #{subsurface_construction.name.get} u factor from simulation output file (SQL). It is likely due to the model is not simulated.")
         u_factor = subsurface.uFactor.get
       end
       prm_raise(u_factor, @sizing_run_dir, "Failed to calculate subsurface #{subsurface_construction.name.get} u-factor. It is likely the subsurface construction is not defined or the model is not simulated")

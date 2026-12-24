@@ -16,7 +16,7 @@ module OpenstudioStandards
       # load refrigeration compressor data
       compressors_csv = "#{File.dirname(__FILE__)}/data/refrigeration_compressors.csv"
       unless File.file?(compressors_csv)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Refrigeration', "Unable to find file: #{compressors_csv}")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.refrigeration.create_compressor', "Unable to find file: #{compressors_csv}")
         return nil
       end
       compressors_tbl = CSV.table(compressors_csv, encoding: 'ISO8859-1:utf-8')
@@ -26,7 +26,7 @@ module OpenstudioStandards
       compressor_properties = compressors_hsh.select { |r| (r[:template] == template) && (r[:operation_type] == operation_type) }
 
       if compressor_properties.nil?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Refrigeration', "Unable to find compressor for template #{template} operation type #{operation_type}.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.refrigeration.create_compressor', "Unable to find compressor for template #{template} operation type #{operation_type}.")
         return nil
       end
 
@@ -67,7 +67,7 @@ module OpenstudioStandards
       compressor.setRefrigerationCompressorPowerCurve(power_curve)
       compressor.setRefrigerationCompressorCapacityCurve(capacity_curve)
 
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Refrigeration', "Added refrigeration compressor #{compressor.name}.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.refrigeration.create_compressor', "Added refrigeration compressor #{compressor.name}.")
 
       return compressor
     end

@@ -16,7 +16,7 @@ module OpenstudioStandards
       elsif plant_loop.autosizedMaximumLoopFlowRate.is_initialized
         maximum_loop_flow_rate = plant_loop.autosizedMaximumLoopFlowRate.get
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.HVAC', "For #{plant_loop.name} maximum loop flow rate is not available.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.plant_loop_information', "For #{plant_loop.name} maximum loop flow rate is not available.")
       end
 
       return maximum_loop_flow_rate
@@ -105,7 +105,7 @@ module OpenstudioStandards
 
               # error if Loop heating fuels method is not available
               if component.model.version < OpenStudio::VersionString.new('3.6.0')
-                OpenStudio.logFree(OpenStudio::Error, 'openstudio.Standards.HVAC', 'Required Loop method .heatingFuelTypes is not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
+                OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.plant_loop_information', 'Required Loop method .heatingFuelTypes is not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
               end
 
               secondary_fuels += source_plant_loop.heatingFuelTypes.map(&:valueName)
@@ -134,7 +134,7 @@ module OpenstudioStandards
 
               # error if Loop heating fuels method is not available
               if component.model.version < OpenStudio::VersionString.new('3.6.0')
-                OpenStudio.logFree(OpenStudio::Error, 'openstudio.Standards.HVAC', 'Required Loop method .heatingFuelTypes is not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
+                OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.plant_loop_information', 'Required Loop method .heatingFuelTypes is not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
               end
 
               secondary_fuels += source_plant_loop.heatingFuelTypes.map(&:valueName)
@@ -155,7 +155,7 @@ module OpenstudioStandards
 
               # error if Loop heating fuels method is not available
               if component.model.version < OpenStudio::VersionString.new('3.6.0')
-                OpenStudio.logFree(OpenStudio::Error, 'openstudio.Standards.HVAC', 'Required Loop method .heatingFuelTypes is not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
+                OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.plant_loop_information', 'Required Loop method .heatingFuelTypes is not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
               end
 
               secondary_fuels += source_plant_loop.heatingFuelTypes.map(&:valueName)
@@ -196,7 +196,7 @@ module OpenstudioStandards
           elsif chiller.autosizedReferenceCapacity.is_initialized
             total_cooling_capacity_w += chiller.autosizedReferenceCapacity.get
           else
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Standards.HVAC', "For #{plant_loop.name} capacity of #{chiller.name} is not available, total cooling capacity of plant loop will be incorrect when applying standard.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.plant_loop_information', "For #{plant_loop.name} capacity of #{chiller.name} is not available, total cooling capacity of plant loop will be incorrect when applying standard.")
           end
         # DistrictCooling
         elsif sc.to_DistrictCooling.is_initialized
@@ -206,13 +206,13 @@ module OpenstudioStandards
           elsif dist_clg.autosizedNominalCapacity.is_initialized
             total_cooling_capacity_w += dist_clg.autosizedNominalCapacity.get
           else
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Standards.HVAC', "For #{plant_loop.name} capacity of DistrictCooling #{dist_clg.name} is not available, total heating capacity of plant loop will be incorrect when applying standard.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.plant_loop_information', "For #{plant_loop.name} capacity of DistrictCooling #{dist_clg.name} is not available, total heating capacity of plant loop will be incorrect when applying standard.")
           end
         end
       end
 
       total_cooling_capacity_tons = OpenStudio.convert(total_cooling_capacity_w, 'W', 'ton').get
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Standards.HVAC', "For #{plant_loop.name}, cooling capacity is #{total_cooling_capacity_tons.round} tons of refrigeration.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.plant_loop_information', "For #{plant_loop.name}, cooling capacity is #{total_cooling_capacity_tons.round} tons of refrigeration.")
 
       return total_cooling_capacity_w
     end
@@ -236,7 +236,7 @@ module OpenstudioStandards
           elsif boiler.autosizedNominalCapacity.is_initialized
             total_heating_capacity_w += boiler.autosizedNominalCapacity.get
           else
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Standards.HVAC', "For #{plant_loop.name} capacity of Boiler:HotWater ' #{boiler.name} is not available, total heating capacity of plant loop will be incorrect when applying standard.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.plant_loop_information', "For #{plant_loop.name} capacity of Boiler:HotWater ' #{boiler.name} is not available, total heating capacity of plant loop will be incorrect when applying standard.")
           end
         elsif sc.to_WaterHeaterMixed.is_initialized
           # WaterHeater:Mixed
@@ -246,7 +246,7 @@ module OpenstudioStandards
           elsif water_heater.autosizedHeaterMaximumCapacity.is_initialized
             total_heating_capacity_w += water_heater.autosizedHeaterMaximumCapacity.get
           else
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Standards.HVAC', "For #{plant_loop.name} capacity of WaterHeater:Mixed #{water_heater.name} is not available, total heating capacity of plant loop will be incorrect when applying standard.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.plant_loop_information', "For #{plant_loop.name} capacity of WaterHeater:Mixed #{water_heater.name} is not available, total heating capacity of plant loop will be incorrect when applying standard.")
           end
         elsif sc.to_WaterHeaterStratified.is_initialized
           # WaterHeater:Stratified
@@ -272,13 +272,13 @@ module OpenstudioStandards
           elsif dist_htg.autosizedNominalCapacity.is_initialized
             total_heating_capacity_w += dist_htg.autosizedNominalCapacity.get
           else
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Standards.HVAC', "For #{plant_loop.name} capacity of DistrictHeating #{dist_htg.name} is not available, total heating capacity of plant loop will be incorrect when applying standard.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.plant_loop_information', "For #{plant_loop.name} capacity of DistrictHeating #{dist_htg.name} is not available, total heating capacity of plant loop will be incorrect when applying standard.")
           end
         end
       end
 
       total_heating_capacity_kbtu_per_hr = OpenStudio.convert(total_heating_capacity_w, 'W', 'kBtu/hr').get
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Standards.HVAC', "For #{plant_loop.name}, heating capacity is #{total_heating_capacity_kbtu_per_hr.round} kBtu/hr.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.plant_loop_information', "For #{plant_loop.name}, heating capacity is #{total_heating_capacity_kbtu_per_hr.round} kBtu/hr.")
 
       return total_heating_capacity_w
     end
@@ -290,7 +290,7 @@ module OpenstudioStandards
     def self.plant_loop_heat_transfer_capacity(plant_loop)
       plant_loop_maxflowrate = nil
       if plant_loop.fluidType != 'Water'
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.Standards.HVAC', "The fluid used in the plant loop named #{plant_loop.name} is not water.  The current version of this method only calculates the capacity of plant loops that use water.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.plant_loop_information', "The fluid used in the plant loop named #{plant_loop.name} is not water.  The current version of this method only calculates the capacity of plant loops that use water.")
       end
       plant_loop_maxflowrate = OpenstudioStandards::HVAC.plant_loop_maximum_loop_flow_rate(plant_loop)
       plant_loop_dt = plant_loop.sizingPlant.loopDesignTemperatureDifference.to_f
@@ -363,7 +363,7 @@ module OpenstudioStandards
       end
       area_served_ft2 = OpenStudio.convert(area_served_m2, 'm^2', 'ft^2').get
 
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Standards.HVAC', "For #{plant_loop.name}, serves #{area_served_ft2.round} ft^2.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.plant_loop_information', "For #{plant_loop.name}, serves #{area_served_ft2.round} ft^2.")
 
       return area_served_m2
     end
@@ -384,12 +384,12 @@ module OpenstudioStandards
         if component.to_PumpConstantSpeed.is_initialized
           pump = component.to_PumpConstantSpeed.get
           pump_rated_w_per_gpm = OpenstudioStandards::HVAC.pump_get_rated_w_per_gpm(pump)
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.Standards.HVAC', "'#{loop_type}' Loop #{plant_loop.name} - Primary (Supply) Constant Speed Pump '#{pump.name}' - pump_rated_w_per_gpm #{pump_rated_w_per_gpm} W/GPM")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.plant_loop_information', "'#{loop_type}' Loop #{plant_loop.name} - Primary (Supply) Constant Speed Pump '#{pump.name}' - pump_rated_w_per_gpm #{pump_rated_w_per_gpm} W/GPM")
           supply_w_per_gpm += pump_rated_w_per_gpm
         elsif component.to_PumpVariableSpeed.is_initialized
           pump = component.to_PumpVariableSpeed.get
           pump_rated_w_per_gpm = OpenstudioStandards::HVAC.pump_get_rated_w_per_gpm(pump)
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.Standards.HVAC', "'#{loop_type}' Loop #{plant_loop.name} - Primary (Supply) VSD Pump '#{pump.name}' - pump_rated_w_per_gpm #{pump_rated_w_per_gpm} W/GPM")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.plant_loop_information', "'#{loop_type}' Loop #{plant_loop.name} - Primary (Supply) VSD Pump '#{pump.name}' - pump_rated_w_per_gpm #{pump_rated_w_per_gpm} W/GPM")
           supply_w_per_gpm += pump_rated_w_per_gpm
         end
       end
@@ -401,19 +401,19 @@ module OpenstudioStandards
         if component.to_PumpConstantSpeed.is_initialized
           pump = component.to_PumpConstantSpeed.get
           pump_rated_w_per_gpm = OpenstudioStandards::HVAC.pump_get_rated_w_per_gpm(pump)
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.Standards.HVAC', "'#{loop_type}' Loop #{plant_loop.name} - Secondary (Demand) Constant Speed Pump '#{pump.name}' - pump_rated_w_per_gpm #{pump_rated_w_per_gpm} W/GPM")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.plant_loop_information', "'#{loop_type}' Loop #{plant_loop.name} - Secondary (Demand) Constant Speed Pump '#{pump.name}' - pump_rated_w_per_gpm #{pump_rated_w_per_gpm} W/GPM")
           demand_w_per_gpm += pump_rated_w_per_gpm
         elsif component.to_PumpVariableSpeed.is_initialized
           pump = component.to_PumpVariableSpeed.get
           pump_rated_w_per_gpm = OpenstudioStandards::HVAC.pump_get_rated_w_per_gpm(pump)
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.Standards.HVAC', "'#{loop_type}' Loop #{plant_loop.name} - Secondary (Demand) VSD Pump '#{pump.name}' - pump_rated_w_per_gpm #{pump_rated_w_per_gpm} W/GPM")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.plant_loop_information', "'#{loop_type}' Loop #{plant_loop.name} - Secondary (Demand) VSD Pump '#{pump.name}' - pump_rated_w_per_gpm #{pump_rated_w_per_gpm} W/GPM")
           demand_w_per_gpm += pump_rated_w_per_gpm
         end
       end
 
       total_rated_w_per_gpm = supply_w_per_gpm + demand_w_per_gpm
 
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Standards.HVAC', "'#{loop_type}' Loop #{plant_loop.name} - Total #{total_rated_w_per_gpm} W/GPM - Supply #{supply_w_per_gpm} W/GPM - Demand #{demand_w_per_gpm} W/GPM")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.plant_loop_information', "'#{loop_type}' Loop #{plant_loop.name} - Total #{total_rated_w_per_gpm} W/GPM - Supply #{supply_w_per_gpm} W/GPM - Demand #{demand_w_per_gpm} W/GPM")
 
       return total_rated_w_per_gpm
     end

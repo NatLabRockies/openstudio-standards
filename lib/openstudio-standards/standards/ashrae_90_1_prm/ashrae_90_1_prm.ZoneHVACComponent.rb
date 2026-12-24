@@ -7,7 +7,7 @@ class ASHRAE901PRM < Standard
   #
   # @return [Boolean] returns true if successful, false if not
   def zone_hvac_component_apply_prm_baseline_fan_power(zone_hvac_component)
-    OpenStudio.logFree(OpenStudio::Debug, 'openstudio.ashrae_90_1_prm.ZoneHVACComponent', "Setting fan power for #{zone_hvac_component.name}.")
+    OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ashrae_90_1_prm.ZoneHVACComponent', "Setting fan power for #{zone_hvac_component.name}.")
 
     # Convert this to the actual class type
     zone_hvac = if zone_hvac_component.to_ZoneHVACFourPipeFanCoil.is_initialized
@@ -84,7 +84,7 @@ class ASHRAE901PRM < Standard
         else
           fan_efficacy_w_per_cfm = 0.3
         end
-      else OpenStudio.logFree(OpenStudio::Error, 'openstudio.ashrae_90_1_prm.ZoneHVACComponent', 'Zone HVAC system fan power lookup missing.')
+      else OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ashrae_90_1_prm.ZoneHVACComponent', 'Zone HVAC system fan power lookup missing.')
       end
 
       # Convert efficacy to metric
@@ -118,7 +118,7 @@ class ASHRAE901PRM < Standard
       # Calculate the newly set efficacy
       fan_power_new_w = fan_rise_new_pa * max_air_flow_rate / fan_tot_eff
       fan_efficacy_new_w_per_cfm = fan_power_new_w / max_air_flow_rate_cfm
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.ashrae_90_1_prm.ZoneHVACComponent', "For #{zone_hvac_component.name}: fan efficacy set to #{fan_efficacy_new_w_per_cfm.round(2)} W/cfm.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.ZoneHVACComponent', "For #{zone_hvac_component.name}: fan efficacy set to #{fan_efficacy_new_w_per_cfm.round(2)} W/cfm.")
     end
     return true
   end

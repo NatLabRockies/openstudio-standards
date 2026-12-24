@@ -22,7 +22,7 @@ class Standard
 
     # Ensure space_type_properties available
     if space_type_properties.nil? || space_type_properties.empty?
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} was not found in the standards data.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Ventilation', "#{space_type.name} was not found in the standards data.")
       return false
     end
 
@@ -43,7 +43,7 @@ class Standard
       ventilation = OpenStudio::Model::DesignSpecificationOutdoorAir.new(space_type.model)
       ventilation.setName("#{space_type.name} Ventilation")
       space_type.setDesignSpecificationOutdoorAir(ventilation)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} had no ventilation specification, one has been created.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Ventilation', "#{space_type.name} had no ventilation specification, one has been created.")
     end
 
     if ventilation_have_info
@@ -52,15 +52,15 @@ class Standard
       ventilation.setOutdoorAirMethod(ventilation_method)
       unless ventilation_per_area.zero?
         ventilation.setOutdoorAirFlowperFloorArea(OpenStudio.convert(ventilation_per_area.to_f, 'ft^3/min*ft^2', 'm^3/s*m^2').get)
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set ventilation per area to #{ventilation_per_area} cfm/ft^2.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Ventilation', "#{space_type.name} set ventilation per area to #{ventilation_per_area} cfm/ft^2.")
       end
       unless ventilation_per_person.zero?
         ventilation.setOutdoorAirFlowperPerson(OpenStudio.convert(ventilation_per_person.to_f, 'ft^3/min*person', 'm^3/s*person').get)
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set ventilation per person to #{ventilation_per_person} cfm/person.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Ventilation', "#{space_type.name} set ventilation per person to #{ventilation_per_person} cfm/person.")
       end
       unless ventilation_ach.zero?
         ventilation.setOutdoorAirFlowAirChangesperHour(ventilation_ach)
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set ventilation to #{ventilation_ach} ACH.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Ventilation', "#{space_type.name} set ventilation to #{ventilation_ach} ACH.")
       end
     elsif !ventilation_have_info
       # All space types must have a design spec OA object for ventilation controls to work correctly, even if the values are all zero.

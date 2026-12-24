@@ -195,7 +195,7 @@ Standard.class_eval do
     end
 
     if geom_model.empty?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Version translation failed for #{rel_path_to_osm}")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "Version translation failed for #{rel_path_to_osm}")
       return false
     end
     geom_model = geom_model.get
@@ -215,13 +215,13 @@ Standard.class_eval do
       version_translator = OpenStudio::OSVersion::VersionTranslator.new
       model = version_translator.loadModel(model_path)
       if model.empty?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Version translation failed for #{model_path_string}")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "Version translation failed for #{model_path_string}")
         return false
       else
         model = model.get
       end
     else
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "#{model_path_string} couldn't be found")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "#{model_path_string} couldn't be found")
       return false
     end
     return model
@@ -314,10 +314,10 @@ Standard.class_eval do
     space_type_map = {}
     model.getSpaces.each do |space|
       if space.spaceType.empty?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.model.Model', "Space #{space.name} does not have a Space Type assigned.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "Space #{space.name} does not have a Space Type assigned.")
       else
         if space.spaceType.get.standardsSpaceType.empty?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.model.Model', "SpaceType #{space.spaceType.get.name} does not have a standardsSpaceType assigned.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "SpaceType #{space.spaceType.get.name} does not have a standardsSpaceType assigned.")
           all_space_types_have_standard_space_types = false
         else
           space_type_map[space.spaceType.get.standardsSpaceType.get.to_s] = [] if space_type_map[space.spaceType.get.standardsSpaceType.get.to_s].nil?
@@ -353,7 +353,7 @@ Standard.class_eval do
   #
   # @return [Boolean] returns true if successful, false if not
   def model_add_loads(model)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started applying space types (loads)')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', 'Started applying space types (loads)')
 
     # Loop through all the space types currently in the model,
     # which are placeholders, and give them appropriate loads and schedules
@@ -371,7 +371,7 @@ Standard.class_eval do
       space_type_apply_thermostat_schedules(space_type)
     end
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished applying space types (loads)')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', 'Finished applying space types (loads)')
 
     return true
   end
@@ -387,7 +387,7 @@ Standard.class_eval do
   # @param climate_zone [String] ASHRAE climate zone, e.g. 'ASHRAE 169-2013-4A'
   # @return [Boolean] returns true if successful, false if not
   def model_add_constructions(model, building_type, climate_zone)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started applying constructions')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', 'Started applying constructions')
     is_residential = 'No' # default is nonresidential for building level
 
     # The constructions lookup table uses a slightly different list of building types.
@@ -466,7 +466,7 @@ Standard.class_eval do
     if bldg_def_const_set.is_initialized
       model.getBuilding.setDefaultConstructionSet(bldg_def_const_set.get)
     else
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'Could not create default construction set for the building.')
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.Model', 'Could not create default construction set for the building.')
       return false
     end
 
@@ -477,7 +477,7 @@ Standard.class_eval do
       if space_type.standardsBuildingType.is_initialized
         stds_building_type = space_type.standardsBuildingType.get
       else
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "Space type called '#{space_type.name}' has no standards building type.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "Space type called '#{space_type.name}' has no standards building type.")
       end
 
       # Get the standards space type
@@ -485,7 +485,7 @@ Standard.class_eval do
       if space_type.standardsSpaceType.is_initialized
         stds_spc_type = space_type.standardsSpaceType.get
       else
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "Space type called '#{space_type.name}' has no standards space type.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "Space type called '#{space_type.name}' has no standards space type.")
       end
 
       # If the standards space type is Attic the building type should be blank.
@@ -561,7 +561,7 @@ Standard.class_eval do
     # window_construction = sub_surface.fixedWindowConstruction.get
     # sub_surface.setSkylightConstruction(window_construction)
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished applying constructions')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', 'Finished applying constructions')
 
     return true
   end
@@ -719,7 +719,7 @@ Standard.class_eval do
       internal_masses = space.internalMass
       internal_masses.each do |internal_mass|
         internal_mass.internalMassDefinition.setConstruction(construction)
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "Set internal mass construction for internal mass '#{internal_mass.name}' in space '#{space.name}'.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "Set internal mass construction for internal mass '#{internal_mass.name}' in space '#{space.name}'.")
       end
     end
 
@@ -740,11 +740,11 @@ Standard.class_eval do
         internal_mass = OpenStudio::Model::InternalMass.new(internal_mass_def)
         internal_mass.setName("#{space.name} Mass")
         internal_mass.setSpace(space)
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "Added internal mass '#{internal_mass.name}' to space '#{space.name}'.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "Added internal mass '#{internal_mass.name}' to space '#{space.name}'.")
       end
     end
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished adding internal mass')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', 'Finished adding internal mass')
 
     return true
   end
@@ -756,7 +756,7 @@ Standard.class_eval do
   # @param (see #add_constructions)
   # @return [Boolean] returns true if successful, false if not
   def model_create_thermal_zones(model, space_multiplier_map = nil)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started creating thermal zones')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', 'Started creating thermal zones')
 
     # Retrieve zone multipliers if non assigned via the space_multiplier_map
     if space_multiplier_map.nil?
@@ -787,7 +787,7 @@ Standard.class_eval do
       thermostat_name = "#{space_type_name} Thermostat"
       thermostat = model.getThermostatSetpointDualSetpointByName(thermostat_name)
       if thermostat.empty?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Thermostat #{thermostat_name} not found for space name: #{space.name}")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "Thermostat #{thermostat_name} not found for space name: #{space.name}")
       else
         thermostat_clone = thermostat.get.clone(model).to_ThermostatSetpointDualSetpoint.get
         zone.setThermostatSetpointDualSetpoint(thermostat_clone)
@@ -808,7 +808,7 @@ Standard.class_eval do
       end
     end
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished creating thermal zones')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', 'Finished creating thermal zones')
   end
 
   # Add exhaust fans and makeup air to the model
@@ -839,7 +839,7 @@ Standard.class_eval do
     # Guestrooms controls only required for 90.1-2016 and onward
     return true unless (template == '90.1-2016') || (template == '90.1-2019')
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started Adding Guestroom Vacancy Controls')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', 'Started Adding Guestroom Vacancy Controls')
 
     # Define guestroom vacancy maps
     # List of all spaces that represent vacant rooms
@@ -910,7 +910,7 @@ Standard.class_eval do
         elsif zone_equipment.to_ZoneHVACFourPipeFanCoil.is_initialized
           equipment = zone_equipment.to_ZoneHVACFourPipeFanCoil.get
         else
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "#{thermal_zone} is not served by either a packaged terminal air-conditioner or four pipe fan coil, vacancy fan schedule has not been adjusted")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "#{thermal_zone} is not served by either a packaged terminal air-conditioner or four pipe fan coil, vacancy fan schedule has not been adjusted")
           next
         end
 
@@ -925,7 +925,7 @@ Standard.class_eval do
         fan.setAvailabilitySchedule(model_add_schedule(model, 'GuestroomVacantFanSchedule'))
       end
 
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished Adding Guestroom Vacancy Controls')
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', 'Finished Adding Guestroom Vacancy Controls')
     end
 
     # Adjust thermostat schedules:
@@ -971,7 +971,7 @@ Standard.class_eval do
     # Guestrooms are currently only included in the small and large hotel prototypes
     return true unless (building_type == 'LargeHotel') || (building_type == 'SmallHotel')
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started Adding Guestroom Ventilation Schedules')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', 'Started Adding Guestroom Ventilation Schedules')
 
     # Define guestroom occupied maps
     # List of all spaces that represent vacant rooms
@@ -1028,7 +1028,7 @@ Standard.class_eval do
     guestroom_clg_sch = guestroom_clg_schrst.to_ScheduleRuleset.get.defaultDaySchedule
 
     if guestroom_htg_sch.times != guestroom_clg_sch.times
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.model.Model', "#{building_type} Guestroom heating and cooling schedule has different setback times, will use htg for generating the ventilation binary schedule")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "#{building_type} Guestroom heating and cooling schedule has different setback times, will use htg for generating the ventilation binary schedule")
     end
 
     # Build ventilation binary schedule
@@ -1170,7 +1170,7 @@ Standard.class_eval do
         return true
     end
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started Adding Occupancy Sensors')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', 'Started Adding Occupancy Sensors')
 
     space_type_reduction_map = {
       'SecondarySchool' => { 'Classroom' => 0.32, 'Restroom' => 0.34, 'Office' => 0.22 },
@@ -1242,12 +1242,12 @@ Standard.class_eval do
         old_lights_sch_name = light.schedule.get.name.to_s
         if reduced_lights_schs[old_lights_sch_name]
           light.setSchedule(reduced_lights_schs[old_lights_sch_name])
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "Occupancy sensor reduction added to '#{light.name}'")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "Occupancy sensor reduction added to '#{light.name}'")
         end
       end
     end
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished Adding Occupancy Sensors')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', 'Finished Adding Occupancy Sensors')
 
     return true
   end
@@ -1266,7 +1266,7 @@ Standard.class_eval do
     # @todo Standards - translate w/linear foot of facade, door, parking, etc
     #   into lookup table and implement that way instead of hard-coding as
     #   inputs in the spreadsheet.
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started adding exterior lights')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', 'Started adding exterior lights')
 
     # Occupancy Sensing Exterior Lights
     # which reduce to 70% power when no one is around.
@@ -1325,7 +1325,7 @@ Standard.class_eval do
       fuel_ext_lts.setName(fuel_ext_name.to_s)
     end
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished adding exterior lights')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', 'Finished adding exterior lights')
 
     return true
   end
@@ -1358,7 +1358,7 @@ Standard.class_eval do
     runperiodctrl_daylgtsaving.setStartDate(start_date)
     runperiodctrl_daylgtsaving.setEndDate(end_date)
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.Model', "Set Daylight Saving Start Date to #{start_date} and end date to #{end_date}.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "Set Daylight Saving Start Date to #{start_date} and end date to #{end_date}.")
   end
 
   # Adds holidays to the model.
@@ -1375,7 +1375,7 @@ Standard.class_eval do
     thanksgiving.setName('Thanksgiving')
     thanksgiving.setSpecialDayType('Holiday')
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.Model', 'Added holidays: New Years, Thanksgiving.')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', 'Added holidays: New Years, Thanksgiving.')
   end
 
   # Changes the infiltration coefficients for the prototype vintages.
@@ -1419,11 +1419,11 @@ Standard.class_eval do
     sizing_params.setHeatingSizingFactor(htg)
     sizing_params.setCoolingSizingFactor(clg)
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.Model', "Set sizing factors to #{htg} for heating and #{clg} for cooling.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "Set sizing factors to #{htg} for heating and #{clg} for cooling.")
   end
 
   def model_apply_prototype_hvac_assumptions(model, building_type, climate_zone)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started applying prototype HVAC assumptions.')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', 'Started applying prototype HVAC assumptions.')
 
     # Fan pressure rise
     model.getFanConstantVolumes.sort.each { |obj| fan_constant_volume_apply_prototype_fan_pressure_rise(obj) }
@@ -1443,7 +1443,7 @@ Standard.class_eval do
     # Pump part load performances
     model.getPumpVariableSpeeds.sort.each { |obj| pump_variable_speed_control_type(obj) }
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished applying prototype HVAC assumptions.')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', 'Finished applying prototype HVAC assumptions.')
   end
 
   # Applies the Prototype Building assumptions that contradict/supersede
@@ -1505,7 +1505,7 @@ Standard.class_eval do
               'ASHRAE 169-2013-5C'
               if zone.floorArea <= OpenStudio.convert(500.0, 'ft^2', 'm^2').get
                 has_erv = false
-                OpenStudio.logFree(OpenStudio::Info, 'openstudio.Model.Model', "Energy recovery will not be modeled for the ERV serving #{zone.name}.")
+                OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "Energy recovery will not be modeled for the ERV serving #{zone.name}.")
               end
             end
           end
@@ -1538,7 +1538,7 @@ Standard.class_eval do
           if air_loop_hvac.airLoopHVACOutdoorAirSystem.is_initialized
             oa_sys = air_loop_hvac.airLoopHVACOutdoorAirSystem.get
           else
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}, ERV cannot be removed because the system has no OA intake.")
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "For #{air_loop_hvac.name}, ERV cannot be removed because the system has no OA intake.")
             return false
           end
 
@@ -1564,7 +1564,7 @@ Standard.class_eval do
         if coil_cooling_water_to_air_heat_pump.name.get.downcase.include?('datacenter')
           cop = coil_cooling_water_to_air_heat_pump_standard_minimum_cop(coil_cooling_water_to_air_heat_pump, rename = false, computer_room_air_conditioner = true)
           if cop.nil?
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "COP for #{coil_cooling_water_to_air_heat_pump.name} is not changed")
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "COP for #{coil_cooling_water_to_air_heat_pump.name} is not changed")
           else
             coil_cooling_water_to_air_heat_pump.setRatedCoolingCoefficientofPerformance(cop)
           end
@@ -1613,7 +1613,7 @@ Standard.class_eval do
     # Make the directory if it doesn't exist
     FileUtils.mkdir_p(run_dir)
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "Started simulation in '#{run_dir}'")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "Started simulation in '#{run_dir}'")
 
     # Change the simulation to only model_run(model)  the weather file
     # and not model_run(model)  the sizing day simulations
@@ -1646,16 +1646,16 @@ Standard.class_eval do
           if File.exist?(alt_epw_path)
             epw_path = OpenStudio::Path.new(alt_epw_path)
           else
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.prototype.Model', "Model has been assigned a weather file, but the file is not in the specified location of '#{epw_path.get}'.")
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "Model has been assigned a weather file, but the file is not in the specified location of '#{epw_path.get}'.")
             return false
           end
         end
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.prototype.Model', 'Model has a weather file assigned, but the weather file path has been deleted.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.Model', 'Model has a weather file assigned, but the weather file path has been deleted.')
         return false
       end
     else
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.prototype.Model', 'Model has not been assigned a weather file.3')
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.Model', 'Model has not been assigned a weather file.3')
       return false
     end
 
@@ -1673,7 +1673,7 @@ Standard.class_eval do
 
     sql_path = nil
     if use_runmanager
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.Model', 'Running sizing model_run(model)  with RunManager.')
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', 'Running sizing model_run(model)  with RunManager.')
 
       # Find EnergyPlus
       ep_dir = OpenStudio.getEnergyPlusDirectory
@@ -1701,10 +1701,10 @@ Standard.class_eval do
 
       sql_path = OpenStudio::Path.new("#{run_dir}/Energyplus/eplusout.sql")
 
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.Model', "Finished sizing model_run(model)  in #{(Time.new - start_time).round}sec.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "Finished sizing model_run(model)  in #{(Time.new - start_time).round}sec.")
 
     else # Use the openstudio-workflow gem
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.Model', 'Running sizing model_run(model)  with openstudio-workflow gem.')
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', 'Running sizing model_run(model)  with openstudio-workflow gem.')
 
       # Copy the weather file to this directory
       FileUtils.copy(epw_path.to_s, run_dir)
@@ -1714,7 +1714,7 @@ Standard.class_eval do
       final_state = model_run(sim)
 
       if final_state == :finished
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.Model', "Finished sizing model_run(model)  in #{(Time.new - start_time).round}sec.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "Finished sizing model_run(model)  in #{(Time.new - start_time).round}sec.")
       end
 
       sql_path = OpenStudio::Path.new("#{run_dir}/run/eplusout.sql")
@@ -1728,13 +1728,13 @@ Standard.class_eval do
       # Check to make sure the sql file is readable,
       # which won't be true if EnergyPlus crashed during simulation.
       unless sql.connectionOpen
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "The model_run(model)  failed.  Look at the eplusout.err file in #{File.dirname(sql_path.to_s)} to see the cause.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "The model_run(model)  failed.  Look at the eplusout.err file in #{File.dirname(sql_path.to_s)} to see the cause.")
         return false
       end
       # Attach the sql file from the model_run(model)  to the sizing model
       model.setSqlFile(sql)
     else
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Results for the sizing model_run(model)  couldn't be found here: #{sql_path}.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "Results for the sizing model_run(model)  couldn't be found here: #{sql_path}.")
       return false
     end
 
@@ -1748,12 +1748,12 @@ Standard.class_eval do
       errs = errs.get
       unless errs.empty?
         errs = errs.get
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "The model_run(model)  failed with the following severe errors: #{errs.join('\n')}.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "The model_run(model)  failed with the following severe errors: #{errs.join('\n')}.")
         return false
       end
     end
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "Finished simulation in '#{run_dir}'")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "Finished simulation in '#{run_dir}'")
 
     return true
   end
@@ -1901,9 +1901,9 @@ Standard.class_eval do
     building_type = building_type_areas.key(building_type_areas.values.max)
 
     if building_type.nil?
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.Model', 'Model has no dominant standards building type.')
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', 'Model has no dominant standards building type.')
     else
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.Model', "#{building_type} is the dominant standards building type.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "#{building_type} is the dominant standards building type.")
     end
 
     return building_type
@@ -2012,7 +2012,7 @@ Standard.class_eval do
         if oa_sys.is_initialized
           oa_sys = oa_sys.get
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.prototype.Model', "#{air_loop.name} is required to have an economizer, but it has no OA system.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "#{air_loop.name} is required to have an economizer, but it has no OA system.")
           next
         end
         oa_control = oa_sys.getControllerOutdoorAir
@@ -2022,7 +2022,7 @@ Standard.class_eval do
         # Check that the economizer type set by the prototypes
         # is not prohibited by code.  If it is, change to no economizer.
         unless air_loop_hvac_economizer_type_allowable?(air_loop, climate_zone_code)
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.prototype.Model', "#{air_loop.name} is required to have an economizer, but the type chosen, #{economizer_type} is prohibited by code for climate zone #{climate_zone}. Economizer type will be switched to No Economizer.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "#{air_loop.name} is required to have an economizer, but the type chosen, #{economizer_type} is prohibited by code for climate zone #{climate_zone}. Economizer type will be switched to No Economizer.")
           oa_control.setEconomizerControlType('NoEconomizer')
         end
 
@@ -2102,7 +2102,7 @@ Standard.class_eval do
         when 'Open'
           door_infil_flow_rate_cfm_per_ft2 = model_door_infil_flow_rate_open_cfm_ft2(climate_zone)
         else
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.prototype.Model', "The #{door_type.downcase} type of door is not currently supported.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.prototypes.common.objects.Prototype.Model', "The #{door_type.downcase} type of door is not currently supported.")
           next
       end
 

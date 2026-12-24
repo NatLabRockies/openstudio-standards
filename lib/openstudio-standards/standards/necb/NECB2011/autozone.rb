@@ -6,7 +6,7 @@ class NECB2011
   # @param (see #add_constructions)
   # @return [Boolean] returns true if successful, false if not
   def model_create_thermal_zones(model, space_multiplier_map = nil)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started creating thermal zones')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.autozone', 'Started creating thermal zones')
     space_multiplier_map = {} if space_multiplier_map.nil?
 
     # Remove any Thermal zones assigned
@@ -29,7 +29,7 @@ class NECB2011
       thermostat_name = space_type_name + ' Thermostat'
       thermostat = model.getThermostatSetpointDualSetpointByName(thermostat_name)
       if thermostat.empty?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Thermostat #{thermostat_name} not found for space name: #{space.name}")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.necb.NECB2011.autozone', "Thermostat #{thermostat_name} not found for space name: #{space.name}")
       else
         thermostat_clone = thermostat.get.clone(model).to_ThermostatSetpointDualSetpoint.get
         zone.setThermostatSetpointDualSetpoint(thermostat_clone)
@@ -39,7 +39,7 @@ class NECB2011
       end
     end
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished creating thermal zones')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.autozone', 'Finished creating thermal zones')
   end
 
   # Top level method that merges spaces into zones where possible. This requires a sizing run. This follows the spirit of
@@ -227,7 +227,7 @@ class NECB2011
 
       # error if zone design load methods are not available
       if space.model.version < OpenStudio::VersionString.new('3.6.0')
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.autozone', "Required ThermalZone methods .autosizedHeatingDesignLoad and .autosizedCoolingDesignLoad are not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.necb.NECB2011.autozone', 'Required ThermalZone methods .autosizedHeatingDesignLoad and .autosizedCoolingDesignLoad are not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
       end
 
       # Get heating design load with Optional handling
@@ -311,7 +311,7 @@ class NECB2011
       thermostat = model.getThermostatSetpointDualSetpointByName(thermostat_name)
       if thermostat.empty?
         # The thermostat name for the spacetype should exist.
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Thermostat #{thermostat_name} not found for space name: #{space.name}")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.necb.NECB2011.autozone', "Thermostat #{thermostat_name} not found for space name: #{space.name}")
       else
         thermostat_clone = thermostat.get.clone(model).to_ThermostatSetpointDualSetpoint.get
         zone.setThermostatSetpointDualSetpoint(thermostat_clone)
@@ -354,7 +354,7 @@ class NECB2011
       thermostat = model.getThermostatSetpointDualSetpointByName(thermostat_name)
       if thermostat.empty?
         # The thermostat name for the spacetype should exist.
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Thermostat #{thermostat_name} not found for space name: #{space.name}-")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.necb.NECB2011.autozone', "Thermostat #{thermostat_name} not found for space name: #{space.name}-")
       else
         thermostat_clone = thermostat.get.clone(model).to_ThermostatSetpointDualSetpoint.get
         zone.setThermostatSetpointDualSetpoint(thermostat_clone)
@@ -394,7 +394,7 @@ class NECB2011
       thermostat = model.getThermostatSetpointDualSetpointByName(thermostat_name)
       if thermostat.empty?
         # The thermostat name for the spacetype should exist.
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Thermostat #{thermostat_name} not found for space name: #{space.name}")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.necb.NECB2011.autozone', "Thermostat #{thermostat_name} not found for space name: #{space.name}")
       else
         thermostat_clone = thermostat.get.clone(model).to_ThermostatSetpointDualSetpoint.get
         zone.setThermostatSetpointDualSetpoint(thermostat_clone)
@@ -441,7 +441,7 @@ class NECB2011
       thermostat = model.getThermostatSetpointDualSetpointByName(thermostat_name)
       if thermostat.empty?
         # The thermostat name for the spacetype should exist.
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Thermostat #{thermostat_name} not found for space name: #{space.name}")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.necb.NECB2011.autozone', "Thermostat #{thermostat_name} not found for space name: #{space.name}")
       else
         thermostat_clone = thermostat.get.clone(model).to_ThermostatSetpointDualSetpoint.get
         zone.setThermostatSetpointDualSetpoint(thermostat_clone)
@@ -515,7 +515,7 @@ class NECB2011
       thermostat = model.getThermostatSetpointDualSetpointByName(thermostat_name)
       if thermostat.empty?
         # The thermostat name for the spacetype should exist.
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Thermostat #{thermostat_name} not found for space name: #{space.name}")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.necb.NECB2011.autozone', "Thermostat #{thermostat_name} not found for space name: #{space.name}")
       else
         thermostat_clone = thermostat.get.clone(model).to_ThermostatSetpointDualSetpoint.get
         zone.setThermostatSetpointDualSetpoint(thermostat_clone)

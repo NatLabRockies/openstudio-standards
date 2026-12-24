@@ -31,7 +31,7 @@ class ASHRAE9012016 < ASHRAE901
       end
     end
 
-    # OpenStudio::logFree(OpenStudio::Info, "openstudio.Standards.ThermalZone", "For #{self.name}, occupancy type = #{occ_type}.")
+    # OpenStudio::logFree(OpenStudio::Info, "openstudio.standards.ashrae_90_1.ashrae_90_1_2016.ThermalZone", "For #{self.name}, occupancy type = #{occ_type}.")
 
     return occ_type
   end

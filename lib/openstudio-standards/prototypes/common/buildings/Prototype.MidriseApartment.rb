@@ -9,7 +9,7 @@ module MidriseApartment
   # @param prototype_input [Hash] hash of prototype inputs
   # @return [Boolean] returns true if successful, false if not
   def model_custom_hvac_tweaks(model, building_type, climate_zone, prototype_input)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started building type specific adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.MidriseApartment', 'Started building type specific adjustments')
 
     # adjust the cooling setpoint
     adjust_clg_setpoint(climate_zone, model)
@@ -18,7 +18,7 @@ module MidriseApartment
     # add extra infiltration for ground floor corridor
     add_door_infiltration(climate_zone, model)
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished building type specific adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.MidriseApartment', 'Finished building type specific adjustments')
 
     return true
   end

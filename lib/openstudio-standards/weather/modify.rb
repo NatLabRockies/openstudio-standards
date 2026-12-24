@@ -36,7 +36,7 @@ module OpenstudioStandards
       site.setLongitude(epw_file.longitude)
       site.setTimeZone(epw_file.timeZone)
       site.setElevation(epw_file.elevation)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Weather.modify', "Set Site information to #{weather_name}.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.weather.modify', "Set Site information to #{weather_name}.")
 
       return site
     end
@@ -57,7 +57,7 @@ module OpenstudioStandards
       water_temp = model.getSiteWaterMainsTemperature
       water_temp.setAnnualAverageOutdoorAirTemperature(stat_file.mean_dry_bulb)
       water_temp.setMaximumDifferenceInMonthlyAverageOutdoorAirTemperatures(stat_file.delta_dry_bulb)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Weather.modify', "Site Water Mains Temperature mean OA dry bulb is #{stat_file.mean_dry_bulb}. Delta OA dry bulb is #{stat_file.delta_dry_bulb}.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.weather.modify', "Site Water Mains Temperature mean OA dry bulb is #{stat_file.mean_dry_bulb}. Delta OA dry bulb is #{stat_file.delta_dry_bulb}.")
 
       return water_temp
     end
@@ -159,15 +159,15 @@ module OpenstudioStandards
       if full_epw_path
         stat_file_path = full_epw_path.gsub('.epw', '.stat')
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.weather.Model', 'Could not locate the .epw file, cannot get ground temperatures from the associated .stat file.')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.weather.modify', 'Could not locate the .epw file, cannot get ground temperatures from the associated .stat file.')
       end
 
       # if no .stat file found, lookup defaults based on the climate zone
       if stat_file_path.nil?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.weather.Model', 'Could not locate the .stat file. Looking up default values based on the climate zone.')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.weather.modify', 'Could not locate the .stat file. Looking up default values based on the climate zone.')
         if climate_zone.nil?
           # attempt to get the climate zone from the model
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.weather.Model', 'Climate zone not provided. Looking up from model.')
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.weather.modify', 'Climate zone not provided. Looking up from model.')
           climate_zone = OpenstudioStandards::Weather.model_get_climate_zone(model)
         end
 
@@ -177,7 +177,7 @@ module OpenstudioStandards
           # Get the weather file name from the hash
           weather_file_name = climate_zone_weather_file_map[climate_zone]
           if weather_file_name.nil?
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.weather.Model', "Could not determine the weather file for climate zone: #{climate_zone}, cannot get ground temperatures from .stat file.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.weather.modify', "Could not determine the weather file for climate zone: #{climate_zone}, cannot get ground temperatures from .stat file.")
           else
             # Get the path to the stat file
             weather_file_path = OpenstudioStandards::Weather.get_standards_weather_file_path(weather_file_name)
@@ -200,7 +200,7 @@ module OpenstudioStandards
 
       # use default surface values if FC factor method ground temperatures unavailable
       if ground_temperatures.empty?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.weather.Model', 'Could not find ground temperatures from the .stat file. Will use generic SiteGroundTemperatureBuildingSurface temperatures, which will skew results.')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.weather.modify', 'Could not find ground temperatures from the .stat file. Will use generic SiteGroundTemperatureBuildingSurface temperatures, which will skew results.')
         ground_temp = model.getSiteGroundTemperatureBuildingSurface
         ground_temp.setJanuaryGroundTemperature(19.527)
         ground_temp.setFebruaryGroundTemperature(19.502)
@@ -232,12 +232,12 @@ module OpenstudioStandards
       # Split the string into the correct institution and value
       if climate_zone.include?('CEC')
         climate_zones.setClimateZone('CEC', climate_zone.gsub('CEC T24-CEC', '').gsub('T24-CEC', ''))
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Weather.modify', "Setting Climate Zone to #{climate_zones.getClimateZones('CEC').first.value}")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.weather.modify', "Setting Climate Zone to #{climate_zones.getClimateZones('CEC').first.value}")
       elsif climate_zone.include?('ASHRAE')
         climate_zones.setClimateZone('ASHRAE', climate_zone.gsub(/ASHRAE .*-.*-/, ''))
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Weather.modify', "Setting Climate Zone to #{climate_zones.getClimateZones('ASHRAE').first.value}")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.weather.modify', "Setting Climate Zone to #{climate_zones.getClimateZones('ASHRAE').first.value}")
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Weather.modify', "Unknown climate zone #{climate_zone}. Climate Zone will not be set.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.weather.modify', "Unknown climate zone #{climate_zone}. Climate Zone will not be set.")
       end
 
       return true
@@ -269,7 +269,7 @@ module OpenstudioStandards
       end
 
       unless File.file?(ddy_file_path)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Weather.modify', "Could not find .ddy file: #{ddy_file_path}")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.weather.modify', "Could not find .ddy file: #{ddy_file_path}")
         return false
       end
 
@@ -277,7 +277,7 @@ module OpenstudioStandards
 
       # warn if no design days in file
       if ddy_model.getDesignDays.empty?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Weather.modify', 'No design days were found in the design day file.')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.weather.modify', 'No design days were found in the design day file.')
         return false
       end
 
@@ -286,14 +286,14 @@ module OpenstudioStandards
         ddy_list.each do |ddy_name_regex|
           if d.name.get.to_s =~ ddy_name_regex
             model.addObject(d)
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Weather.modify', "Added design day #{d.name}.")
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.weather.modify', "Added design day #{d.name}.")
           end
         end
       end
 
       # Check to ensure that some design days were added
       if model.getDesignDays.empty?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Weather.modify', "No design days were loaded, check syntax of .ddy file: #{ddy_file_path}.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.weather.modify', "No design days were loaded, check syntax of .ddy file: #{ddy_file_path}.")
         return false
       end
 
@@ -315,7 +315,7 @@ module OpenstudioStandards
                                                     ddy_list: nil)
       # check that either weather_file_path or climate_zone provided
       if weather_file_path.nil? && climate_zone.nil?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Weather.modify', 'model_set_weather_file_and_design_days must be called with either the weather_file_path or climate_zone argument specified.')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.weather.modify', 'model_set_weather_file_and_design_days must be called with either the weather_file_path or climate_zone argument specified.')
         return false
       end
 
@@ -347,7 +347,7 @@ module OpenstudioStandards
         end
 
         if stat_file_climate_zone.nil?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Weather.modify', 'Could not determine and set the climate zone.')
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.weather.modify', 'Could not determine and set the climate zone.')
         else
           climate_zone = "ASHRAE 169-2013-#{stat_file_climate_zone}"
           OpenstudioStandards::Weather.model_set_climate_zone(model, climate_zone)
@@ -372,7 +372,7 @@ module OpenstudioStandards
                                          ddy_list: nil)
       # check that either weather_file_path or climate_zone provided
       if weather_file_path.nil? && climate_zone.nil?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Weather.modify', "#{__method__} must be called with either the weather_file_path or climate_zone argument specified.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.weather.modify', "#{__method__} must be called with either the weather_file_path or climate_zone argument specified.")
         return false
       end
 
@@ -398,16 +398,16 @@ module OpenstudioStandards
         stat_file = OpenstudioStandards::Weather::StatFile.load(stat_file_path)
         OpenstudioStandards::Weather.model_set_site_water_mains_temperature(model, stat_file: stat_file)
         if !OpenstudioStandards::Weather.model_set_undisturbed_ground_temperature_shallow(model, stat_file: stat_file)
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Weather.modify', "Could not find undisturbed shallow ground temps in .stat file at #{stat_file_path}. Unable to set undisturbed ground temperatures.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.weather.modify', "Could not find undisturbed shallow ground temps in .stat file at #{stat_file_path}. Unable to set undisturbed ground temperatures.")
         end
 
         if !OpenstudioStandards::Weather.model_set_undisturbed_ground_temperature_deep(model, stat_file: stat_file)
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Weather.modify', "Could not find undisturbed deep ground temps in .stat file at #{stat_file_path}. Unable to set undisturbed ground temperatures.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.weather.modify', "Could not find undisturbed deep ground temps in .stat file at #{stat_file_path}. Unable to set undisturbed ground temperatures.")
         end
 
         stat_file_climate_zone = stat_file.climate_zone
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Weather.modify', "Could not find .stat file at #{stat_file_path}. Unable to set site water mains temperature and undisturbed ground temperatures.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.weather.modify', "Could not find .stat file at #{stat_file_path}. Unable to set site water mains temperature and undisturbed ground temperatures.")
       end
 
       # set the model ground temperatures

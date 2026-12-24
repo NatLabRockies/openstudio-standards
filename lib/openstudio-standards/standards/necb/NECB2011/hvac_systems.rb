@@ -1,9 +1,9 @@
 class NECB2011
   def model_add_hvac(model:)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started Adding HVAC')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', 'Started Adding HVAC')
     system_fuel_defaults = get_canadian_system_defaults_by_weatherfile_name(model)
     necb_autozone_and_autosystem(model: model, runner: nil, use_ideal_air_loads: false, system_fuel_defaults: system_fuel_defaults)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished adding HVAC')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', 'Finished adding HVAC')
     return true
   end
 
@@ -50,9 +50,9 @@ class NECB2011
         economizer_required = true
         puts "economizer_required = true for #{air_loop_hvac.name} because dsafr_l_per_s(#{dsafr_l_per_s}) > 1500"
         if is_dc
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "#{air_loop_hvac.name} requires an economizer because the 'Design Supply Air Flow Rate' of #{dsafr_l_per_s} L/s exceeds the minimum air flow rate of #{min_dsafr_l_per_s} L/s for data centers.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "#{air_loop_hvac.name} requires an economizer because the 'Design Supply Air Flow Rate' of #{dsafr_l_per_s} L/s exceeds the minimum air flow rate of #{min_dsafr_l_per_s} L/s for data centers.")
         else
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "#{air_loop_hvac.name} requires an economizer because the 'Design Supply Air Flow Rate' of #{dsafr_l_per_s} L/s exceeds the minimum air flow rate of #{min_dsafr_l_per_s} L/s.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "#{air_loop_hvac.name} requires an economizer because the 'Design Supply Air Flow Rate' of #{dsafr_l_per_s} L/s exceeds the minimum air flow rate of #{min_dsafr_l_per_s} L/s.")
         end
       end
     end
@@ -62,17 +62,17 @@ class NECB2011
     total_cooling_capacity_btu_per_hr = OpenStudio.convert(total_cooling_capacity_w, 'W', 'Btu/hr').get
     if total_cooling_capacity_btu_per_hr >= minimum_capacity_btu_per_hr
       if is_dc
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "#{air_loop_hvac.name} requires an economizer because the total cooling capacity of #{total_cooling_capacity_btu_per_hr.round} Btu/hr exceeds the minimum capacity of #{minimum_capacity_btu_per_hr.round} Btu/hr for data centers.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "#{air_loop_hvac.name} requires an economizer because the total cooling capacity of #{total_cooling_capacity_btu_per_hr.round} Btu/hr exceeds the minimum capacity of #{minimum_capacity_btu_per_hr.round} Btu/hr for data centers.")
       else
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "#{air_loop_hvac.name} requires an economizer because the total cooling capacity of #{total_cooling_capacity_btu_per_hr.round} Btu/hr exceeds the minimum capacity of #{minimum_capacity_btu_per_hr.round} Btu/hr.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "#{air_loop_hvac.name} requires an economizer because the total cooling capacity of #{total_cooling_capacity_btu_per_hr.round} Btu/hr exceeds the minimum capacity of #{minimum_capacity_btu_per_hr.round} Btu/hr.")
       end
       puts "economizer_required = true for #{air_loop_hvac.name} because total_cooling_capacity_btu_per_hr(#{total_cooling_capacity_btu_per_hr}) >= #{minimum_capacity_btu_per_hr}"
       economizer_required = true
     else
       if is_dc
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "#{air_loop_hvac.name} does not require an economizer because the total cooling capacity of #{total_cooling_capacity_btu_per_hr.round} Btu/hr is less than the minimum capacity of #{minimum_capacity_btu_per_hr.round} Btu/hr for data centers.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "#{air_loop_hvac.name} does not require an economizer because the total cooling capacity of #{total_cooling_capacity_btu_per_hr.round} Btu/hr is less than the minimum capacity of #{minimum_capacity_btu_per_hr.round} Btu/hr for data centers.")
       else
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "#{air_loop_hvac.name} does not require an economizer because the total cooling capacity of #{total_cooling_capacity_btu_per_hr.round} Btu/hr is less than the minimum capacity of #{minimum_capacity_btu_per_hr.round} Btu/hr.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "#{air_loop_hvac.name} does not require an economizer because the total cooling capacity of #{total_cooling_capacity_btu_per_hr.round} Btu/hr is less than the minimum capacity of #{minimum_capacity_btu_per_hr.round} Btu/hr.")
       end
     end
 
@@ -114,7 +114,7 @@ class NECB2011
     # space_types_served_names.include?('PNNL_Asset_Rating_LowRiseApartment_Space_Type') ||
     # space_types_served_names.include?('PNNL_Asset_Rating_ParkingGarage_Space_Type') ||
     # space_types_served_names.include?('PNNL_Asset_Rating_Warehouse_Space_Type')
-    # OpenStudio::logFree(OpenStudio::Info, "openstudio.standards.AirLoopHVAC", "For #{self.name}, ERV not applicable because it because it serves parking garage, warehouse, or multifamily.")
+    # OpenStudio::logFree(OpenStudio::Info, "openstudio.standards.necb.NECB2011.hvac_systems", "For #{self.name}, ERV not applicable because it because it serves parking garage, warehouse, or multifamily.")
     # return false
     # end
 
@@ -144,11 +144,11 @@ class NECB2011
       controller_oa = oa_system.getControllerOutdoorAir
       controller_mv = controller_oa.controllerMechanicalVentilation
       if controller_mv.demandControlledVentilation == true
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}, ERV not applicable because DCV enabled.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{air_loop_hvac.name}, ERV not applicable because DCV enabled.")
         return false
       end
     else
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}, ERV not applicable because it has no OA intake.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{air_loop_hvac.name}, ERV not applicable because it has no OA intake.")
       return false
     end
 
@@ -159,7 +159,7 @@ class NECB2011
     elsif air_loop_hvac.autosizedDesignSupplyAirFlowRate.is_initialized
       dsn_flow_m3_per_s = air_loop_hvac.autosizedDesignSupplyAirFlowRate.get
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name} design supply air flow rate is not available, cannot apply efficiency standard.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{air_loop_hvac.name} design supply air flow rate is not available, cannot apply efficiency standard.")
       return false
     end
     dsn_flow_cfm = OpenStudio.convert(dsn_flow_m3_per_s, 'm^3/s', 'cfm').get
@@ -171,7 +171,7 @@ class NECB2011
     elsif controller_oa.autosizedMinimumOutdoorAirFlowRate.is_initialized
       min_oa_flow_m3_per_s = controller_oa.autosizedMinimumOutdoorAirFlowRate.get
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirLoopHVAC', "For #{controller_oa.name}: minimum OA flow rate is not available, cannot apply efficiency standard.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{controller_oa.name}: minimum OA flow rate is not available, cannot apply efficiency standard.")
       return false
     end
     min_oa_flow_cfm = OpenStudio.convert(min_oa_flow_m3_per_s, 'm^3/s', 'cfm').get
@@ -187,13 +187,13 @@ class NECB2011
     # Determine if an ERV is required
     # erv_required = nil
     if erv_cfm.nil?
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}, ERV not required based on #{(pct_oa * 100).round}% OA flow, design supply air flow of #{dsn_flow_cfm.round}cfm, and climate zone #{climate_zone}.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{air_loop_hvac.name}, ERV not required based on #{(pct_oa * 100).round}% OA flow, design supply air flow of #{dsn_flow_cfm.round}cfm, and climate zone #{climate_zone}.")
       erv_required = false
     elsif dsn_flow_cfm < erv_cfm
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}, ERV not required based on #{(pct_oa * 100).round}% OA flow, design supply air flow of #{dsn_flow_cfm.round}cfm, and climate zone #{climate_zone}. Does not exceed minimum flow requirement of #{erv_cfm}cfm.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{air_loop_hvac.name}, ERV not required based on #{(pct_oa * 100).round}% OA flow, design supply air flow of #{dsn_flow_cfm.round}cfm, and climate zone #{climate_zone}. Does not exceed minimum flow requirement of #{erv_cfm}cfm.")
       erv_required = false
     else
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}, ERV required based on #{(pct_oa * 100).round}% OA flow, design supply air flow of #{dsn_flow_cfm.round}cfm, and climate zone #{climate_zone}. Exceeds minimum flow requirement of #{erv_cfm}cfm.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{air_loop_hvac.name}, ERV required based on #{(pct_oa * 100).round}% OA flow, design supply air flow of #{dsn_flow_cfm.round}cfm, and climate zone #{climate_zone}. Exceeds minimum flow requirement of #{erv_cfm}cfm.")
       erv_required = true
     end
 
@@ -272,10 +272,10 @@ class NECB2011
     # Modify erv_required based on exhaust heat content
     if exhaust_heat_content > 150.0
       erv_required = true
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}, ERV required based on exhaust heat content.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{air_loop_hvac.name}, ERV required based on exhaust heat content.")
     else
       erv_required = false
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}, ERV not required based on exhaust heat content.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{air_loop_hvac.name}, ERV not required based on exhaust heat content.")
     end
 
     return erv_required
@@ -293,7 +293,7 @@ class NECB2011
     if air_loop_hvac.airLoopHVACOutdoorAirSystem.is_initialized
       oa_system = air_loop_hvac.airLoopHVACOutdoorAirSystem.get
     else
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}, ERV cannot be added because the system has no OA intake.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{air_loop_hvac.name}, ERV cannot be added because the system has no OA intake.")
       return false
     end
 
@@ -420,7 +420,7 @@ class NECB2011
   # @todo Add exception logic for
   #   systems that serve multifamily, parking garage, warehouse
   def air_loop_hvac_demand_control_ventilation_required?(air_loop_hvac, climate_zone)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{template} #{climate_zone}:  #{air_loop_hvac.name}: DCV is not required for any system.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{template} #{climate_zone}:  #{air_loop_hvac.name}: DCV is not required for any system.")
     dcv_required = false
     return dcv_required
   end
@@ -469,7 +469,7 @@ class NECB2011
     end
 
     if control_type_set
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}: VAV damper action was set to #{damper_action} control.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{air_loop_hvac.name}: VAV damper action was set to #{damper_action} control.")
     end
 
     return true
@@ -479,7 +479,7 @@ class NECB2011
   #
   # @return [Boolean] returns true if successful, false if not
   def air_loop_hvac_apply_single_zone_controls(air_loop_hvac, climate_zone)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}: No special economizer controls were modeled.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{air_loop_hvac.name}: No special economizer controls were modeled.")
     return true
   end
 
@@ -521,7 +521,7 @@ class NECB2011
     when 'FuelOilNo1', 'FuelOilNo2'
       fuel_type = 'Oil'
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.BoilerHotWater', "For #{boiler_hot_water.name}, a fuel type of #{fuel_type} is not yet supported.  Assuming 'Gas.'")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{boiler_hot_water.name}, a fuel type of #{fuel_type} is not yet supported.  Assuming 'Gas.'")
       fuel_type = 'Gas'
     end
 
@@ -591,7 +591,7 @@ class NECB2011
     boiler_table = @standards_data['boilers']
     blr_props = model_find_object(boiler_table, search_criteria, capacity_btu_per_hr)
     unless blr_props
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.BoilerHotWater', "For #{boiler_hot_water.name}, cannot find boiler properties, cannot apply efficiency standard.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{boiler_hot_water.name}, cannot find boiler properties, cannot apply efficiency standard.")
       successfully_set_all_properties = false
       return successfully_set_all_properties
     end
@@ -601,7 +601,7 @@ class NECB2011
     if eff_fplr
       boiler_hot_water.setNormalizedBoilerEfficiencyCurve(eff_fplr)
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.BoilerHotWater', "For #{boiler_hot_water.name}, cannot find eff_fplr curve, will not be set.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{boiler_hot_water.name}, cannot find eff_fplr curve, will not be set.")
       successfully_set_all_properties = false
     end
 
@@ -613,14 +613,14 @@ class NECB2011
       min_afue = blr_props['minimum_annual_fuel_utilization_efficiency']
       thermal_eff = OpenstudioStandards::HVAC.afue_to_thermal_eff(min_afue)
       new_comp_name = "#{boiler_hot_water.name} #{capacity_kbtu_per_hr.round}kBtu/hr #{min_afue} AFUE"
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.BoilerHotWater', "For #{template}: #{boiler_hot_water.name}: #{fuel_type} #{fluid_type} Capacity = #{capacity_kbtu_per_hr.round}kBtu/hr; AFUE = #{min_afue}")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{template}: #{boiler_hot_water.name}: #{fuel_type} #{fluid_type} Capacity = #{capacity_kbtu_per_hr.round}kBtu/hr; AFUE = #{min_afue}")
     end
 
     # If specified as thermal efficiency
     unless blr_props['minimum_thermal_efficiency'].nil?
       thermal_eff = blr_props['minimum_thermal_efficiency']
       new_comp_name = "#{boiler_hot_water.name} #{capacity_kbtu_per_hr.round}kBtu/hr #{thermal_eff} Thermal Eff"
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.BoilerHotWater', "For #{template}: #{boiler_hot_water.name}: #{fuel_type} #{fluid_type} Capacity = #{capacity_kbtu_per_hr.round}kBtu/hr; Thermal Efficiency = #{thermal_eff}")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{template}: #{boiler_hot_water.name}: #{fuel_type} #{fluid_type} Capacity = #{capacity_kbtu_per_hr.round}kBtu/hr; Thermal Efficiency = #{thermal_eff}")
     end
 
     # If specified as combustion efficiency
@@ -628,7 +628,7 @@ class NECB2011
       min_comb_eff = blr_props['minimum_combustion_efficiency']
       thermal_eff = OpenstudioStandards::HVAC.combustion_eff_to_thermal_eff(min_comb_eff)
       new_comp_name = "#{boiler_hot_water.name} #{capacity_kbtu_per_hr.round}kBtu/hr #{min_comb_eff} Combustion Eff"
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.BoilerHotWater', "For #{template}: #{boiler_hot_water.name}: #{fuel_type} #{fluid_type} Capacity = #{capacity_kbtu_per_hr.round}kBtu/hr; Combustion Efficiency = #{min_comb_eff}")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{template}: #{boiler_hot_water.name}: #{fuel_type} #{fluid_type} Capacity = #{capacity_kbtu_per_hr.round}kBtu/hr; Combustion Efficiency = #{min_comb_eff}")
     end
 
     # Set the name
@@ -687,7 +687,7 @@ class NECB2011
       chlr_types_table = @standards_data['chiller_types']
       chlr_type_props = model_find_object(chlr_types_table, chlr_type_search_criteria, capacity_tons)
       unless chlr_type_props
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ChillerElectricEIR', "For #{chiller_electric_eir.name}, cannot find chiller type information")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{chiller_electric_eir.name}, cannot find chiller type information")
         successfully_set_all_properties = false
         return successfully_set_all_properties
       end
@@ -699,7 +699,7 @@ class NECB2011
     chlr_table = @standards_data['chillers']
     chlr_props = model_find_object(chlr_table, search_criteria, capacity_tons, Date.today)
     unless chlr_props
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ChillerElectricEIR', "For #{chiller_electric_eir.name}, cannot find chiller properties, cannot apply standard efficiencies or curves.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{chiller_electric_eir.name}, cannot find chiller properties, cannot apply standard efficiencies or curves.")
       successfully_set_all_properties = false
       return successfully_set_all_properties
     end
@@ -709,7 +709,7 @@ class NECB2011
     if cool_cap_ft
       chiller_electric_eir.setCoolingCapacityFunctionOfTemperature(cool_cap_ft)
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ChillerElectricEIR', "For #{chiller_electric_eir.name}, cannot find cool_cap_ft curve, will not be set.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{chiller_electric_eir.name}, cannot find cool_cap_ft curve, will not be set.")
       successfully_set_all_properties = false
     end
 
@@ -718,7 +718,7 @@ class NECB2011
     if cool_eir_ft
       chiller_electric_eir.setElectricInputToCoolingOutputRatioFunctionOfTemperature(cool_eir_ft)
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ChillerElectricEIR', "For #{chiller_electric_eir.name}, cannot find cool_eir_ft curve, will not be set.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{chiller_electric_eir.name}, cannot find cool_eir_ft curve, will not be set.")
       successfully_set_all_properties = false
     end
 
@@ -728,7 +728,7 @@ class NECB2011
     if cool_plf_fplr
       chiller_electric_eir.setElectricInputToCoolingOutputRatioFunctionOfPLR(cool_plf_fplr)
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ChillerElectricEIR', "For #{chiller_electric_eir.name}, cannot find cool_plf_fplr curve, will not be set.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{chiller_electric_eir.name}, cannot find cool_plf_fplr curve, will not be set.")
       successfully_set_all_properties = false
     end
 
@@ -740,7 +740,7 @@ class NECB2011
       cop = OpenstudioStandards::HVAC.kw_per_ton_to_cop(kw_per_ton)
       chiller_electric_eir.setReferenceCOP(cop)
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ChillerElectricEIR', "For #{chiller_electric_eir.name}, cannot find minimum full load efficiency, will not be set.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{chiller_electric_eir.name}, cannot find minimum full load efficiency, will not be set.")
       successfully_set_all_properties = false
     end
 
@@ -768,7 +768,7 @@ class NECB2011
 
     # Append the name with size and kw/ton
     chiller_electric_eir.setName("#{chiller_electric_eir.name} #{capacity_tons.round}tons #{kw_per_ton.round(1)}kW/ton")
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.ChillerElectricEIR', "For #{template}: #{chiller_electric_eir.name}: #{cooling_type} #{condenser_type} #{compressor_type} Capacity = #{capacity_tons.round}tons; COP = #{cop.round(1)} (#{kw_per_ton.round(1)}kW/ton)")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{template}: #{chiller_electric_eir.name}: #{cooling_type} #{condenser_type} #{compressor_type} Capacity = #{capacity_tons.round}tons; COP = #{cop.round(1)} (#{kw_per_ton.round(1)}kW/ton)")
 
     return successfully_set_all_properties
   end
@@ -804,7 +804,7 @@ class NECB2011
     coil_props = model_find_object(coil_table, search_criteria, [capacity_btu_per_hr, 0.001].max)
 
     unless coil_props
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CoilHeatingGas', "For #{coil_heating_gas.name}, cannot find coil props, cannot apply efficiency standard.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{coil_heating_gas.name}, cannot find coil props, cannot apply efficiency standard.")
       successfully_set_all_properties = false
       return successfully_set_all_properties
     end
@@ -817,14 +817,14 @@ class NECB2011
       min_afue = coil_props['minimum_annual_fuel_utilization_efficiency']
       thermal_eff = OpenstudioStandards::HVAC.afue_to_thermal_eff(min_afue)
       new_comp_name = "#{coil_heating_gas.name} #{capacity_kbtu_per_hr.round}kBtu/hr #{min_afue} AFUE"
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CoilHeatingGas', "For #{template}: #{coil_heating_gas.name}: Capacity = #{capacity_kbtu_per_hr.round}kBtu/hr; AFUE = #{min_afue}")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{template}: #{coil_heating_gas.name}: Capacity = #{capacity_kbtu_per_hr.round}kBtu/hr; AFUE = #{min_afue}")
     end
 
     # If specified as thermal efficiency
     unless coil_props['minimum_thermal_efficiency'].nil?
       thermal_eff = coil_props['minimum_thermal_efficiency']
       new_comp_name = "#{coil_heating_gas.name} #{capacity_kbtu_per_hr.round}kBtu/hr #{thermal_eff} Thermal Eff"
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CoilHeatingGas', "For #{template}: #{coil_heating_gas.name}: Capacity = #{capacity_kbtu_per_hr.round}kBtu/hr; Thermal Efficiency = #{thermal_eff}")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{template}: #{coil_heating_gas.name}: Capacity = #{capacity_kbtu_per_hr.round}kBtu/hr; Thermal Efficiency = #{thermal_eff}")
     end
 
     # If specified as combustion efficiency
@@ -832,11 +832,11 @@ class NECB2011
       min_comb_eff = coil_props['minimum_combustion_efficiency']
       thermal_eff = OpenstudioStandards::HVAC.combustion_eff_to_thermal_eff(min_comb_eff)
       new_comp_name = "#{coil_heating_gas.name} #{capacity_kbtu_per_hr.round}kBtu/hr #{min_comb_eff} Combustion Eff"
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CoilHeatingGas', "For #{template}: #{coil_heating_gas.name}: Capacity = #{capacity_kbtu_per_hr.round}kBtu/hr; Combustion Efficiency = #{min_comb_eff}")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{template}: #{coil_heating_gas.name}: Capacity = #{capacity_kbtu_per_hr.round}kBtu/hr; Combustion Efficiency = #{min_comb_eff}")
     end
 
     unless thermal_eff
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CoilHeatingGas', "For #{CoilHeatingGas.name}, cannot find coil efficiency, cannot apply efficiency standard.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{CoilHeatingGas.name}, cannot find coil efficiency, cannot apply efficiency standard.")
       successfully_set_all_properties = false
       return successfully_set_all_properties
     end
@@ -868,7 +868,7 @@ class NECB2011
 
     # Check to make sure properties were found
     if coil_props.nil?
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CoilHeatingGas', "For #{coil_heating_gas.name}, cannot find efficiency info using #{search_criteria} and capacity #{capacity_btu_per_hr} btu/hr, cannot apply efficiency standard.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{coil_heating_gas.name}, cannot find efficiency info using #{search_criteria} and capacity #{capacity_btu_per_hr} btu/hr, cannot apply efficiency standard.")
       successfully_set_all_properties = false
     end
 
@@ -877,7 +877,7 @@ class NECB2011
     if plffplr_curve
       coil_heating_gas.setPartLoadFractionCorrelationCurve(plffplr_curve)
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CoilHeatingGas', "For #{coil_heating_gas.name}, cannot find plffplr curve, will not be set.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{coil_heating_gas.name}, cannot find plffplr curve, will not be set.")
       successfully_set_all_properties = false
     end
 
@@ -999,7 +999,7 @@ class NECB2011
 
     # Check to make sure properties were found
     if ac_props.nil?
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CoilCoolingDXMultiSpeed', "For #{coil_cooling_dx_multi_speed.name}, cannot find efficiency info, cannot apply efficiency standard.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{coil_cooling_dx_multi_speed.name}, cannot find efficiency info, cannot apply efficiency standard.")
       successfully_set_all_properties = false
       return sql_db_vars_map
     end
@@ -1014,7 +1014,7 @@ class NECB2011
         stage.setTotalCoolingCapacityFunctionofTemperatureCurve(cool_cap_ft)
       end
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CoilCoolingDXMultiSpeed', "For #{coil_cooling_dx_multi_speed.name}, cannot find cool_cap_ft curve, will not be set.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{coil_cooling_dx_multi_speed.name}, cannot find cool_cap_ft curve, will not be set.")
       successfully_set_all_properties = false
       return sql_db_vars_map
     end
@@ -1026,7 +1026,7 @@ class NECB2011
         stage.setTotalCoolingCapacityFunctionofFlowFractionCurve(cool_cap_fflow)
       end
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CoilCoolingDXMultiSpeed', "For #{coil_cooling_dx_multi_speed.name}, cannot find cool_cap_fflow curve, will not be set.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{coil_cooling_dx_multi_speed.name}, cannot find cool_cap_fflow curve, will not be set.")
       successfully_set_all_properties = false
       return sql_db_vars_map
     end
@@ -1038,7 +1038,7 @@ class NECB2011
         stage.setEnergyInputRatioFunctionofTemperatureCurve(cool_eir_ft)
       end
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CoilCoolingDXMultiSpeed', "For #{coil_cooling_dx_multi_speed.name}, cannot find cool_eir_ft curve, will not be set.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{coil_cooling_dx_multi_speed.name}, cannot find cool_eir_ft curve, will not be set.")
       successfully_set_all_properties = false
       return sql_db_vars_map
     end
@@ -1050,7 +1050,7 @@ class NECB2011
         stage.setEnergyInputRatioFunctionofFlowFractionCurve(cool_eir_fflow)
       end
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CoilCoolingDXMultiSpeed', "For #{coil_cooling_dx_multi_speed.name}, cannot find cool_eir_fflow curve, will not be set.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{coil_cooling_dx_multi_speed.name}, cannot find cool_eir_fflow curve, will not be set.")
       successfully_set_all_properties = false
       return sql_db_vars_map
     end
@@ -1062,7 +1062,7 @@ class NECB2011
         stage.setPartLoadFractionCorrelationCurve(cool_plf_fplr)
       end
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CoilCoolingDXMultiSpeed', "For #{coil_cooling_dx_multi_speed.name}, cannot find cool_plf_fplr curve, will not be set.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{coil_cooling_dx_multi_speed.name}, cannot find cool_plf_fplr curve, will not be set.")
       successfully_set_all_properties = false
       return sql_db_vars_map
     end
@@ -1269,7 +1269,7 @@ class NECB2011
 
     # Check to make sure properties were found
     if heater_props.nil?
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CoilHeatingGasMultiSpeed', "For #{coil_heating_gas_multi_stage.name}, cannot find efficiency info, cannot apply efficiency standard.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{coil_heating_gas_multi_stage.name}, cannot find efficiency info, cannot apply efficiency standard.")
       successfully_set_all_properties = false
       return successfully_set_all_properties
     end
@@ -1279,7 +1279,7 @@ class NECB2011
     if efffplr
       coil_heating_gas_multi_stage.setPartLoadFractionCorrelationCurve(efffplr)
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CoilHeatingGasMultiStage', "For #{coil_heating_gas_multi_stage.name}, cannot find efffplr curve, will not be set.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{coil_heating_gas_multi_stage.name}, cannot find efffplr curve, will not be set.")
       successfully_set_all_properties = false
       return successfully_set_all_properties
     end
@@ -1292,14 +1292,14 @@ class NECB2011
       min_afue = heater_props['minimum_annual_fuel_utilization_efficiency']
       thermal_eff = OpenstudioStandards::HVAC.afue_to_thermal_eff(min_afue)
       new_comp_name = "#{coil_heating_gas_multi_stage.name} #{capacity_kbtu_per_hr.round}kBtu/hr #{min_afue} AFUE"
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CoilHeatingGasMultiStage', "For #{template}: #{coil_heating_gas_multi_stage.name}: #{fuel_type} Capacity = #{capacity_kbtu_per_hr.round}kBtu/hr; AFUE = #{min_afue}")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{template}: #{coil_heating_gas_multi_stage.name}: #{fuel_type} Capacity = #{capacity_kbtu_per_hr.round}kBtu/hr; AFUE = #{min_afue}")
     end
 
     # If specified as thermal efficiency
     unless heater_props['minimum_thermal_efficiency'].nil?
       thermal_eff = heater_props['minimum_thermal_efficiency']
       new_comp_name = "#{coil_heating_gas_multi_stage.name} #{capacity_kbtu_per_hr.round}kBtu/hr #{thermal_eff} Thermal Eff"
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CoilHeatingGasMultiStage', "For #{template}: #{coil_heating_gas_multi_stage.name}: #{fuel_type} Capacity = #{capacity_kbtu_per_hr.round}kBtu/hr; Thermal Efficiency = #{thermal_eff}")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{template}: #{coil_heating_gas_multi_stage.name}: #{fuel_type} Capacity = #{capacity_kbtu_per_hr.round}kBtu/hr; Thermal Efficiency = #{thermal_eff}")
     end
 
     # If specified as combustion efficiency
@@ -1307,7 +1307,7 @@ class NECB2011
       min_comb_eff = heater_props['minimum_combustion_efficiency']
       thermal_eff = OpenstudioStandards::HVAC.combustion_eff_to_thermal_eff(min_comb_eff)
       new_comp_name = "#{coil_heating_gas_multi_stage.name} #{capacity_kbtu_per_hr.round}kBtu/hr #{min_comb_eff} Combustion Eff"
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.BoilerHotWater', "For #{template}: #{coil_heating_gas_multi_stage.name}: #{fuel_type} Capacity = #{capacity_kbtu_per_hr.round}kBtu/hr; Combustion Efficiency = #{min_comb_eff}")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{template}: #{coil_heating_gas_multi_stage.name}: #{fuel_type} Capacity = #{capacity_kbtu_per_hr.round}kBtu/hr; Combustion Efficiency = #{min_comb_eff}")
     end
     coil_heating_gas_multi_stage.setName(new_comp_name)
 
@@ -1420,14 +1420,14 @@ class NECB2011
     else
       motor_properties = model_find_object(motors_table, search_criteria, motor_bhp)
       if motor_properties.nil?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Fan', "For #{fan.name}, could not find motor properties using search criteria: #{search_criteria}, motor_bhp = #{motor_bhp} hp.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{fan.name}, could not find motor properties using search criteria: #{search_criteria}, motor_bhp = #{motor_bhp} hp.")
         return [fan_motor_eff, nominal_hp]
       end
 
       nominal_hp = motor_properties['maximum_capacity'].to_f.round(1)
       # If the biggest fan motor size is hit, use the highest category efficiency
       if nominal_hp == 9999.0
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Fan', "For #{fan.name}, there is no greater nominal HP.  Use the efficiency of the largest motor category.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{fan.name}, there is no greater nominal HP.  Use the efficiency of the largest motor category.")
         nominal_hp = motor_bhp
       end
 
@@ -1442,7 +1442,7 @@ class NECB2011
     motor_properties = model_find_object(motors_table, search_criteria, nominal_hp + 0.01)
 
     if motor_properties.nil?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Fan', "For #{fan.name}, could not find nominal motor properties using search criteria: #{search_criteria}, motor_hp = #{nominal_hp} hp.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{fan.name}, could not find nominal motor properties using search criteria: #{search_criteria}, motor_hp = #{nominal_hp} hp.")
       return [fan_motor_eff, nominal_hp]
     end
     fan_motor_eff = motor_properties['nominal_full_load_efficiency']
@@ -1482,7 +1482,7 @@ class NECB2011
 
     motor_properties = model_find_object(motors, search_criteria, motor_bhp)
     if motor_properties.nil?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Pump', "For #{pump.name}, could not find motor properties using search criteria: #{search_criteria}, motor_bhp = #{motor_bhp} hp.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{pump.name}, could not find motor properties using search criteria: #{search_criteria}, motor_bhp = #{motor_bhp} hp.")
       return [motor_eff, nominal_hp]
     end
 
@@ -1497,7 +1497,7 @@ class NECB2011
     # Add 0.01 hp to avoid search errors.
     motor_properties = model_find_object(motors, search_criteria, nominal_hp + 0.01)
     if motor_properties.nil?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Fan', "For #{pump.name}, could not find nominal motor properties using search criteria: #{search_criteria}, motor_hp = #{nominal_hp} hp.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.necb.NECB2011.hvac_systems', "For #{pump.name}, could not find nominal motor properties using search criteria: #{search_criteria}, motor_hp = #{nominal_hp} hp.")
       return [motor_eff, nominal_hp]
     end
     motor_eff = motor_properties['nominal_full_load_efficiency']
@@ -1528,7 +1528,7 @@ class NECB2011
   def model_apply_sizing_parameters(model)
     model.getSizingParameters.setHeatingSizingFactor(get_standards_constant('sizing_factor_max_heating'))
     model.getSizingParameters.setCoolingSizingFactor(get_standards_constant('sizing_factor_max_cooling'))
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.Model', "Set sizing factors to #{get_standards_constant('sizing_factor_max_heating')} for heating and #{get_standards_constant('sizing_factor_max_heating')} for cooling.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "Set sizing factors to #{get_standards_constant('sizing_factor_max_heating')} for heating and #{get_standards_constant('sizing_factor_max_heating')} for cooling.")
   end
 
   def fan_constant_volume_apply_prototype_fan_pressure_rise(fan_constant_volume)
@@ -1584,7 +1584,7 @@ class NECB2011
         if oa_sys.is_initialized
           oa_sys = oa_sys.get
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.prototype.Model', "#{air_loop.name} is required to have an economizer, but it has no OA system.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.necb.NECB2011.hvac_systems', "#{air_loop.name} is required to have an economizer, but it has no OA system.")
           next
         end
         oa_control = oa_sys.getControllerOutdoorAir
@@ -1830,7 +1830,7 @@ class NECB2011
           (data['building_type'].to_s == 'Space Function')
       end
       if sp_type_info.nil?
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.thermal_zone_get_centroid_per_floor', "The space type called #{sp_type} could not be found.  Please check that the schedules.json file is available and that the space types are spelled correctly")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.hvac_systems', "The space type called #{sp_type} could not be found.  Please check that the schedules.json file is available and that the space types are spelled correctly")
         next
       end
       # Determine if space is heated or cooled via spacetype heating or cooling setpoints also checking if the space is
@@ -2439,7 +2439,7 @@ class NECB2011
     if air_terminal_single_duct_vav_reheat.constantMinimumAirFlowFraction.is_initialized
       flow_rate_fraction = air_terminal_single_duct_vav_reheat.constantMinimumAirFlowFraction.get
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirTerminalSingleDuctVAVReheat', \
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.hvac_systems',
       "Minimum flow fraction is not defined for terminal device #{air_terminal_single_duct_vav_reheat.name}")
       return false
     end

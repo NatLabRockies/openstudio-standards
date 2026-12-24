@@ -38,7 +38,7 @@ module Warehouse
     # Set original building North axis
     OpenstudioStandards::Geometry.model_set_building_north_axis(model, 90.0)
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Adjusting geometry input')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.Warehouse', 'Adjusting geometry input')
     case template
       when '90.1-2010', '90.1-2013', '90.1-2016', '90.1-2019'
         case climate_zone
@@ -85,7 +85,7 @@ module Warehouse
     sch = model_add_schedule(model, 'Warehouse INFIL_Door_Opening_SCH')
 
     if !sch.initialized
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.prototype.Warehouse', 'Could not find Bulk storage schedule.')
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.prototypes.common.buildings.Prototype.Warehouse', 'Could not find Bulk storage schedule.')
       return false
     end
 

@@ -135,7 +135,7 @@ module OpenstudioStandards
     # @return [Hash] A hash of envelope data used by other methods
     # @todo full list of hash returns aren't documented yet
     def self.model_envelope_data(model)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', 'Gathering envelope data.')
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', 'Gathering envelope data.')
 
       # hash to contain envelope data
       envelope_data_hash = {}
@@ -248,7 +248,7 @@ module OpenstudioStandards
                     envelope_data_hash[:space_types][space_type][:htg_setpoint][htg_sch] = space_floor_area
                   end
                 else
-                  OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', "#{space.thermalZone.get.name} containing #{space.name} doesn't have a heating setpoint schedule.")
+                  OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', "#{space.thermalZone.get.name} containing #{space.name} doesn't have a heating setpoint schedule.")
                 end
 
                 # log cooling schedule
@@ -260,15 +260,15 @@ module OpenstudioStandards
                     envelope_data_hash[:space_types][space_type][:clg_setpoint][clg_sch] = space_floor_area
                   end
                 else
-                  OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', "#{space.thermalZone.get.name} containing #{space.name} doesn't have a heating setpoint schedule.")
+                  OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', "#{space.thermalZone.get.name} containing #{space.name} doesn't have a heating setpoint schedule.")
                 end
 
               else
-                OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', "#{space.name} either isn't in a thermal zone or doesn't have a thermostat assigned")
+                OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', "#{space.name} either isn't in a thermal zone or doesn't have a thermostat assigned")
               end
 
             else
-              OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', "#{space.name} is included in the building floor area but isn't assigned a space type.")
+              OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', "#{space.name} is included in the building floor area but isn't assigned a space type.")
             end
 
           end
@@ -361,7 +361,7 @@ module OpenstudioStandards
         # store perimeter from first story that doesn't have ground walls
         if story_has_ground_walls.empty? && envelope_data_hash[:building_perimeter].nil?
           envelope_data_hash[:building_perimeter] = envelope_data_hash[:stories][story][:story_perimeter]
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', " * #{story.name} is the first above grade story and will be used for the building perimeter.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', " * #{story.name} is the first above grade story and will be used for the building perimeter.")
         end
       end
 
@@ -373,7 +373,7 @@ module OpenstudioStandards
       # warn for spaces that are not on a story (in future could infer stories for these)
       model.getSpaces.sort.each do |space|
         if !space.buildingStory.is_initialized
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', "#{space.name} is not on a building story, may have unexpected results.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', "#{space.name} is not on a building story, may have unexpected results.")
         end
       end
 
@@ -460,7 +460,7 @@ module OpenstudioStandards
 
       # warn about site shading
       if !model.getSite.shadingSurfaceGroups.empty?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', 'The model has one or more site shading surfaces. New geometry may not be positioned where expected, it will be centered over the center of the original geometry.')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', 'The model has one or more site shading surfaces. New geometry may not be positioned where expected, it will be centered over the center of the original geometry.')
       end
 
       # flatten story_hash out to individual stories included in building area
@@ -634,7 +634,7 @@ module OpenstudioStandards
               end
               surface.setVertices(new_vertices)
               num_removed = vertices.size - surface.vertices.size
-              OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', "#{surface.name} has duplicate vertices. Started with #{vertices.size} vertices, removed #{num_removed}.")
+              OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', "#{surface.name} has duplicate vertices. Started with #{vertices.size} vertices, removed #{num_removed}.")
               fixed = true
             else
               array << vertex
@@ -648,7 +648,7 @@ module OpenstudioStandards
           starting_count = surface.vertices.size
           final_count = new_vertices.size
           if final_count < starting_count
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', "Removing #{starting_count - final_count} collinear vertices from #{surface.name}.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', "Removing #{starting_count - final_count} collinear vertices from #{surface.name}.")
             surface.setVertices(new_vertices)
           end
         end
@@ -666,11 +666,11 @@ module OpenstudioStandards
               next if surface_a == surface_b # dont' test against same surface
 
               if surface_a.equalVertices(surface_b)
-                OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', "#{surface_a.name} and #{surface_b.name} in #{space.name} have duplicate geometry, removing #{surface_b.name}.")
+                OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', "#{surface_a.name} and #{surface_b.name} in #{space.name} have duplicate geometry, removing #{surface_b.name}.")
                 surface_b.remove
               elsif surface_a.reverseEqualVertices(surface_b)
                 # @todo add logic to determine which face naormal is reversed and which is correct
-                OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', "#{surface_a.name} and #{surface_b.name} in #{space.name} have reversed geometry, removing #{surface_b.name}.")
+                OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', "#{surface_a.name} and #{surface_b.name} in #{space.name} have reversed geometry, removing #{surface_b.name}.")
                 surface_b.remove
               end
             end
@@ -695,7 +695,7 @@ module OpenstudioStandards
                 OpenStudio::Model.matchSurfaces(spaces_temp)
               end
             end
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "Intersecting and matching surfaces in story #{story.name}, this will create additional geometry.")
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "Intersecting and matching surfaces in story #{story.name}, this will create additional geometry.")
           end
         else
           # intersect and surface match two pair by pair
@@ -704,7 +704,7 @@ module OpenstudioStandards
           model.getSpaces.sort.each do |space_a|
             spaces_b.delete(space_a)
             spaces_b.each do |space_b|
-              # OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "Intersecting and matching surfaces between #{space_a.name} and #{space.name}")
+              # OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "Intersecting and matching surfaces between #{space_a.name} and #{space.name}")
               spaces_temp = OpenStudio::Model::SpaceVector.new
               spaces_temp << space_a
               spaces_temp << space_b
@@ -713,7 +713,7 @@ module OpenstudioStandards
               OpenStudio::Model.matchSurfaces(spaces_temp)
             end
           end
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', 'Intersecting and matching surfaces in model, this will create additional geometry.')
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', 'Intersecting and matching surfaces in model, this will create additional geometry.')
         end
       else
         if bar_hash[:make_mid_story_surfaces_adiabatic]
@@ -727,7 +727,7 @@ module OpenstudioStandards
             # intersect and sort
             OpenStudio::Model.intersectSurfaces(story_spaces)
             OpenStudio::Model.matchSurfaces(story_spaces)
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "Intersecting and matching surfaces in story #{story.name}, this will create additional geometry.")
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "Intersecting and matching surfaces in story #{story.name}, this will create additional geometry.")
           end
         else
           # intersect surfaces
@@ -736,7 +736,7 @@ module OpenstudioStandards
           if intersect_surfaces
             OpenStudio::Model.intersectSurfaces(spaces)
             OpenStudio::Model.matchSurfaces(spaces)
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', 'Intersecting and matching surfaces in model, this will create additional geometry.')
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', 'Intersecting and matching surfaces in model, this will create additional geometry.')
           end
         end
       end
@@ -763,7 +763,7 @@ module OpenstudioStandards
       # set wall boundary condtions to adiabatic if using make_mid_story_surfaces_adiabatic prior to windows being made
       if bar_hash[:make_mid_story_surfaces_adiabatic]
 
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', 'Finding non-exterior walls and setting boundary condition to adiabatic')
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', 'Finding non-exterior walls and setting boundary condition to adiabatic')
 
         # need to organize by story incase top story is partial story
         # should also be only for a single bar
@@ -824,7 +824,7 @@ module OpenstudioStandards
         end
 
         if missed_match_count > 0
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "#{missed_match_count} surfaces that were exterior appear to be interior walls and had boundary condition chagned to adiabiatic.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "#{missed_match_count} surfaces that were exterior appear to be interior walls and had boundary condition chagned to adiabiatic.")
         end
       end
 
@@ -933,7 +933,7 @@ module OpenstudioStandards
                 surface.setWindowToWallRatio(wwr_w)
               end
             else
-              OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create', "Unexpected value of facade: #{absolute_azimuth}.")
+              OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_bar', "Unexpected value of facade: #{absolute_azimuth}.")
               return false
             end
           end
@@ -942,7 +942,7 @@ module OpenstudioStandards
 
       # report space types with custom wwr values
       space_type_wwr_overrides.each do |space_type, wwr|
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "For #{space_type.name} the default building wwr was replaced with a space type specfic value of #{wwr}")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "For #{space_type.name} the default building wwr was replaced with a space type specfic value of #{wwr}")
       end
 
       new_floor_area_si = 0.0
@@ -953,9 +953,9 @@ module OpenstudioStandards
 
       final_floor_area_ip = OpenStudio.convert(model.getBuilding.floorArea, 'm^2', 'ft^2').get
       if new_floor_area_ip == final_floor_area_ip
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "Created bar envelope with floor area of #{OpenStudio.toNeatString(new_floor_area_ip, 0, true)} ft^2.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "Created bar envelope with floor area of #{OpenStudio.toNeatString(new_floor_area_ip, 0, true)} ft^2.")
       else
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "Created bar envelope with floor area of #{OpenStudio.toNeatString(new_floor_area_ip, 0, true)} ft^2. Total building area is #{OpenStudio.toNeatString(final_floor_area_ip, 0, true)} ft^2.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "Created bar envelope with floor area of #{OpenStudio.toNeatString(new_floor_area_ip, 0, true)} ft^2. Total building area is #{OpenStudio.toNeatString(final_floor_area_ip, 0, true)} ft^2.")
       end
 
       return new_spaces
@@ -992,7 +992,7 @@ module OpenstudioStandards
       )
       bar_hash[:space_type_adjacency_pairs] = adjacency_pairs.empty? ? nil : adjacency_pairs
       unless adjacency_pairs.empty?
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create',
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar',
                            "Slicing #{adjacency_pairs.map { |exhaust, makeup| "'#{makeup}' next to '#{exhaust}'" }.join(', ')} so makeup air has an adjacent source.")
       end
       bar_hash[:building_wwr_n] = args[:wwr]
@@ -1002,7 +1002,7 @@ module OpenstudioStandards
 
       # round up non integer stoires to next integer
       num_stories_round_up = num_stories.ceil
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "Making bar with length of #{OpenStudio.toNeatString(OpenStudio.convert(length, 'm', 'ft').get, 0, true)} ft and width of #{OpenStudio.toNeatString(OpenStudio.convert(width, 'm', 'ft').get, 0, true)} ft")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "Making bar with length of #{OpenStudio.toNeatString(OpenStudio.convert(length, 'm', 'ft').get, 0, true)} ft and width of #{OpenStudio.toNeatString(OpenStudio.convert(width, 'm', 'ft').get, 0, true)} ft")
 
       # party_walls_array to be used by orientation specific or fractional party wall values
       party_walls_array = [] # this is an array of arrays, where each entry is effective building story with array of directions
@@ -1034,7 +1034,7 @@ module OpenstudioStandards
 
       # calculate party walls if using party_wall_fraction method
       if args[:party_wall_fraction] > 0 && !party_walls_array.empty?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', 'Both orientation and fractional party wall values arguments were populated, will ignore fractional party wall input')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', 'Both orientation and fractional party wall values arguments were populated, will ignore fractional party wall input')
       elsif args[:party_wall_fraction] > 0
         # orientation of long and short side of building will vary based on building rotation
 
@@ -1180,15 +1180,15 @@ module OpenstudioStandards
       end
       # @todo extend to address when top and or bottom story are not exposed via argument
       if ground_floor_area > target_footprint + 0.001 || roof_area > target_footprint + 0.001
-        # OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create', "Ground exposed floor or Roof area is larger than footprint, likely inter-floor surface matching and intersection error.")
+        # OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_bar', "Ground exposed floor or Roof area is larger than footprint, likely inter-floor surface matching and intersection error.")
         # return false
 
         # not providing adiabatic work around when top story is partial story.
         if args[:num_stories_above_grade].to_i == args[:num_stories_above_grade].ceil
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', 'Ground exposed floor or Roof area is larger than footprint, likely inter-floor surface matching and intersection error, altering impacted surfaces boundary condition to be adiabatic.')
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', 'Ground exposed floor or Roof area is larger than footprint, likely inter-floor surface matching and intersection error, altering impacted surfaces boundary condition to be adiabatic.')
           match_error = true
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create', 'Ground exposed floor or Roof area is larger than footprint, likely inter-floor surface matching and intersection error.')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_bar', 'Ground exposed floor or Roof area is larger than footprint, likely inter-floor surface matching and intersection error.')
           return false
         end
       else
@@ -1311,11 +1311,11 @@ module OpenstudioStandards
 
       if args[:ns_to_ew_ratio].abs < 0.01
         if building_form_defaults[:aspect_ratio].nil?
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create', "No aspect ratio form default is available for building type '#{primary_building_type}'. Provide a non-zero :ns_to_ew_ratio argument or an :aspect_ratio value in :building_form_defaults.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_bar', "No aspect ratio form default is available for building type '#{primary_building_type}'. Provide a non-zero :ns_to_ew_ratio argument or an :aspect_ratio value in :building_form_defaults.")
           return false
         end
         args[:ns_to_ew_ratio] = building_form_defaults[:aspect_ratio]
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "0.0 value for aspect ratio will be replaced with smart default for #{primary_building_type} of #{building_form_defaults[:aspect_ratio]}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "0.0 value for aspect ratio will be replaced with smart default for #{primary_building_type} of #{building_form_defaults[:aspect_ratio]}.")
       end
 
       if args[:perim_mult].abs < 0.01
@@ -1325,33 +1325,33 @@ module OpenstudioStandards
         else
           args[:perim_mult] = 1.0
         end
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "0.0 value for minimum perimeter multiplier will be replaced with smart default for #{primary_building_type} of #{building_form_defaults[:perim_mult]}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "0.0 value for minimum perimeter multiplier will be replaced with smart default for #{primary_building_type} of #{building_form_defaults[:perim_mult]}.")
       elsif args[:perim_mult] < 1.0
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create', 'Other than the smart default value of 0, the minimum perimeter multiplier should be equal to 1.0 or greater.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_bar', 'Other than the smart default value of 0, the minimum perimeter multiplier should be equal to 1.0 or greater.')
         return false
       end
 
       if args[:floor_height].abs < 0.01
         if building_form_defaults[:typical_story].nil?
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create', "No typical story height form default is available for building type '#{primary_building_type}'. Provide a non-zero :floor_height argument or a :typical_story value in :building_form_defaults.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_bar', "No typical story height form default is available for building type '#{primary_building_type}'. Provide a non-zero :floor_height argument or a :typical_story value in :building_form_defaults.")
           return false
         end
         args[:floor_height] = building_form_defaults[:typical_story]
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "0.0 value for floor height will be replaced with smart default for #{primary_building_type} of #{building_form_defaults[:typical_story]}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "0.0 value for floor height will be replaced with smart default for #{primary_building_type} of #{building_form_defaults[:typical_story]}.")
         defaulted_args << 'floor_height'
       end
       # because of this can't set wwr to 0.0. If that is desired then we can change this to check for 1.0 instead of 0.0
       if args[:wwr].abs < 0.01
         if building_form_defaults[:wwr].nil?
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create', "No window to wall ratio form default is available for building type '#{primary_building_type}'. Provide a non-zero :wwr argument or a :wwr value in :building_form_defaults.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_bar', "No window to wall ratio form default is available for building type '#{primary_building_type}'. Provide a non-zero :wwr argument or a :wwr value in :building_form_defaults.")
           return false
         end
         args[:wwr] = building_form_defaults[:wwr]
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "0.0 value for window to wall ratio will be replaced with smart default for #{primary_building_type} of #{building_form_defaults[:wwr]}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "0.0 value for window to wall ratio will be replaced with smart default for #{primary_building_type} of #{building_form_defaults[:wwr]}.")
       end
 
       # report initial condition of model
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "The building started with #{model.getSpaces.size} spaces.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "The building started with #{model.getSpaces.size} spaces.")
 
       # determine of ns_ew needs to be mirrored
       mirror_ns_ew = false
@@ -1368,7 +1368,7 @@ module OpenstudioStandards
       # creating space types for requested building types
       building_type_hash.each do |building_type, building_type_hash|
         display_building_type = building_type.nil? ? 'typical space types with no standards building type' : building_type
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "Creating Space Types for #{display_building_type}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "Creating Space Types for #{display_building_type}.")
 
         # mapping building_type name is needed for a few methods
         temp_standard = Standard.build(args[:template])
@@ -1390,7 +1390,7 @@ module OpenstudioStandards
           test = temp_standard.space_type_apply_rendering_color(space_type)
           if !test
             # @todo once fixed in standards un-comment this
-            # OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', "Could not find color for #{space_type.name}")
+            # OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', "Could not find color for #{space_type.name}")
           end
 
           # extend hash to hold new space type object
@@ -1415,10 +1415,10 @@ module OpenstudioStandards
       if args[:single_floor_area] > 0.0
         footprint_si = single_floor_area_si
         total_bldg_floor_area_si = footprint_si * num_stories.to_f
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', 'User-defined single floor area was used for calculation of total building floor area')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', 'User-defined single floor area was used for calculation of total building floor area')
         # add warning if custom_height_bar is true and applicable building type is selected
         if args[:custom_height_bar]
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', 'Cannot use custom height bar with single floor area method, will not create custom height bar.')
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', 'Cannot use custom height bar with single floor area method, will not create custom height bar.')
           args[:custom_height_bar] = false
         end
       else
@@ -1445,7 +1445,7 @@ module OpenstudioStandards
 
           # update building hash
           if !default_st.nil? && !circ_st.nil?
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "Combining #{default_st} and #{circ_st} into a group representing a double loaded corridor")
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "Combining #{default_st} and #{circ_st} into a group representing a double loaded corridor")
 
             # add new item
             building_type_hash[:space_types]['Double Loaded Corridor'] = {}
@@ -1533,14 +1533,14 @@ module OpenstudioStandards
 
       # set custom width
       if specified_bar_width_si > 0
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', 'Ignoring perimeter multiplier argument when non zero width argument is used')
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', 'Ignoring perimeter multiplier argument when non zero width argument is used')
         if footprint_si / specified_bar_width_si >= min_allow_size
           width = specified_bar_width_si
           length = footprint_si / width
         else
           length = min_allow_size
           width = footprint_si / length
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', 'User specified width results in a length that is too short, adjusting width to be narrower than specified.')
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', 'User specified width results in a length that is too short, adjusting width to be narrower than specified.')
         end
         width_cust_height = specified_bar_width_si
       else
@@ -1551,7 +1551,7 @@ module OpenstudioStandards
       length_cust_height = target_areas_cust_height / width_cust_height
       if args[:perim_mult] > 1.0 && target_areas_cust_height > 0.0
         # @todo update tests that hit this warning
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', 'Ignoring perimeter multiplier for bar that represents custom height spaces.')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', 'Ignoring perimeter multiplier for bar that represents custom height spaces.')
       end
 
       # check if dual bar is needed
@@ -1560,10 +1560,10 @@ module OpenstudioStandards
         if length / width != args[:ns_to_ew_ratio]
 
           if args[:ns_to_ew_ratio] >= 1.0 && args[:ns_to_ew_ratio] > length / width
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', "Can't meet target aspect ratio of #{args[:ns_to_ew_ratio]}, Lowering it to #{length / width} ")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', "Can't meet target aspect ratio of #{args[:ns_to_ew_ratio]}, Lowering it to #{length / width} ")
             args[:ns_to_ew_ratio] = length / width
           elsif args[:ns_to_ew_ratio] < 1.0 && args[:ns_to_ew_ratio] > length / width
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', "Can't meet target aspect ratio of #{args[:ns_to_ew_ratio]}, Increasing it to #{length / width} ")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', "Can't meet target aspect ratio of #{args[:ns_to_ew_ratio]}, Increasing it to #{length / width} ")
             args[:ns_to_ew_ratio] = length / width
           else
             # check if each bar would be longer then 15 feet, then set as dual bar and override perimeter multiplier
@@ -1572,7 +1572,7 @@ module OpenstudioStandards
             if [length_alt1, length_alt2].min >= min_allow_size
               dual_bar = true
             else
-              OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', 'Second bar would be below minimum length, will model as single bar')
+              OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', 'Second bar would be below minimum length, will model as single bar')
               # swap length and width if single bar and aspect ratio less than 1
               if args[:ns_to_ew_ratio] < 1.0
                 width = length
@@ -1582,10 +1582,10 @@ module OpenstudioStandards
           end
         end
       elsif args[:perim_mult] > 1.0 && args[:bar_division_method] == 'Multiple Space Types - Individual Stories Sliced'
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', 'You selected a perimeter multiplier greater than 1.0 for a supported bar division method. This will result in two detached rectangular buildings if secondary bar meets minimum size requirements.')
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', 'You selected a perimeter multiplier greater than 1.0 for a supported bar division method. This will result in two detached rectangular buildings if secondary bar meets minimum size requirements.')
         dual_bar = true
       elsif args[:perim_mult] > 1.0
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', "You selected a perimeter multiplier greater than 1.0 but didn't select a bar division method that supports this. The value for this argument will be ignored by the measure")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', "You selected a perimeter multiplier greater than 1.0 but didn't select a bar division method that supports this. The value for this argument will be ignored by the measure")
       end
 
       # calculations for dual bar, which later will be setup to run create_bar twice
@@ -1595,8 +1595,8 @@ module OpenstudioStandards
         target_perim = min_perim * args[:perim_mult]
         tol_testing = 0.00001
         dual_bar_calc_approach = nil # stretched, adiabatic_ends_bar_b, dual_bar
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "Minimum rectangle is #{OpenStudio.toNeatString(OpenStudio.convert(length, 'm', 'ft').get, 0, true)} ft x #{OpenStudio.toNeatString(OpenStudio.convert(width, 'm', 'ft').get, 0, true)} ft with an area of #{OpenStudio.toNeatString(OpenStudio.convert(length * width, 'm^2', 'ft^2').get, 0, true)} ft^2. Perimeter is #{OpenStudio.toNeatString(OpenStudio.convert(min_perim, 'm', 'ft').get, 0, true)} ft.")
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "Target dual bar perimeter is #{OpenStudio.toNeatString(OpenStudio.convert(target_perim, 'm', 'ft').get, 0, true)} ft.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "Minimum rectangle is #{OpenStudio.toNeatString(OpenStudio.convert(length, 'm', 'ft').get, 0, true)} ft x #{OpenStudio.toNeatString(OpenStudio.convert(width, 'm', 'ft').get, 0, true)} ft with an area of #{OpenStudio.toNeatString(OpenStudio.convert(length * width, 'm^2', 'ft^2').get, 0, true)} ft^2. Perimeter is #{OpenStudio.toNeatString(OpenStudio.convert(min_perim, 'm', 'ft').get, 0, true)} ft.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "Target dual bar perimeter is #{OpenStudio.toNeatString(OpenStudio.convert(target_perim, 'm', 'ft').get, 0, true)} ft.")
 
         # determine which of the three paths to hit target perimeter multiplier are possible
         # A use dual bar non adiabatic
@@ -1606,7 +1606,7 @@ module OpenstudioStandards
         # custom quadratic equation to solve two bars with common width 2l^2 - p*l + 4a = 0
         if ((target_perim**2) - (32 * footprint_si)) > 0
           if specified_bar_width_si > 0
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', 'Ignoring perimeter multiplier argument and using use specified bar width.')
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', 'Ignoring perimeter multiplier argument and using use specified bar width.')
             dual_double_end_width = specified_bar_width_si
             dual_double_end_length = footprint_si / dual_double_end_width
           else
@@ -1657,21 +1657,21 @@ module OpenstudioStandards
 
         # apply prescribed approach for stretched or dual bar
         if dual_bar_calc_approach == 'dual_bar'
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "Stretched  #{OpenStudio.toNeatString(OpenStudio.convert(dual_double_end_length, 'm', 'ft').get, 0, true)} ft x #{OpenStudio.toNeatString(OpenStudio.convert(dual_double_end_width, 'm', 'ft').get, 0, true)} ft rectangle has an area of #{OpenStudio.toNeatString(OpenStudio.convert(dual_double_end_length * dual_double_end_width, 'm^2', 'ft^2').get, 0, true)} ft^2. When split in two the perimeter will be #{OpenStudio.toNeatString(OpenStudio.convert((dual_double_end_length * 2) + (dual_double_end_width * 4), 'm', 'ft').get, 0, true)} ft")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "Stretched  #{OpenStudio.toNeatString(OpenStudio.convert(dual_double_end_length, 'm', 'ft').get, 0, true)} ft x #{OpenStudio.toNeatString(OpenStudio.convert(dual_double_end_width, 'm', 'ft').get, 0, true)} ft rectangle has an area of #{OpenStudio.toNeatString(OpenStudio.convert(dual_double_end_length * dual_double_end_width, 'm^2', 'ft^2').get, 0, true)} ft^2. When split in two the perimeter will be #{OpenStudio.toNeatString(OpenStudio.convert((dual_double_end_length * 2) + (dual_double_end_width * 4), 'm', 'ft').get, 0, true)} ft")
           if (target_area - (dual_double_end_length * dual_double_end_width)).abs > tol_testing || (target_perim - ((dual_double_end_length * 2) + (dual_double_end_width * 4))).abs > tol_testing
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', 'Unexpected values for dual rectangle.')
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', 'Unexpected values for dual rectangle.')
           end
 
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "For stretched split bar, to match target ns/ew aspect ratio #{OpenStudio.toNeatString(OpenStudio.convert(bar_a_length, 'm', 'ft').get, 0, true)} ft of bar should be horizontal, with #{OpenStudio.toNeatString(OpenStudio.convert(bar_b_length, 'm', 'ft').get, 0, true)} ft turned 90 degrees. Combined area is #{OpenStudio.toNeatString(OpenStudio.convert(area_a + area_b, 'm^2', 'ft^2').get, 0, true)} ft^2. Combined perimeter is #{OpenStudio.toNeatString(OpenStudio.convert((bar_a_length * 2) + (bar_b_length * 2) + (dual_double_end_width * 4), 'm', 'ft').get, 0, true)} ft")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "For stretched split bar, to match target ns/ew aspect ratio #{OpenStudio.toNeatString(OpenStudio.convert(bar_a_length, 'm', 'ft').get, 0, true)} ft of bar should be horizontal, with #{OpenStudio.toNeatString(OpenStudio.convert(bar_b_length, 'm', 'ft').get, 0, true)} ft turned 90 degrees. Combined area is #{OpenStudio.toNeatString(OpenStudio.convert(area_a + area_b, 'm^2', 'ft^2').get, 0, true)} ft^2. Combined perimeter is #{OpenStudio.toNeatString(OpenStudio.convert((bar_a_length * 2) + (bar_b_length * 2) + (dual_double_end_width * 4), 'm', 'ft').get, 0, true)} ft")
           if (target_area - (area_a + area_b)).abs > tol_testing || (target_perim - ((bar_a_length * 2) + (bar_b_length * 2) + (dual_double_end_width * 4))).abs > tol_testing
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', 'Unexpected values for rotated dual rectangle')
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', 'Unexpected values for rotated dual rectangle')
           end
         elsif dual_bar_calc_approach == 'adiabatic_ends_bar_b'
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "Can't hit target perimeter with two rectangles, need to make two ends adiabatic")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "Can't hit target perimeter with two rectangles, need to make two ends adiabatic")
 
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "For dual bar with adiabatic ends on bar b, to reach target aspect ratio #{OpenStudio.toNeatString(OpenStudio.convert(adiabatic_bar_a_length, 'm', 'ft').get, 0, true)} ft of bar should be north/south, with #{OpenStudio.toNeatString(OpenStudio.convert(adiabatic_bar_b_length, 'm', 'ft').get, 0, true)} ft turned 90 degrees. Combined area is #{OpenStudio.toNeatString(OpenStudio.convert(adiabatic_area_a + adiabatic_area_b, 'm^2', 'ft^2').get, 0, true)} ft^2}. Combined perimeter is #{OpenStudio.toNeatString(OpenStudio.convert((adiabatic_bar_a_length * 2) + (adiabatic_bar_b_length * 2) + (adiabatic_dual_double_end_width * 2), 'm', 'ft').get, 0, true)} ft")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "For dual bar with adiabatic ends on bar b, to reach target aspect ratio #{OpenStudio.toNeatString(OpenStudio.convert(adiabatic_bar_a_length, 'm', 'ft').get, 0, true)} ft of bar should be north/south, with #{OpenStudio.toNeatString(OpenStudio.convert(adiabatic_bar_b_length, 'm', 'ft').get, 0, true)} ft turned 90 degrees. Combined area is #{OpenStudio.toNeatString(OpenStudio.convert(adiabatic_area_a + adiabatic_area_b, 'm^2', 'ft^2').get, 0, true)} ft^2}. Combined perimeter is #{OpenStudio.toNeatString(OpenStudio.convert((adiabatic_bar_a_length * 2) + (adiabatic_bar_b_length * 2) + (adiabatic_dual_double_end_width * 2), 'm', 'ft').get, 0, true)} ft")
           if (target_area - (adiabatic_area_a + adiabatic_area_b)).abs > tol_testing || (target_perim - ((adiabatic_bar_a_length * 2) + (adiabatic_bar_b_length * 2) + (adiabatic_dual_double_end_width * 2))).abs > tol_testing
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', 'Unexpected values for rotated dual rectangle adiabatic ends bar b')
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', 'Unexpected values for rotated dual rectangle adiabatic ends bar b')
           end
         else
           # stretched bar
@@ -1680,12 +1680,12 @@ module OpenstudioStandards
           stretched_length = 0.25 * (target_perim + Math.sqrt((target_perim**2) - (16 * footprint_si)))
           stretched_width = footprint_si / stretched_length
           if (target_area - (stretched_length * stretched_width)).abs > tol_testing || (target_perim - ((stretched_length + stretched_width) * 2)) > tol_testing
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', 'Unexpected values for single stretched')
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', 'Unexpected values for single stretched')
           end
 
           width = stretched_width
           length = stretched_length
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "Creating a dual bar to match the target minimum perimeter multiplier at the given aspect ratio would result in a bar with edge shorter than #{OpenStudio.toNeatString(OpenStudio.convert(min_allow_size, 'm', 'ft').get, 0, true)} ft. Will create a single stretched bar instead that hits the target perimeter with a slightly different ns/ew aspect ratio.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "Creating a dual bar to match the target minimum perimeter multiplier at the given aspect ratio would result in a bar with edge shorter than #{OpenStudio.toNeatString(OpenStudio.convert(min_allow_size, 'm', 'ft').get, 0, true)} ft. Will create a single stretched bar instead that hits the target perimeter with a slightly different ns/ew aspect ratio.")
         end
       end
 
@@ -1758,7 +1758,7 @@ module OpenstudioStandards
                 secondary_footprint_counter -= hash_area
                 space_type_left -= hash_area
               else
-                OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "Shifting space types between bars to avoid sliver of #{k.name}.")
+                OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "Shifting space types between bars to avoid sliver of #{k.name}.")
               end
             end
 
@@ -1799,7 +1799,7 @@ module OpenstudioStandards
       if args.key?(:bar_sep_dist_mult) && args[:bar_sep_dist_mult] > 0.0
         offset_val = num_stories.ceil * floor_height * args[:bar_sep_dist_mult]
       elsif args.key?(:bar_sep_dist_mult)
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', 'Positive value is required for bar_sep_dist_mult, ignoring input and using value of 0.1')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', 'Positive value is required for bar_sep_dist_mult, ignoring input and using value of 0.1')
         offset_val = num_stories.ceil * floor_height * 0.1
       else
         offset_val = num_stories.ceil * floor_height * 10.0
@@ -1831,9 +1831,9 @@ module OpenstudioStandards
         if dual_bar_calc_approach == 'adiabatic_ends_bar_b'
           # warn that combination of dual bar with low perimeter multiplier and use of party wall may result in discrepency between target and actual adiabatic walls
           if args[:party_wall_fraction] > 0 || args[:party_wall_stories_north] > 0 || args[:party_wall_stories_south] > 0 || args[:party_wall_stories_east] > 0 || args[:party_wall_stories_west] > 0
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', 'The combination of low perimeter multiplier and use of non zero party wall inputs may result in discrepency between target and actual adiabatic walls. This is due to the need to create adiabatic walls on secondary bar to maintian target building perimeter.')
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', 'The combination of low perimeter multiplier and use of non zero party wall inputs may result in discrepency between target and actual adiabatic walls. This is due to the need to create adiabatic walls on secondary bar to maintian target building perimeter.')
           else
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', 'Adiabatic ends added to secondary bar because target perimeter multiplier could not be met with two full rectangular footprints.')
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', 'Adiabatic ends added to secondary bar because target perimeter multiplier could not be met with two full rectangular footprints.')
           end
           bars['secondary'][:center_of_footprint] = OpenStudio::Point3d.new((adiabatic_bar_a_length * 0.5) + (adiabatic_dual_double_end_width * 0.5) + offset_val, (adiabatic_bar_b_length * 0.5) + (adiabatic_dual_double_end_width * 0.5) + offset_val, 0.0)
         else
@@ -1859,7 +1859,7 @@ module OpenstudioStandards
           bars['custom_height'][:width] = width_cust_height
         end
         if args[:party_wall_stories_east] + args[:party_wall_stories_west] + args[:party_wall_stories_south] + args[:party_wall_stories_north] > 0.0
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', 'Ignorning party wall inputs for custom height bar')
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', 'Ignorning party wall inputs for custom height bar')
         end
 
         # disable party walls
@@ -1904,9 +1904,9 @@ module OpenstudioStandards
 
           if args[:bar_division_method].include? 'Single Space Type'
             # will see this if use Single Space type division method on multi-use building or single building type without whole building space type
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', "#{space_type.name} doesn't have the expected floor area (actual #{OpenStudio.toNeatString(actual_ip, 0, true)} ft^2, target #{OpenStudio.toNeatString(target_ip, 0, true)} ft^2)")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', "#{space_type.name} doesn't have the expected floor area (actual #{OpenStudio.toNeatString(actual_ip, 0, true)} ft^2, target #{OpenStudio.toNeatString(target_ip, 0, true)} ft^2)")
           else
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create', "#{space_type.name} doesn't have the expected floor area (actual #{OpenStudio.toNeatString(actual_ip, 0, true)} ft^2, target #{OpenStudio.toNeatString(target_ip, 0, true)} ft^2)")
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_bar', "#{space_type.name} doesn't have the expected floor area (actual #{OpenStudio.toNeatString(actual_ip, 0, true)} ft^2, target #{OpenStudio.toNeatString(target_ip, 0, true)} ft^2)")
             throw_error = true
           end
 
@@ -1915,7 +1915,7 @@ module OpenstudioStandards
 
       # report summary then throw error
       if throw_error
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create', "Sum of actual floor area is #{sum_actual} ft^2, sum of target floor area is #{sum_target}.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_bar', "Sum of actual floor area is #{sum_actual} ft^2, sum of target floor area is #{sum_target}.")
         return false
       end
 
@@ -1930,8 +1930,8 @@ module OpenstudioStandards
           actual_party_wall_area += surface.grossArea * surface.space.get.multiplier
         end
         actual_party_wall_fraction = actual_party_wall_area / (actual_party_wall_area + actual_ext_wall_area)
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "Target party wall fraction is #{args[:party_wall_fraction]}. Realized fraction is #{actual_party_wall_fraction.round(2)}")
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "party_wall_fraction_actual: #{actual_party_wall_fraction}")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "Target party wall fraction is #{args[:party_wall_fraction]}. Realized fraction is #{actual_party_wall_fraction.round(2)}")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "party_wall_fraction_actual: #{actual_party_wall_fraction}")
       end
 
       # check ns/ew aspect ratio (harder to check when party walls are added)
@@ -1940,23 +1940,23 @@ module OpenstudioStandards
       wall_ew = wall_and_window_by_orientation['east_wall'] + wall_and_window_by_orientation['west_wall']
       wall_ns_ip = OpenStudio.convert(wall_ns, 'm^2', 'ft^2').get
       wall_ew_ip = OpenStudio.convert(wall_ew, 'm^2', 'ft^2').get
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "wall_area_ip: #{wall_ns_ip + wall_ew_ip} ft^2")
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "ns_wall_area_ip: #{wall_ns_ip} ft^2")
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "ew_wall_area_ip: #{wall_ew_ip} ft^2")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "wall_area_ip: #{wall_ns_ip + wall_ew_ip} ft^2")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "ns_wall_area_ip: #{wall_ns_ip} ft^2")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "ew_wall_area_ip: #{wall_ew_ip} ft^2")
       # for now using perimeter of ground floor and average story area (building area / num_stories)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "floor_area_to_perim_ratio: #{model.getBuilding.floorArea / (OpenstudioStandards::Geometry.model_get_perimeter(model) * num_stories)}")
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "bar_width: #{OpenStudio.convert(bars['primary'][:width], 'm', 'ft').get} ft")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "floor_area_to_perim_ratio: #{model.getBuilding.floorArea / (OpenstudioStandards::Geometry.model_get_perimeter(model) * num_stories)}")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "bar_width: #{OpenStudio.convert(bars['primary'][:width], 'm', 'ft').get} ft")
 
       if args[:party_wall_fraction] > 0 || args[:party_wall_stories_north] > 0 || args[:party_wall_stories_south] > 0 || args[:party_wall_stories_east] > 0 || args[:party_wall_stories_west] > 0
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', 'Target facade area by orientation not validated when party walls are applied')
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', 'Target facade area by orientation not validated when party walls are applied')
       elsif args[:num_stories_above_grade] != args[:num_stories_above_grade].ceil
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', 'Target facade area by orientation not validated when partial top story is used')
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', 'Target facade area by orientation not validated when partial top story is used')
       elsif dual_bar_calc_approach == 'stretched'
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', 'Target facade area by orientation not validated when single stretched bar has to be used to meet target minimum perimeter multiplier')
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', 'Target facade area by orientation not validated when single stretched bar has to be used to meet target minimum perimeter multiplier')
       elsif defaulted_args.include?('floor_height') && args[:custom_height_bar] && !multi_height_space_types_hash.empty?
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', 'Target facade area by orientation not validated when a dedicated bar is added for space types with custom heights')
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', 'Target facade area by orientation not validated when a dedicated bar is added for space types with custom heights')
       elsif args[:bar_width] > 0
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', 'Target facade area by orientation not validated when a dedicated custom bar width is defined')
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', 'Target facade area by orientation not validated when a dedicated custom bar width is defined')
       else
 
         # adjust length versus width based on building rotation
@@ -1969,11 +1969,11 @@ module OpenstudioStandards
         end
         flag_error = false
         if (wall_target_ns_ip - wall_ns_ip).abs > 0.1
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create', "North/South walls don't have the expected area (actual #{OpenStudio.toNeatString(wall_ns_ip, 4, true)} ft^2, target #{OpenStudio.toNeatString(wall_target_ns_ip, 4, true)} ft^2)")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_bar', "North/South walls don't have the expected area (actual #{OpenStudio.toNeatString(wall_ns_ip, 4, true)} ft^2, target #{OpenStudio.toNeatString(wall_target_ns_ip, 4, true)} ft^2)")
           flag_error = true
         end
         if (wall_target_ew_ip - wall_ew_ip).abs > 0.1
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create', "East/West walls don't have the expected area (actual #{OpenStudio.toNeatString(wall_ew_ip, 4, true)} ft^2, target #{OpenStudio.toNeatString(wall_target_ew_ip, 4, true)} ft^2)")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_bar', "East/West walls don't have the expected area (actual #{OpenStudio.toNeatString(wall_ew_ip, 4, true)} ft^2, target #{OpenStudio.toNeatString(wall_target_ew_ip, 4, true)} ft^2)")
           flag_error = true
         end
         if flag_error
@@ -1985,7 +1985,7 @@ module OpenstudioStandards
       ext_roof_area = model.getBuilding.exteriorSurfaceArea - model.getBuilding.exteriorWallArea
       expected_roof_area = args[:total_bldg_floor_area] / (args[:num_stories_above_grade] + args[:num_stories_below_grade]).to_f
       if ext_roof_area > expected_roof_area && (single_floor_area_si.abs < 0.01) # only test if using whole-building area input
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create', 'Roof area larger than expected, may indicate problem with inter-floor surface intersection or matching.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_bar', 'Roof area larger than expected, may indicate problem with inter-floor surface intersection or matching.')
         return false
       end
 
@@ -1993,11 +1993,11 @@ module OpenstudioStandards
       initial_rotation = model.getBuilding.northAxis
       if args[:building_rotation] != initial_rotation
         model.getBuilding.setNorthAxis(args[:building_rotation])
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "Set Building Rotation to #{model.getBuilding.northAxis}. Rotation altered after geometry generation is completed, as a result party wall orientation and aspect ratio may not reflect input values.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "Set Building Rotation to #{model.getBuilding.northAxis}. Rotation altered after geometry generation is completed, as a result party wall orientation and aspect ratio may not reflect input values.")
       end
 
       # report final condition of model
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "The building finished with #{model.getSpaces.size} spaces.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "The building finished with #{model.getSpaces.size} spaces.")
 
       return true
     end
@@ -2044,12 +2044,12 @@ module OpenstudioStandards
         unless bldg_type_a.nil?
           bldg_type_a_deer = OpenstudioStandards::CreateTypical.doe_to_deer_building_type(bldg_type_a)
           if bldg_type_a_deer.nil?
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create', "Could not find a DEER equivalent to #{bldg_type_a} to align with template #{template}.")
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_bar', "Could not find a DEER equivalent to #{bldg_type_a} to align with template #{template}.")
             return false
           elsif bldg_type_a == bldg_type_a_deer
             # Already using a DEER building type with a DEER template, no need to change
           else
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "Mapped input of DOE building type #{bldg_type_a} to DEER building type #{bldg_type_a_deer} to match template #{template}")
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "Mapped input of DOE building type #{bldg_type_a} to DEER building type #{bldg_type_a_deer} to match template #{template}")
             bldg_type_a = bldg_type_a_deer
           end
         end
@@ -2057,12 +2057,12 @@ module OpenstudioStandards
         unless bldg_type_b.nil?
           bldg_type_b_deer = OpenstudioStandards::CreateTypical.doe_to_deer_building_type(bldg_type_b)
           if bldg_type_b_deer.nil?
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create', "Could not find a DEER equivalent to #{bldg_type_b} to align with template #{template}.")
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_bar', "Could not find a DEER equivalent to #{bldg_type_b} to align with template #{template}.")
             return false
           elsif bldg_type_b == bldg_type_b_deer
             # Already using a DEER building type with a DEER template, no need to change
           else
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "Mapped input of DOE building type #{bldg_type_b} to DEER building type #{bldg_type_b_deer} to match template #{template}")
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "Mapped input of DOE building type #{bldg_type_b} to DEER building type #{bldg_type_b_deer} to match template #{template}")
             bldg_type_b = bldg_type_b_deer
           end
         end
@@ -2070,12 +2070,12 @@ module OpenstudioStandards
         unless bldg_type_c.nil?
           bldg_type_c_deer = OpenstudioStandards::CreateTypical.doe_to_deer_building_type(bldg_type_c)
           if bldg_type_c_deer.nil?
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create', "Could not find a DEER equivalent to #{bldg_type_c} to align with template #{template}.")
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_bar', "Could not find a DEER equivalent to #{bldg_type_c} to align with template #{template}.")
             return false
           elsif bldg_type_c == bldg_type_c_deer
             # Already using a DEER building type with a DEER template, no need to change
           else
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "Mapped input of DOE building type #{bldg_type_c} to DEER building type #{bldg_type_c_deer} to match template #{template}")
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "Mapped input of DOE building type #{bldg_type_c} to DEER building type #{bldg_type_c_deer} to match template #{template}")
             bldg_type_c = bldg_type_c_deer
           end
         end
@@ -2083,12 +2083,12 @@ module OpenstudioStandards
         unless bldg_type_d.nil?
           bldg_type_d_deer = OpenstudioStandards::CreateTypical.doe_to_deer_building_type(bldg_type_d)
           if bldg_type_d_deer.nil?
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create', "Could not find a DEER equivalent to #{bldg_type_d} to align with template #{template}.")
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_bar', "Could not find a DEER equivalent to #{bldg_type_d} to align with template #{template}.")
             return false
           elsif bldg_type_d == bldg_type_d_deer
             # Already using a DEER building type with a DEER template, no need to change
           else
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "Mapped input of DOE building type #{bldg_type_d} to DEER building type #{bldg_type_d_deer} to match template #{template}")
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "Mapped input of DOE building type #{bldg_type_d} to DEER building type #{bldg_type_d_deer} to match template #{template}")
             bldg_type_d = bldg_type_d_deer
           end
         end
@@ -2097,12 +2097,12 @@ module OpenstudioStandards
       # check that sum of fractions for b,c, and d is less than 1.0 (so something is left for primary building type)
       bldg_type_a_fract_bldg_area = 1.0 - bldg_type_b_fract_bldg_area - bldg_type_c_fract_bldg_area - bldg_type_d_fract_bldg_area
       if bldg_type_a_fract_bldg_area <= 0.0
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create', 'Primary Building Type fraction of floor area must be greater than 0. Please lower one or more of the fractions for Building Type B-D.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_bar', 'Primary Building Type fraction of floor area must be greater than 0. Please lower one or more of the fractions for Building Type B-D.')
         return false
       end
 
       # report initial condition of model
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "The building started with #{model.getSpaces.size} spaces.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "The building started with #{model.getSpaces.size} spaces.")
 
       # determine of ns_ew needs to be mirrored
       mirror_ns_ew = false
@@ -2152,7 +2152,7 @@ module OpenstudioStandards
         building_type_hash[bldg_type_d][:space_types] = OpenstudioStandards::CreateTypical.get_space_types_from_building_type(bldg_type_d, building_subtype: bldg_subtype_d, template: template, whole_building: true)
       end
 
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "Creating bar based on space ratios from #{bldg_type_a} for building form defaults.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "Creating bar based on space ratios from #{bldg_type_a} for building form defaults.")
 
       # call create_bar_from_args_and_building_type_hash to generate bar
       args[:primary_building_type] = bldg_type_a
@@ -2175,7 +2175,7 @@ module OpenstudioStandards
         begin
           input = JSON.parse(input, symbolize_names: true)
         rescue JSON::ParserError => e
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create', "Could not parse :space_type_ratios JSON string: #{e.message}")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_bar', "Could not parse :space_type_ratios JSON string: #{e.message}")
           return nil
         end
       end
@@ -2183,7 +2183,7 @@ module OpenstudioStandards
       if input.nil?
         hash_string = args[:space_type_hash_string]
         if hash_string.nil? || hash_string.empty?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', 'args hash passed to create_bar_from_space_type_ratios must include a non-empty :space_type_ratios or :space_type_hash_string')
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', 'args hash passed to create_bar_from_space_type_ratios must include a non-empty :space_type_ratios or :space_type_hash_string')
           return nil
         end
         input = hash_string.split(', ').map do |entry|
@@ -2194,24 +2194,24 @@ module OpenstudioStandards
       end
 
       unless input.is_a?(Array) && !input.empty?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create', ':space_type_ratios must be a non-empty array of hashes, or a JSON string encoding one')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_bar', ':space_type_ratios must be a non-empty array of hashes, or a JSON string encoding one')
         return nil
       end
 
       entries = []
       input.each_with_index do |raw_entry, i|
         unless raw_entry.is_a?(Hash)
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create', ":space_type_ratios entry #{i} is not a hash")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_bar', ":space_type_ratios entry #{i} is not a hash")
           return nil
         end
         entry = raw_entry.transform_keys(&:to_sym)
         if entry[:space_type].to_s.empty?
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create', ":space_type_ratios entry #{i} must include a :space_type")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_bar', ":space_type_ratios entry #{i} must include a :space_type")
           return nil
         end
         entry[:building_type] = nil if entry[:building_type].to_s.empty?
         unless entry[:ratio].is_a?(Numeric) && entry[:ratio] > 0.0
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create', ":space_type_ratios entry #{i} (#{[entry[:building_type], entry[:space_type]].compact.join(' | ')}) must include a positive numeric :ratio")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_bar', ":space_type_ratios entry #{i} (#{[entry[:building_type], entry[:space_type]].compact.join(' | ')}) must include a positive numeric :ratio")
           return nil
         end
         entries << entry
@@ -2247,13 +2247,13 @@ module OpenstudioStandards
         unless building_type.nil?
           lookup = OpenstudioStandards::CreateTypical.get_space_types_from_building_type(building_type, template: template)
           if lookup == false || lookup.empty?
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', "#{building_type} looks like an invalid building type for #{template}")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', "#{building_type} looks like an invalid building type for #{template}")
           elsif lookup.key?(space_type)
             [:story_height, :default, :circ].each do |key|
               space_type_info_hash[key] = lookup[space_type][key] if lookup[space_type].key?(key)
             end
           else
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', "#{space_type} looks like an invalid space type for #{building_type}")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', "#{space_type} looks like an invalid space type for #{building_type}")
           end
         end
 
@@ -2275,17 +2275,17 @@ module OpenstudioStandards
       end
 
       if building_type_fraction_of_building > 1.0
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', "Sum of Space Type Ratio of #{building_type_fraction_of_building} is greater than the expected value of 1.0")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', "Sum of Space Type Ratio of #{building_type_fraction_of_building} is greater than the expected value of 1.0")
       elsif building_type_fraction_of_building < 1.0
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', "Sum of Space Type Ratio of #{building_type_fraction_of_building} is less than the expected value of 1.0")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create_bar', "Sum of Space Type Ratio of #{building_type_fraction_of_building} is less than the expected value of 1.0")
       end
 
       primary_building_type = args[:primary_building_type]
       if primary_building_type.to_s.empty?
         primary_building_type = building_type_hash.keys.first
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "Creating bar from space type ratios. Using building type #{primary_building_type} from the first ratio for form defaults.") unless primary_building_type.nil?
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "Creating bar from space type ratios. Using building type #{primary_building_type} from the first ratio for form defaults.") unless primary_building_type.nil?
       else
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "Creating bar from space type ratios. Using user-specified building type #{primary_building_type} for form defaults.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create_bar', "Creating bar from space type ratios. Using user-specified building type #{primary_building_type} for form defaults.")
       end
 
       args[:primary_building_type] = primary_building_type

@@ -28,7 +28,7 @@ module OpenstudioStandards
         # Find the thermal zones most suited for holding the display cases
         thermal_zone = OpenstudioStandards::Refrigeration.refrigeration_case_zone(model)
         if thermal_zone.nil?
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Refrigeration', 'Attempted to add display cases to the model, but could find no thermal zone to put them into.')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.refrigeration.create_case', 'Attempted to add display cases to the model, but could find no thermal zone to put them into.')
           return nil
         end
       end
@@ -36,7 +36,7 @@ module OpenstudioStandards
       # load refrigeration cases data
       cases_csv = "#{File.dirname(__FILE__)}/data/refrigerated_cases.csv"
       unless File.file?(cases_csv)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Refrigeration', "Unable to find file: #{cases_csv}")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.refrigeration.create_case', "Unable to find file: #{cases_csv}")
         return nil
       end
       cases_tbl = CSV.table(cases_csv, encoding: 'ISO8859-1:utf-8')
@@ -46,7 +46,7 @@ module OpenstudioStandards
       case_properties = cases_hsh.select { |r| (r[:template] == template) && (r[:case_name] == case_type) }[0]
 
       if case_properties.nil?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Refrigeration', "Unable to find case data for template #{template} case type #{case_type}.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.refrigeration.create_case', "Unable to find case data for template #{template} case type #{case_type}.")
         return nil
       end
 
@@ -115,7 +115,7 @@ module OpenstudioStandards
           defrost_schedule.defaultDaySchedule.addValue(OpenStudio::Time.new(0, 24, 0, 0), 0)
         else
           unless defrost_schedule.to_Schedule.is_initialized
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Refrigeration', "Input for defrost_schedule #{defrost_schedule} is not a valid OpenStudio::Model::Schedule object")
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.refrigeration.create_case', "Input for defrost_schedule #{defrost_schedule} is not a valid OpenStudio::Model::Schedule object")
             return nil
           end
         end
@@ -136,7 +136,7 @@ module OpenstudioStandards
           dripdown_schedule.defaultDaySchedule.addValue(OpenStudio::Time.new(0, 24, 0, 0), 0)
         else
           unless dripdown_schedule.to_Schedule.is_initialized
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Refrigeration', "Input for dripdown_schedule #{dripdown_schedule} is not a valid OpenStudio::Model::Schedule object")
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.refrigeration.create_case', "Input for dripdown_schedule #{dripdown_schedule} is not a valid OpenStudio::Model::Schedule object")
             return nil
           end
         end
@@ -154,7 +154,7 @@ module OpenstudioStandards
       length_ft = OpenStudio.convert(ref_case.caseLength, 'm', 'ft').get
       cooling_capacity_w = ref_case.caseLength * ref_case.ratedTotalCoolingCapacityperUnitLength
       cooling_capacity_btu_per_hr = OpenStudio.convert(cooling_capacity_w, 'W', 'Btu/hr').get
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Refrigeration', "Added #{length_ft.round} ft display case called #{case_type} with a cooling capacity of #{cooling_capacity_btu_per_hr.round} Btu/hr to #{thermal_zone&.name}.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.refrigeration.create_case', "Added #{length_ft.round} ft display case called #{case_type} with a cooling capacity of #{cooling_capacity_btu_per_hr.round} Btu/hr to #{thermal_zone&.name}.")
 
       return ref_case
     end

@@ -19,10 +19,10 @@ class ASHRAE9012013 < ASHRAE901
     # Limit the OATwb
     if design_oat_wb_f < 55
       design_oat_wb_f = 55
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.PlantLoop', "For #{plant_loop.name}, a design OATwb of 55F will be used for sizing the cooling towers because the actual design value is below the limit in G3.1.3.11.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2013.PlantLoop', "For #{plant_loop.name}, a design OATwb of 55F will be used for sizing the cooling towers because the actual design value is below the limit in G3.1.3.11.")
     elsif design_oat_wb_f > 90
       design_oat_wb_f = 90
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.PlantLoop', "For #{plant_loop.name}, a design OATwb of 90F will be used for sizing the cooling towers because the actual design value is above the limit in G3.1.3.11.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2013.PlantLoop', "For #{plant_loop.name}, a design OATwb of 90F will be used for sizing the cooling towers because the actual design value is above the limit in G3.1.3.11.")
     end
 
     # Calculate the approach

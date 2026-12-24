@@ -18,7 +18,7 @@ class Standard
       if !standards_space_type.nil? && !standards_building_type.nil?
         mapping = space_types_data.find { |s| s[:standards_building_type] == standards_building_type && s[:standards_space_type] == standards_space_type }
         if mapping.nil?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Prototypes', "No mapping found for standards building type '#{standards_building_type}' and standards space type '#{standards_space_type}'")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.prototypes.common.prototype_space_type_map', "No mapping found for standards building type '#{standards_building_type}' and standards space type '#{standards_space_type}'")
         else
           new_standards_space_type_name = mapping[:new_standards_space_type]
           space_type.additionalProperties.setFeature('prototype_standards_building_type', standards_building_type)
@@ -29,7 +29,7 @@ class Standard
           end
         end
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Prototypes', "Space type '#{space_type.name}' is missing either Standards Space Type or Building Type")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.prototypes.common.prototype_space_type_map', "Space type '#{space_type.name}' is missing either Standards Space Type or Building Type")
       end
     end
 

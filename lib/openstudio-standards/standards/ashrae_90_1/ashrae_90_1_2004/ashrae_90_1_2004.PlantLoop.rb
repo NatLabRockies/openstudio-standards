@@ -24,11 +24,11 @@ class ASHRAE9012004 < ASHRAE901
 
     # Report out the pumping type
     unless pri_control_type.nil?
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{plant_loop.name}, primary pump type is #{pri_control_type}.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2004.PlantLoop', "For #{plant_loop.name}, primary pump type is #{pri_control_type}.")
     end
 
     unless sec_control_type.nil?
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{plant_loop.name}, secondary pump type is #{sec_control_type}.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2004.PlantLoop', "For #{plant_loop.name}, secondary pump type is #{sec_control_type}.")
     end
 
     # Modify all the primary pumps

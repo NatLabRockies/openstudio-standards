@@ -17,7 +17,7 @@ module OpenstudioStandards
       ref_equip_list = OpenstudioStandards::Refrigeration.typical_refrigeration_equipment_list(model)
 
       if ref_equip_list[:cases].empty? && ref_equip_list[:walkins].empty?
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Refrigeration', 'The model space types do not typical have refrigeration cases or walkins. No refrigeration system will be added.')
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.refrigeration.create_typical_refrigeration', 'The model space types do not typical have refrigeration cases or walkins. No refrigeration system will be added.')
         return true
       end
 
@@ -168,7 +168,7 @@ module OpenstudioStandards
       # load refrigeration cases data
       cases_csv = "#{File.dirname(__FILE__)}/data/typical_refrigerated_cases.csv"
       unless File.file?(cases_csv)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Refrigeration', "Unable to find file: #{cases_csv}")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.refrigeration.create_typical_refrigeration', "Unable to find file: #{cases_csv}")
         return false
       end
       cases_tbl = CSV.table(cases_csv, encoding: 'ISO8859-1:utf-8')
@@ -177,7 +177,7 @@ module OpenstudioStandards
       # load refrigeration walkin data
       walkins_csv = "#{File.dirname(__FILE__)}/data/typical_refrigerated_walkins.csv"
       unless File.file?(walkins_csv)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Refrigeration', "Unable to find file: #{walkins_csv}")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.refrigeration.create_typical_refrigeration', "Unable to find file: #{walkins_csv}")
         return false
       end
       walkins_tbl = CSV.table(walkins_csv, encoding: 'ISO8859-1:utf-8')

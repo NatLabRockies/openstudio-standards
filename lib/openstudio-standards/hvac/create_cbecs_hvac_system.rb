@@ -634,7 +634,7 @@ module OpenstudioStandards
         OpenstudioStandards::HVAC.model_add_hvac_system(model, 'Window AC', ht = nil, znht = nil, cl = 'Electricity', cooled_zones)
 
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.HVAC', "CBECS HVAC system type #{hvac_system_type} not recognized.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.create_cbecs_hvac_system', "CBECS HVAC system type #{hvac_system_type} not recognized.")
         return false
       end
       return true

@@ -33,7 +33,7 @@ class ASHRAE9012013 < ASHRAE901
     old_fuel = water_heater_mixed.heaterFuelType
     unless new_fuel == old_fuel
       water_heater_mixed.setHeaterFuelType(new_fuel)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.WaterHeaterMixed', "For #{water_heater_mixed.name}, changed baseline water heater fuel from #{old_fuel} to #{new_fuel}.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2013.WaterHeaterMixed', "For #{water_heater_mixed.name}, changed baseline water heater fuel from #{old_fuel} to #{new_fuel}.")
     end
 
     return true

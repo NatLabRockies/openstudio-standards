@@ -398,7 +398,7 @@ class Standard
           sys_type = air_loop.thermalZones[0].additionalProperties.getFeatureAsString('baseline_system_type').get
           air_loop.additionalProperties.setFeature('baseline_system_type', sys_type)
         else
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "Thermal zone #{air_loop.thermalZones[0].name} is not associated to a particular system type.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Thermal zone #{air_loop.thermalZones[0].name} is not associated to a particular system type.")
         end
       end
 
@@ -829,7 +829,7 @@ class Standard
       # Customization - Xcel EDA Program Manual 2014
       # 3.2.1 Mechanical System Selection ii
       exception_min_area_ft2 = 5000
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Standards.Model', "Customization; per Xcel EDA Program Manual 2014 3.2.1 Mechanical System Selection ii, minimum area for non-predominant conditions reduced to #{exception_min_area_ft2} ft2.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Customization; per Xcel EDA Program Manual 2014 3.2.1 Mechanical System Selection ii, minimum area for non-predominant conditions reduced to #{exception_min_area_ft2} ft2.")
     else
       exception_min_area_ft2 = 20_000
     end
@@ -1029,7 +1029,7 @@ class Standard
 
     # error if HVACComponent heating fuels method is not available
     if model.version < OpenStudio::VersionString.new('3.6.0')
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.Standards.Model', 'Required HVACComponent methods .heatingFuelTypes and .coolingFuelTypes are not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', 'Required HVACComponent methods .heatingFuelTypes and .coolingFuelTypes are not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
     end
 
     model.getThermalZones.sort.each do |zone|
@@ -1097,7 +1097,7 @@ class Standard
 
       # error if HVACComponent heating fuels method is not available
       if model.version < OpenStudio::VersionString.new('3.6.0')
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.Standards.Model', 'Required HVACComponent method .heatingFuelTypes is not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', 'Required HVACComponent method .heatingFuelTypes is not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
       end
 
       htg_fuels = zone.heatingFuelTypes.map(&:valueName)
@@ -2067,9 +2067,9 @@ class Standard
       # Get the area
       area_ft2 = OpenStudio.convert(zone.floorArea * zone.multiplier, 'm^2', 'ft^2').get
       data['area_ft2'] = area_ft2
-      # OpenStudio::logFree(OpenStudio::Info, "openstudio.Standards.Model", "#{zone.name}")
+      # OpenStudio::logFree(OpenStudio::Info, "openstudio.standards.Model", "#{zone.name}")
       zone.spaces.each do |space|
-        # OpenStudio::logFree(OpenStudio::Info, "openstudio.Standards.Model", "***#{space.name}")
+        # OpenStudio::logFree(OpenStudio::Info, "openstudio.standards.Model", "***#{space.name}")
         # Get all lights from either the space
         # or the space type.
         all_lights = []
@@ -2082,7 +2082,7 @@ class Standard
         # greater than zero.
         ann_op_hrs = 0
         all_lights.sort.each do |lights|
-          # OpenStudio::logFree(OpenStudio::Info, "openstudio.Standards.Model", "******#{lights.name}")
+          # OpenStudio::logFree(OpenStudio::Info, "openstudio.standards.Model", "******#{lights.name}")
           # Get the fractional lighting schedule
           lights_sch = lights.schedule
           full_load_hrs = 0.0
@@ -2098,7 +2098,7 @@ class Standard
         end
         wk_op_hrs = ann_op_hrs / 52.0
         data['wk_op_hrs'] = wk_op_hrs
-        # OpenStudio::logFree(OpenStudio::Info, "openstudio.Standards.Model", "******wk_op_hrs = #{wk_op_hrs.round}")
+        # OpenStudio::logFree(OpenStudio::Info, "openstudio.standards.Model", "******wk_op_hrs = #{wk_op_hrs.round}")
       end
 
       zone_data_1 << data
@@ -2217,12 +2217,12 @@ class Standard
   # @param model [OpenStudio::Model::Model] OpenStudio model object
   # @return [Boolean] returns true if successful, false if not
   def model_apply_multizone_vav_outdoor_air_sizing(model)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started applying multizone vav OA sizing.')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', 'Started applying multizone vav OA sizing.')
 
     # Multi-zone VAV outdoor air sizing
     model.getAirLoopHVACs.sort.each { |obj| air_loop_hvac_apply_multizone_vav_outdoor_air_sizing(obj) }
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished applying multizone vav OA sizing.')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', 'Finished applying multizone vav OA sizing.')
   end
 
   # Applies zone outdoor-air minimums to VAV terminals after a sizing run.
@@ -2233,7 +2233,7 @@ class Standard
     raised = model.getAirLoopHVACs.sort.sum do |air_loop|
       air_loop_hvac_apply_vav_terminal_minimum_outdoor_air(air_loop)
     end
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "Raised the minimum airflow of #{raised} VAV terminals to cover their zone outdoor air.") if raised.positive?
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Raised the minimum airflow of #{raised} VAV terminals to cover their zone outdoor air.") if raised.positive?
     raised
   end
 
@@ -2333,14 +2333,14 @@ class Standard
   # @param model [OpenStudio::Model::Model] OpenStudio model object
   # @return [Boolean] returns true if successful, false if not
   def model_add_daylighting_controls(model)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started adding daylighting controls.')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', 'Started adding daylighting controls.')
 
     # Add daylighting controls to each space
     model.getSpaces.sort.each do |space|
       added = space_add_daylighting_controls(space, true, false)
     end
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished adding daylighting controls.')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', 'Finished adding daylighting controls.')
     return true
   end
 
@@ -3407,7 +3407,7 @@ class Standard
       data = model_find_object(standards_data['construction_sets'], 'template' => template, 'climate_zone_set' => climate_zone_set, 'building_type' => building_type, 'space_type' => spc_type)
       unless data
         # if nothing matches say that we could not find it
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "Construction set for template =#{template}, climate zone set =#{climate_zone_set}, building type = #{building_type}, space type = #{spc_type}, is residential = #{is_residential} was not found in standards_data['construction_sets']")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Construction set for template =#{template}, climate zone set =#{climate_zone_set}, building type = #{building_type}, space type = #{spc_type}, is residential = #{is_residential} was not found in standards_data['construction_sets']")
         return construction_set
       end
     end
@@ -3622,7 +3622,7 @@ class Standard
     # Find curve data
     data = model_find_object(standards_data['curves'], 'name' => curve_name)
     if data.nil?
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Model.Model', "Could not find a curve called '#{curve_name}' in the standards.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Model', "Could not find a curve called '#{curve_name}' in the standards.")
       return nil
     end
 
@@ -3791,7 +3791,7 @@ class Standard
         table.setOutputUnitType(data['output_unit_type'])
         return table
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model', "#{curve_name}' has an invalid form: #{data['form']}', cannot create this curve.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', "#{curve_name}' has an invalid form: #{data['form']}', cannot create this curve.")
         return nil
     end
   end
@@ -5088,7 +5088,7 @@ class Standard
     sizing_params.setHeatingSizingFactor(htg)
     sizing_params.setCoolingSizingFactor(clg)
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.Model', "Set sizing factors to #{htg} for heating and #{clg} for cooling.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Set sizing factors to #{htg} for heating and #{clg} for cooling.")
     return true
   end
 
@@ -5668,30 +5668,30 @@ class Standard
   def validate_initial_model(model)
     is_valid = true
     if model.getBuildingStorys.empty?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'Please assign Spaces to BuildingStorys the geometry model.')
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', 'Please assign Spaces to BuildingStorys the geometry model.')
       is_valid = false
     end
     if model.getThermalZones.empty?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'Please assign Spaces to ThermalZones the geometry model.')
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', 'Please assign Spaces to ThermalZones the geometry model.')
       is_valid = false
     end
     if model.getBuilding.standardsNumberOfStories.empty?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'Please define Building.standardsNumberOfStories the geometry model.')
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', 'Please define Building.standardsNumberOfStories the geometry model.')
       is_valid = false
     end
     if model.getBuilding.standardsNumberOfAboveGroundStories.empty?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'Please define Building.standardsNumberOfAboveStories in the geometry model.')
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', 'Please define Building.standardsNumberOfAboveStories in the geometry model.')
       is_valid = false
     end
 
     if @space_type_map.nil? || @space_type_map.empty?
       @space_type_map = get_space_type_maps_from_model(model)
       if @space_type_map.nil? || @space_type_map.empty?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Please assign SpaceTypes in the geometry model or in standards database #{@space_type_map}.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', "Please assign SpaceTypes in the geometry model or in standards database #{@space_type_map}.")
         is_valid = false
       else
         @space_type_map = @space_type_map.sort.to_h
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Loaded space type map from model')
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', 'Loaded space type map from model')
       end
     end
 
@@ -5702,9 +5702,9 @@ class Standard
     model.getSpaces.sort.each do |space|
       @space_multiplier_map[space.name.get] = space.multiplier if space.multiplier > 1
     end
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished adding geometry')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', 'Finished adding geometry')
     unless @space_multiplier_map.empty?
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "Found multipliers for space #{@space_multiplier_map}")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Found multipliers for space #{@space_multiplier_map}")
     end
     return is_valid
   end
@@ -5938,7 +5938,7 @@ class Standard
     building = model.getBuilding
     org_north_axis = building.northAxis
     building.setNorthAxis(org_north_axis + degs)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "The model was rotated of #{degs} degrees from its original position.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "The model was rotated of #{degs} degrees from its original position.")
     return model
   end
 
@@ -5952,32 +5952,32 @@ class Standard
 
     # Check that the model loaded successfully
     if model.empty?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Version translation failed for #{osm_model_path}")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', "Version translation failed for #{osm_model_path}")
       return false
     end
     model = model.get
 
     # Check for expected characteristics of geometry model
     if model.getBuildingStorys.empty?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Please assign Spaces to BuildingStorys in the geometry model: #{osm_model_path}.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', "Please assign Spaces to BuildingStorys in the geometry model: #{osm_model_path}.")
     end
     if model.getThermalZones.empty?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Please assign Spaces to ThermalZones in the geometry model: #{osm_model_path}.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', "Please assign Spaces to ThermalZones in the geometry model: #{osm_model_path}.")
     end
     if model.getBuilding.standardsNumberOfStories.empty?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Please define Building.standardsNumberOfStories in the geometry model #{osm_model_path}.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', "Please define Building.standardsNumberOfStories in the geometry model #{osm_model_path}.")
     end
     if model.getBuilding.standardsNumberOfAboveGroundStories.empty?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Please define Building.standardsNumberOfAboveStories in the geometry model#{osm_model_path}.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', "Please define Building.standardsNumberOfAboveStories in the geometry model#{osm_model_path}.")
     end
 
     if @space_type_map.nil? || @space_type_map.empty?
       @space_type_map = get_space_type_maps_from_model(model)
       if @space_type_map.nil? || @space_type_map.empty?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Please assign SpaceTypes in the geometry model: #{osm_model_path} or in standards database #{@space_type_map}.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', "Please assign SpaceTypes in the geometry model: #{osm_model_path} or in standards database #{@space_type_map}.")
       else
         @space_type_map = @space_type_map.sort.to_h
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "Loaded space type map from osm file: #{osm_model_path}")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Loaded space type map from osm file: #{osm_model_path}")
       end
     end
     return model
@@ -6006,32 +6006,32 @@ class Standard
 
     # Check that the model loaded successfully
     if model.empty?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Version translation failed for #{osm_model_path}")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', "Version translation failed for #{osm_model_path}")
       return false
     end
     model = model.get
 
     # Check for expected characteristics of geometry model
     if model.getBuildingStorys.empty?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Please assign Spaces to BuildingStorys in the geometry model: #{osm_model_path}.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', "Please assign Spaces to BuildingStorys in the geometry model: #{osm_model_path}.")
     end
     if model.getThermalZones.empty?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Please assign Spaces to ThermalZones in the geometry model: #{osm_model_path}.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', "Please assign Spaces to ThermalZones in the geometry model: #{osm_model_path}.")
     end
     if model.getBuilding.standardsNumberOfStories.empty?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Please define Building.standardsNumberOfStories in the geometry model #{osm_model_path}.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', "Please define Building.standardsNumberOfStories in the geometry model #{osm_model_path}.")
     end
     if model.getBuilding.standardsNumberOfAboveGroundStories.empty?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Please define Building.standardsNumberOfAboveStories in the geometry model#{osm_model_path}.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', "Please define Building.standardsNumberOfAboveStories in the geometry model#{osm_model_path}.")
     end
 
     if @space_type_map.nil? || @space_type_map.empty?
       @space_type_map = get_space_type_maps_from_model(model)
       if @space_type_map.nil? || @space_type_map.empty?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', "Please assign SpaceTypes in the geometry model: #{osm_model_path} or in standards database #{@space_type_map}.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', "Please assign SpaceTypes in the geometry model: #{osm_model_path} or in standards database #{@space_type_map}.")
       else
         @space_type_map = @space_type_map.sort.to_h
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "Loaded space type map from osm file: #{osm_model_path}")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Loaded space type map from osm file: #{osm_model_path}")
       end
     end
     return model
@@ -6228,7 +6228,7 @@ class Standard
 
       # error if zone design air flow rate is not available
       if zone.model.version < OpenStudio::VersionString.new('3.6.0')
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.Standards.Model', 'Required ThermalZone method .autosizedDesignAirFlowRate is not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', 'Required ThermalZone method .autosizedDesignAirFlowRate is not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
       end
 
       zone.additionalProperties.setFeature('return_air_type', return_air_type)

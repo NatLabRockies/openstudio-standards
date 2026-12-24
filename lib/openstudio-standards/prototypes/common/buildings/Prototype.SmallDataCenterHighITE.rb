@@ -9,7 +9,7 @@ module SmallDataCenterHighITE
   # @param prototype_input [Hash] hash of prototype inputs
   # @return [Boolean] returns true if successful, false if not
   def model_custom_hvac_tweaks(model, building_type, climate_zone, prototype_input)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started building type specific adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.SmallDataCenterHighITE', 'Started building type specific adjustments')
 
     # add IT equipment (ITE object) for data center building types
     add_data_center_load(model)
@@ -18,7 +18,7 @@ module SmallDataCenterHighITE
     # modify CRAC supply air setpoint manager
     # modify_crac_sa_stpt_manager(model)
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished building type specific adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.SmallDataCenterHighITE', 'Finished building type specific adjustments')
 
     return true
   end
@@ -60,7 +60,7 @@ module SmallDataCenterHighITE
         it_equipment.setName("#{space_type.name} IT equipment")
         unless elec_equip_sch.nil?
           it_equipment.setDesignPowerInputSchedule(model_add_schedule(model, elec_equip_sch))
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set Design Power Input Schedule to #{elec_equip_sch}.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.SmallDataCenterHighITE', "#{space_type.name} set Design Power Input Schedule to #{elec_equip_sch}.")
         end
         it_equipment.setCPULoadingSchedule(model.alwaysOnDiscreteSchedule)
       end

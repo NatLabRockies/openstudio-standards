@@ -9,7 +9,7 @@ module Outpatient
   # @param prototype_input [Hash] hash of prototype inputs
   # @return [Boolean] returns true if successful, false if not
   def model_custom_hvac_tweaks(model, building_type, climate_zone, prototype_input)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started Adding HVAC')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.Outpatient', 'Started Adding HVAC')
 
     system_to_space_map = define_hvac_system_map(building_type, climate_zone)
 
@@ -29,7 +29,7 @@ module Outpatient
     if hot_water_loop
       add_humidifier(hot_water_loop, model)
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.model.Model', 'Could not find hot water loop to attach humidifier to.')
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.prototypes.common.buildings.Prototype.Outpatient', 'Could not find hot water loop to attach humidifier to.')
     end
 
     # adjust minimum damper positions
@@ -74,7 +74,7 @@ module Outpatient
     #       zn_dsn_htg_sa_temp_f = 104 # zone heating design SAT
     #     end
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished adding HVAC')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.Outpatient', 'Finished adding HVAC')
 
     return true
   end
@@ -457,7 +457,7 @@ module Outpatient
       data = standards_lookup_table_first(table_name: 'space_types', search_criteria: search_criteria)
 
       if data.nil? ###
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.model.Model', "Could not find data for #{search_criteria}")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.prototypes.common.buildings.Prototype.Outpatient', "Could not find data for #{search_criteria}")
         next
       end
 

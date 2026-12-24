@@ -92,6 +92,6 @@ class NECB2015 < NECB2011
 
     definition.setWattsperSpaceFloorArea(OpenStudio.convert(lighting_per_area_led_lighting.to_f, 'W/ft^2', 'W/m^2').get)
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set LPD to #{lighting_per_area_led_lighting} W/ft^2.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2015.necb_2015', "#{space_type.name} set LPD to #{lighting_per_area_led_lighting} W/ft^2.")
   end
 end

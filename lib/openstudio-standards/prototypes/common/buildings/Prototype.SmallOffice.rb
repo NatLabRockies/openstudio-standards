@@ -11,11 +11,11 @@ module SmallOffice
   def model_custom_hvac_tweaks(model, building_type, climate_zone, prototype_input)
     # add extra infiltration for entry door
     add_door_infiltration(climate_zone, model)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Added door infiltration')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.SmallOffice', 'Added door infiltration')
 
     # add extra infiltration for attic
     add_attic_infiltration(template, climate_zone, model)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Added attic infiltration')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.SmallOffice', 'Added attic infiltration')
 
     # reset defrost time fraction
     # @todo set this to a reasonable defrost time fraction based on research and implement in Prototype.CoilHeatingDXSingleSpeed
