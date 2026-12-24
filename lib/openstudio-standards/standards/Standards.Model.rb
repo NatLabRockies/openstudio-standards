@@ -227,6 +227,17 @@ class Standard
       OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', '*** Removing External Shading Devices ***')
       model_remove_external_shading_devices(model)
 
+      # Baseline fenestration is flush with the exterior wall and has no shading devices
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', '*** Removing Fenestration Shading Controls, Frames and Recesses ***')
+      model_remove_fenestration_shading_controls(model)
+      # Baseline fenestration is modeled with simple glazing whose U-factor, SHGC and VT
+      # are whole-assembly values that already include the frame. A frame kept
+      # from the user model would make EnergyPlus add frame heat transfer and frame area on
+      # top of them, and its outside reveal depth would recess the window.
+      model_remove_fenestration_frames(model)
+      # Baseline fenestration shall be flush with the exterior wall
+      model_remove_fenestration_recesses(model)
+
       # The baseline should not shade itself, so disable self-shading
       shadow_calculation = model.getShadowCalculation
       shadow_calculation.setDisableSelfShadingWithinShadingZoneGroups(true)
@@ -5072,6 +5083,93 @@ class Standard
     end
 
     OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Removed #{shading_surfaces_removed} external shading devices.")
+
+    return true
+  end
+
+  # Remove all window shading controls (e.g. interior/exterior shades, blinds,
+  # screens, switchable glazing)
+  #
+  # @param model [OpenStudio::Model::Model] OpenStudio model object
+  # @return [Boolean] returns true if successful, false if not
+  def model_remove_fenestration_shading_controls(model)
+    sub_surfaces_affected = 0
+    model.getSubSurfaces.sort.each do |sub_surface|
+      next if sub_surface.shadingControls.empty?
+
+      sub_surface.removeAllShadingControls
+      sub_surfaces_affected += 1
+    end
+
+    shading_controls_removed = model.getShadingControls.size
+    model.getShadingControls.each(&:remove)
+
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Removed #{shading_controls_removed} shading controls affecting #{sub_surfaces_affected} sub-surfaces.")
+
+    return true
+  end
+
+  # Remove window frames and dividers from exterior fenestration.
+  # This also removes any setback defined through a frame's outside reveal depth.
+  # Frame and divider objects no longer used by any sub-surface are removed.
+  #
+  # @param model [OpenStudio::Model::Model] OpenStudio model object
+  # @return [Boolean] returns true if successful, false if not
+  def model_remove_fenestration_frames(model)
+    sub_surfaces_affected = 0
+    model.getSubSurfaces.sort.each do |sub_surface|
+      next unless sub_surface.outsideBoundaryCondition == 'Outdoors'
+      next unless sub_surface.windowPropertyFrameAndDivider.is_initialized
+
+      sub_surface.resetWindowPropertyFrameAndDivider
+      sub_surfaces_affected += 1
+    end
+
+    frames_removed = 0
+    model.getWindowPropertyFrameAndDividers.each do |frame|
+      next unless frame.directUseCount.zero?
+
+      frame.remove
+      frames_removed += 1
+    end
+
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Removed frames and dividers from #{sub_surfaces_affected} exterior sub-surfaces; deleted #{frames_removed} unused frame and divider objects.")
+
+    return true
+  end
+
+  # Make exterior fenestration flush with its parent surface.
+  # The vertices of exterior sub-surfaces that are offset from their parent surface
+  # (i.e. geometrically recessed windows) are projected onto the parent surface plane.
+  # Setbacks defined through a frame's outside reveal depth are handled by
+  # {#model_remove_fenestration_frames}.
+  #
+  # @param model [OpenStudio::Model::Model] OpenStudio model object
+  # @param tolerance [Double] maximum distance (m) from the parent surface plane
+  #   below which a sub-surface is considered flush
+  # @return [Boolean] returns true if successful, false if not
+  def model_remove_fenestration_recesses(model, tolerance: 1.0e-4)
+    sub_surfaces_flushed = 0
+    model.getSubSurfaces.sort.each do |sub_surface|
+      next unless sub_surface.outsideBoundaryCondition == 'Outdoors'
+      next unless sub_surface.surface.is_initialized
+
+      plane = sub_surface.surface.get.plane
+      vertices = sub_surface.vertices
+      max_offset = vertices.map { |vertex| (vertex - plane.project(vertex)).length }.max
+      next if max_offset.nil? || max_offset <= tolerance
+
+      flush_vertices = OpenStudio::Point3dVector.new
+      vertices.each { |vertex| flush_vertices << plane.project(vertex) }
+      if sub_surface.setVertices(flush_vertices)
+        sub_surfaces_flushed += 1
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Moved #{sub_surface.name} by #{max_offset.round(4)} m to make it flush with #{sub_surface.surface.get.name}.")
+      else
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Model', "Could not make #{sub_surface.name} flush with #{sub_surface.surface.get.name}.")
+      end
+    end
+
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Made #{sub_surfaces_flushed} sub-surfaces flush with their parent surface.")
 
     return true
   end

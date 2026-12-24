@@ -88,6 +88,40 @@ class AppendixGPRMTests < Minitest::Test
     return model
   end
 
+  # Add a recess, a frame with reveals, an interior blind and an overhang to all exterior windows
+  # @param model [OpenStudio::Model::Model] OpenStudio model object
+  # @param arguments [Array] List of arguments: recess depth (m)
+  def add_window_recess_frame_blind_overhang(model, arguments)
+    recess_depth = arguments[0]
+
+    frame = OpenStudio::Model::WindowPropertyFrameAndDivider.new(model)
+    frame.setFrameWidth(0.05)
+    frame.setOutsideRevealDepth(0.1)
+    frame.setInsideRevealDepth(0.1)
+    frame.setInsideSillDepth(0.1)
+
+    blind = OpenStudio::Model::Blind.new(model)
+    shading_control = OpenStudio::Model::ShadingControl.new(blind)
+
+    model.getSubSurfaces.sort.each do |sub_surface|
+      next unless sub_surface.outsideBoundaryCondition == 'Outdoors'
+      next unless ['FixedWindow', 'OperableWindow'].include?(sub_surface.subSurfaceType)
+
+      # Recess the window into its parent wall
+      offset = sub_surface.surface.get.outwardNormal.reverseVector
+      offset.setLength(recess_depth)
+      recessed_vertices = OpenStudio::Point3dVector.new
+      sub_surface.vertices.each { |vertex| recessed_vertices << (vertex + offset) }
+      sub_surface.setVertices(recessed_vertices)
+
+      sub_surface.setWindowPropertyFrameAndDivider(frame)
+      shading_control.addSubSurface(sub_surface)
+      sub_surface.addOverhang(0.5, 0.1)
+    end
+
+    return model
+  end
+
   # Increase the size of the skylights in a model
   # @param model [OpenStudio::Model::Model] OpenStudio model object
   # @param arguments [Array] List of arguments

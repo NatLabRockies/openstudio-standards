@@ -204,6 +204,9 @@
     "sat_ctrl": [
         ["LargeOffice", "90.1-2004", "ASHRAE 169-2013-2A", "userdata_default_test", [["remove_transformer", []]]]
     ],
+    "fenestration_shading_recess": [
+        ["SmallOffice", "90.1-2019", "ASHRAE 169-2013-2A", "userdata_default_test", [["add_window_recess_frame_blind_overhang", [0.15]]]]
+    ],
     "self_shading": [
         ["SmallOffice", "90.1-2013", "ASHRAE 169-2013-2A", "userdata_default_test", []],
         ["SmallOffice", "90.1-2019", "ASHRAE 169-2013-2A", "userdata_default_test", []]
