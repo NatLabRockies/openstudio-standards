@@ -225,7 +225,9 @@ class Standard
     # Determine the design OATwb from the design days.
     # Per https://unmethours.com/question/16698/which-cooling-design-day-is-most-common-for-sizing-rooftop-units/
     # the WB=>MDB day is used to size cooling towers.
-    summer_oat_wbs_f = []
+    # G3.1.3.11 requires the 0.4% evaporation design wet-bulb, which is the
+    # 0.4% WB=>MDB design day (e.g. 'Ann Clg .4% Condns WB=>MDB').
+    summer_oat_wbs_f = {}
     plant_loop.model.getDesignDays.sort.each do |dd|
       next unless dd.dayType == 'SummerDesignDay'
       next unless dd.name.get.to_s.include?('WB=>MDB')
@@ -233,28 +235,33 @@ class Standard
       if plant_loop.model.version < OpenStudio::VersionString.new('3.3.0')
         if dd.humidityIndicatingType == 'Wetbulb'
           summer_oat_wb_c = dd.humidityIndicatingConditionsAtMaximumDryBulb
-          summer_oat_wbs_f << OpenStudio.convert(summer_oat_wb_c, 'C', 'F').get
+          summer_oat_wbs_f[dd.name.get.to_s] = OpenStudio.convert(summer_oat_wb_c, 'C', 'F').get
         else
           OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.PlantLoop', "For #{dd.name}, humidity is specified as #{dd.humidityIndicatingType}; cannot determine Twb.")
         end
       else
         if dd.humidityConditionType == 'Wetbulb' && dd.wetBulbOrDewPointAtMaximumDryBulb.is_initialized
-          summer_oat_wbs_f << OpenStudio.convert(dd.wetBulbOrDewPointAtMaximumDryBulb.get, 'C', 'F').get
+          summer_oat_wbs_f[dd.name.get.to_s] = OpenStudio.convert(dd.wetBulbOrDewPointAtMaximumDryBulb.get, 'C', 'F').get
         else
           OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.PlantLoop', "For #{dd.name}, humidity is specified as #{dd.humidityConditionType}; cannot determine Twb.")
         end
       end
     end
 
-    # Use the value from the design days or 78F, the CTI rating condition, if no design day information is available.
+    # Use the 0.4% WB=>MDB design day if available, otherwise the worst case
+    # of the other WB=>MDB design days, or 78F, the CTI rating condition,
+    # if no design day information is available.
     design_oat_wb_f = nil
-    if summer_oat_wbs_f.empty?
+    summer_oat_wbs_0_4_pct_f = summer_oat_wbs_f.select { |dd_name, _wb_f| dd_name.match?(/(?<![0-9])0?\.4%/) }
+    if !summer_oat_wbs_0_4_pct_f.empty?
+      design_oat_wb_f = summer_oat_wbs_0_4_pct_f.values.max
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.PlantLoop', "For #{plant_loop.name}, the design wet bulb temperature from the 0.4% Summer Design Day WB=>MDB is #{design_oat_wb_f.round(1)} F.")
+    elsif !summer_oat_wbs_f.empty?
+      design_oat_wb_f = summer_oat_wbs_f.values.max
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.PlantLoop', "For #{plant_loop.name}, no 0.4% Summer Design Day WB=>MDB was found. The maximum design wet bulb temperature of #{design_oat_wb_f.round(1)} F from the other Summer Design Days WB=>MDB (#{summer_oat_wbs_f.keys.join(', ')}) will be used for sizing cooling towers.")
+    else
       design_oat_wb_f = 78
       OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.PlantLoop', "For #{plant_loop.name}, no design day OATwb conditions were found.  CTI rating condition of 78F OATwb will be used for sizing cooling towers.")
-    else
-      # Take worst case condition
-      design_oat_wb_f = summer_oat_wbs_f.max
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.PlantLoop', "The maximum design wet bulb temperature from the Summer Design Day WB=>MDB is #{design_oat_wb_f} F")
     end
 
     # There is an EnergyPlus model limitation that the design_oat_wb_f < 80F for cooling towers
@@ -318,10 +325,10 @@ class Standard
     plant_loop.setMaximumLoopTemperature(max_temp_c)
 
     # Cooling Tower operational controls
-    # G3.1.3.11 - Tower shall be controlled to maintain a 70F LCnWT where weather permits,
+    # G3.1.3.11 - Tower shall be controlled to maintain a LCnWT where weather permits,
     # floating up to leaving water at design conditions.
-    float_down_to_f = 70
-    float_down_to_c = OpenStudio.convert(float_down_to_f, 'F', 'C').get
+    float_down_to_c = plant_loop_prm_baseline_condenser_water_float_down_temperature(plant_loop)
+    float_down_to_f = OpenStudio.convert(float_down_to_c, 'C', 'F').get
 
     cw_t_stpt_manager = nil
     plant_loop.supplyOutletNode.setpointManagers.each do |spm|
@@ -346,6 +353,15 @@ class Standard
     cw_t_stpt_manager.setMinimumSetpointTemperature(float_down_to_c)
     cw_t_stpt_manager.setOffsetTemperatureDifference(approach_k)
     return true
+  end
+
+  # Determine the performance rating method specified leaving condenser water temperature
+  # that the cooling tower is controlled to maintain where weather permits (G3.1.3.11).
+  #
+  # @param plant_loop [OpenStudio::Model::PlantLoop] the condenser water loop
+  # @return [Double] the leaving condenser water temperature (C)
+  def plant_loop_prm_baseline_condenser_water_float_down_temperature(plant_loop)
+    return OpenStudio.convert(70.0, 'F', 'C').get
   end
 
   # Determine the performance rating method specified design condenser water temperature, approach, and range
@@ -949,6 +965,7 @@ class Standard
         # and replicate all the properties of the first tower.
         new_twr = OpenStudio::Model::CoolingTowerVariableSpeed.new(plant_loop.model)
         new_twr.setName(orig_twr.name.get.to_s)
+        new_twr.setModelType(orig_twr.modelType.get) if orig_twr.modelType.is_initialized
         new_twr.setDesignInletAirWetBulbTemperature(orig_twr.designInletAirWetBulbTemperature.get)
         new_twr.setDesignApproachTemperature(orig_twr.designApproachTemperature.get)
         new_twr.setDesignRangeTemperature(orig_twr.designRangeTemperature.get)
