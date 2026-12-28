@@ -1,5 +1,14 @@
 class AppendixGPRMTests < Minitest::Test
 
+  # Remove the SiteWaterMainsTemperature object from the model
+  # @param model [OpenStudio::Model::Model] OpenStudio model object
+  # @param arguments [Array] unused
+  # @return [OpenStudio::Model::Model] OpenStudio model object
+  def remove_site_water_mains_temperature(model, arguments)
+    model.getObjectsByType('OS:Site:WaterMainsTemperature'.to_IddObjectType).each(&:remove)
+    return model
+  end
+
   # Add exhaust fan object to each lab zone in model
   # @param model
   def add_exhaust_fan_per_lab_zone(model)
@@ -493,6 +502,57 @@ class AppendixGPRMTests < Minitest::Test
     tstat = tstat.to_ThermostatSetpointDualSetpoint.get
     cooling_schedule = OpenstudioStandards::Schedules.create_constant_schedule_ruleset(model, 24, name: "#{thermal_zone.name.to_s} Cooling Schedule.", schedule_type_limit: 'Temperature')
     tstat.setCoolingSetpointTemperatureSchedule(cooling_schedule)
+
+    return model
+  end
+
+  # Make a thermal zone heated-only by raising its cooling setpoint above 91 F
+  #
+  # @param model [OpenStudio::Model::Model] OpenStudio model object
+  # @param arguments [Array] zone name
+  # @return [OpenStudio::Model::Model]
+  def set_zone_heated_only(model, arguments)
+    thermal_zone = model.getThermalZoneByName(arguments[0]).get
+    tstat = thermal_zone.thermostat.get.to_ThermostatSetpointDualSetpoint.get
+    cooling_schedule = OpenstudioStandards::Schedules.create_constant_schedule_ruleset(model, 40, name: "#{thermal_zone.name} Heated Only Cooling Schedule", schedule_type_limit: 'Temperature')
+    tstat.setCoolingSetpointTemperatureSchedule(cooling_schedule)
+
+    return model
+  end
+
+  # Give the spaces of a thermal zone their own copy of their space type, with a different standards space type
+  # The building type is set to Office so that the standards space type is converted to the PRM
+  # lighting space type through lpd_space_types.json (e.g. 'SmallOffice - Storage' -> 'storage 50 to 1000 sf - all other')
+  #
+  # @param model [OpenStudio::Model::Model] OpenStudio model object
+  # @param arguments [Array] zone name, standards space type
+  # @return [OpenStudio::Model::Model]
+  def set_zone_space_type(model, arguments)
+    zone_name, standards_space_type = arguments
+    thermal_zone = model.getThermalZoneByName(zone_name).get
+    thermal_zone.spaces.each do |space|
+      new_space_type = space.spaceType.get.clone(model).to_SpaceType.get
+      new_space_type.setName("#{zone_name} #{standards_space_type}")
+      new_space_type.setStandardsBuildingType('Office')
+      new_space_type.setStandardsSpaceType(standards_space_type)
+      space.setSpaceType(new_space_type)
+    end
+
+    return model
+  end
+
+  # Transfer air from one thermal zone to another with a ZoneMixing object
+  #
+  # @param model [OpenStudio::Model::Model] OpenStudio model object
+  # @param arguments [Array] receiving zone name, source zone name
+  # @return [OpenStudio::Model::Model]
+  def add_zone_mixing(model, arguments)
+    receiving_zone = model.getThermalZoneByName(arguments[0]).get
+    source_zone = model.getThermalZoneByName(arguments[1]).get
+    zone_mixing = OpenStudio::Model::ZoneMixing.new(receiving_zone)
+    zone_mixing.setSourceZone(source_zone)
+    zone_mixing.setSchedule(model.alwaysOnDiscreteSchedule)
+    zone_mixing.setDesignFlowRate(0.05)
 
     return model
   end
