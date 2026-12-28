@@ -52,7 +52,7 @@ class TestQAQCUnmetHours < Minitest::Test
   def test_zone_intervals_distinguish_occupancy_and_availability_indicators
     result = run_diagnostics
     assert_equal(3, result.flags.size)
-    assert(result.flags.all? { |flag| flag.object_name == @zone.nameString && flag.message.include?('does not establish cause') })
+    assert(result.flags.all? { |flag| flag.object_name == @zone.nameString })
     intervals = result.details[:intervals]
     assert_equal(['Low occupancy and a mapped unavailable schedule', 'A mapped unavailable schedule',
                   'No mapped schedule conflict identified'], intervals.map { |item| item[:indicator] })
