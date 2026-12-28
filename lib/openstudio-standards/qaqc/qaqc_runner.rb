@@ -26,19 +26,19 @@ module OpenstudioStandards
     #
     # @example Running named checklists before and after a simulation
     #   runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: model)
-    #   runner.run_checklist(:qa, target_standard: '90.1-2013')
+    #   runner.run_checklist(:model_readiness, target_standard: '90.1-2013')
     #   runner.prepare_simulation_outputs
     #   # Simulate the prepared model and open its annual SQL as `sql`.
     #   model.setSqlFile(sql)
     #   runner.sql = sql
-    #   runner.run_checklist(:qc_basic, target_standard: '90.1-2013')
+    #   runner.run_checklist(:simulation_review, target_standard: '90.1-2013')
     #   runner.run_benchmark(building_type: 'SmallOffice', template: '90.1-2013')
-    #   runner.run_checklist(:qc_benchmark, target_standard: '90.1-2013')
+    #   runner.run_checklist(:benchmark_comparison, target_standard: '90.1-2013')
     #   runner.create_report(output_path: 'qaqc.html', output_format: :both, reference_standard: '90.1-2013')
     #
     # @example Inspecting a failed simulation without SQL
     #   runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: model, err_path: 'run/eplusout.err')
-    #   runner.run_checklist(:qc_basic)
+    #   runner.run_checklist(:simulation_review)
     # @note Benchmark simulation is explicitly requested with {#run_benchmark}; alternatively,
     #   a separately simulated benchmark SQL can be supplied. The caller must supply annual
     #   results for the correct model.
@@ -128,7 +128,15 @@ module OpenstudioStandards
         :check_air_loop_temperatures, :check_unmet_hours, :check_unmet_hours_diagnostics, :check_hvac_capacity,
         :check_hvac_equipment_part_load_ratios
       ].freeze
-      CHECKLISTS = ['qa', 'qc', 'qc_basic', 'qc_benchmark', 'ashrae_90_1', 'calibration'].freeze
+      CHECKLIST_ALIASES = {
+        'qa' => 'model_readiness',
+        'qc' => 'simulation_review',
+        'qc_basic' => 'simulation_review',
+        'ashrae_90_1' => 'reference_alignment',
+        'calibration' => 'utility_bill_calibration'
+      }.freeze
+      CHECKLISTS = (['model_readiness', 'simulation_review', 'reference_alignment', 'utility_bill_calibration',
+                     'benchmark_comparison', 'qc_benchmark'] + CHECKLIST_ALIASES.keys).freeze
 
       attr_reader :model, :sql, :error_backtrace, :utility_name, :comparison_mode, :strict_tolerance
       # @return [OpenStudio::SqlFile, nil] simulated benchmark results
@@ -519,8 +527,7 @@ module OpenstudioStandards
 
       # Runs one named checklist, accumulating results alongside other runner calls.
       #
-      # @param checklist [String, Symbol] qa, qc (alias for qc_basic), qc_basic, qc_benchmark,
-      #   ashrae_90_1, or calibration
+      # @param checklist [String, Symbol] a name in {CHECKLISTS}; legacy names remain available
       # @param target_standard [String, nil] explicitly selected standard template; standard-
       #   dependent checks are skipped when nil
       # @return [Array<CheckResult>] one result per selected check
@@ -776,9 +783,9 @@ module OpenstudioStandards
         specs
       end
 
-      # Selects checks by execution phase and purpose. QC basic excludes calibration and
-      # benchmark comparisons. QC benchmark adds total/end-use EUI and heating/cooling peak
-      # comparisons with a separately simulated benchmark.
+      # Selects checks by execution phase and purpose. Simulation review excludes calibration
+      # and benchmark comparisons. Benchmark comparison selects only the separately simulated
+      # benchmark checks; the legacy qc_benchmark includes simulation review as well.
       #
       # @param checklist [String, Symbol] one of {CHECKLISTS}
       # @param target_standard [String, nil] explicitly selected standard template used by checks;
@@ -792,10 +799,12 @@ module OpenstudioStandards
       def self.checklist_specs(checklist, target_standard: nil)
         name = checklist.to_s
         raise ArgumentError, "Unknown QAQC checklist: #{checklist.inspect}." unless CHECKLISTS.include?(name)
+
+        name = CHECKLIST_ALIASES.fetch(name, name)
         unless target_standard.nil? || (target_standard.is_a?(String) && Standard::STANDARDS_LIST.key?(target_standard))
           raise ArgumentError, "Unknown QAQC target standard: #{target_standard.inspect}."
         end
-        if name == 'ashrae_90_1' && !(/\A90\.1-\d{4}\z/ =~ target_standard)
+        if name == 'reference_alignment' && !(/\A90\.1-\d{4}\z/ =~ target_standard)
           raise ArgumentError, 'The ASHRAE 90.1 alignment checklist requires a 90.1 vintage template.'
         end
 
@@ -815,7 +824,7 @@ module OpenstudioStandards
                      purposes: purposes, prerequisites: prerequisites, requires_sql: needs_sql)
         end
 
-        if name == 'ashrae_90_1'
+        if name == 'reference_alignment'
           lighting = specs.find { |spec| spec[:method] == :check_interior_lighting }
           lighting[:kwargs] = { standard_comparison: true }
           lighting[:purposes] = lighting[:purposes] + [:standards_alignment]
@@ -826,16 +835,18 @@ module OpenstudioStandards
 
         specs.select do |spec|
           case name
-          when 'qa'
+          when 'model_readiness'
             spec[:phase] == :pre_simulation
-          when 'qc', 'qc_basic'
+          when 'simulation_review'
             spec[:phase] == :post_simulation && spec[:method] != :check_calibration &&
               !spec[:purposes].include?(:benchmark_comparison)
           when 'qc_benchmark'
             spec[:phase] == :post_simulation && spec[:method] != :check_calibration
-          when 'ashrae_90_1'
+          when 'benchmark_comparison'
+            spec[:purposes].include?(:benchmark_comparison)
+          when 'reference_alignment'
             spec[:purposes].include?(:standards_alignment)
-          when 'calibration'
+          when 'utility_bill_calibration'
             spec[:method] == :check_calibration
           end
         end

@@ -883,6 +883,30 @@ class TestQAQCRunner < Minitest::Test
     assert_equal(qc, runner_class.checklist_specs('qc', target_standard: '90.1-2013'))
   end
 
+  def test_named_checklist_groups_and_legacy_aliases
+    runner_class = OpenstudioStandards::QAQC::QAQCRunner
+    target = '90.1-2013'
+    {
+      model_readiness: [:qa],
+      simulation_review: [:qc, :qc_basic],
+      reference_alignment: [:ashrae_90_1],
+      utility_bill_calibration: [:calibration]
+    }.each do |name, aliases|
+      specs = runner_class.checklist_specs(name, target_standard: target)
+      aliases.each { |legacy| assert_equal(specs, runner_class.checklist_specs(legacy, target_standard: target)) }
+    end
+
+    basic = runner_class.checklist_specs(:simulation_review, target_standard: target)
+    comparison = runner_class.checklist_specs(:benchmark_comparison, target_standard: target)
+    legacy = runner_class.checklist_specs(:qc_benchmark, target_standard: target)
+    assert_equal([:check_heating_cooling_peak_demand, :check_eui, :check_eui_by_end_use],
+                 comparison.map { |spec| spec[:method] })
+    assert(comparison.all? { |spec| spec[:prerequisites].include?(:benchmark_sql) })
+    assert_empty(basic.map { |spec| spec[:method] } & comparison.map { |spec| spec[:method] })
+    assert_equal(legacy, (basic + comparison).sort_by { |spec| legacy.index(spec) })
+    assert_raises(ArgumentError) { runner_class.checklist_specs(:reference_alignment, target_standard: 'NECB2011') }
+  end
+
   def test_icc_internal_loads_move_to_qc_and_require_sql
     runner_class = OpenstudioStandards::QAQC::QAQCRunner
     qa = runner_class.checklist_specs(:qa, target_standard: 'ICC IECC 2015')
