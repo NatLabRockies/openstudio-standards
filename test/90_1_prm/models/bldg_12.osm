@@ -21472,7 +21472,7 @@ OS:Rendering:Color,
 
 OS:ThermalZone,
   {f09ffa4f-d662-42eb-ae0d-b697303e139f}, !- Handle
-  1F W Stair E,                           !- Name
+  1F W Stair E zone,                           !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -21559,7 +21559,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {96d51718-3682-40c3-9e73-decd8e7bc294}, !- Handle
-  4F E Stair,                             !- Name
+  4F E Stair zone,                             !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -21646,7 +21646,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {4a503b9d-ee22-4078-af17-d7ce8ddffcc5}, !- Handle
-  2-3F M Corridor,                        !- Name
+  2-3F M Corridor zone,                        !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -21737,7 +21737,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {88f2b9b8-c5eb-42b4-a31a-b2858011fec5}, !- Handle
-  4F W Stair E,                           !- Name
+  4F W Stair E zone,                           !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -21819,7 +21819,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {359db284-c5a3-447c-94f6-b6ebf8aaaabf}, !- Handle
-  1F W Lobby,                             !- Name
+  1F W Lobby zone,                             !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -21906,7 +21906,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {929bd20c-899a-4a6c-9755-36020a64cb2b}, !- Handle
-  5F W Apt South,                         !- Name
+  5F W Apt South zone,                         !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -21997,7 +21997,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {df7c8114-a98b-4888-860b-c59717dda757}, !- Handle
-  4F E Apt Studio North,                  !- Name
+  4F E Apt Studio North zone,                  !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -22088,7 +22088,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {3856f515-5ddd-46bc-af68-1a9229d27936}, !- Handle
-  2-3F W Corridor W,                      !- Name
+  2-3F W Corridor W zone,                      !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -22179,7 +22179,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {70fd496b-8e17-444d-aab8-0e650ba5f211}, !- Handle
-  2-3F M Apt Studio North,                !- Name
+  2-3F M Apt Studio North zone,                !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -22270,7 +22270,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {5cbadcf4-5ae0-4837-8abb-12010e2574b7}, !- Handle
-  2-3F W Apt Studio North,                !- Name
+  2-3F W Apt Studio North zone,                !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -22361,7 +22361,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {d4480a9a-2b59-4152-8268-e9506a10a8c1}, !- Handle
-  1F M Elec,                              !- Name
+  1F M Elec zone,                              !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -22448,7 +22448,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {9f999e07-ce69-4043-a76d-a18caaaeb85c}, !- Handle
-  1F M Corridor N,                        !- Name
+  1F M Corridor N zone,                        !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -22539,7 +22539,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {cf8fa039-6a86-4dcf-8cdd-28d31d654a22}, !- Handle
-  4F W Apt North W,                       !- Name
+  4F W Apt North W zone,                       !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -22630,7 +22630,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {664f10f1-991b-42f3-984a-a807ce74a0b4}, !- Handle
-  4F M Apt West,                          !- Name
+  4F M Apt West zone,                          !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -22721,7 +22721,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {00869aff-8387-44a5-af2a-85888f692a78}, !- Handle
-  1F E Corridor,                          !- Name
+  1F E Corridor zone,                          !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -22812,7 +22812,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {00799e77-b2b6-4d27-b204-f9ee7c7a13ca}, !- Handle
-  2-3F W Elev,                            !- Name
+  2-3F W Elev zone,                            !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -22895,7 +22895,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {4f63ba08-0e5c-45c8-a2af-b910f794e6bd}, !- Handle
-  2-3F M Storage,                         !- Name
+  2-3F M Storage zone,                         !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -22977,7 +22977,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {91330635-8365-455c-b127-c6283d357145}, !- Handle
-  2-3F E Apt West,                        !- Name
+  2-3F E Apt West zone,                        !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -23068,7 +23068,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {cec669d5-95dc-495c-b025-5c43e01bf572}, !- Handle
-  1F W Admin North,                       !- Name
+  1F W Admin North zone,                       !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -23159,7 +23159,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {379a89d6-1391-4614-93c3-368e2f7e54ff}, !- Handle
-  2-3F W Corridor E,                      !- Name
+  2-3F W Corridor E zone,                      !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -23250,7 +23250,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {b3ef193f-3ae5-44f1-91dc-9589906ca712}, !- Handle
-  2-3F W Apt 2br South,                   !- Name
+  2-3F W Apt 2br South zone,                   !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -23341,7 +23341,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {928ec669-7f07-4884-a42b-f24bd6860648}, !- Handle
-  1F W Apt North,                         !- Name
+  1F W Apt North W zone,                         !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -23432,7 +23432,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {49d391a3-afd3-495e-8e58-d3d9c7acdef2}, !- Handle
-  2-3F W Apt South,                       !- Name
+  2-3F W Apt South zone,                       !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -23523,7 +23523,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {a2be86d7-627f-47b0-8910-e6c22de1d012}, !- Handle
-  1F W Break Room,                        !- Name
+  1F W Break Room zone,                        !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -23614,7 +23614,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {53ec1e82-ee8b-4aef-aefe-25597ac32308}, !- Handle
-  1F M Custodial Storage,                 !- Name
+  1F M Custodial Storage zone,                 !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -23696,7 +23696,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {e1c8d280-cf73-4a3a-9e14-a758c98a8ad8}, !- Handle
-  2-3F W Data E,                          !- Name
+  2-3F W Data E zone,                          !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -23783,7 +23783,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {6d1554d0-d368-466c-9280-82478b82fe89}, !- Handle
-  5F W Stair W,                           !- Name
+  5F W Stair W zone,                           !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -23870,7 +23870,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {17106032-8250-48e7-9444-120f68deff3c}, !- Handle
-  4F W Apt South,                         !- Name
+  4F W Apt South zone,                         !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -23961,7 +23961,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {a3a48bbb-f6a5-4e0b-baed-8527db9d7c48}, !- Handle
-  2-3F E Data,                            !- Name
+  2-3F E Data zone,                            !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -24048,7 +24048,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {f0986115-fe30-4288-9db4-05cb5df7b75c}, !- Handle
-  1F M Trash,                             !- Name
+  1F M Trash zone,                             !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -24130,7 +24130,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {439db16c-01b2-401f-aa84-4475661f23ac}, !- Handle
-  1F E Classroom Sm North,                !- Name
+  1F E Classroom Sm North zone,                !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -24221,7 +24221,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {4cbab66a-0feb-4672-b3cf-3ad7f60545f8}, !- Handle
-  2-3F M Data,                            !- Name
+  2-3F M Data zone,                            !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -24308,7 +24308,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {d7deba8a-dd5e-4543-bf4b-871d0a703b47}, !- Handle
-  4F W Corridor E,                        !- Name
+  4F W Corridor E zone,                        !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -24399,7 +24399,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {5a64e6c2-c0eb-4d1b-ac13-b83d4f742807}, !- Handle
-  1F E Mech,                              !- Name
+  1F E Mech zone,                              !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -24481,7 +24481,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {b8f38d6d-4dc1-4ceb-bad2-23d3b909c028}, !- Handle
-  2-3F W Stair S,                         !- Name
+  2-3F W Stair S zone,                         !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -24563,7 +24563,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {31b95fa3-ae48-47ec-8901-877110b7e5d2}, !- Handle
-  4F M Apt East,                          !- Name
+  4F M Apt East zone,                          !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -24654,7 +24654,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {0d618b21-f42c-4a86-8baf-80ee05cb35fd}, !- Handle
-  4F W Apt Studio North,                  !- Name
+  4F W Apt Studio North zone,                  !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -24745,7 +24745,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {6f63144f-04bb-438c-b897-c0b6c6ff6ec4}, !- Handle
-  1F W Conference,                        !- Name
+  1F W Conference zone,                        !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -24836,7 +24836,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {ff5d39ee-682d-42ea-849f-0ead9c359d7e}, !- Handle
-  1F W Study Storage,                     !- Name
+  1F W Study Storage zone,                     !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -24927,7 +24927,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {43ca6ad5-5270-49c3-8f9a-4ee3e84a2684}, !- Handle
-  4F E Apt 2br NorthEast,                 !- Name
+  4F E Apt 2br NorthEast zone,                 !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -25018,7 +25018,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {775863ab-b380-425d-8d51-6e323d8635a4}, !- Handle
-  1F M Classrooms East,                   !- Name
+  1F M Classrooms East zone,                   !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -25109,7 +25109,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {236a8a26-1a0a-4e4b-aabb-bb916baacd62}, !- Handle
-  1F W Custodial Utility,                 !- Name
+  1F W Custodial Utility zone,                 !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -25196,7 +25196,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {3dbab915-b29b-4851-a9dc-2a1d6303a1dc}, !- Handle
-  1F W Future,                            !- Name
+  1F W Future zone,                            !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -25283,7 +25283,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {b4bd55cf-772e-41ca-b4e7-ed8da95252ad}, !- Handle
-  1F E Vestibule South,                   !- Name
+  1F E Vestibule South zone,                   !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -25370,7 +25370,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {6b4c3f52-8cde-49a9-beb2-e6daca7c9c44}, !- Handle
-  2-3F W Apt East,                        !- Name
+  2-3F W Apt East zone,                        !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -25461,7 +25461,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {df4c6f89-6289-40fe-8a5a-34d662d5099a}, !- Handle
-  4F E Data,                              !- Name
+  4F E Data zone,                              !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -25548,7 +25548,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {81f1dfdf-3110-47be-b3a2-c87f712eb62c}, !- Handle
-  1F W Corridor W,                        !- Name
+  1F W Corridor W zone,                        !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -25639,7 +25639,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {b3ee7f02-7f84-41df-899d-895a75886f3f}, !- Handle
-  1F W Conference North,                  !- Name
+  1F W Conference North zone,                  !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -25730,7 +25730,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {13061c78-bdb2-45cc-a3c5-90733744ab98}, !- Handle
-  5F W Stair E,                           !- Name
+  5F W Stair E zone,                           !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -25817,7 +25817,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {64e28ab3-5152-49cd-9f71-d80d6db92bb5}, !- Handle
-  1F E Classroom West,                    !- Name
+  1F E Classroom West zone,                    !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -25908,7 +25908,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {8eec9a13-b2e2-4506-8a23-bf4c02060cff}, !- Handle
-  2-3F W Apt North W,                     !- Name
+  2-3F W Apt North W zone,                     !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -25999,7 +25999,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {3d3b836f-18d2-4b78-a0b4-d91c539fdc6f}, !- Handle
-  5F W Mech,                              !- Name
+  5F W Mech zone,                              !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -26086,7 +26086,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {c9803ae1-cc94-489b-ae0c-11d50a7e257c}, !- Handle
-  4F W Stair W,                           !- Name
+  4F W Stair W zone,                           !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -26168,7 +26168,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {7a1c6c48-b828-4ea4-a02e-88a79fd6743e}, !- Handle
-  4F E Corridor,                          !- Name
+  4F E Corridor zone,                          !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -26259,7 +26259,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {3a34ea7b-e1fe-4752-aa50-4d5870dc9ff6}, !- Handle
-  2-3F M Apt North,                       !- Name
+  2-3F M Apt North zone,                       !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -26350,7 +26350,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {c402125c-e4de-43b9-bc64-4e8a0e7a9c5e}, !- Handle
-  4F W Custodial,                         !- Name
+  4F W Custodial zone,                         !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -26432,7 +26432,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {3c0b72ca-9e2a-4705-a378-1d5d08faf369}, !- Handle
-  1F W Stair W,                           !- Name
+  1F W Stair W zone,                           !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -26519,7 +26519,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {5b240bad-196a-48bb-97a6-e012dd4eb43c}, !- Handle
-  4F W Data W,                            !- Name
+  4F W Data W zone,                            !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -26606,7 +26606,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {27a360e7-68fd-470a-849e-a1af88ce23dc}, !- Handle
-  4F M Apt 2br South,                     !- Name
+  4F M Apt 2br South zone,                     !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -26697,7 +26697,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {b1bec916-6957-40f3-ad48-54f3a179a44e}, !- Handle
-  1F W Restroom,                          !- Name
+  1F W Restroom zone,                          !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -26788,7 +26788,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {b2aece0b-ebf0-4b1b-b23e-c138e21d147c}, !- Handle
-  2-3F W Stair E,                         !- Name
+  2-3F W Stair E zone,                         !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -26870,7 +26870,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {2f68b53b-4409-4e74-9df5-1eab19598ddb}, !- Handle
-  2-3F W Custodial,                       !- Name
+  2-3F W Custodial zone,                       !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -26952,7 +26952,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {bb4091f8-ee80-467f-b6a8-4f6d37ce0770}, !- Handle
-  4F W Corridor W,                        !- Name
+  4F W Corridor W zone,                        !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -27043,7 +27043,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {97db1459-ebe5-451d-853f-5b126a6577cc}, !- Handle
-  2-3F W Apt North E,                     !- Name
+  2-3F W Apt North E zone,                     !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -27134,7 +27134,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {d4c55054-bade-4b98-b230-3705bee0e091}, !- Handle
-  4F M Storage,                           !- Name
+  4F M Storage zone,                           !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -27216,7 +27216,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {f01cfed0-a545-479d-8b61-198185b37849}, !- Handle
-  5F W Apt North,                         !- Name
+  5F W Apt North W zone,                         !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -27307,7 +27307,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {453bdbc1-47c4-4bc3-8baa-98023124e700}, !- Handle
-  4F M Corridor,                          !- Name
+  4F M Corridor zone,                          !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -27398,7 +27398,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {0aab122c-a20e-4cb4-a788-eedbfca64d74}, !- Handle
-  1F W Mech,                              !- Name
+  1F W Mech zone,                              !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -27485,7 +27485,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {9132449c-e883-4d04-b0dc-c38fe68734b1}, !- Handle
-  2-3F M Apt 2br South,                   !- Name
+  2-3F M Apt 2br South zone,                   !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -27576,7 +27576,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {30d32841-c668-4246-a052-66a6af7dadcd}, !- Handle
-  1F M Admin South,                       !- Name
+  1F M Admin South zone,                       !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -27667,7 +27667,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {312767fd-5176-4766-a704-727b73f91317}, !- Handle
-  1F M Admin North,                       !- Name
+  1F M Admin North zone,                       !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -27758,7 +27758,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {13204dc9-cae8-4d6a-b223-5fb8d132806f}, !- Handle
-  1F M Seminar SouthWest,                 !- Name
+  1F M Seminar SouthWest zone,                 !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -27849,7 +27849,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {fe55d290-3e25-456b-9a3b-5cc4d33abc19}, !- Handle
-  1F M Restroom,                          !- Name
+  1F M Restroom zone,                          !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -27940,7 +27940,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {14edeacd-b1b6-4199-8684-d0953834ed05}, !- Handle
-  5F W Elev,                              !- Name
+  5F W Elev zone,                              !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -28022,7 +28022,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {4f01464b-e9a6-4bd8-854d-4742c596adb0}, !- Handle
-  4F W Apt East,                          !- Name
+  4F W Apt East zone,                          !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -28113,7 +28113,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {5b639eda-c656-4af6-9724-72322983422d}, !- Handle
-  4F E Apt West,                          !- Name
+  4F E Apt West zone,                          !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -28204,7 +28204,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {d95f7e1a-3a3d-4e15-b9d2-d2933650f932}, !- Handle
-  4F M Stair,                             !- Name
+  4F M Stair zone,                             !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -28291,7 +28291,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {b5bf9daa-c248-4f20-9c35-cfdc328e17cf}, !- Handle
-  1F W Elec,                              !- Name
+  1F W Elec Main zone,                              !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -28378,7 +28378,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {a140a5b6-288a-4876-bf74-71de25cd043c}, !- Handle
-  1F W Apt South,                         !- Name
+  1F W Apt South zone,                         !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -28469,7 +28469,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {b92ec479-0845-429e-ae4b-08cec3aa447d}, !- Handle
-  5F W Elec,                              !- Name
+  5F W Elec zone,                              !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -28551,7 +28551,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {a36f7e07-0c2b-4dfc-ae78-f3b20a1d2c33}, !- Handle
-  1F E Elev Mech,                         !- Name
+  1F E Elev Mach zone,                         !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -28638,7 +28638,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {63de74e7-7eb7-4f1c-a9ac-c724bd583ec2}, !- Handle
-  4F W Data E,                            !- Name
+  4F W Data E zone,                            !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -28725,7 +28725,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {94d602f6-3584-4675-ab7a-d332a3322867}, !- Handle
-  1F E Seminar SouthWest,                 !- Name
+  1F E Seminar SouthWest zone,                 !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -28816,7 +28816,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {d587b602-15cc-4b96-8a10-29e6243e7173}, !- Handle
-  4F W Stair S,                           !- Name
+  4F W Stair S zone,                           !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -28903,7 +28903,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {9c005ea8-59ef-43f5-ba74-501225788515}, !- Handle
-  4F M Apt Studio North,                  !- Name
+  4F M Apt Studio North zone,                  !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -28994,7 +28994,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {2c336208-5e8b-4976-af66-6bc6e7d4de6e}, !- Handle
-  4F M Data,                              !- Name
+  4F M Data zone,                              !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -29081,7 +29081,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {bf44f8ae-b18f-4323-92a0-82e3100b180d}, !- Handle
-  2-3F E Apt 2br South,                   !- Name
+  2-3F E Apt 2br South zone,                   !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -29172,7 +29172,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {58dd5a75-6e18-4411-bd00-153924697c1f}, !- Handle
-  2-3F E Apt Studio North,                !- Name
+  2-3F E Apt Studio North zone,                !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -29263,7 +29263,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {5d1a798a-5f5a-4126-b946-29558bdba836}, !- Handle
-  2-3F W Stair W,                         !- Name
+  2-3F W Stair W zone,                         !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -29345,7 +29345,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {87bf8ab6-4df8-4eb1-a3af-41b053ef8cc1}, !- Handle
-  1F M Corridor S,                        !- Name
+  1F M Corridor S zone,                        !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -29436,7 +29436,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {cefadb6c-fbbd-4d6c-b704-b7cf6ae6620e}, !- Handle
-  1F W Stair S,                           !- Name
+  1F W Stair S zone,                           !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -29523,7 +29523,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {034f7dd1-0a17-4606-89cc-6c745d63f11f}, !- Handle
-  2-3F W Apt West,                        !- Name
+  2-3F W Apt West zone,                        !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -29614,7 +29614,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {90598e63-5746-4546-80ab-6dff9b52f3ff}, !- Handle
-  1F W Data Elec Water,                   !- Name
+  1F W Data Elec Water zone,                   !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -29706,7 +29706,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {2e56fc44-faad-4a50-9143-f925713ae09d}, !- Handle
-  4F W Elev,                              !- Name
+  4F W Elev zone,                              !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -29788,7 +29788,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {916e67fb-df42-4587-ae29-09025c96ae0c}, !- Handle
-  2-3F M Apt East,                        !- Name
+  2-3F M Apt East zone,                        !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -29879,7 +29879,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {668b3813-1561-439f-8b24-f66a883bd04b}, !- Handle
-  2-3F M Apt West,                        !- Name
+  2-3F M Apt West zone,                        !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -29970,7 +29970,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {f9667083-765c-41ba-93eb-fc01664b4bfc}, !- Handle
-  2-3F E Apt 2br East,                    !- Name
+  2-3F E Apt 2br East zone,                    !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -30061,7 +30061,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {06672b8b-41ce-4808-8b0f-772d949b504a}, !- Handle
-  1F E Storage,                           !- Name
+  1F E Storage zone,                           !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -30143,7 +30143,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {ca1a5684-616e-4f85-822e-621d4ded2b11}, !- Handle
-  1F W Elev Mech,                         !- Name
+  1F W Elev Mech zone,                         !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -30230,7 +30230,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {63286c87-89ae-41dc-8fed-6779a6643e25}, !- Handle
-  5F W Corridor Lobby,                    !- Name
+  5F W Corridor Lobby zone,                    !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -30321,7 +30321,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {1a3025ba-485e-468c-8b58-7731f1b6b03a}, !- Handle
-  2-3F M Stair,                           !- Name
+  2-3F M Stair zone,                           !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -30403,7 +30403,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {536f20ee-f7cf-4b97-b4b3-bfd5c619ff7a}, !- Handle
-  1F M Stair,                             !- Name
+  1F M Stair zone,                             !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -30490,7 +30490,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {8b35216e-60a5-45a7-a36d-d30c9417ba44}, !- Handle
-  1F E Classroom Md North,                !- Name
+  1F E Classroom Md North zone,                !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -30581,7 +30581,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {ac5241d2-0897-4c66-b503-f5c233e4d1d2}, !- Handle
-  1F E Vestibule NorthEast,               !- Name
+  1F E Vestibule NorthEast zone,               !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -30668,7 +30668,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {fae91e80-7b88-4265-855c-8a40b8f9181a}, !- Handle
-  2-3F W Storage,                         !- Name
+  2-3F W Storage zone,                         !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -30750,7 +30750,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {c34b6d16-483b-4d72-a87b-10027dbe4613}, !- Handle
-  1F E Stair,                             !- Name
+  1F E Stair zone,                             !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -30837,7 +30837,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {41d2f978-41e1-4dec-b888-4e0eb19dfd16}, !- Handle
-  4F W Apt 2br South,                     !- Name
+  4F W Apt 2br South zone,                     !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -30928,7 +30928,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {d4f062dc-cd81-4f03-bc88-b0d27fb45ab2}, !- Handle
-  2-3F W Data W,                          !- Name
+  2-3F W Data W zone,                          !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -31015,7 +31015,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {c493d0eb-9f17-4c22-8a5a-a185686ee68f}, !- Handle
-  4F E Apt 2br East,                      !- Name
+  4F E Apt 2br East zone,                      !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -31106,7 +31106,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {24491b97-fc3c-49ca-802f-2d3b421887f9}, !- Handle
-  2-3F E Apt 2br NorthEast,               !- Name
+  2-3F E Apt 2br NorthEast zone,               !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -31197,7 +31197,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {465b0045-1b4b-4f3f-91bf-48b2c9652094}, !- Handle
-  4F W Apt North E,                       !- Name
+  4F W Apt North E zone,                       !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -31288,7 +31288,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {40849966-a58f-4e4c-b044-1845d2cfd846}, !- Handle
-  4F W Storage,                           !- Name
+  4F W Storage zone,                           !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -31370,7 +31370,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {6572ebad-b1a0-4a40-b238-55e57f6628fe}, !- Handle
-  4F W Apt West,                          !- Name
+  4F W Apt West zone,                          !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -31461,7 +31461,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {dd92036e-b9c3-40c0-b741-d468fda0b501}, !- Handle
-  4F E Apt 2br South,                     !- Name
+  4F E Apt 2br South zone,                     !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -31552,7 +31552,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {4b1297c7-f229-48ca-8e07-ffb67816b004}, !- Handle
-  2-3F E Corridor,                        !- Name
+  2-3F E Corridor zone,                        !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -31643,7 +31643,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {e74ce854-b554-4444-a663-2521a6b7591e}, !- Handle
-  1F W Elev,                              !- Name
+  1F W Elev zone,                              !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -31725,7 +31725,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {50ad1d02-363c-4ecd-9e7e-92b832b8e56d}, !- Handle
-  2-3F E Stair,                           !- Name
+  2-3F E Stair zone,                           !- Name
   2,                                      !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -31807,7 +31807,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {39542067-9883-41e7-a75b-d5362ef0138b}, !- Handle
-  1F M Storage,                           !- Name
+  1F M Storage zone,                           !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
@@ -31889,7 +31889,7 @@ OS:ZoneHVAC:EquipmentList,
 
 OS:ThermalZone,
   {f5eb0bf7-1417-487f-8873-c105ebee2538}, !- Handle
-  4F M Apt North,                         !- Name
+  4F M Apt North zone,                         !- Name
   ,                                       !- Multiplier
   ,                                       !- Ceiling Height {m}
   ,                                       !- Volume {m3}
