@@ -228,12 +228,28 @@ module OpenstudioStandards
                      'Water Use Equipment Total Mass Flow Rate']
         @model.getWaterUseEquipments.sort.each do |fixture|
           periods.each do |period|
-            series = variables.map { |variable| operation_sql_series(period, variable, fixture.nameString) }
-            if series.any?(&:nil?)
-              controls_flag(result, fixture, :info, "Fixture temperature or flow results are unavailable in #{period}; simulated temperatures were not assessed.",
+            flow = operation_sql_series(period, variables.last, fixture.nameString)
+            if flow.nil?
+              controls_flag(result, fixture, :info, "Fixture flow results are unavailable in #{period}; simulated temperatures were not assessed.",
                             fix: 'Call prepare_simulation_outputs before simulation, rerun the model, and connect matching SQL with fixture mixed temperature, target temperature, and total mass flow at timestep frequency.')
               next
             end
+            unless !flow[:times].empty? && flow[:times].size == flow[:values].size &&
+                   flow[:times].size == flow[:durations].size && flow[:values].all?(&:finite?) &&
+                   flow[:durations].all? { |duration| duration.finite? && duration > 0 } && flow[:values].all? { |value| value >= 0 }
+              controls_flag(result, fixture, :info, "Fixture flow or timestep results are invalid in #{period}; simulated temperatures were not assessed.",
+                            fix: 'Investigate the invalid simulation output and rerun before interpreting fixture temperatures; do not treat invalid values as zero flow.')
+              next
+            end
+            next unless flow[:values].any?(&:positive?)
+
+            temperatures = variables.first(2).map { |variable| operation_sql_series(period, variable, fixture.nameString) }
+            if temperatures.any?(&:nil?)
+              controls_flag(result, fixture, :info, "Fixture temperature results are unavailable in #{period}; simulated temperatures were not assessed.",
+                            fix: 'Call prepare_simulation_outputs before simulation, rerun the model, and connect matching SQL with fixture mixed temperature, target temperature, and total mass flow at timestep frequency.')
+              next
+            end
+            series = temperatures + [flow]
             times = series.first[:times]
             unless series.all? { |item| item[:times] == times && item[:values].size == times.size && item[:durations] == series.first[:durations] && item[:durations].size == times.size }
               controls_flag(result, fixture, :info, "Fixture temperature and flow timestamps do not align in #{period}; simulated temperatures were not assessed.",

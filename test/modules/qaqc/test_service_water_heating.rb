@@ -178,7 +178,9 @@ class TestQAQCServiceWaterHeating < Minitest::Test
       'Water Use Equipment Total Mass Flow Rate' => [0.0, 1.0, 1.0]
     }
     mismatched = false
+    reads = []
     reader = lambda do |_period, variable, _key|
+      reads << variable
       next nil unless values[variable]
 
       times = mismatched && variable == 'Water Use Equipment Total Mass Flow Rate' ? ['a', 'b', 'd'] : ['a', 'b', 'c']
@@ -187,19 +189,30 @@ class TestQAQCServiceWaterHeating < Minitest::Test
     QAQC.stub(:operation_sql_series, reader) do
       result = QAQC.check_simulated_fixture_temperatures('Service Water Heating')
       refute_equal(:execution_error, result.status, result.execution_error)
+      assert_equal(['Water Use Equipment Total Mass Flow Rate', 'Water Use Equipment Mixed Water Temperature',
+                    'Water Use Equipment Target Water Temperature'], reads)
       flag = result.flags.find { |item| item.object_name == tap.nameString }
       assert_includes(flag.message, '0.5 timestep-hours')
       assert_equal([-3.0, 3.0], flag.actual_value)
+      reads.clear
       values['Water Use Equipment Mixed Water Temperature'] = [20.0, 44.0, 46.0]
       assert_empty(QAQC.check_simulated_fixture_temperatures('Service Water Heating').flags)
+      reads.clear
       values.delete('Water Use Equipment Target Water Temperature')
       assert(QAQC.check_simulated_fixture_temperatures('Service Water Heating').flags.any? { |item| item.message.include?('unavailable') })
+      reads.clear
       values['Water Use Equipment Target Water Temperature'] = [45.0, 45.0, 45.0]
       values['Water Use Equipment Total Mass Flow Rate'] = [0.0, -1.0, 1.0]
       assert(QAQC.check_simulated_fixture_temperatures('Service Water Heating').flags.any? { |item| item.message.include?('invalid') })
+      reads.clear
       values['Water Use Equipment Total Mass Flow Rate'] = [0.0, 1.0, 1.0]
       mismatched = true
       assert(QAQC.check_simulated_fixture_temperatures('Service Water Heating').flags.any? { |item| item.message.include?('do not align') })
+      reads.clear
+      mismatched = false
+      values['Water Use Equipment Total Mass Flow Rate'] = [0.0, 0.0, 0.0]
+      assert_empty(QAQC.check_simulated_fixture_temperatures('Service Water Heating').flags)
+      assert_equal(['Water Use Equipment Total Mass Flow Rate'], reads)
     end
   end
 end
