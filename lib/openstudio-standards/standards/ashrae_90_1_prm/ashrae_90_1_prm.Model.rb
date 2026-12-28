@@ -145,7 +145,7 @@ class ASHRAE901PRM < Standard
     # area (i.e. exterior wall area), if air/changes per hour
     # or exterior surface area is used, use Flow/ExteriorWallArea
     infil_method = model_get_infiltration_method(model)
-    infil_method = 'Flow/ExteriorWallArea' if infil_method != 'Flow/Area' || infil_method != 'Flow/ExteriorWallArea'
+    infil_method = 'Flow/ExteriorWallArea' unless ['Flow/Area', 'Flow/ExteriorWallArea'].include?(infil_method)
     infil_coefficients = model_get_infiltration_coefficients(model)
 
     # Set the infiltration rate at each space
@@ -163,7 +163,7 @@ class ASHRAE901PRM < Standard
 
   # This method retrieves the type of infiltration input
   # used in the model. If input is inconsistent, returns
-  # Flow/Area
+  # Flow/ExteriorWallArea (per above grade wall area)
   # @param model [OpenStudio::Model::Model] OpenStudio model object
   # @return [String] infiltration input type
   def model_get_infiltration_method(model)
@@ -173,8 +173,8 @@ class ASHRAE901PRM < Standard
       unless space.spaceInfiltrationDesignFlowRates.empty?
         old_infil = space.spaceInfiltrationDesignFlowRates[0]
         old_infil_method = old_infil.designFlowRateCalculationMethod.to_s
-        # Return flow per space floor area if method is inconsistent in proposed model
-        return 'Flow/Area' if infil_method != old_infil_method && !infil_method.nil?
+        # Return flow per exterior wall area if method is inconsistent in proposed model
+        return 'Flow/ExteriorWallArea' if infil_method != old_infil_method && !infil_method.nil?
 
         infil_method = old_infil_method
       end
@@ -185,8 +185,8 @@ class ASHRAE901PRM < Standard
         unless space_type.spaceInfiltrationDesignFlowRates.empty?
           old_infil = space_type.spaceInfiltrationDesignFlowRates[0]
           old_infil_method = old_infil.designFlowRateCalculationMethod.to_s
-          # Return flow per space floor area if method is inconsisten in proposed model
-          return 'Flow/Area' if infil_method != old_infil_method && !infil_method.nil?
+          # Return flow per exterior wall area if method is inconsistent in proposed model
+          return 'Flow/ExteriorWallArea' if infil_method != old_infil_method && !infil_method.nil?
 
           infil_method = old_infil_method
         end
@@ -1114,6 +1114,8 @@ class ASHRAE901PRM < Standard
     handle_electric_equipment_user_input_data(model)
     # load gas equipment user data
     handle_gas_equipment_user_input_data(model)
+    # set or validate the site water mains temperature (G3.1.1 / service water heating)
+    handle_site_water_mains_temperature(model, climate_zone)
     # load water use connection user data
     handle_wateruse_connections_user_input_data(model)
     # load water use equipment user data
@@ -1243,6 +1245,45 @@ class ASHRAE901PRM < Standard
         wateruse_equipment.additionalProperties.setFeature('building_type_swh', default_type)
       end
     end
+  end
+
+  # Make sure the model has a SiteWaterMainsTemperature object that is used by both the proposed and baseline models.
+  # 90.1 allows annual or monthly water mains temperature, or the annual average ground temperature, to be used.
+  # If the user model already defines the object (schedule or annual correlation inputs), it is used as is.
+  # Otherwise, the object is set from the .stat file of the representative weather file of the climate zone.
+  #
+  # @param model [OpenStudio::Model::Model] OpenStudio model object
+  # @param climate_zone [String] ASHRAE climate zone, e.g. 'ASHRAE 169-2013-4A'
+  # @return [Boolean] true if the user-defined object was kept, false if it was set from the climate zone stat file
+  def handle_site_water_mains_temperature(model, climate_zone)
+    # getSiteWaterMainsTemperature creates the object when missing, so check for existence by type first
+    mains_objects = model.getObjectsByType('OS:Site:WaterMainsTemperature'.to_IddObjectType)
+    unless mains_objects.empty?
+      mains = mains_objects.first.to_SiteWaterMainsTemperature.get
+      user_defined = mains.temperatureSchedule.is_initialized ||
+                     (mains.annualAverageOutdoorAirTemperature.is_initialized &&
+                       mains.maximumDifferenceInMonthlyAverageOutdoorAirTemperatures.is_initialized)
+      if user_defined
+        OpenStudio.logFree(OpenStudio::Warn, 'prm.log',
+                           "The user model includes a SiteWaterMainsTemperature object. It is used as is in the proposed and baseline models. Please check that it is correct for the project (annual or monthly water mains temperature, or annual average ground temperature).")
+        return true
+      end
+    end
+
+    climate_zone_weather_file_map = OpenstudioStandards::Weather.climate_zone_weather_file_map
+    prm_raise(climate_zone_weather_file_map.key?(climate_zone),
+              @sizing_run_dir,
+              "Failed to find a matching climate zone #{climate_zone} from the climate zone weather files to set the site water mains temperature.")
+    weather_file = climate_zone_weather_file_map[climate_zone]
+    stat_file_path = OpenstudioStandards::Weather.get_standards_weather_file_path(weather_file).sub('.epw', '.stat').to_s
+    prm_raise(File.exist?(stat_file_path),
+              @sizing_run_dir,
+              "Failed to find the stat file #{stat_file_path} to set the site water mains temperature.")
+    stat_file = OpenstudioStandards::Weather::StatFile.load(stat_file_path)
+    OpenstudioStandards::Weather.model_set_site_water_mains_temperature(model, stat_file: stat_file)
+    OpenStudio.logFree(OpenStudio::Warn, 'prm.log',
+                       "The user model does not define a SiteWaterMainsTemperature object. It was set from the stat file of the representative weather file for #{climate_zone} (#{weather_file}) and is used in the proposed and baseline models. Add a SiteWaterMainsTemperature object to the user model to override it.")
+    return false
   end
 
   # A function to load water use connections schedules from user data csv files

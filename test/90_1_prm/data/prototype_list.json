@@ -105,6 +105,7 @@
         ["SmallOffice", "90.1-2004", "ASHRAE 169-2013-2A", "userdata_default_test", [["set_zone_heated_only", ["Perimeter_ZN_1 ZN"]]]],
         ["SmallOffice", "90.1-2004", "ASHRAE 169-2013-2A", "userdata_default_test", [["set_zone_heated_only", ["Perimeter_ZN_1 ZN"]], ["set_zone_space_type", ["Perimeter_ZN_1 ZN", "SmallOffice - Storage"]], ["add_zone_mixing", ["Perimeter_ZN_1 ZN", "Core_ZN ZN"]]]]
     ],
+
     "hvac_sizing_01": [
         ["PrimarySchool", "90.1-2013", "ASHRAE 169-2013-4A", "userdata_default_test", [["remove_transformer", []]]],
         ["MidriseApartment", "90.1-2013", "ASHRAE 169-2013-2A", "userdata_default_test", []],
@@ -124,7 +125,10 @@
     "infiltration": [
         ["LargeHotel", "90.1-2013", "ASHRAE 169-2013-2A", "userdata_default_test", [["remove_transformer", []]]],
         ["SmallOffice", "90.1-2013", "ASHRAE 169-2013-2A", "userdata_default_test", []],
-        ["Warehouse", "90.1-2013", "ASHRAE 169-2013-2A", "userdata_default_test", []]
+        ["Warehouse", "90.1-2013", "ASHRAE 169-2013-2A", "userdata_default_test", []],
+        ["SmallOffice", "90.1-2013", "ASHRAE 169-2013-2A", "userdata_infiltration_tested", []],
+        ["SmallOffice", "90.1-2013", "ASHRAE 169-2013-2A", "userdata_infiltration_air_barrier", []]
+
     ],
     "isresidential": [
         ["SmallOffice", "90.1-2013", "ASHRAE 169-2013-2A", "userdata_ofs_02", []]
@@ -241,5 +245,13 @@
     ],
     "swh_single_building_type": [
         ["SmallOffice", "90.1-2019", "ASHRAE 169-2013-2A", "userdata_default_test", []]
+    ],
+    "site_water_mains_temperature_user_defined": [
+        ["SmallOffice", "90.1-2019", "ASHRAE 169-2013-2A", "userdata_default_test", []]
+    ],
+    "site_water_mains_temperature_missing": [
+        ["SmallOffice", "90.1-2019", "ASHRAE 169-2013-2A", "userdata_default_test", [["remove_site_water_mains_temperature", []]]]
     ]
 }
+
+
