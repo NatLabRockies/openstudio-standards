@@ -1,5 +1,9 @@
 # User Quick Start Guide
 
+## Check a Model with QAQC
+
+The QAQC module can screen model inputs before simulation and review simulation results afterward. See the [QAQC Guide](./QAQCGuide.md) for a basic call, a pre/post-simulation workflow, and examples with check-specific arguments.
+
 ## Create Typical Building
 
 Starting with OpenStudio 3.8.0, the "Create Typical Building from Model" measure is available on BCL and fully uses methods from openstudio-standards.
