@@ -148,6 +148,7 @@ module OpenstudioStandards
   require_relative 'openstudio-standards/qaqc/service_water_heating'
   require_relative 'openstudio-standards/qaqc/site'
   require_relative 'openstudio-standards/qaqc/zone_conditions'
+  require_relative 'openstudio-standards/qaqc/unmet_hours'
   require_relative 'openstudio-standards/qaqc/create_results'
   require_relative 'openstudio-standards/qaqc/reporting'
   require_relative 'openstudio-standards/qaqc/qaqc_runner'

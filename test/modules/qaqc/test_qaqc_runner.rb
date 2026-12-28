@@ -137,6 +137,12 @@ class TestQAQCRunner < Minitest::Test
     end
     assert_includes(tuples, ['Zone Air Terminal Sensible Cooling Rate', 'Hourly', "ADU #{terminal.nameString}"])
     assert_includes(tuples, ['Zone Predicted Sensible Load to Setpoint Heat Transfer Rate', 'Timestep', zone.nameString])
+    ['Zone Air Temperature', 'Zone Thermostat Heating Setpoint Temperature',
+     'Zone Thermostat Cooling Setpoint Temperature', 'Zone People Occupant Count',
+     'Zone Heating Setpoint Not Met While Occupied Time',
+     'Zone Cooling Setpoint Not Met While Occupied Time'].each do |variable|
+      assert_includes(tuples, [variable, 'Timestep', zone.nameString])
+    end
     ['Water Use Equipment Mixed Water Temperature', 'Water Use Equipment Target Water Temperature',
      'Water Use Equipment Total Mass Flow Rate'].each do |variable|
       assert_includes(tuples, [variable, 'Timestep', fixture.nameString])
@@ -614,6 +620,11 @@ class TestQAQCRunner < Minitest::Test
     assert_equal('1.250', times_by_name['Plenum Loads'])
     assert_equal('0.500', times_by_name['nonexistent_check'])
     assert_equal('N/A', times_by_name['check_eui'])
+    runtime = sections.find { |section| section[:id] == 'qaqc-runtime-diagnostics' }
+    assert_equal([['EnergyPlus simulation run time', 'N/A'], ['Total QAQC runtime', '1.750']],
+                 runtime[:tables].first[:data])
+    assert_equal('1.250', runtime[:tables].last[:data].find { |row| row.first == 'Pre-Simulation Checks' }.last)
+    assert_equal('0.500', runtime[:tables].last[:data].find { |row| row.first == 'Checks with Unspecified Phase' }.last)
     assert_equal([1.25, 0.5, nil], JSON.parse(runner.export_json)['checks'].map { |check| check['elapsed_seconds'] })
     assert_equal(['1.25', '0.5', nil], CSV.parse(runner.export_csv, headers: true).map { |row| row['elapsed_seconds'] })
   end
@@ -701,8 +712,10 @@ class TestQAQCRunner < Minitest::Test
       ['pre-simulation-checks', 'Pre-Simulation Checks'],
       ['energyplus-simulation-diagnostics', 'EnergyPlus Simulation Diagnostics'],
       ['post-simulation-checks', 'Post-Simulation Checks'],
+      ['unmet-hours', 'Unmet Hours'],
       ['typical-building-eui-comparison', 'Typical Building EUI Comparison'],
-      ['calibration', 'Calibration']
+      ['calibration', 'Calibration'],
+      ['qaqc-runtime-diagnostics', 'QAQC Runtime Diagnostics']
     ]
     Dir.mktmpdir('qaqc-navigation-') do |dir|
       paths = runner.create_report(output_path: File.join(dir, 'report'), output_format: :both)
@@ -717,10 +730,11 @@ class TestQAQCRunner < Minitest::Test
       refute_includes(positions, nil)
       assert_equal(positions.sort, positions)
       post = html[positions[4]...positions[5]]
-      comparison = html[positions[5]...positions[6]]
+      comparison = html[positions[6]...positions[7]]
       refute_includes(post, 'check_eui')
       assert_includes(comparison, 'check_eui')
-      assert_includes(html[positions[6]..-1], 'check_calibration')
+      assert_includes(html[positions[7]...positions[8]], 'check_calibration')
+      assert_includes(html[positions[8]..], 'Total QAQC runtime')
       assert_operator(html.index(OpenstudioStandards::QAQC::REPORT_DESCRIPTION), :<, html.index('Table of Contents'))
       introduction = html[html.index(OpenstudioStandards::QAQC::REPORT_DESCRIPTION)...html.index('<nav aria-label="Table of Contents">')]
       expected.each do |_id, title|
@@ -948,6 +962,7 @@ class TestQAQCRunner < Minitest::Test
       runner = OpenstudioStandards::QAQC::QAQCRunner.new(model: @model, sql: sql)
       result = runner.run_check(:check_energyplus_diagnostics, 'Simulation Diagnostics')
       assert_equal('Completed successfully', result.details[:completion])
+      assert_equal(1.0, result.details[:simulation_runtime_seconds])
       assert_equal([5, 0, 0], result.details.values_at(:warning_count, :severe_count, :fatal_count))
       assert_equal(path, result.details[:source])
       missing = runner.run_check(:check_energyplus_diagnostics, 'Simulation Diagnostics', err_path: File.join(dir, 'missing.err'))
@@ -970,6 +985,7 @@ class TestQAQCRunner < Minitest::Test
       File.write(path, "   ** Severe  ** Incomplete run\n   **   ~~~   ** More details\n")
       incomplete = runner.run_check(:check_energyplus_diagnostics, 'Simulation Diagnostics')
       assert_equal('Unknown or incomplete', incomplete.details[:completion])
+      assert_nil(incomplete.details[:simulation_runtime_seconds])
       assert_equal('Observed message records; totals unavailable', incomplete.details[:count_basis])
       assert_equal(1, incomplete.details[:severe_count])
       File.write(path, "   *************  ** Severe  ** Recurring severe error\n" \

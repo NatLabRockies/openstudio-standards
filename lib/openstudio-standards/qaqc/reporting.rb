@@ -43,7 +43,7 @@ module OpenstudioStandards
       raise ArgumentError, 'Benchmark metadata must be a hash.' unless benchmark_metadata.is_a?(Hash)
 
       log_levels = { error: OpenStudio::Error, warning: OpenStudio::Warn, info: OpenStudio::Info }
-      groups = { pre_simulation: [], post_simulation: [], comparison: [], calibration: [], diagnostics: [], nil => [] }
+      groups = { pre_simulation: [], post_simulation: [], comparison: [], calibration: [], diagnostics: [], unmet_hours: [], nil => [] }
       results.each_with_index do |result, index|
         raise ArgumentError, "Unknown QAQC check phase: #{result.phase.inspect}." unless [:pre_simulation, :post_simulation, nil].include?(result.phase)
 
@@ -51,6 +51,8 @@ module OpenstudioStandards
                   :diagnostics
                 elsif result.check_method == 'check_calibration'
                   :calibration
+                elsif ['check_unmet_hours', 'check_unmet_hours_diagnostics'].include?(result.check_method)
+                  :unmet_hours
                 elsif QAQCRunner::BENCHMARK_EUI_CHECKS.include?(result.check_method.to_sym)
                   :comparison
                 else
@@ -73,12 +75,41 @@ module OpenstudioStandards
         tables: diagnostic_tables
       }
       sections << qaqc_check_report_section('Post-Simulation Checks', 'post-simulation-checks', groups[:post_simulation])
+      unmet = qaqc_check_report_section('Unmet Hours', 'unmet-hours', groups[:unmet_hours])
+      unmet[:description] = 'Zone results show coincident indicators, not proven causes. Interval timestamps are timestep end times; occupied unmet hours may cover only part of an interval.'
+      groups[:unmet_hours].each do |result, _index|
+        intervals = result.details && result.details[:intervals]
+        next if intervals.nil?
+
+        unmet[:tables] << {
+          title: 'Zone diagnostic screening parameters',
+          header: ['Parameter', 'Value'],
+          data: [
+            ['Minimum zone occupied unmet hours per heating or cooling mode', result.details[:zone_threshold_hours]],
+            ['Low occupancy threshold as a fraction of zone design occupancy', result.details[:low_occupancy_fraction]]
+          ],
+          check_summary: true
+        }
+        next if intervals.empty?
+
+        unmet[:tables] << {
+          title: 'Zone unmet-hour intervals',
+          header: ['Zone', 'Mode', 'Weather period', 'First timestep end', 'Last timestep end', 'Unmet hours', 'Indicator', 'Occupants (min-max)', 'Air minus setpoint (C, min-max)'],
+          data: intervals.map do |item|
+            [item[:zone], item[:mode], item[:period], item[:first], item[:last], format('%.2f', item[:hours]),
+             item[:indicator], "#{format('%.2f', item[:min_occupants])} to #{format('%.2f', item[:max_occupants])}",
+             "#{format('%.2f', item[:min_difference])} to #{format('%.2f', item[:max_difference])}"]
+          end
+        }
+      end
+      sections << unmet
       comparison = benchmark_eui_report_section(model_sql, benchmark_sql, benchmark_model, benchmark_metadata)
       comparison[:tables].concat(qaqc_check_report_section('', 'comparison', groups[:comparison])[:tables]) unless groups[:comparison].empty?
       sections << comparison
       calibration = qaqc_check_report_section('Calibration', 'calibration', groups[:calibration])
       calibration[:description] = 'Calibration reporting will be developed further. No calibration checks were run.' if groups[:calibration].empty?
       sections << calibration
+      sections << qaqc_runtime_diagnostics_section(results, groups)
       unless groups[nil].empty?
         sections << qaqc_check_report_section('Checks with Unspecified Phase', 'unspecified-phase', groups[nil])
       end
@@ -94,6 +125,50 @@ module OpenstudioStandards
       QAQCFlag::SEVERITIES.find { |severity| result.flags.any? { |flag| flag.severity == severity } } || :passed
     end
     private_class_method :qaqc_result_category
+
+    # @api private
+    def self.qaqc_runtime_diagnostics_section(results, groups)
+      timed_results = results.filter_map(&:elapsed_seconds)
+      simulation_runtime = results.filter_map do |result|
+        next unless result.check_method == 'check_energyplus_diagnostics' && result.details
+
+        result.details[:simulation_runtime_seconds]
+      end.first
+      section_groups = [
+        ['Pre-Simulation Checks', groups[:pre_simulation]],
+        ['EnergyPlus Simulation Diagnostics', groups[:diagnostics]],
+        ['Post-Simulation Checks', groups[:post_simulation]],
+        ['Unmet Hours', groups[:unmet_hours]],
+        ['Typical Building EUI Comparison', groups[:comparison]],
+        ['Calibration', groups[:calibration]],
+        ['Checks with Unspecified Phase', groups[nil]]
+      ]
+      section_runtime = lambda do |checks|
+        elapsed = checks.filter_map { |result, _index| result.elapsed_seconds }
+        elapsed.empty? ? 'N/A' : format('%.3f', elapsed.sum)
+      end
+      {
+        id: 'qaqc-runtime-diagnostics', title: 'QAQC Runtime Diagnostics',
+        description: 'EnergyPlus runtime is read from the simulation completion summary. QAQC runtime sums timed check calls; it excludes report rendering, prerequisite processing, and skipped checks without a measured duration.',
+        tables: [
+          {
+            title: 'Simulation and QAQC runtime',
+            header: ['Metric', 'Runtime (seconds)'],
+            data: [
+              ['EnergyPlus simulation run time', simulation_runtime ? format('%.3f', simulation_runtime) : 'N/A'],
+              ['Total QAQC runtime', timed_results.empty? ? 'N/A' : format('%.3f', timed_results.sum)]
+            ],
+            check_summary: true
+          },
+          {
+            title: 'QAQC runtime by section',
+            header: ['Report section', 'Runtime (seconds)'],
+            data: section_groups.map { |title, checks| [title, section_runtime.call(checks)] }
+          }
+        ]
+      }
+    end
+    private_class_method :qaqc_runtime_diagnostics_section
 
     # @api private
     def self.qaqc_result_summary_section(results)

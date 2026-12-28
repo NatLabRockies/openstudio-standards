@@ -3,6 +3,67 @@ module OpenstudioStandards
   module SqlFile
     # @!group Unmet Hours
 
+    # Read aligned zone temperature, setpoint, occupant-count, and occupied unmet-time results.
+    # @param thermal_zone [OpenStudio::Model::ThermalZone] the zone
+    # @param mode [String] Heating or Cooling
+    # @param period [String, nil] weather-run environment; defaults to the model's weather run
+    # @param frequency [String] SQL reporting frequency
+    # @return [Hash] aligned times, timestep durations and unmet hours, temperature,
+    #   setpoint and occupancy values, or :missing/:error explaining unavailable data
+    # @raise [ArgumentError] for an invalid mode
+    def self.thermal_zone_get_unmet_temperature_series(thermal_zone, mode: 'Heating', period: nil, frequency: 'Zone Timestep')
+      raise ArgumentError, 'Mode must be Heating or Cooling.' unless ['Heating', 'Cooling'].include?(mode)
+
+      sql = model_get_sql_file(thermal_zone.model)
+      return { error: 'The model has no connected SQL file.' } unless sql
+      return { error: 'The model has no connected SQL file.' } unless sql.connectionOpen
+
+      period ||= model_get_weather_run_period(thermal_zone.model)
+      return { error: 'The weather-run environment is unavailable.' } unless period
+
+      variables = {
+        temperature: 'Zone Air Temperature',
+        setpoint: "Zone Thermostat #{mode} Setpoint Temperature",
+        occupancy: 'Zone People Occupant Count',
+        unmet: "Zone #{mode} Setpoint Not Met While Occupied Time"
+      }
+      series = {}
+      missing = []
+      variables.each do |key, variable|
+        optional = sql.timeSeries(period, frequency, variable, thermal_zone.nameString)
+        if optional.empty?
+          missing << variable
+        else
+          series[key] = optional.get
+        end
+      end
+      return { period: period, missing: missing } unless missing.empty?
+
+      first = series[:temperature]
+      times = first.dateTimes.to_a
+      start = first.startDateTime
+      durations = times.map do |time|
+        value = (time - start).totalHours
+        start = time
+        value
+      end
+      timestamps = times.map(&:to_s)
+      aligned = series.values.all? do |item|
+        item.startDateTime == first.startDateTime && item.dateTimes.to_a.map(&:to_s) == timestamps &&
+          item.values.size == timestamps.size
+      end
+      return { period: period, error: 'Temperature, setpoint, and occupancy timestamps do not align.' } unless aligned
+
+      values = series.transform_values { |item| item.values.to_a }
+      valid = !timestamps.empty? && durations.all? { |duration| duration.finite? && duration > 0 } &&
+              values.values.all? { |samples| samples.all?(&:finite?) } && values[:occupancy].all? { |value| value >= 0 } &&
+              values[:unmet].each_index.all? { |index| values[:unmet][index].between?(0, durations[index] + 1.0e-6) }
+      return { period: period, error: 'Temperature, occupancy, or timestep values are invalid.' } unless valid
+
+      { period: period, times: timestamps, durations: durations, temperature: values[:temperature],
+        setpoint: values[:setpoint], occupancy: values[:occupancy], unmet: values[:unmet], missing: [] }
+    end
+
     # Gets the annual occupied unmet heating hours from zone temperature time series in the sql file
     #
     # @param model [OpenStudio::Model::Model] OpenStudio model object
@@ -347,7 +408,7 @@ module OpenstudioStandards
               AND ReportForString='Entire Facility'
               AND TableName='Time Setpoint Not Met'
               AND ColumnName='During Occupied Heating'
-              AND RowName='#{thermal_zone.name.to_s.upcase}'
+              AND RowName='#{thermal_zone.name.to_s.upcase.gsub("'", "''")}'
               AND Units='hr'"
       umlh = sql_file.execAndReturnFirstDouble(query)
       if umlh.empty?
@@ -373,7 +434,7 @@ module OpenstudioStandards
               AND ReportForString='Entire Facility'
               AND TableName='Time Setpoint Not Met'
               AND ColumnName='During Occupied Cooling'
-              AND RowName='#{thermal_zone.name.to_s.upcase}'
+              AND RowName='#{thermal_zone.name.to_s.upcase.gsub("'", "''")}'
               AND Units='hr'"
       umlh = sql_file.execAndReturnFirstDouble(query)
       if umlh.empty?

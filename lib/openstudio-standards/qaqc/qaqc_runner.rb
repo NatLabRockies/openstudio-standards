@@ -72,6 +72,7 @@ module OpenstudioStandards
         'check_simultaneous_heating_and_cooling',
         'check_hvac_equipment_part_load_ratios',
         'check_unmet_hours',
+        'check_unmet_hours_diagnostics',
         'check_hvac_capacity',
         'check_calibration',
         'check_thermostat_demand_availability',
@@ -83,7 +84,7 @@ module OpenstudioStandards
       POST_SIMULATION_CHECKS = [
         :check_eui, :check_eui_by_end_use, :check_air_loop_temperatures, :check_plant_loop_temperatures,
         :check_simultaneous_heating_and_cooling, :check_hvac_equipment_part_load_ratios,
-        :check_unmet_hours, :check_hvac_capacity, :check_calibration,
+        :check_unmet_hours, :check_unmet_hours_diagnostics, :check_hvac_capacity, :check_calibration,
         :check_heating_cooling_peak_demand, :check_annual_lighting_use, :check_energyplus_diagnostics,
         :check_thermostat_demand_availability, :check_simulated_fixture_temperatures
       ].freeze
@@ -108,6 +109,7 @@ module OpenstudioStandards
         :check_equipment_curve_normalization, :check_vav_terminal_airflow, :check_combustion_elevation,
         :check_service_water_connectivity, :check_water_heater_inputs,
         :check_fixture_supply_temperatures, :check_simulated_fixture_temperatures,
+        :check_unmet_hours_diagnostics,
         :check_plenum_loads, :check_occupied_zones_conditioned
       ].freeze
       WEATHER_CHECKS = [:check_site_location_matches_weather_file, :check_design_day_weather_file_alignment,
@@ -123,7 +125,7 @@ module OpenstudioStandards
         :check_pump_power, :check_eui, :check_eui_by_end_use
       ].freeze
       MODEL_SQL_CHECKS = [
-        :check_air_loop_temperatures, :check_unmet_hours, :check_hvac_capacity,
+        :check_air_loop_temperatures, :check_unmet_hours, :check_unmet_hours_diagnostics, :check_hvac_capacity,
         :check_hvac_equipment_part_load_ratios
       ].freeze
       CHECKLISTS = ['qa', 'qc', 'qc_basic', 'qc_benchmark', 'ashrae_90_1', 'calibration'].freeze
@@ -289,6 +291,12 @@ module OpenstudioStandards
         end
         @model.getThermalZones.each do |zone|
           requests << ['Zone Predicted Sensible Load to Setpoint Heat Transfer Rate', 'Timestep', zone.nameString]
+          ['Zone Air Temperature', 'Zone Thermostat Heating Setpoint Temperature',
+           'Zone Thermostat Cooling Setpoint Temperature', 'Zone People Occupant Count',
+           'Zone Heating Setpoint Not Met While Occupied Time',
+           'Zone Cooling Setpoint Not Met While Occupied Time'].each do |variable|
+            requests << [variable, 'Timestep', zone.nameString]
+          end
         end
         @model.getWaterUseEquipments.each do |fixture|
           ['Water Use Equipment Mixed Water Temperature', 'Water Use Equipment Target Water Temperature',
@@ -738,7 +746,8 @@ module OpenstudioStandards
         specs << { method: :check_plenum_loads, category: 'Zone Conditions', args: [target_standard] }
         specs << { method: :check_supply_air_and_thermostat_temperature_difference, category: 'Zone Conditions', args: [target_standard] }
         specs << { method: :check_occupied_zones_conditioned, category: 'Zone Conditions', args: [target_standard] }
-        specs << { method: :check_unmet_hours, category: 'Zone Conditions', args: [target_standard] }
+        specs << { method: :check_unmet_hours, category: 'Unmet Hours', args: [target_standard] }
+        specs << { method: :check_unmet_hours_diagnostics, category: 'Unmet Hours' }
         specs << { method: :check_service_hot_water, category: 'Service Water Heating', args: [target_standard] }
         specs << { method: :check_service_water_connectivity, category: 'Service Water Heating' }
         specs << { method: :check_water_heater_inputs, category: 'Service Water Heating' }

@@ -35,8 +35,13 @@ module OpenstudioStandards
         current = nil
         completion = 'Unknown or incomplete'
         totals = nil
+        simulation_runtime_seconds = nil
         File.foreach(source, encoding: 'bom|utf-8') do |line|
           line = line.chomp
+          elapsed = line.match(/Elapsed Time=(?:(\d+)hr\s*)?(?:(\d+)min\s*)?(\d+(?:\.\d+)?)sec/i)
+          if elapsed
+            simulation_runtime_seconds = (elapsed[1].to_i * 3600) + (elapsed[2].to_i * 60) + elapsed[3].to_f
+          end
           primary = line.match(/^\s*\*\*\s*(Warning|Severe|Fatal)\s*\*\*\s*(.*)$/i)
           recurring = line.match(/^\s*\*{5,}\s+\*\*\s*(Severe|Fatal)\s*\*\*\s*(.*)$/i)
           if (match = primary || recurring)
@@ -61,6 +66,7 @@ module OpenstudioStandards
         end
         result.details = {
           source: source, completion: completion,
+          simulation_runtime_seconds: simulation_runtime_seconds,
           warning_count: totals ? totals[:warning] : counts[:warning],
           severe_count: totals ? totals[:severe] : counts[:severe], fatal_count: counts[:fatal],
           count_basis: totals ? 'EnergyPlus completion summary; fatal messages counted in file' : 'Observed message records; totals unavailable'
@@ -104,7 +110,7 @@ module OpenstudioStandards
                                reference_basis: 'EnergyPlus simulation diagnostics', skip_reason: reason,
                                flags: [QAQCFlag.new(severity: :info, check_method: method, message: reason, fix: fix)])
       result.details = { source: source, completion: 'Not assessed', warning_count: nil, severe_count: nil,
-                         fatal_count: nil, count_basis: 'Not assessed' }
+                         fatal_count: nil, simulation_runtime_seconds: nil, count_basis: 'Not assessed' }
       result
     end
     private_class_method :unavailable_energyplus_diagnostics

@@ -29,8 +29,10 @@
     <li><strong>Pre-Simulation Checks:</strong> Review model inputs and configuration before simulation.</li>
     <li><strong>EnergyPlus Simulation Diagnostics:</strong> Summarizes completion status, warning counts, and severe or fatal messages from the EnergyPlus error file.</li>
     <li><strong>Post-Simulation Checks:</strong> Review simulation results for potential issues in model performance and operation.</li>
+    <li><strong>Unmet Hours:</strong> Review building totals and zone-level timing and diagnostic indicators.</li>
     <li><strong>Typical Building EUI Comparison:</strong> Compares energy use and peak demand against a separately simulated typical building similar to the original model.</li>
     <li><strong>Calibration:</strong> Reports checks comparing simulated results with measured utility data if available.</li>
+    <li><strong>QAQC Runtime Diagnostics:</strong> Reports EnergyPlus simulation duration and the time spent executing QAQC checks, including per-section totals.</li>
     <% if @sections.any? { |section| section[:id] == 'unspecified-phase' } %>
       <li><strong>Checks with Unspecified Phase:</strong> Lists checks without an assigned simulation phase.</li>
     <% end %>
