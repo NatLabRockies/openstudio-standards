@@ -508,6 +508,16 @@ class Standard
     return true
   end
 
+  # Minimum flow of variable-speed pumps in the Appendix G baseline, as a fraction of design flow.
+  # Returns nil when the standard has no minimum flow requirement. When a value is returned, the
+  # baseline also models the building distribution pump of purchased chilled water with a VSD at any capacity.
+  # Overridden by standards that require it (e.g. 90.1-2019 G3.1.3.5 and G3.1.3.10).
+  #
+  # @return [Double, NilClass] minimum flow fraction, or nil if there is no requirement
+  def plant_loop_prm_pump_minimum_flow_fraction
+    return nil
+  end
+
   # Applies the pumping controls to the loop based on Appendix G.
   #
   # @param plant_loop [OpenStudio::Model::PlantLoop] plant loop
@@ -534,7 +544,10 @@ class Standard
   # @return [Boolean] returns true if successful, false if not
   def plant_loop_apply_prm_baseline_chilled_water_pumping_type(plant_loop)
     # Determine the pumping type.
+    # Secondary pumps of plants of 300 tons or more are VSD, smaller plants ride the pump curve
     minimum_cap_tons = 300.0
+    # Minimum flow of VSD pumps, nil if the standard has no requirement
+    minimum_flow_fraction = plant_loop_prm_pump_minimum_flow_fraction
 
     # Determine the capacity
     cap_w = OpenstudioStandards::HVAC.plant_loop_total_cooling_capacity(plant_loop)
@@ -551,19 +564,27 @@ class Standard
     # Determine the primary and secondary pumping types
     pri_control_type = nil
     sec_control_type = nil
+    pri_min_flow_fraction = nil
+    sec_min_flow_fraction = nil
     if has_district_cooling
-      pri_control_type = if cap_tons > minimum_cap_tons
+      # Building distribution pump of purchased chilled water.
+      # When the standard has a minimum flow requirement (90.1-2019 G3.1.3.10 exception),
+      # the pump is always VSD with that minimum flow, regardless of capacity.
+      pri_control_type = if minimum_flow_fraction || cap_tons >= minimum_cap_tons
                            'VSD No Reset'
                          else
                            'Riding Curve'
                          end
+      pri_min_flow_fraction = minimum_flow_fraction
     else
       pri_control_type = 'Constant Flow'
-      sec_control_type = if cap_tons > minimum_cap_tons
+      sec_control_type = if cap_tons >= minimum_cap_tons
                            'VSD No Reset'
                          else
                            'Riding Curve'
                          end
+      # Minimum flow only applies to VSD secondary pumps; riding the pump curve has none
+      sec_min_flow_fraction = minimum_flow_fraction if cap_tons >= minimum_cap_tons
     end
 
     # Report out the pumping type
@@ -580,9 +601,11 @@ class Standard
       if sc.to_PumpVariableSpeed.is_initialized
         pump = sc.to_PumpVariableSpeed.get
         OpenstudioStandards::HVAC.pump_variable_speed_set_control_type(pump, control_type: pri_control_type)
+        OpenstudioStandards::HVAC.pump_variable_speed_set_minimum_flow_fraction(pump, pri_min_flow_fraction) if pri_min_flow_fraction
       elsif sc.to_HeaderedPumpsVariableSpeed.is_initialized
         pump = sc.to_HeaderedPumpsVariableSpeed.get
         OpenstudioStandards::HVAC.pump_variable_speed_set_control_type(pump, control_type: pri_control_type)
+        OpenstudioStandards::HVAC.pump_variable_speed_set_minimum_flow_fraction(pump, pri_min_flow_fraction) if pri_min_flow_fraction
       end
     end
 
@@ -591,9 +614,11 @@ class Standard
       if sc.to_PumpVariableSpeed.is_initialized
         pump = sc.to_PumpVariableSpeed.get
         OpenstudioStandards::HVAC.pump_variable_speed_set_control_type(pump, control_type: sec_control_type)
+        OpenstudioStandards::HVAC.pump_variable_speed_set_minimum_flow_fraction(pump, sec_min_flow_fraction) if sec_min_flow_fraction
       elsif sc.to_HeaderedPumpsVariableSpeed.is_initialized
         pump = sc.to_HeaderedPumpsVariableSpeed.get
         OpenstudioStandards::HVAC.pump_variable_speed_set_control_type(pump, control_type: sec_control_type)
+        OpenstudioStandards::HVAC.pump_variable_speed_set_minimum_flow_fraction(pump, sec_min_flow_fraction) if sec_min_flow_fraction
       end
     end
 
@@ -613,9 +638,12 @@ class Standard
     area_served_m2 = OpenstudioStandards::HVAC.plant_loop_total_floor_area_served(plant_loop)
     area_served_ft2 = OpenStudio.convert(area_served_m2, 'm^2', 'ft^2').get
 
+    # Minimum flow of the pumps, nil if the standard has no requirement
+    minimum_flow_fraction = plant_loop_prm_pump_minimum_flow_fraction
+
     # Determine the pump type
     control_type = 'Riding Curve'
-    if area_served_ft2 > minimum_area_ft2
+    if area_served_ft2 >= minimum_area_ft2
       control_type = 'VSD No Reset'
     end
 
@@ -624,6 +652,8 @@ class Standard
       if sc.to_PumpVariableSpeed.is_initialized
         pump = sc.to_PumpVariableSpeed.get
         OpenstudioStandards::HVAC.pump_variable_speed_set_control_type(pump, control_type: control_type)
+        # Primary-only continuous variable flow with a minimum flow, if the standard requires it
+        OpenstudioStandards::HVAC.pump_variable_speed_set_minimum_flow_fraction(pump, minimum_flow_fraction) if minimum_flow_fraction
       end
     end
 
