@@ -306,6 +306,14 @@ class ASHRAE901PRM < Standard
         OpenStudio.logFree(OpenStudio::Error, 'prm.log', "User data: #{object_name}, Building name #{name}, is_exempt_from_rotations shall be either True or False. Got #{is_exempt_from_rotations}.")
         userdata_valid = false
       end
+
+      ['infiltration_modeled_from_field_verification_results', 'air_barrier_verification'].each do |flag|
+        value = prm_read_user_data(user_building, flag)
+        unless value.nil? || UserDataBoolean.matched_any?(value)
+          OpenStudio.logFree(OpenStudio::Error, 'prm.log', "User data: #{object_name}, Building name #{name}, #{flag} shall be either True or False. Got #{value}.")
+          userdata_valid = false
+        end
+      end
     end
     return userdata_valid
   end

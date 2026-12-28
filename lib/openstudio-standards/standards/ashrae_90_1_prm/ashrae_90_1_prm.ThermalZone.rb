@@ -173,4 +173,59 @@ class ASHRAE901PRM < Standard
     end
     return zone_fuels
   end
+
+  # Determines if a thermal zone exhausts air from, or transfers air to, a mechanically cooled thermal zone.
+  # Air transfer is identified from ZoneMixing objects, in either direction, whose other zone is cooled.
+  #
+  # @param thermal_zone [OpenStudio::Model::ThermalZone] thermal zone
+  # @return [Boolean] true if air is exchanged with at least one cooled zone
+  def thermal_zone_exchanges_air_with_cooled_zone?(thermal_zone)
+    thermal_zone.model.getZoneMixings.each do |mixing|
+      # ZoneMixing#zone returns an optional thermal zone starting with OpenStudio 3.9, and a thermal zone before
+      receiving_zone = mixing.zone
+      receiving_zone = receiving_zone.is_initialized ? receiving_zone.get : nil if receiving_zone.respond_to?(:is_initialized)
+      source_zone = mixing.sourceZone.is_initialized ? mixing.sourceZone.get : nil
+      next unless source_zone && receiving_zone && (source_zone == thermal_zone || receiving_zone == thermal_zone)
+
+      other_zone = source_zone == thermal_zone ? receiving_zone : source_zone
+      return true if OpenstudioStandards::ThermalZone.thermal_zone_cooled?(other_zone)
+    end
+    return false
+  end
+
+  # Determines if a heated-only thermal zone is to be served by baseline System 9 or 10.
+  # Zones in a building whose HVAC building type is 'heated-only storage' always qualify.
+  # In any other building, a heated-only zone qualifies only when all of its spaces are storage rooms, stairwells,
+  # vestibules, electrical/mechanical rooms, or restrooms, and it neither exhausts air from nor transfers air
+  # to a mechanically cooled thermal zone in the proposed design.
+  # The caller is responsible for checking that the zone is heated and not cooled.
+  #
+  # @param thermal_zone [OpenStudio::Model::ThermalZone] thermal zone, heated-only in the proposed design
+  # @param hvac_building_type [String] HVAC building type of the zone group
+  # @return [Boolean] true if the zone is to be served by System 9 or 10
+  def thermal_zone_qualifies_for_heated_only_system?(thermal_zone, hvac_building_type)
+    return true if hvac_building_type == 'heated-only storage'
+    return false if thermal_zone.spaces.empty?
+
+    # Space type keywords for spaces eligible for System 9 or 10 when heated-only in the proposed design
+    # (storage rooms, stairwells, vestibules, electrical/mechanical rooms, restrooms), from the prm_heated_only_space_types data table
+    eligible_keywords = standards_data['prm_heated_only_space_types'].map { |row| row['space_type_keyword'].downcase }
+    eligible_types = thermal_zone.spaces.all? do |space|
+      next false unless space.spaceType.is_initialized && space.spaceType.get.standardsSpaceType.is_initialized
+
+      standards_space_type = space.spaceType.get.standardsSpaceType.get.downcase
+      eligible_keywords.any? { |keyword| standards_space_type.include?(keyword) }
+    end
+    unless eligible_types
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.ThermalZone', "Heated-only zone #{thermal_zone.name} has spaces that are not storage, stairwell, vestibule, electrical/mechanical or restroom; it is served by the main baseline system.")
+      return false
+    end
+
+    if thermal_zone_exchanges_air_with_cooled_zone?(thermal_zone)
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.ThermalZone', "Heated-only zone #{thermal_zone.name} exhausts air from or transfers air to a mechanically cooled zone; it is served by the main baseline system.")
+      return false
+    end
+
+    return true
+  end
 end

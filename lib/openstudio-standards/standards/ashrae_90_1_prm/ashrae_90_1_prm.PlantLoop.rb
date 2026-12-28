@@ -169,7 +169,7 @@ class ASHRAE901PRM < Standard
     else
       # Max capacity of a single chiller
       max_cap_ton = 800.0
-      num_chillers = (cap_tons / max_cap_ton).floor + 1
+      num_chillers = (cap_tons / max_cap_ton).round(6).ceil
       # Must be at least 2 chillers
       num_chillers += 1 if num_chillers == 1
       chiller_cooling_type = 'WaterCooled'

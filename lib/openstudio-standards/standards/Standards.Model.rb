@@ -227,6 +227,17 @@ class Standard
       OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', '*** Removing External Shading Devices ***')
       model_remove_external_shading_devices(model)
 
+      # Baseline fenestration is flush with the exterior wall and has no shading devices
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', '*** Removing Fenestration Shading Controls, Frames and Recesses ***')
+      model_remove_fenestration_shading_controls(model)
+      # Baseline fenestration is modeled with simple glazing whose U-factor, SHGC and VT
+      # are whole-assembly values that already include the frame. A frame kept
+      # from the user model would make EnergyPlus add frame heat transfer and frame area on
+      # top of them, and its outside reveal depth would recess the window.
+      model_remove_fenestration_frames(model)
+      # Baseline fenestration shall be flush with the exterior wall
+      model_remove_fenestration_recesses(model)
+
       # The baseline should not shade itself, so disable self-shading
       shadow_calculation = model.getShadowCalculation
       shadow_calculation.setDisableSelfShadingWithinShadingZoneGroups(true)
@@ -507,6 +518,15 @@ class Standard
       # Final sizing run and adjustements to values that need refinement
       model_refine_size_dependent_values(model, sizing_run_dir)
 
+      # Stage boilers as required by the load
+      # Must be done after the final sizing run so that boiler capacities are known
+      model.getPlantLoops.sort.each do |plant_loop|
+        # Skip the SWH loops
+        next if OpenstudioStandards::HVAC.plant_loop_swh_loop?(plant_loop)
+
+        plant_loop_apply_prm_baseline_boiler_staging(plant_loop)
+      end
+
       # Fix EMS references.
       # Temporary workaround for OS issue #2598
       model_temp_fix_ems_references(model)
@@ -624,9 +644,18 @@ class Standard
     if user_buildings
       user_building_index = user_buildings.index { |user_building| building_name.include? user_building['name'] }
       # TODO: Move the user data processing section
+      # Assumptions about the user data flags (userdata_building):
+      # - infiltration_modeled_from_field_verification_results: true if whole-building air leakage testing
+      #   (Section 5.4.3.1.1) was specified during design and completed after construction.
+      #   The user model infiltration then represents the measured air leakage rate.
+      # - air_barrier_verification: true if the continuous air barrier is verified by an independent third
+      #   party (Section 5.9.1.2, i.e. Exception 3 of Section 5.4.3.1.1).
       infiltration_modeled_from_field_verification_results = 'false'
-      if user_building_index && user_buildings[user_building_index]['infiltration_modeled_from_field_verification_results']
-        infiltration_modeled_from_field_verification_results = user_buildings[user_building_index]['infiltration_modeled_from_field_verification_results'].to_s.downcase
+      air_barrier_verification = 'false'
+      if user_building_index
+        user_building = user_buildings[user_building_index]
+        infiltration_modeled_from_field_verification_results = user_building['infiltration_modeled_from_field_verification_results'].to_s.downcase if user_building['infiltration_modeled_from_field_verification_results']
+        air_barrier_verification = user_building['air_barrier_verification'].to_s.downcase if user_building['air_barrier_verification']
       end
 
       # Calculate total infiltration flow rate per envelope area
@@ -634,19 +663,26 @@ class Standard
       curr_tot_infil_m3_per_s_per_envelope_area = model_current_building_envelope_infiltration_at_75pa(proposed_model, building_envelope_area_m2)
       curr_tot_infil_cfm_per_envelope_area = OpenStudio.convert(curr_tot_infil_m3_per_s_per_envelope_area, 'm^3/s*m^2', 'cfm/ft^2').get
 
-      # Warn users if the infiltration modeling in the user/proposed model is not based on field verification
-      # If model based on field verification use 0.6 cfm/ft^2, otherwise use 1.0 cfm/ft^2
+      # Proposed model air leakage rate at 75 Pa (I_75Pa), Table G3.1 row 5 of 90.1-2019:
+      # 1. Whole-building air leakage testing completed: use the measured rate, which is the rate modeled in the user model.
+      # 2. Air barrier verification per Section 5.9.1.2: use 0.6 cfm/ft^2.
+      # 3. Otherwise, default to the baseline infiltration flow rate.
       if infiltration_modeled_from_field_verification_results == 'true'
-        if curr_tot_infil_cfm_per_envelope_area < 0.6
-          OpenStudio.logFree(OpenStudio::Info, 'prm.log', "The user model's I_75Pa is estimated to be #{curr_tot_infil_cfm_per_envelope_area} m3/s per m2 of total building envelope")
+        # Compliant measured rates do not exceed 0.40 cfm/ft^2 (0.60 cfm/ft^2 with the Section 5.4.3.1.1 Exception 2 diagnostic evaluation)
+        if curr_tot_infil_cfm_per_envelope_area > 0.4
+          OpenStudio.logFree(OpenStudio::Warn, 'prm.log', "The user model's I_75Pa is estimated to be #{curr_tot_infil_cfm_per_envelope_area.round(3)} cfm per ft2 of total building envelope, which exceeds the 0.40 cfm/ft2 limit of Section 5.4.3.1.1.")
         end
-
-        # Modify model to follow the PRM infiltration modeling method
-        model_apply_standard_infiltration(proposed_model, infiltration_rate: 0.6)
+        proposed_infiltration_rate = curr_tot_infil_cfm_per_envelope_area
+      elsif air_barrier_verification == 'true'
+        proposed_infiltration_rate = 0.6
       else
-        # Modify model to follow the PRM infiltration modeling method with the default infiltration rate
-        model_apply_standard_infiltration(proposed_model, infiltration_rate: prm_building_envelope_infiltration_rate)
+        proposed_infiltration_rate = prm_building_envelope_infiltration_rate
       end
+
+      # Modify model to follow the PRM infiltration modeling method
+      model_apply_standard_infiltration(proposed_model, infiltration_rate: proposed_infiltration_rate)
+    else
+      OpenStudio.logFree(OpenStudio::Warn, 'prm.log', 'No building user data (userdata_building) was found, so the proposed model infiltration rule of Table G3.1 row 5 cannot be applied. The infiltration modeled in the user model is used as is.')
     end
 
     # If needed, remove all non-adiabatic pipes of the plant loops
@@ -5072,6 +5108,93 @@ class Standard
     end
 
     OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Removed #{shading_surfaces_removed} external shading devices.")
+
+    return true
+  end
+
+  # Remove all window shading controls (e.g. interior/exterior shades, blinds,
+  # screens, switchable glazing)
+  #
+  # @param model [OpenStudio::Model::Model] OpenStudio model object
+  # @return [Boolean] returns true if successful, false if not
+  def model_remove_fenestration_shading_controls(model)
+    sub_surfaces_affected = 0
+    model.getSubSurfaces.sort.each do |sub_surface|
+      next if sub_surface.shadingControls.empty?
+
+      sub_surface.removeAllShadingControls
+      sub_surfaces_affected += 1
+    end
+
+    shading_controls_removed = model.getShadingControls.size
+    model.getShadingControls.each(&:remove)
+
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Removed #{shading_controls_removed} shading controls affecting #{sub_surfaces_affected} sub-surfaces.")
+
+    return true
+  end
+
+  # Remove window frames and dividers from exterior fenestration.
+  # This also removes any setback defined through a frame's outside reveal depth.
+  # Frame and divider objects no longer used by any sub-surface are removed.
+  #
+  # @param model [OpenStudio::Model::Model] OpenStudio model object
+  # @return [Boolean] returns true if successful, false if not
+  def model_remove_fenestration_frames(model)
+    sub_surfaces_affected = 0
+    model.getSubSurfaces.sort.each do |sub_surface|
+      next unless sub_surface.outsideBoundaryCondition == 'Outdoors'
+      next unless sub_surface.windowPropertyFrameAndDivider.is_initialized
+
+      sub_surface.resetWindowPropertyFrameAndDivider
+      sub_surfaces_affected += 1
+    end
+
+    frames_removed = 0
+    model.getWindowPropertyFrameAndDividers.each do |frame|
+      next unless frame.directUseCount.zero?
+
+      frame.remove
+      frames_removed += 1
+    end
+
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Removed frames and dividers from #{sub_surfaces_affected} exterior sub-surfaces; deleted #{frames_removed} unused frame and divider objects.")
+
+    return true
+  end
+
+  # Make exterior fenestration flush with its parent surface.
+  # The vertices of exterior sub-surfaces that are offset from their parent surface
+  # (i.e. geometrically recessed windows) are projected onto the parent surface plane.
+  # Setbacks defined through a frame's outside reveal depth are handled by
+  # {#model_remove_fenestration_frames}.
+  #
+  # @param model [OpenStudio::Model::Model] OpenStudio model object
+  # @param tolerance [Double] maximum distance (m) from the parent surface plane
+  #   below which a sub-surface is considered flush
+  # @return [Boolean] returns true if successful, false if not
+  def model_remove_fenestration_recesses(model, tolerance: 1.0e-4)
+    sub_surfaces_flushed = 0
+    model.getSubSurfaces.sort.each do |sub_surface|
+      next unless sub_surface.outsideBoundaryCondition == 'Outdoors'
+      next unless sub_surface.surface.is_initialized
+
+      plane = sub_surface.surface.get.plane
+      vertices = sub_surface.vertices
+      max_offset = vertices.map { |vertex| (vertex - plane.project(vertex)).length }.max
+      next if max_offset.nil? || max_offset <= tolerance
+
+      flush_vertices = OpenStudio::Point3dVector.new
+      vertices.each { |vertex| flush_vertices << plane.project(vertex) }
+      if sub_surface.setVertices(flush_vertices)
+        sub_surfaces_flushed += 1
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Moved #{sub_surface.name} by #{max_offset.round(4)} m to make it flush with #{sub_surface.surface.get.name}.")
+      else
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Model', "Could not make #{sub_surface.name} flush with #{sub_surface.surface.get.name}.")
+      end
+    end
+
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Made #{sub_surfaces_flushed} sub-surfaces flush with their parent surface.")
 
     return true
   end

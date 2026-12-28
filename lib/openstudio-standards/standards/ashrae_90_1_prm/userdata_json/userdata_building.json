@@ -111,6 +111,18 @@
             "default": false,
             "description": "Is exempted from rotation requirements",
             "$comment": "Set this field to true if it can be demonstrated to the satisfaction of the rating authority that the building orientation is dictated by site considerations. If it doesnt apply, leave this field blank or set to false."
+          },
+          "infiltration_modeled_from_field_verification_results": {
+            "type": "boolean",
+            "default": false,
+            "description": "Whole-building air leakage testing was completed",
+            "$comment": "Set this field to true if whole-building air leakage testing in accordance with Section 5.4.3.1.1 was specified during design and completed after construction. The infiltration modeled in the user model shall then be the measured air leakage rate, and it is used as is for the proposed model. If it doesnt apply, leave this field blank or set to false."
+          },
+          "air_barrier_verification": {
+            "type": "boolean",
+            "default": false,
+            "description": "Continuous air barrier verification is provided",
+            "$comment": "Set this field to true if the design and installation of the continuous air barrier is verified by an independent third party as per Section 5.9.1.2. The proposed model air leakage rate is then 0.6 cfm/ft2 at 0.3 in. of water. This field is ignored if infiltration_modeled_from_field_verification_results is true. If neither field is true, the proposed model air leakage rate defaults to the baseline rate."
           }
         },
         "description": "User data building object",
