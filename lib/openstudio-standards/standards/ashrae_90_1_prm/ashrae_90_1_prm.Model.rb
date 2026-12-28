@@ -145,7 +145,7 @@ class ASHRAE901PRM < Standard
     # area (i.e. exterior wall area), if air/changes per hour
     # or exterior surface area is used, use Flow/ExteriorWallArea
     infil_method = model_get_infiltration_method(model)
-    infil_method = 'Flow/ExteriorWallArea' if infil_method != 'Flow/Area' || infil_method != 'Flow/ExteriorWallArea'
+    infil_method = 'Flow/ExteriorWallArea' unless ['Flow/Area', 'Flow/ExteriorWallArea'].include?(infil_method)
     infil_coefficients = model_get_infiltration_coefficients(model)
 
     # Set the infiltration rate at each space
@@ -163,7 +163,7 @@ class ASHRAE901PRM < Standard
 
   # This method retrieves the type of infiltration input
   # used in the model. If input is inconsistent, returns
-  # Flow/Area
+  # Flow/ExteriorWallArea (per above grade wall area)
   # @param model [OpenStudio::Model::Model] OpenStudio model object
   # @return [String] infiltration input type
   def model_get_infiltration_method(model)
@@ -173,8 +173,8 @@ class ASHRAE901PRM < Standard
       unless space.spaceInfiltrationDesignFlowRates.empty?
         old_infil = space.spaceInfiltrationDesignFlowRates[0]
         old_infil_method = old_infil.designFlowRateCalculationMethod.to_s
-        # Return flow per space floor area if method is inconsistent in proposed model
-        return 'Flow/Area' if infil_method != old_infil_method && !infil_method.nil?
+        # Return flow per exterior wall area if method is inconsistent in proposed model
+        return 'Flow/ExteriorWallArea' if infil_method != old_infil_method && !infil_method.nil?
 
         infil_method = old_infil_method
       end
@@ -185,8 +185,8 @@ class ASHRAE901PRM < Standard
         unless space_type.spaceInfiltrationDesignFlowRates.empty?
           old_infil = space_type.spaceInfiltrationDesignFlowRates[0]
           old_infil_method = old_infil.designFlowRateCalculationMethod.to_s
-          # Return flow per space floor area if method is inconsisten in proposed model
-          return 'Flow/Area' if infil_method != old_infil_method && !infil_method.nil?
+          # Return flow per exterior wall area if method is inconsistent in proposed model
+          return 'Flow/ExteriorWallArea' if infil_method != old_infil_method && !infil_method.nil?
 
           infil_method = old_infil_method
         end
