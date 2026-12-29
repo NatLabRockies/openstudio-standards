@@ -329,6 +329,14 @@ class Standard
 
       # Get supply, return, relief fan power for each air loop
       if model_get_fan_power_breakdown
+        # Initialize fan power properties on every zone so zones that are
+        # reassigned to baseline systems always have the metadata below.
+        model.getThermalZones.sort.each do |zone|
+          zone.additionalProperties.setFeature('supply_fan_w', 0.0)
+          zone.additionalProperties.setFeature('return_fan_w', 0.0)
+          zone.additionalProperties.setFeature('relief_fan_w', 0.0)
+        end
+
         model.getAirLoopHVACs.sort.each do |air_loop|
           supply_fan_w = OpenstudioStandards::HVAC.air_loop_hvac_supply_fan_power(air_loop)
           return_fan_w = OpenstudioStandards::HVAC.air_loop_hvac_return_fan_power(air_loop)

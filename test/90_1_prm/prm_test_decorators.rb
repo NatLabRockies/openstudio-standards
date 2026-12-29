@@ -110,7 +110,9 @@ class AppendixGPRMTests < Minitest::Test
     frame.setInsideSillDepth(0.1)
 
     blind = OpenStudio::Model::Blind.new(model)
-    shading_control = OpenStudio::Model::ShadingControl.new(blind)
+    # An EnergyPlus WindowShadingControl applies to the windows of a single zone,
+    # so create one shading control per thermal zone
+    shading_controls = {}
 
     model.getSubSurfaces.sort.each do |sub_surface|
       next unless sub_surface.outsideBoundaryCondition == 'Outdoors'
@@ -124,7 +126,9 @@ class AppendixGPRMTests < Minitest::Test
       sub_surface.setVertices(recessed_vertices)
 
       sub_surface.setWindowPropertyFrameAndDivider(frame)
-      shading_control.addSubSurface(sub_surface)
+      zone = sub_surface.space.get.thermalZone.get
+      shading_controls[zone.name.get] ||= OpenStudio::Model::ShadingControl.new(blind)
+      shading_controls[zone.name.get].addSubSurface(sub_surface)
       sub_surface.addOverhang(0.5, 0.1)
     end
 
