@@ -24,8 +24,9 @@ class Baseline9012013TestBldg12 < Minitest::Test
     base_model = create_baseline_model(test_model_name, '90.1-2013', climate_zone, building_type,'Xcel Energy CO EDA', false, true)
 
     # Check for PTAC in the apartments
-    ['2-3F E Apt West', '4F W Apt Studio North'].each do |zone_name|
-      zone = base_model.getThermalZoneByName(zone_name).get
+    apartment_zones = base_model.getThermalZones.select { |zone| zone.name.to_s.include?('Apt') }
+    assert(!apartment_zones.empty?, 'Could not find apartment thermal zones in the baseline model.')
+    apartment_zones.each do |zone|
       zone.equipment.each do |equip|
         next if equip.to_FanZoneExhaust.is_initialized
         assert(equip.to_ZoneHVACPackagedTerminalAirConditioner.is_initialized, "Apartment HVAC is not correct, it should be a PTAC.")

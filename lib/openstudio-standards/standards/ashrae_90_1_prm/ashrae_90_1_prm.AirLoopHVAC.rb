@@ -245,9 +245,12 @@ class ASHRAE901PRM < Standard
         zone_air_flow = zone.autosizedDesignAirFlowRate.to_f
         air_loop_total_zone_design_airflow += zone_air_flow
         # Fractions variables are actually power at that point
-        supply_fan_power_fraction += zone_air_flow * zone.additionalProperties.getFeatureAsDouble('supply_fan_w').get
-        return_fan_power_fraction += zone_air_flow * zone.additionalProperties.getFeatureAsDouble('return_fan_w').get
-        relief_fan_power_fraction += zone_air_flow * zone.additionalProperties.getFeatureAsDouble('relief_fan_w').get
+        supply_fan_w = zone.additionalProperties.getFeatureAsDouble('supply_fan_w')
+        return_fan_w = zone.additionalProperties.getFeatureAsDouble('return_fan_w')
+        relief_fan_w = zone.additionalProperties.getFeatureAsDouble('relief_fan_w')
+        supply_fan_power_fraction += zone_air_flow * (supply_fan_w.is_initialized ? supply_fan_w.get : 0.0)
+        return_fan_power_fraction += zone_air_flow * (return_fan_w.is_initialized ? return_fan_w.get : 0.0)
+        relief_fan_power_fraction += zone_air_flow * (relief_fan_w.is_initialized ? relief_fan_w.get : 0.0)
       end
       if air_loop_total_zone_design_airflow > 0
         # Get average power for each category of fan
@@ -256,9 +259,15 @@ class ASHRAE901PRM < Standard
         relief_fan_power_fraction /= air_loop_total_zone_design_airflow
         # Convert to power fraction
         total_fan_avg_fan_w = (supply_fan_power_fraction + return_fan_power_fraction + relief_fan_power_fraction)
-        supply_fan_power_fraction /= total_fan_avg_fan_w
-        return_fan_power_fraction /= total_fan_avg_fan_w
-        relief_fan_power_fraction /= total_fan_avg_fan_w
+        if total_fan_avg_fan_w > 0
+          supply_fan_power_fraction /= total_fan_avg_fan_w
+          return_fan_power_fraction /= total_fan_avg_fan_w
+          relief_fan_power_fraction /= total_fan_avg_fan_w
+        else
+          supply_fan_power_fraction = 1.0
+          return_fan_power_fraction = 0.0
+          relief_fan_power_fraction = 0.0
+        end
       else
         OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ashrae_90_1_prm.AirLoopHVAC', "Total zone design airflow for #{air_loop_hvac.name} is 0.")
       end
