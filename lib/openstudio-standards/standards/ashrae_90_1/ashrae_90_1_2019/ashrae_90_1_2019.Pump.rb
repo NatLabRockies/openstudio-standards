@@ -33,7 +33,7 @@ class ASHRAE9012019 < ASHRAE901
 
     motor_properties = model_find_object(motors, search_criteria, motor_bhp)
     if motor_properties.nil?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Pump', "For #{pump.name}, could not find motor properties using search criteria: #{search_criteria}, motor_bhp = #{motor_bhp} hp.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2019.Pump', "For #{pump.name}, could not find motor properties using search criteria: #{search_criteria}, motor_bhp = #{motor_bhp} hp.")
       return [motor_eff, nominal_hp]
     end
 
@@ -48,7 +48,7 @@ class ASHRAE9012019 < ASHRAE901
     # Add 0.01 hp to avoid search errors.
     motor_properties = model_find_object(motors, search_criteria, nominal_hp + 0.01)
     if motor_properties.nil?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Fan', "For #{pump.name}, could not find nominal motor properties using search criteria: #{search_criteria}, motor_hp = #{nominal_hp} hp.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2019.Pump', "For #{pump.name}, could not find nominal motor properties using search criteria: #{search_criteria}, motor_hp = #{nominal_hp} hp.")
       return [motor_eff, nominal_hp]
     end
     motor_eff = motor_properties['nominal_full_load_efficiency']

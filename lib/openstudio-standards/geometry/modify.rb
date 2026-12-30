@@ -168,10 +168,10 @@ module OpenstudioStandards
             story = OpenStudio::Model::BuildingStory.new(model)
             story.setNominalZCoordinate(space_min_z)
             story.setName("Building Story #{space_min_z.round(1)}m")
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Model', "No story with a min z value of #{space_min_z.round(2)} m +/- #{tolerance} m was found, so a new story called #{story.name} was created.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.modify', "No story with a min z value of #{space_min_z.round(2)} m +/- #{tolerance} m was found, so a new story called #{story.name} was created.")
           end
           space_obj.setBuildingStory(story)
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Model', "Space #{space[0].name} was not assigned to a story by the user.  It has been assigned to #{story.name}.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.modify', "Space #{space[0].name} was not assigned to a story by the user.  It has been assigned to #{story.name}.")
         end
       end
 

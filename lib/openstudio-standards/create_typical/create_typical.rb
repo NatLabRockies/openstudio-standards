@@ -15,7 +15,7 @@ module OpenstudioStandards
         begin
           constructions = JSON.parse(constructions, symbolize_names: true)
         rescue JSON::ParserError => e
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "Could not parse constructions JSON string: #{e.message}")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical', "Could not parse constructions JSON string: #{e.message}")
           return nil
         end
       end
@@ -154,27 +154,27 @@ module OpenstudioStandards
         begin
           schedule_overrides = JSON.parse(schedule_overrides, symbolize_names: true)
         rescue JSON::ParserError => e
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "Could not parse schedule_overrides JSON string: #{e.message}")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical', "Could not parse schedule_overrides JSON string: #{e.message}")
           schedule_overrides = nil
         end
       end
 
       unless ['standards', 'typical'].include?(space_type_load_method)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "space_type_load_method '#{space_type_load_method}' is not recognized. Options are 'standards' or 'typical'.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical', "space_type_load_method '#{space_type_load_method}' is not recognized. Options are 'standards' or 'typical'.")
         return false
       end
       schedule_method = space_type_load_method == 'typical' ? 'parametric' : 'prototype' if schedule_method.nil?
       unless ['prototype', 'parametric'].include?(schedule_method)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "schedule_method '#{schedule_method}' is not recognized. Options are 'prototype' or 'parametric'.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical', "schedule_method '#{schedule_method}' is not recognized. Options are 'prototype' or 'parametric'.")
         return false
       end
       if space_type_load_method == 'typical' && schedule_method == 'prototype'
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CreateTypical', "The 'prototype' schedule method relies on standards space type data and may not find schedules for space types using the 'typical' load method. The 'parametric' schedule method is recommended.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.create_typical', "The 'prototype' schedule method relies on standards space type data and may not find schedules for space types using the 'typical' load method. The 'parametric' schedule method is recommended.")
       end
 
       # report initial condition of model
       initial_object_size = model.getModelObjects.size
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "The building started with #{initial_object_size} objects.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "The building started with #{initial_object_size} objects.")
 
       # create a new standard class
       standard = Standard.build(template)
@@ -182,12 +182,12 @@ module OpenstudioStandards
       # validate climate zone
       if climate_zone == 'Lookup From Model' || climate_zone.nil?
         climate_zone = standard.model_get_building_properties(model)['climate_zone']
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Using climate zone #{climate_zone} from model")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Using climate zone #{climate_zone} from model")
       else
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Using climate zone #{climate_zone} from user arguments")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Using climate zone #{climate_zone} from user arguments")
       end
       if climate_zone == ''
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', 'Could not determine climate zone from measure arguments or model.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical', 'Could not determine climate zone from measure arguments or model.')
         return false
       end
 
@@ -200,34 +200,34 @@ module OpenstudioStandards
         # weekday start time hr
         wkdy_op_hrs_start_time_hr = wkdy_op_hrs_start_time.floor
         if wkdy_op_hrs_start_time_hr < 0 || wkdy_op_hrs_start_time_hr > 24
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "Weekday operating hours start time hrs must be between 0 and 24.  #{wkdy_op_hrs_start_time} was entered.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical', "Weekday operating hours start time hrs must be between 0 and 24.  #{wkdy_op_hrs_start_time} was entered.")
           return false
         end
 
         # weekday start time min
         wkdy_op_hrs_start_time_min = (60.0 * (wkdy_op_hrs_start_time - wkdy_op_hrs_start_time.floor)).floor
         if wkdy_op_hrs_start_time_min < 0 || wkdy_op_hrs_start_time_min > 59
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "Weekday operating hours start time mins must be between 0 and 59.  #{wkdy_op_hrs_start_time} was entered.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical', "Weekday operating hours start time mins must be between 0 and 59.  #{wkdy_op_hrs_start_time} was entered.")
           return false
         end
 
         # weekday duration hr
         wkdy_op_hrs_duration_hr = wkdy_op_hrs_duration.floor
         if wkdy_op_hrs_duration_hr < 0 || wkdy_op_hrs_duration_hr > 24
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "Weekday operating hours duration hrs must be between 0 and 24.  #{wkdy_op_hrs_duration} was entered.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical', "Weekday operating hours duration hrs must be between 0 and 24.  #{wkdy_op_hrs_duration} was entered.")
           return false
         end
 
         # weekday duration min
         wkdy_op_hrs_duration_min = (60.0 * (wkdy_op_hrs_duration - wkdy_op_hrs_duration.floor)).floor
         if wkdy_op_hrs_duration_min < 0 || wkdy_op_hrs_duration_min > 59
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "Weekday operating hours duration mins must be between 0 and 59.  #{wkdy_op_hrs_duration} was entered.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical', "Weekday operating hours duration mins must be between 0 and 59.  #{wkdy_op_hrs_duration} was entered.")
           return false
         end
 
         # check that weekday start time plus duration does not exceed 24 hrs
         if (wkdy_op_hrs_start_time_hr + wkdy_op_hrs_duration_hr + ((wkdy_op_hrs_start_time_min + wkdy_op_hrs_duration_min) / 60.0)) > 24.0
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Weekday start time of #{wkdy_op_hrs_start_time} plus duration of #{wkdy_op_hrs_duration} is more than 24 hrs, hours of operation overlap midnight.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Weekday start time of #{wkdy_op_hrs_start_time} plus duration of #{wkdy_op_hrs_duration} is more than 24 hrs, hours of operation overlap midnight.")
         end
       end
 
@@ -240,43 +240,43 @@ module OpenstudioStandards
         # weekend start time hr
         wknd_op_hrs_start_time_hr = wknd_op_hrs_start_time.floor
         if wknd_op_hrs_start_time_hr < 0 || wknd_op_hrs_start_time_hr > 24
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "Weekend operating hours start time hrs must be between 0 and 24.  #{wknd_op_hrs_start_time} was entered.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical', "Weekend operating hours start time hrs must be between 0 and 24.  #{wknd_op_hrs_start_time} was entered.")
           return false
         end
 
         # weekend start time min
         wknd_op_hrs_start_time_min = (60.0 * (wknd_op_hrs_start_time - wknd_op_hrs_start_time.floor)).floor
         if wknd_op_hrs_start_time_min < 0 || wknd_op_hrs_start_time_min > 59
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "Weekend operating hours start time mins must be between 0 and 59.  #{wknd_op_hrs_start_time} was entered.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical', "Weekend operating hours start time mins must be between 0 and 59.  #{wknd_op_hrs_start_time} was entered.")
           return false
         end
 
         # weekend duration hr
         wknd_op_hrs_duration_hr = wknd_op_hrs_duration.floor
         if wknd_op_hrs_duration_hr < 0 || wknd_op_hrs_duration_hr > 24
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "Weekend operating hours duration hrs must be between 0 and 24.  #{wknd_op_hrs_duration} was entered.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical', "Weekend operating hours duration hrs must be between 0 and 24.  #{wknd_op_hrs_duration} was entered.")
           return false
         end
 
         # weekend duration min
         wknd_op_hrs_duration_min = (60.0 * (wknd_op_hrs_duration - wknd_op_hrs_duration.floor)).floor
         if wknd_op_hrs_duration_min < 0 || wknd_op_hrs_duration_min > 59
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "Weekend operating hours duration min smust be between 0 and 59.  #{wknd_op_hrs_duration} was entered.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical', "Weekend operating hours duration min smust be between 0 and 59.  #{wknd_op_hrs_duration} was entered.")
           return false
         end
 
         # check that weekend start time plus duration does not exceed 24 hrs
         if (wknd_op_hrs_start_time_hr + wknd_op_hrs_duration_hr + ((wknd_op_hrs_start_time_min + wknd_op_hrs_duration_min) / 60.0)) > 24.0
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Weekend start time of #{wknd_op_hrs_start} plus duration of #{wknd_op_hrs_duration} is more than 24 hrs, hours of operation overlap midnight.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Weekend start time of #{wknd_op_hrs_start} plus duration of #{wknd_op_hrs_duration} is more than 24 hrs, hours of operation overlap midnight.")
         end
       end
 
       # validate unmet hours tolerance
       if unmet_hours_tolerance_r < 0
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', 'unmet_hours_tolerance_r must be greater than or equal to 0 Rankine.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical', 'unmet_hours_tolerance_r must be greater than or equal to 0 Rankine.')
         return false
       elsif unmet_hours_tolerance_r > 5.0
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', 'unmet_hours_tolerance_r must be less than or equal to 5 Rankine.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical', 'unmet_hours_tolerance_r must be less than or equal to 5 Rankine.')
         return false
       end
 
@@ -325,7 +325,7 @@ module OpenstudioStandards
           unless space_type_load_method == 'typical'
             test = standard.space_type_apply_internal_loads(space_type)
             if test == false
-              OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CreateTypical', "Could not add loads for #{space_type.name}. Not expected for #{template}")
+              OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.create_typical', "Could not add loads for #{space_type.name}. Not expected for #{template}")
               next
             end
           end
@@ -361,7 +361,7 @@ module OpenstudioStandards
           schedule_overrides.each do |entry|
             key = (entry[:space_type] || entry[:schedule_set] || entry[:standards_space_type]).to_s
             unless available_keys.include?(key)
-              OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CreateTypical', "schedule_overrides entry '#{key}' did not match any space type's schedule set or standards space type.")
+              OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.create_typical', "schedule_overrides entry '#{key}' did not match any space type's schedule set or standards space type.")
             end
           end
         end
@@ -374,7 +374,7 @@ module OpenstudioStandards
           spaces_without_space_types << space
         end
         if !spaces_without_space_types.empty?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CreateTypical', "#{spaces_without_space_types.size} spaces do not have space types assigned, and wont' receive internal loads from standards space type lookups.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.create_typical', "#{spaces_without_space_types.size} spaces do not have space types assigned, and wont' receive internal loads from standards space type lookups.")
         end
       end
 
@@ -390,7 +390,7 @@ module OpenstudioStandards
             building_types[bldg_type] = space_type.floorArea
           end
         else
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CreateTypical', "Can't identify building type for #{space_type.name}")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.create_typical', "Can't identify building type for #{space_type.name}")
         end
       end
       # @todo this fails if no space types, or maybe just no space types with standards
@@ -422,9 +422,9 @@ module OpenstudioStandards
       standard.model_set_floor_constructions(model, lookup_building_type, climate_zone,
                                              building_category: ground_floor_category)
       if model.getFFactorGroundFloorConstructions.empty?
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', 'Unable to determine FC factor value to use. Using default ground construction instead.')
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', 'Unable to determine FC factor value to use. Using default ground construction instead.')
       else
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', 'Set FC factor constructions for slab and below grade walls.')
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', 'Set FC factor constructions for slab and below grade walls.')
       end
 
       # adjust F factor constructions to avoid simulation errors
@@ -433,7 +433,7 @@ module OpenstudioStandards
         if cons.area <= (0.135 + 0.03 + (0.15 / 1.95) + 0.001) * cons.perimeterExposed * cons.fFactor
           # set minimum Rfic to ~ R1 = 0.18 m^2K/W
           new_area = 0.422 * cons.perimeterExposed * cons.fFactor
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "F-factor fictitious resistance for #{cons.name.get} with Area=#{cons.area.round(2)}, Exposed Perimeter=#{cons.perimeterExposed.round(2)}, and F-factor=#{cons.fFactor.round(2)} will result in a negative value and a failed simulation. Construction area is adjusted to be #{new_area.round(2)} m2.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "F-factor fictitious resistance for #{cons.name.get} with Area=#{cons.area.round(2)}, Exposed Perimeter=#{cons.perimeterExposed.round(2)}, and F-factor=#{cons.fFactor.round(2)} will result in a negative value and a failed simulation. Construction area is adjusted to be #{new_area.round(2)} m2.")
           cons.setArea(new_area)
         end
       end
@@ -468,26 +468,26 @@ module OpenstudioStandards
         end
 
         if bldg_def_const_set.nil?
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "Could not create default construction set for the building type #{lookup_building_type} in climate zone #{climate_zone} with template #{template}.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical', "Could not create default construction set for the building type #{lookup_building_type} in climate zone #{climate_zone} with template #{template}.")
           return false
         end
         if is_residential == 'Yes' && !bldg_def_const_set.name.to_s.start_with?('Res ')
           bldg_def_const_set.setName("Res #{bldg_def_const_set.name}")
         end
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Adding default construction set named #{bldg_def_const_set.name}")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Adding default construction set named #{bldg_def_const_set.name}")
 
         # Replace the construction of exterior walls with user-specified wall construction type
         unless wall_construction_type == 'Inferred'
           # Check that a default exterior construction set is defined
           if bldg_def_const_set.defaultExteriorSurfaceConstructions.empty?
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', 'Default construction set has no default exterior surface constructions.')
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', 'Default construction set has no default exterior surface constructions.')
             return false
           end
           ext_surf_consts = bldg_def_const_set.defaultExteriorSurfaceConstructions.get
 
           # Check that a default exterior wall is defined
           if ext_surf_consts.wallConstruction.empty?
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', 'Default construction set has no default exterior wall construction.')
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', 'Default construction set has no default exterior wall construction.')
             return false
           end
           old_construction = ext_surf_consts.wallConstruction.get
@@ -503,7 +503,7 @@ module OpenstudioStandards
           # Modify the default wall construction if different from measure input
           if old_wall_construction_type == wall_construction_type
             # Don't modify if the default matches the user-specified wall construction type
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Exterior wall construction type #{wall_construction_type} is the default for this building type.")
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Exterior wall construction type #{wall_construction_type} is the default for this building type.")
           else
             climate_zone_set = standard.model_find_climate_zone_set(model, climate_zone)
             new_construction = standard.model_find_and_add_construction(model,
@@ -512,7 +512,7 @@ module OpenstudioStandards
                                                                         wall_construction_type,
                                                                         occ_type)
             ext_surf_consts.setWallConstruction(new_construction)
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Set exterior wall construction to #{new_construction.name}, replacing building type default #{old_construction.name}.")
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Set exterior wall construction to #{new_construction.name}, replacing building type default #{old_construction.name}.")
           end
         end
 
@@ -540,7 +540,7 @@ module OpenstudioStandards
                                                                         occ_type)
           end
           surf.setConstruction(new_construction)
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Changed the construction for #{surf.name} from #{construction.name} to #{new_construction.name} to avoid outdoor-facing attic floor constructions in buildings with no attic space.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Changed the construction for #{surf.name} from #{construction.name} to #{new_construction.name} to avoid outdoor-facing attic floor constructions in buildings with no attic space.")
         end
 
         # address any adiabatic surfaces that don't have hard assigned constructions
@@ -588,11 +588,11 @@ module OpenstudioStandards
 
         elevators = standard.model_add_elevators(model)
         if elevators.nil?
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', 'No elevators added to the building.')
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', 'No elevators added to the building.')
         else
           elevator_def = elevators.electricEquipmentDefinition
           design_level = elevator_def.designLevel.get
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Adding #{elevators.multiplier.round(1)} elevators each with power of #{OpenStudio.toNeatString(design_level, 0, true)} (W), plus lights and fans.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Adding #{elevators.multiplier.round(1)} elevators each with power of #{OpenStudio.toNeatString(design_level, 0, true)} (W), plus lights and fans.")
           elevator_def.setFractionLatent(0.0)
           elevator_def.setFractionRadiant(0.0)
           elevator_def.setFractionLost(1.0)
@@ -614,7 +614,7 @@ module OpenstudioStandards
                                                                                                  lighting_zone: exterior_lighting_zone.chars[0].to_i,
                                                                                                  onsite_parking_fraction: onsite_parking_fraction)
         exterior_lights.each do |v|
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Adding Exterior Lights named #{v.exteriorLightsDefinition.name} with design level of #{v.exteriorLightsDefinition.designLevel} * #{OpenStudio.toNeatString(v.multiplier, 0, true)}.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Adding Exterior Lights named #{v.exteriorLightsDefinition.name} with design level of #{v.exteriorLightsDefinition.designLevel} * #{OpenStudio.toNeatString(v.multiplier, 0, true)}.")
         end
       end
 
@@ -630,7 +630,7 @@ module OpenstudioStandards
                                                                              makeup_source: kitchen_makeup)
         zone_exhaust_fans.each do |zone_exhaust_fan|
           max_flow_rate_ip = OpenStudio.convert(zone_exhaust_fan.maximumFlowRate.get, 'm^3/s', 'cfm').get
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Adding #{OpenStudio.toNeatString(max_flow_rate_ip, 0, true)} (cfm) of exhaust to #{zone_exhaust_fan.thermalZone.get.name}")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Adding #{OpenStudio.toNeatString(max_flow_rate_ip, 0, true)} (cfm) of exhaust to #{zone_exhaust_fan.thermalZone.get.name}")
         end
       end
 
@@ -676,14 +676,14 @@ module OpenstudioStandards
 
               water_use_connections << component
             end
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Adding #{loop.name} to the building. It has #{water_use_connections.size} water use connections.")
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Adding #{loop.name} to the building. It has #{water_use_connections.size} water use connections.")
           end
         end
         if !midrise_swh_loops.empty?
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Adding #{midrise_swh_loops.size} MidriseApartment service water heating loops.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Adding #{midrise_swh_loops.size} MidriseApartment service water heating loops.")
         end
         if !stripmall_swh_loops.empty?
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Adding #{stripmall_swh_loops.size} RetailStripmall service water heating loops.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Adding #{stripmall_swh_loops.size} RetailStripmall service water heating loops.")
         end
       end
 
@@ -821,7 +821,7 @@ module OpenstudioStandards
 
                 # Add the primary system to the primary zones
                 unless OpenstudioStandards::HVAC.model_add_hvac_system(model, sys_type, central_htg_fuel, zone_htg_fuel, clg_fuel, system_zones)
-                  OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "HVAC system type '#{sys_type}' not recognized. Check input system type argument against Model.hvac.rb for valid hvac system type names.")
+                  OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical', "HVAC system type '#{sys_type}' not recognized. Check input system type argument against Model.hvac.rb for valid hvac system type names.")
                   return false
                 end
 
@@ -834,7 +834,7 @@ module OpenstudioStandards
                     system_zones = heated_and_cooled_zones + cooled_only_zones
                   end
                   unless OpenstudioStandards::HVAC.model_add_hvac_system(model, sec_sys_type, central_htg_fuel, zone_htg_fuel, clg_fuel, system_zones)
-                    OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "HVAC system type '#{sys_type}' not recognized. Check input system type argument against Model.hvac.rb for valid hvac system type names.")
+                    OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical', "HVAC system type '#{sys_type}' not recognized. Check input system type argument against Model.hvac.rb for valid hvac system type names.")
                     return false
                   end
                 end
@@ -854,7 +854,7 @@ module OpenstudioStandards
               # Single-zone systems will get one per zone.
               story_zone_groups.each do |zones|
                 unless OpenstudioStandards::HVAC.create_cbecs_hvac_system(model, standard, hvac_system_type, zones)
-                  OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "HVAC system type '#{hvac_system_type}' not recognized. Check input system type argument against create_cbecs_hvac_system.rb in the HVAC module for valid HVAC system type names.")
+                  OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical', "HVAC system type '#{hvac_system_type}' not recognized. Check input system type argument against create_cbecs_hvac_system.rb in the HVAC module for valid HVAC system type names.")
                   return false
                 end
               end
@@ -874,7 +874,7 @@ module OpenstudioStandards
             puts "Adding #{hvac_system_type} to #{zone_names.join(', ')}"
 
             unless OpenstudioStandards::HVAC.create_cbecs_hvac_system(model, standard, hvac_system_type, zones)
-              OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "HVAC system type '#{hvac_system_type}' not recognized. Check input system type argument against create_cbecs_hvac_system.rb in the HVAC module for valid HVAC system type names.")
+              OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical', "HVAC system type '#{hvac_system_type}' not recognized. Check input system type argument against create_cbecs_hvac_system.rb in the HVAC module for valid HVAC system type names.")
               return false
             end
           end
@@ -890,7 +890,7 @@ module OpenstudioStandards
         op_sch = OpenstudioStandards::Schedules.model_infer_hours_of_operation_building(model)
 
         # Convert existing schedules in the model to parametric schedules based on current hours of operation
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Generating parametric schedules from ruleset schedules using #{hoo_var_method} variable method for hours of operation formula.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Generating parametric schedules from ruleset schedules using #{hoo_var_method} variable method for hours of operation formula.")
         OpenstudioStandards::Schedules.model_setup_parametric_schedules(model, hoo_var_method: hoo_var_method)
 
         # Create start and end times from start time and duration supplied
@@ -920,7 +920,7 @@ module OpenstudioStandards
 
         # Apply new operating hours to parametric schedules to make schedules in model reflect modified hours of operation
         parametric_schedules = OpenstudioStandards::Schedules.model_apply_parametric_schedules(model, error_on_out_of_order: false)
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Updated #{parametric_schedules.size} schedules with new hours of operation.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Updated #{parametric_schedules.size} schedules with new hours of operation.")
       end
 
       # set hvac controls and efficiencies (this should be last model articulation element)
@@ -976,13 +976,13 @@ module OpenstudioStandards
         model.purgeUnusedResourceObjects
         objects_after_cleanup = initial_object_size - model.getModelObjects.size
         if objects_after_cleanup > 0
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Removing #{objects_after_cleanup} objects from model")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Removing #{objects_after_cleanup} objects from model")
         end
       end
 
       # change night cycling control to "Thermostat" cycling and increase thermostat tolerance to 1.99999
       manager_night_cycles = model.getAvailabilityManagerNightCycles
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Changing thermostat tolerance to 1.99999 for #{manager_night_cycles.size} night cycle manager objects.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Changing thermostat tolerance to 1.99999 for #{manager_night_cycles.size} night cycle manager objects.")
       manager_night_cycles.each do |night_cycle|
         night_cycle.setThermostatTolerance(1.9999)
         night_cycle.setCyclingRunTimeControlType('Thermostat')
@@ -995,7 +995,7 @@ module OpenstudioStandards
       end
 
       # report final condition of model
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "The building finished with #{model.getModelObjects.size} objects.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "The building finished with #{model.getModelObjects.size} objects.")
 
       return true
     end
@@ -1021,12 +1021,12 @@ module OpenstudioStandards
       # reporting initial condition of model
       starting_space_types = model.getSpaceTypes.sort
       starting_construction_sets = model.getDefaultConstructionSets.sort
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "The building started with #{starting_space_types.size} space types and #{starting_construction_sets.size} construction sets.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "The building started with #{starting_space_types.size} space types and #{starting_construction_sets.size} construction sets.")
 
       # lookup space types for specified building type (false indicates not to use whole building type only)
       space_type_hash = OpenstudioStandards::CreateTypical.get_space_types_from_building_type(building_type, template: template, whole_building: false)
       if space_type_hash == false
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "#{building_type} is an unexpected building type.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical', "#{building_type} is an unexpected building type.")
         return false
       end
 
@@ -1081,7 +1081,7 @@ module OpenstudioStandards
           # add internal loads (the nil check isn't necessary, but I will keep it in as a warning instad of an error)
           test = standard.space_type_apply_internal_loads(space_type)
           if test.nil?
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CreateTypical', "Could not add loads for #{space_type.name}. Not expected for #{template} #{lookup_building_type}")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.create_typical', "Could not add loads for #{space_type.name}. Not expected for #{template} #{lookup_building_type}")
           end
 
           # assign internal load schedules
@@ -1097,7 +1097,7 @@ module OpenstudioStandards
 
           # exend space type name to include the template. Consider this as well for load defs
           space_type.setName("#{space_type.name} - #{template}")
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Added space type named #{space_type.name}")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Added space type named #{space_type.name}")
         end
 
       end
@@ -1111,9 +1111,9 @@ module OpenstudioStandards
         bldg_def_const_set = standard.model_add_construction_set(model, climate_zone, lookup_building_type, nil, is_residential)
         if bldg_def_const_set.is_initialized
           bldg_def_const_set = bldg_def_const_set.get
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Added default construction set named #{bldg_def_const_set.name}")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Added default construction set named #{bldg_def_const_set.name}")
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', 'Could not create default construction set for the building.')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical', 'Could not create default construction set for the building.')
           return false
         end
 
@@ -1123,9 +1123,9 @@ module OpenstudioStandards
           if res_const_set.is_initialized
             res_const_set = res_const_set.get
             res_const_set.setName("#{bldg_def_const_set.name} - Residential ")
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Added residential construction set named #{res_const_set.name}")
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Added residential construction set named #{res_const_set.name}")
           else
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', 'Could not create residential construction set for the building.')
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical', 'Could not create residential construction set for the building.')
             return false
           end
         end
@@ -1149,13 +1149,13 @@ module OpenstudioStandards
         building = model.getBuilding
         if !default_space_type.nil?
           building.setSpaceType(default_space_type)
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Setting default Space Type for building to #{building.spaceType.get.name}")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Setting default Space Type for building to #{building.spaceType.get.name}")
         end
 
         # default construction
         if !bldg_def_const_set.nil?
           building.setDefaultConstructionSet(bldg_def_const_set)
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Setting default Construction Set for building to #{building.defaultConstructionSet.get.name}")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Setting default Construction Set for building to #{building.defaultConstructionSet.get.name}")
         end
 
         # set climate zone
@@ -1165,24 +1165,24 @@ module OpenstudioStandards
           os_climate_zone = os_climate_zone[0]
         end
         climate_zone = model.getClimateZones.setClimateZone('ASHRAE', os_climate_zone)
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Setting #{climate_zone.institution} Climate Zone to #{climate_zone.value}")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Setting #{climate_zone.institution} Climate Zone to #{climate_zone.value}")
 
         # set building type
         # use lookup_building_type so spaces like MediumOffice will map to Office (Supports baseline automation)
         building.setStandardsBuildingType(lookup_building_type)
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Setting Standards Building Type to #{building.standardsBuildingType}")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Setting Standards Building Type to #{building.standardsBuildingType}")
 
         # rename building if it is named "Building 1"
         if model.getBuilding.name.to_s == 'Building 1'
           model.getBuilding.setName("#{building_type} #{template} #{os_climate_zone}")
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Renaming building to #{model.getBuilding.name}")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "Renaming building to #{model.getBuilding.name}")
         end
       end
 
       # reporting final condition of model
       finishing_space_types = model.getSpaceTypes.sort
       finishing_construction_sets = model.getDefaultConstructionSets.sort
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "The building finished with #{finishing_space_types.size} space types and #{finishing_construction_sets.size} construction sets.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical', "The building finished with #{finishing_space_types.size} space types and #{finishing_construction_sets.size} construction sets.")
 
       return true
     end

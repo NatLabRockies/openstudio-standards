@@ -88,7 +88,7 @@ module OpenstudioStandards
       end
 
       if largest_space_type.nil?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "Didn't find any space types in model matching user argument string.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical.space_type_blend', "Didn't find any space types in model matching user argument string.")
         return false
       end
 
@@ -106,7 +106,7 @@ module OpenstudioStandards
       space_type_ratio_hash.each do |space_type, ratios|
         # blend internal loads (nil is space_hash)
         space_type_load_instances = OpenstudioStandards::CreateTypical.blend_internal_loads(model, space_type, blended_space_type, ratios, model.getBuilding.floorArea, nil)
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Blending #{space_type.name.get} with floor area ratio of #{ratios[:floor_area_ratio]} and number of people ratio of #{ratios[:num_people_ratio]}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical.space_type_blend', "Blending #{space_type.name.get} with floor area ratio of #{ratios[:floor_area_ratio]} and number of people ratio of #{ratios[:num_people_ratio]}.")
 
         # delete space type. Don't want to leave in model since internal loads have been removed from it
         space_type.remove
@@ -154,7 +154,7 @@ module OpenstudioStandards
         end
         area_ip = OpenStudio.convert(collection_totals[:floor_area], 'm^2', 'ft^2').get
         area_ip_neat = OpenStudio.toNeatString(area_ip, 2, true)
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "#{collection_name} area is #{area_ip_neat} ft^2, number of people is #{collection_totals[:num_people].round(0)}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical.space_type_blend', "#{collection_name} area is #{area_ip_neat} ft^2, number of people is #{collection_totals[:num_people].round(0)}.")
 
         # create hash of space types and floor area for all space types with area > 0 when spaces included in floor area
         # code to gather space type areas came from openstudio_results measure.
@@ -196,7 +196,7 @@ module OpenstudioStandards
 
           if !space_type_totals[:floor_area] = space_type.floorArea
             # @todo not sure if these would ever show as different
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CreateTypical', "Some but not all spaces of #{space_type.name} space type are not included in the building floor area. May have unexpected results")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.create_typical.space_type_blend', "Some but not all spaces of #{space_type.name} space type are not included in the building floor area. May have unexpected results")
           end
 
           # populate space type hash
@@ -204,7 +204,7 @@ module OpenstudioStandards
         end
 
         # report initial condition of model
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "#{collection_name} accounts for #{space_type_hash.size} space types.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical.space_type_blend', "#{collection_name} accounts for #{space_type_hash.size} space types.")
 
         if collection_name == 'Building'
           # count area of spaces that have no space type
@@ -218,7 +218,7 @@ module OpenstudioStandards
           end
           floor_area_ratio = no_space_type_area_counter / collection_totals[:floor_area]
           if floor_area_ratio > 0
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "#{floor_area_ratio} fraction of building area is composed of spaces without space type assignments.")
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical.space_type_blend', "#{floor_area_ratio} fraction of building area is composed of spaces without space type assignments.")
           end
         end
 
@@ -235,10 +235,10 @@ module OpenstudioStandards
           space_totals[:ext_wall_area] = space.exteriorWallArea * space.multiplier
           space_totals[:volume] = space.volume * space.multiplier
           if !space_loads_hash[:daylighting_controls].empty?
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CreateTypical', "#{space.name} has one or more daylighting controls. Lighting loads from blended space type may affect lighting reduction from daylighting controls.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.create_typical.space_type_blend', "#{space.name} has one or more daylighting controls. Lighting loads from blended space type may affect lighting reduction from daylighting controls.")
           end
           if !space_loads_hash[:water_use_equipment].empty?
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "One or more water use equipment objects are associated with space #{space.name}. This can't be moved to a space type.")
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical.space_type_blend', "One or more water use equipment objects are associated with space #{space.name}. This can't be moved to a space type.")
           end
           # @note If generating ratios without geometry can calculate people_ratio given space_types floor_area_ratio
           space_hash[space] = { int_loads: space_loads_hash, totals: space_totals }
@@ -307,11 +307,11 @@ module OpenstudioStandards
 
           # populate blended space type with space type loads
           space_type_load_instances = OpenstudioStandards::CreateTypical.blend_internal_loads(model, space_type, blended_space_type, ratios, collection_floor_area, space_hash)
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Blending space type #{space_type.name}. Floor area ratio is #{(hash[:totals][:floor_area] / collection_totals[:floor_area]).round(3)}. People ratio is #{(hash[:totals][:num_people] / collection_totals[:num_people]).round(3)}")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical.space_type_blend', "Blending space type #{space_type.name}. Floor area ratio is #{(hash[:totals][:floor_area] / collection_totals[:floor_area]).round(3)}. People ratio is #{(hash[:totals][:num_people] / collection_totals[:num_people]).round(3)}")
 
           # hard assign any constructions assigned by space types, except for space not included in the building area
           if space_type.defaultConstructionSet.is_initialized
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Hard assigning constructions for #{space_type.name}.")
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical.space_type_blend', "Hard assigning constructions for #{space_type.name}.")
             space_type.spaces.each(&:hardApplyConstructions)
           end
 
@@ -370,7 +370,7 @@ module OpenstudioStandards
           space_load_instances = OpenstudioStandards::CreateTypical.blend_internal_loads(model, space, blended_space_type, ratios, collection_floor_area, space_hash)
           next if space_load_instances.empty?
 
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CreateTypical', "Blending space #{space.name}. Floor area ratio is #{(hash[:totals][:floor_area] / collection_totals[:floor_area]).round(3)}. People ratio is #{(hash[:totals][:num_people] / collection_totals[:num_people]).round(3)}")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.create_typical.space_type_blend', "Blending space #{space.name}. Floor area ratio is #{(hash[:totals][:floor_area] / collection_totals[:floor_area]).round(3)}. People ratio is #{(hash[:totals][:num_people] / collection_totals[:num_people]).round(3)}")
         end
 
         if collection_name == 'Building'
@@ -402,7 +402,7 @@ module OpenstudioStandards
     # @param space_hash [Hash] has of space load properties with space_hash[space] = { int_loads: space_loads_hash, totals: space_totals }
     # @return [Array<OpenStudio::Model::SpaceLoad>] Array of OpenStudio SpaceLoad objects
     def self.blend_internal_loads(model, source_space_or_space_type, target_space_type, ratios, collection_floor_area, space_hash)
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CreateTypical', 'WARNING: This method blends space types together. We recommend against blending space types. Blending space types averages internal loads that determine peak loads and therefore HVAC sizing. DO NOT use this method across thermal zones coupled with autosized HVAC.')
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.create_typical.space_type_blend', 'WARNING: This method blends space types together. We recommend against blending space types. Blending space types averages internal loads that determine peak loads and therefore HVAC sizing. DO NOT use this method across thermal zones coupled with autosized HVAC.')
 
       # ratios
       floor_area_ratio = ratios[:floor_area_ratio]
@@ -430,7 +430,7 @@ module OpenstudioStandards
         if load_def.surfaceArea.is_initialized
           # edit and assign a clone of definition and normalize per area based on floor area ratio
           if collection_floor_area == 0
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CreateTypical', "Can't determine building floor area to normalize #{load_def}. #{load_inst} will be asigned the the blended space without altering its values.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.create_typical.space_type_blend', "Can't determine building floor area to normalize #{load_def}. #{load_inst} will be asigned the the blended space without altering its values.")
           else
             cloned_load_def = load_def.clone(model).to_InternalMass.get
             orig_design_level = cloned_load_def.surfaceArea.get
@@ -442,13 +442,13 @@ module OpenstudioStandards
           load_inst.setMultiplier(load_inst.multiplier * floor_area_ratio)
         elsif load_def.surfaceAreaperPerson.is_initialized
           if num_people_ratio.nil?
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "#{load_def} has value defined per person, but people ratio wasn't passed in")
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical.space_type_blend', "#{load_def} has value defined per person, but people ratio wasn't passed in")
             return false
           else
             load_inst.setMultiplier(load_inst.multiplier * num_people_ratio)
           end
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "Unexpected value type for #{load_def.name}")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical.space_type_blend', "Unexpected value type for #{load_def.name}")
           return false
         end
         load_inst.setSpaceType(target_space_type)
@@ -461,7 +461,7 @@ module OpenstudioStandards
         if load_def.numberofPeople.is_initialized
           # edit and assign a clone of definition and normalize per area based on floor area ratio
           if collection_floor_area == 0
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CreateTypical', "Can't determine building floor area to normalize #{load_def}. #{load_inst} will be asigned the the blended space without altering its values.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.create_typical.space_type_blend', "Can't determine building floor area to normalize #{load_def}. #{load_inst} will be asigned the the blended space without altering its values.")
           else
             cloned_load_def = load_def.clone(model).to_PeopleDefinition.get
             orig_design_level = cloned_load_def.numberofPeople.get
@@ -472,7 +472,7 @@ module OpenstudioStandards
         elsif load_def.peopleperSpaceFloorArea.is_initialized || load_def.spaceFloorAreaperPerson.is_initialized
           load_inst.setMultiplier(load_inst.multiplier * floor_area_ratio)
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "Unexpected value type for #{load_def.name}")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical.space_type_blend', "Unexpected value type for #{load_def.name}")
           return false
         end
         load_inst.setSpaceType(target_space_type)
@@ -485,7 +485,7 @@ module OpenstudioStandards
         if load_def.lightingLevel.is_initialized
           # edit and assign a clone of definition and normalize per area based on floor area ratio
           if collection_floor_area == 0
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CreateTypical', "Can't determine building floor area to normalize #{load_def}. #{load_inst} will be asigned the the blended space without altering its values.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.create_typical.space_type_blend', "Can't determine building floor area to normalize #{load_def}. #{load_inst} will be asigned the the blended space without altering its values.")
           else
             cloned_load_def = load_def.clone(model).to_LightsDefinition.get
             orig_design_level = cloned_load_def.lightingLevel.get
@@ -497,13 +497,13 @@ module OpenstudioStandards
           load_inst.setMultiplier(load_inst.multiplier * floor_area_ratio)
         elsif load_def.wattsperPerson.is_initialized
           if num_people_ratio.nil?
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "#{load_def} has value defined per person, but people ratio wasn't passed in")
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical.space_type_blend', "#{load_def} has value defined per person, but people ratio wasn't passed in")
             return false
           else
             load_inst.setMultiplier(load_inst.multiplier * num_people_ratio)
           end
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "Unexpected value type for #{load_def.name}")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical.space_type_blend', "Unexpected value type for #{load_def.name}")
           return false
         end
         load_inst.setSpaceType(target_space_type)
@@ -513,7 +513,7 @@ module OpenstudioStandards
       # luminaires
       source_space_or_space_type.luminaires.each do |load_inst|
         # @todo can't normalize luminaire. Replace it with similar normalized lights def and instance
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CreateTypical', "Can't area normalize luminaire. Instance will be applied to every space using the blended space type")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.create_typical.space_type_blend', "Can't area normalize luminaire. Instance will be applied to every space using the blended space type")
         instances_array << load_inst
       end
 
@@ -523,7 +523,7 @@ module OpenstudioStandards
         if load_def.designLevel.is_initialized
           # edit and assign a clone of definition and normalize per area based on floor area ratio
           if collection_floor_area == 0
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CreateTypical', "Can't determine building floor area to normalize #{load_def}. #{load_inst} will be asigned the the blended space without altering its values.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.create_typical.space_type_blend', "Can't determine building floor area to normalize #{load_def}. #{load_inst} will be asigned the the blended space without altering its values.")
           else
             cloned_load_def = load_def.clone(model).to_ElectricEquipmentDefinition.get
             orig_design_level = cloned_load_def.designLevel.get
@@ -535,13 +535,13 @@ module OpenstudioStandards
           load_inst.setMultiplier(load_inst.multiplier * floor_area_ratio)
         elsif load_def.wattsperPerson.is_initialized
           if num_people_ratio.nil?
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "#{load_def} has value defined per person, but people ratio wasn't passed in")
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical.space_type_blend', "#{load_def} has value defined per person, but people ratio wasn't passed in")
             return false
           else
             load_inst.setMultiplier(load_inst.multiplier * num_people_ratio)
           end
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "Unexpected value type for #{load_def.name}")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical.space_type_blend', "Unexpected value type for #{load_def.name}")
           return false
         end
         load_inst.setSpaceType(target_space_type)
@@ -554,7 +554,7 @@ module OpenstudioStandards
         if load_def.designLevel.is_initialized
           # edit and assign a clone of definition and normalize per area based on floor area ratio
           if collection_floor_area == 0
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CreateTypical', "Can't determine building floor area to normalize #{load_def}. #{load_inst} will be asigned the the blended space without altering its values.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.create_typical.space_type_blend', "Can't determine building floor area to normalize #{load_def}. #{load_inst} will be asigned the the blended space without altering its values.")
           else
             cloned_load_def = load_def.clone(model).to_GasEquipmentDefinition.get
             orig_design_level = cloned_load_def.designLevel.get
@@ -566,13 +566,13 @@ module OpenstudioStandards
           load_inst.setMultiplier(load_inst.multiplier * floor_area_ratio)
         elsif load_def.wattsperPerson.is_initialized
           if num_people_ratio.nil?
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "#{load_def} has value defined per person, but people ratio wasn't passed in")
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical.space_type_blend', "#{load_def} has value defined per person, but people ratio wasn't passed in")
             return false
           else
             load_inst.setMultiplier(load_inst.multiplier * num_people_ratio)
           end
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "Unexpected value type for #{load_def.name}")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical.space_type_blend', "Unexpected value type for #{load_def.name}")
           return false
         end
         load_inst.setSpaceType(target_space_type)
@@ -585,7 +585,7 @@ module OpenstudioStandards
         if load_def.designLevel.is_initialized
           # edit and assign a clone of definition and normalize per area based on floor area ratio
           if collection_floor_area == 0
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CreateTypical', "Can't determine building floor area to normalize #{load_def}. #{load_inst} will be asigned the the blended space without altering its values.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.create_typical.space_type_blend', "Can't determine building floor area to normalize #{load_def}. #{load_inst} will be asigned the the blended space without altering its values.")
           else
             cloned_load_def = load_def.clone(model).to_HotWaterEquipmentDefinition.get
             orig_design_level = cloned_load_def.designLevel.get
@@ -597,13 +597,13 @@ module OpenstudioStandards
           load_inst.setMultiplier(load_inst.multiplier * floor_area_ratio)
         elsif load_def.wattsperPerson.is_initialized
           if num_people_ratio.nil?
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "#{load_def} has value defined per person, but people ratio wasn't passed in")
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical.space_type_blend', "#{load_def} has value defined per person, but people ratio wasn't passed in")
             return false
           else
             load_inst.setMultiplier(load_inst.multiplier * num_people_ratio)
           end
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "Unexpected value type for #{load_def.name}")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical.space_type_blend', "Unexpected value type for #{load_def.name}")
           return false
         end
         load_inst.setSpaceType(target_space_type)
@@ -616,7 +616,7 @@ module OpenstudioStandards
         if load_def.designLevel.is_initialized
           # edit and assign a clone of definition and normalize per area based on floor area ratio
           if collection_floor_area == 0
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CreateTypical', "Can't determine building floor area to normalize #{load_def}. #{load_inst} will be asigned the the blended space without altering its values.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.create_typical.space_type_blend', "Can't determine building floor area to normalize #{load_def}. #{load_inst} will be asigned the the blended space without altering its values.")
           else
             cloned_load_def = load_def.clone(model).to_SteamEquipmentDefinition.get
             orig_design_level = cloned_load_def.designLevel.get
@@ -628,13 +628,13 @@ module OpenstudioStandards
           load_inst.setMultiplier(load_inst.multiplier * floor_area_ratio)
         elsif load_def.wattsperPerson.is_initialized
           if num_people_ratio.nil?
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "#{load_def} has value defined per person, but people ratio wasn't passed in")
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical.space_type_blend', "#{load_def} has value defined per person, but people ratio wasn't passed in")
             return false
           else
             load_inst.setMultiplier(load_inst.multiplier * num_people_ratio)
           end
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "Unexpected value type for #{load_def.name}")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical.space_type_blend', "Unexpected value type for #{load_def.name}")
           return false
         end
         load_inst.setSpaceType(target_space_type)
@@ -647,7 +647,7 @@ module OpenstudioStandards
         if load_def.designLevel.is_initialized
           # edit and assign a clone of definition and normalize per area based on floor area ratio
           if collection_floor_area == 0
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CreateTypical', "Can't determine building floor area to normalize #{load_def}. #{load_inst} will be asigned the the blended space without altering its values.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.create_typical.space_type_blend', "Can't determine building floor area to normalize #{load_def}. #{load_inst} will be asigned the the blended space without altering its values.")
           else
             cloned_load_def = load_def.clone(model).to_OtherEquipmentDefinition.get
             orig_design_level = cloned_load_def.designLevel.get
@@ -659,13 +659,13 @@ module OpenstudioStandards
           load_inst.setMultiplier(load_inst.multiplier * floor_area_ratio)
         elsif load_def.wattsperPerson.is_initialized
           if num_people_ratio.nil?
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "#{load_def} has value defined per person, but people ratio wasn't passed in")
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical.space_type_blend', "#{load_def} has value defined per person, but people ratio wasn't passed in")
             return false
           else
             load_inst.setMultiplier(load_inst.multiplier * num_people_ratio)
           end
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "Unexpected value type for #{load_def.name}")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical.space_type_blend', "Unexpected value type for #{load_def.name}")
           return false
         end
         load_inst.setSpaceType(target_space_type)
@@ -678,7 +678,7 @@ module OpenstudioStandards
         when 'Flow/Space'
           # edit load so normalized for building area
           if collection_floor_area == 0
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CreateTypical', "Can't determine building floor area to normalize #{load_def}. #{load_inst} will be asigned the the blended space without altering its values.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.create_typical.space_type_blend', "Can't determine building floor area to normalize #{load_def}. #{load_inst} will be asigned the the blended space without altering its values.")
           else
             orig_design_level = load_inst.designFlowRate.get
             load_inst.setFlowperSpaceFloorArea(eff_num_spaces * orig_design_level / collection_floor_area)
@@ -693,7 +693,7 @@ module OpenstudioStandards
         when 'AirChanges/Hour'
           load_inst.setAirChangesperHour(load_inst.airChangesperHour.get * volume_ratio)
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.CreateTypical', "Unexpected value type for #{load_inst.name}")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.create_typical.space_type_blend', "Unexpected value type for #{load_inst.name}")
           return false
         end
         load_inst.setSpaceType(target_space_type)
@@ -703,7 +703,7 @@ module OpenstudioStandards
       # space_infiltration_effective_leakage_areas
       source_space_or_space_type.spaceInfiltrationEffectiveLeakageAreas.each do |load|
         # @todo can't normalize space_infiltration_effective_leakage_areas. Come up with logic to address this
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CreateTypical', "Can't area normalize space_infiltration_effective_leakage_areas. It will be applied to every space using the blended space type")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.create_typical.space_type_blend', "Can't area normalize space_infiltration_effective_leakage_areas. It will be applied to every space using the blended space type")
         load.setSpaceType(target_space_type)
         instances_array << load
       end
@@ -725,11 +725,11 @@ module OpenstudioStandards
         oa_sch = nil
         if oa.outdoorAirFlowRateFractionSchedule.is_initialized
           # @todo improve logic to address multiple schedules
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CreateTypical', "Schedule #{oa.outdoorAirFlowRateFractionSchedule.get.name} assigned to #{oa.name} will be ignored. New OA object will not have a schedule assigned")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.create_typical.space_type_blend', "Schedule #{oa.outdoorAirFlowRateFractionSchedule.get.name} assigned to #{oa.name} will be ignored. New OA object will not have a schedule assigned")
         end
         if oa.outdoorAirMethod == 'Maximum'
           # @todo  see if way to address this by pre-calculating the max and only entering that value for space type
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CreateTypical', "Outdoor air method of Maximum will be ignored for #{oa.name}. New OA object will have outdoor air method of Sum.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.create_typical.space_type_blend', "Outdoor air method of Maximum will be ignored for #{oa.name}. New OA object will have outdoor air method of Sum.")
         end
         # adjusted ratios for oa (lowered for space type if there is hard assigned oa load for one or more spaces)
         oa_floor_area_ratio = floor_area_ratio
@@ -738,7 +738,7 @@ module OpenstudioStandards
           source_space_or_space_type.spaces.each do |space|
             if !space.isDesignSpecificationOutdoorAirDefaulted
               if space_hash.nil?
-                OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CreateTypical', 'No space_hash passed in and model has OA designed at space level.')
+                OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.create_typical.space_type_blend', 'No space_hash passed in and model has OA designed at space level.')
               else
                 oa_floor_area_ratio -= space_hash[space][:floor_area_ratio]
                 oa_num_people_ratio -= space_hash[space][:num_people_ratio]

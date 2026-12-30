@@ -12,7 +12,7 @@ class NECB2017
       oa_system = air_loop_hvac.airLoopHVACOutdoorAirSystem.get
       controller_oa = oa_system.getControllerOutdoorAir
     else
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}, ERV not applicable because it has no OA intake.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2017.hvac_systems', "For #{air_loop_hvac.name}, ERV not applicable because it has no OA intake.")
       return false
     end
 
@@ -23,7 +23,7 @@ class NECB2017
     elsif air_loop_hvac.autosizedDesignSupplyAirFlowRate.is_initialized
       dsn_flow_m3_per_s = air_loop_hvac.autosizedDesignSupplyAirFlowRate.get
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name} design supply air flow rate is not available, cannot apply efficiency standard.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2017.hvac_systems', "For #{air_loop_hvac.name} design supply air flow rate is not available, cannot apply efficiency standard.")
       return false
     end
 
@@ -34,7 +34,7 @@ class NECB2017
     elsif controller_oa.autosizedMinimumOutdoorAirFlowRate.is_initialized
       min_oa_flow_m3_per_s = controller_oa.autosizedMinimumOutdoorAirFlowRate.get
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirLoopHVAC', "For #{controller_oa.name}: minimum OA flow rate is not available, cannot apply efficiency standard.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2017.hvac_systems', "For #{controller_oa.name}: minimum OA flow rate is not available, cannot apply efficiency standard.")
       return false
     end
 

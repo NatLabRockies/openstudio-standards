@@ -70,7 +70,7 @@ class NECB2011
 
     # Need to add a check, or it'll crash on space_type_properties['occupancy_per_area'].to_f below
     if space_type_properties.nil?
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} was not found in the standards data.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.beps_compliance_path', "#{space_type.name} was not found in the standards data.")
       return false
     end
 
@@ -90,13 +90,13 @@ class NECB2011
         instance = OpenStudio::Model::People.new(definition)
         instance.setName("#{space_type.name} People")
         instance.setSpaceType(space_type)
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} had no people, one has been created.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.beps_compliance_path', "#{space_type.name} had no people, one has been created.")
         instances << instance
       elsif instances.size > 1
         instances.each_with_index do |inst, i|
           next if i.zero?
 
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "Removed #{inst.name} from #{space_type.name}.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.beps_compliance_path', "Removed #{inst.name} from #{space_type.name}.")
           inst.remove
         end
       end
@@ -106,7 +106,7 @@ class NECB2011
         definition = inst.peopleDefinition
         unless occupancy_per_area.zero?
           definition.setPeopleperSpaceFloorArea(OpenStudio.convert(occupancy_per_area / 1000, 'people/ft^2', 'people/m^2').get)
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set occupancy to #{occupancy_per_area} people/1000 ft^2.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.beps_compliance_path', "#{space_type.name} set occupancy to #{occupancy_per_area} people/1000 ft^2.")
         end
 
         # set fraction radiant  ##
@@ -181,13 +181,13 @@ class NECB2011
         instance = OpenStudio::Model::ElectricEquipment.new(definition)
         instance.setName("#{space_type.name} Elec Equip")
         instance.setSpaceType(space_type)
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} had no electric equipment, one has been created.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.beps_compliance_path', "#{space_type.name} had no electric equipment, one has been created.")
         instances << instance
       elsif instances.size > 1
         instances.each_with_index do |inst, i|
           next if i.zero?
 
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "Removed #{inst.name} from #{space_type.name}.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.beps_compliance_path', "Removed #{inst.name} from #{space_type.name}.")
           inst.remove
         end
       end
@@ -197,7 +197,7 @@ class NECB2011
         definition = inst.electricEquipmentDefinition
         unless elec_equip_per_area.zero?
           definition.setWattsperSpaceFloorArea(OpenStudio.convert(elec_equip_per_area.to_f, 'W/ft^2', 'W/m^2').get)
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set electric EPD to #{elec_equip_per_area} W/ft^2.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.beps_compliance_path', "#{space_type.name} set electric EPD to #{elec_equip_per_area} W/ft^2.")
         end
         unless elec_equip_frac_latent.zero?
           definition.setFractionLatent(elec_equip_frac_latent)
@@ -230,13 +230,13 @@ class NECB2011
         instance = OpenStudio::Model::GasEquipment.new(definition)
         instance.setName("#{space_type.name} Gas Equip")
         instance.setSpaceType(space_type)
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} had no gas equipment, one has been created.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.beps_compliance_path', "#{space_type.name} had no gas equipment, one has been created.")
         instances << instance
       elsif instances.size > 1
         instances.each_with_index do |inst, i|
           next if i.zero?
 
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "Removed #{inst.name} from #{space_type.name}.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.beps_compliance_path', "Removed #{inst.name} from #{space_type.name}.")
           inst.remove
         end
       end
@@ -246,7 +246,7 @@ class NECB2011
         definition = inst.gasEquipmentDefinition
         unless gas_equip_per_area.zero?
           definition.setWattsperSpaceFloorArea(OpenStudio.convert(gas_equip_per_area.to_f, 'Btu/hr*ft^2', 'W/m^2').get)
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set gas EPD to #{elec_equip_per_area} Btu/hr*ft^2.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.beps_compliance_path', "#{space_type.name} set gas EPD to #{elec_equip_per_area} Btu/hr*ft^2.")
         end
         unless gas_equip_frac_latent.zero?
           definition.setFractionLatent(gas_equip_frac_latent)
@@ -279,7 +279,7 @@ class NECB2011
       ventilation = OpenStudio::Model::DesignSpecificationOutdoorAir.new(space_type.model)
       ventilation.setName("#{space_type.name} Ventilation")
       space_type.setDesignSpecificationOutdoorAir(ventilation)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} had no ventilation specification, one has been created.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.beps_compliance_path', "#{space_type.name} had no ventilation specification, one has been created.")
     end
 
     if set_ventilation && ventilation_have_info
@@ -288,7 +288,7 @@ class NECB2011
       ventilation.setOutdoorAirMethod('Sum')
       unless ventilation_per_area.zero?
         ventilation.setOutdoorAirFlowperFloorArea(OpenStudio.convert(ventilation_per_area.to_f, 'ft^3/min*ft^2', 'm^3/s*m^2').get)
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set ventilation per area to #{ventilation_per_area} cfm/ft^2.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.beps_compliance_path', "#{space_type.name} set ventilation per area to #{ventilation_per_area} cfm/ft^2.")
       end
       unless ventilation_per_person.zero?
         # The occupancy per area rate for ventilation is different from the occupancy used for other loads as the occupancy assumption in the applicable
@@ -297,11 +297,11 @@ class NECB2011
         # Later the method thermal_zone_convert_outdoor_air_to_per_area (in standards) uses the space occupancy which is the NECB figure to get the total vent rate.
         mod_ventilation_per_person = ventilation_per_person * ventilation_occupancy_per_area / occupancy_per_area
         ventilation.setOutdoorAirFlowperPerson(OpenStudio.convert(mod_ventilation_per_person.to_f, 'ft^3/min*person', 'm^3/s*person').get)
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set ventilation per person to #{mod_ventilation_per_person} cfm/person.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.beps_compliance_path', "#{space_type.name} set ventilation per person to #{mod_ventilation_per_person} cfm/person.")
       end
       unless ventilation_ach.zero?
         ventilation.setOutdoorAirFlowAirChangesperHour(ventilation_ach)
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set ventilation to #{ventilation_ach} ACH.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.beps_compliance_path', "#{space_type.name} set ventilation to #{ventilation_ach} ACH.")
       end
 
       # Add information about the source to an additional properties object. Used in unit testing but could be useful elsewhere.
@@ -340,13 +340,13 @@ class NECB2011
       instance = OpenStudio::Model::SpaceInfiltrationDesignFlowRate.new(space_type.model)
       instance.setName("#{space_type.name} Infiltration")
       instance.setSpaceType(space_type)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} had no infiltration objects, one has been created.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.beps_compliance_path', "#{space_type.name} had no infiltration objects, one has been created.")
       instances << instance
     elsif instances.size > 1
       instances.each_with_index do |inst, i|
         next if i.zero?
 
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "Removed #{inst.name} from #{space_type.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.beps_compliance_path', "Removed #{inst.name} from #{space_type.name}.")
         inst.remove
       end
     end
@@ -355,15 +355,15 @@ class NECB2011
     space_type.spaceInfiltrationDesignFlowRates.sort.each do |inst|
       unless infiltration_per_area_ext.zero?
         inst.setFlowperExteriorSurfaceArea(OpenStudio.convert(infiltration_per_area_ext.to_f, 'ft^3/min*ft^2', 'm^3/s*m^2').get)
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set infiltration to #{ventilation_ach} per ft^2 exterior surface area.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.beps_compliance_path', "#{space_type.name} set infiltration to #{ventilation_ach} per ft^2 exterior surface area.")
       end
       unless infiltration_per_area_ext_wall.zero?
         inst.setFlowperExteriorWallArea(OpenStudio.convert(infiltration_per_area_ext_wall.to_f, 'ft^3/min*ft^2', 'm^3/s*m^2').get)
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set infiltration to #{infiltration_per_area_ext_wall} per ft^2 exterior wall area.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.beps_compliance_path', "#{space_type.name} set infiltration to #{infiltration_per_area_ext_wall} per ft^2 exterior wall area.")
       end
       unless infiltration_ach.zero?
         inst.setAirChangesperHour(infiltration_ach)
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set infiltration to #{ventilation_ach} ACH.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.beps_compliance_path', "#{space_type.name} set infiltration to #{ventilation_ach} ACH.")
       end
     end
   end

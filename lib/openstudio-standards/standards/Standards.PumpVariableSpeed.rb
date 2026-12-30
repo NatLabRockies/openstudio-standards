@@ -20,7 +20,7 @@ class Standard
     elsif pump.autosizedRatedPowerConsumption.is_initialized
       pump_rated_power_w = pump.autosizedRatedPowerConsumption.get
     else
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Pump', "For #{pump.name}, could not find rated pump power consumption, cannot determine w per gpm correctly.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.PumpVariableSpeed', "For #{pump.name}, could not find rated pump power consumption, cannot determine w per gpm correctly.")
       return false
     end
 

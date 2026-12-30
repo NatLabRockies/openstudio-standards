@@ -66,13 +66,13 @@ class NECB2011
       instance.setName("#{space_type.name} Lights")
       # puts instance.name.to_s
       instance.setSpaceType(space_type)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} had no lights, one has been created.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.lighting', "#{space_type.name} had no lights, one has been created.")
       instances << instance
     elsif instances.size > 1
       instances.each_with_index do |inst, i|
         next if i.zero?
 
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "Removed #{inst.name} from #{space_type.name}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.lighting', "Removed #{inst.name} from #{space_type.name}.")
         inst.remove
       end
     end
@@ -95,7 +95,7 @@ class NECB2011
       end
       unless lighting_per_person.zero?
         definition.setWattsperPerson(OpenStudio.convert(lighting_per_person.to_f, 'W/person', 'W/person').get)
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set lighting to #{lighting_per_person} W/person.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.lighting', "#{space_type.name} set lighting to #{lighting_per_person} W/person.")
       end
       unless lights_frac_to_return_air.zero?
         if lights_type == 'NECB_Default'
@@ -163,6 +163,6 @@ class NECB2011
       occ_sens_lpd_frac = 0.9
     end
     definition.setWattsperSpaceFloorArea(OpenStudio.convert(lighting_per_area.to_f * occ_sens_lpd_frac * lights_scale, 'W/ft^2', 'W/m^2').get)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set LPD to #{lighting_per_area} W/ft^2.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.lighting', "#{space_type.name} set LPD to #{lighting_per_area} W/ft^2.")
   end
 end

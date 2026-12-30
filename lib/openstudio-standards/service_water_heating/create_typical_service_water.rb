@@ -76,7 +76,7 @@ module OpenstudioStandards
 
           # If there is no SWH schedule, assume no SWH use for this space type.
           unless flow_rate_schedule
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ServiceWaterHeating', "No service water heating schedule was specified for space type #{space_type.name}. Assuming an always off schedule.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.service_water_heating.create_typical_service_water', "No service water heating schedule was specified for space type #{space_type.name}. Assuming an always off schedule.")
             flow_rate_schedule = model.alwaysOffDiscreteSchedule
           end
 
@@ -112,7 +112,7 @@ module OpenstudioStandards
                                                                                       latent_fraction: latent_fraction,
                                                                                       space: space)
 
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ServiceWaterHeating', "Added water use equipment #{water_use_equip.name}")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.service_water_heating.create_typical_service_water', "Added water use equipment #{water_use_equip.name}")
 
           # create service hot water loop for 'One Per Space' and 'One Per Unit' dedicated equipment
           case loop_type
@@ -125,7 +125,7 @@ module OpenstudioStandards
           when 'One Per Space', 'One Per Unit'
             space_water_use_equipment << water_use_equip
           else
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ServiceWaterHeating', "Water use equipment service loop type #{loop_type} not recognized. Cannot attach equipment to a loop.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.service_water_heating.create_typical_service_water', "Water use equipment service loop type #{loop_type} not recognized. Cannot attach equipment to a loop.")
           end
         end
 
@@ -183,7 +183,7 @@ module OpenstudioStandards
         if model.getBuilding.standardsBuildingType.is_initialized
           circulating = OpenstudioStandards::ServiceWaterHeating.circulating_building_type?(model.getBuilding.standardsBuildingType.get)
         else
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ServiceWaterHeating', 'Unable to determine the standards building type. Assuming the building does not have a circulating service water heating loop.')
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.service_water_heating.create_typical_service_water', 'Unable to determine the standards building type. Assuming the building does not have a circulating service water heating loop.')
           circulating = false
         end
       end

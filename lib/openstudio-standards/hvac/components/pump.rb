@@ -16,7 +16,7 @@ module OpenstudioStandards
         elsif pump.autosizedRatedFlowRate.is_initialized
           flow_m3_per_s = pump.autosizedRatedFlowRate.get
         else
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.HVAC.pump', "For #{pump.name}, could not find rated pump Flow Rate.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.components.pump', "For #{pump.name}, could not find rated pump Flow Rate.")
         end
       elsif pump.to_HeaderedPumpsVariableSpeed.is_initialized || pump.to_HeaderedPumpsConstantSpeed.is_initialized
         if pump.totalRatedFlowRate.is_initialized
@@ -24,7 +24,7 @@ module OpenstudioStandards
         elsif pump.autosizedTotalRatedFlowRate.is_initialized
           flow_m3_per_s = pump.autosizedTotalRatedFlowRate.get
         else
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.HVAC.pump', "For #{pump.name}, could not find rated pump Flow Rate.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.components.pump', "For #{pump.name}, could not find rated pump Flow Rate.")
         end
       end
 
@@ -117,7 +117,7 @@ module OpenstudioStandards
       elsif pump.autosizedRatedPowerConsumption.is_initialized
         rated_power_w = pump.autosizedRatedPowerConsumption.get
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.HVAC.pump', "For #{pump.name}, could not find rated pump power consumption, cannot determine w per gpm correctly.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.components.pump', "For #{pump.name}, could not find rated pump power consumption, cannot determine w per gpm correctly.")
         return 0.0
       end
 
@@ -148,7 +148,7 @@ module OpenstudioStandards
       # Older SDK: absolute minimum flow rate
       design_flow_m3_per_s = OpenstudioStandards::HVAC.pump_get_rated_flow_rate(pump_variable_speed)
       if design_flow_m3_per_s.nil? || design_flow_m3_per_s <= 0.0
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.HVAC.pump', "For #{pump_variable_speed.name}, could not find design flow rate, minimum flow will not be set.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.components.pump', "For #{pump_variable_speed.name}, could not find design flow rate, minimum flow will not be set.")
         return false
       end
       return pump_variable_speed.setMinimumFlowRate(minimum_flow_fraction * design_flow_m3_per_s)
@@ -187,7 +187,7 @@ module OpenstudioStandards
         coeff_c = 0.4101
         coeff_d = 0.5753
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.HVAC.pump', "Pump control type '#{control_type}' not recognized, pump coefficients will not be changed.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.components.pump', "Pump control type '#{control_type}' not recognized, pump coefficients will not be changed.")
         return false
       end
 

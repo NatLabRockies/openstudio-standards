@@ -51,7 +51,7 @@ class ZEAEDGMultifamily < ASHRAE901
       OpenstudioStandards::HVAC.heat_exchanger_air_to_air_set_effectiveness_values(heat_exchanger_air_to_air_sensible_and_latent, defaults: false, values: values)
     end
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.ze_aedg_multifamily.HeatExchangerAirToAirSensibleAndLatent', "For #{heat_exchanger_air_to_air_sensible_and_latent.name}, set sensible and latent effectiveness to #{heat_exchanger_type} values.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1.ze_aedg_multifamily.HeatExchangerSensLat', "For #{heat_exchanger_air_to_air_sensible_and_latent.name}, set sensible and latent effectiveness to #{heat_exchanger_type} values.")
 
     return true
   end

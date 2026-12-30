@@ -9,7 +9,7 @@ module SmallHotel
   # @param prototype_input [Hash] hash of prototype inputs
   # @return [Boolean] returns true if successful, false if not
   def model_custom_hvac_tweaks(model, building_type, climate_zone, prototype_input)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started building type specific adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.SmallHotel', 'Started building type specific adjustments')
 
     # add elevator for the elevator coreflr1  (the elevator lift already added via standard spreadsheet)
     add_extra_equip_elevator_coreflr1(model)
@@ -53,7 +53,7 @@ module SmallHotel
       oa_controller.setMaximumFractionofOutdoorAirSchedule(model_add_schedule(model, 'HotelSmall SAC_Econ_MaxOAFrac_Sch'))
     end
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished building type specific adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.SmallHotel', 'Finished building type specific adjustments')
 
     # Guestroom vacancy controls
     model_add_guestroom_vacancy_controls(model, 'SmallHotel')

@@ -11,7 +11,7 @@ module OpenstudioStandards
       # load parking file and convert to hash table
       parking_json = "#{File.dirname(__FILE__)}/data/parking.json"
       unless File.file?(parking_json)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ExteriorLighting', "Unable to find file: #{parking_json}")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.exterior_lighting.information', "Unable to find file: #{parking_json}")
         return false
       end
       parking_hsh = JSON.parse(File.read("#{File.dirname(__FILE__)}/data/parking.json"), symbolize_names: true)
@@ -20,7 +20,7 @@ module OpenstudioStandards
       # load entryways file and convert to hash table
       entryways_json = "#{File.dirname(__FILE__)}/data/entryways.json"
       unless File.file?(entryways_json)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ExteriorLighting', "Unable to find file: #{entryways_json}")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.exterior_lighting.information', "Unable to find file: #{entryways_json}")
         return false
       end
       entryways_hsh = JSON.parse(File.read("#{File.dirname(__FILE__)}/data/entryways.json"), symbolize_names: true)
@@ -94,7 +94,7 @@ module OpenstudioStandards
         parking_properties = parking_hsh.select { |h| h[:building_type] == building_type }
 
         if parking_properties.nil? || parking_properties.empty?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.prototype.ExteriorLighting', "Could not find parking data for #{building_type}. Will not add exterior parking lighting. The building type data needs to be added to the parking lighting data.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.exterior_lighting.information', "Could not find parking data for #{building_type}. Will not add exterior parking lighting. The building type data needs to be added to the parking lighting data.")
           return {}
         end
         parking_properties = parking_properties[0]
@@ -118,7 +118,7 @@ module OpenstudioStandards
         entryways_properties = entryways_hsh.select { |eh| eh[:building_type] == building_type }
 
         if entryways_properties.nil? || entryways_properties.empty?
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.prototype.ExteriorLighting', "Could not find entryway data for #{building_type}.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.exterior_lighting.information', "Could not find entryway data for #{building_type}.")
           return {}
         end
         entryways_properties = entryways_properties[0]
@@ -214,7 +214,7 @@ module OpenstudioStandards
 
       # make sure lighting properties were found
       if exterior_lighting_properties.nil?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ExteriorLighting', "Exterior lighting properties not found for lighting generation #{lighting_generation}, exterior lighting zone #{lighting_zone}.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.exterior_lighting.information', "Exterior lighting properties not found for lighting generation #{lighting_generation}, exterior lighting zone #{lighting_zone}.")
         return nil
       end
 

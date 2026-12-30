@@ -16,7 +16,7 @@ module OpenstudioStandards
       gas_equipment_space_type_data = JSON.parse(File.read("#{File.dirname(__FILE__)}/data/gas_equipment_space_types.json"), symbolize_names: true)
 
       if electric_equipment_space_type_data.nil? || gas_equipment_space_type_data.nil?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Equipment', 'Unable to load equipment space types data. No equipment will be added to model.')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.equipment.create_typical_equipment', 'Unable to load equipment space types data. No equipment will be added to model.')
         return false
       end
 
@@ -42,7 +42,7 @@ module OpenstudioStandards
         has_electric_equipment_space_type = space_type.additionalProperties.hasFeature('electric_equipment_space_type')
         has_gas_equipment_space_type = space_type.additionalProperties.hasFeature('natural_gas_equipment_space_type')
         unless has_electric_equipment_space_type || has_gas_equipment_space_type
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Equipment', "Space type '#{space_type.name}' does not have a electric_equipment_space_type or natural_gas_equipment_space_type property assigned. Ignoring space type.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.equipment.create_typical_equipment', "Space type '#{space_type.name}' does not have a electric_equipment_space_type or natural_gas_equipment_space_type property assigned. Ignoring space type.")
           next
         end
         if has_electric_equipment_space_type
@@ -64,11 +64,11 @@ module OpenstudioStandards
             unless fallback_rows.empty?
               fallback_row = fallback_rows.sort_by { |r| r[:electric_equipment_per_area].to_f }[fallback_rows.size / 2]
               electric_equipment_space_type_properties = [fallback_row]
-              OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Equipment', "No electric equipment space type data for '#{electric_equipment_space_type}' with standards_building_type #{standards_building_type}. Using the median value across building types, from standards_building_type #{fallback_row[:standards_building_type]}.")
+              OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.equipment.create_typical_equipment', "No electric equipment space type data for '#{electric_equipment_space_type}' with standards_building_type #{standards_building_type}. Using the median value across building types, from standards_building_type #{fallback_row[:standards_building_type]}.")
             end
           end
           if electric_equipment_space_type_properties.empty?
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Equipment', "Unable to find electric equipment space type data for '#{electric_equipment_space_type}' with standards_building_type #{standards_building_type}.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.equipment.create_typical_equipment', "Unable to find electric equipment space type data for '#{electric_equipment_space_type}' with standards_building_type #{standards_building_type}.")
           else
             electric_equipment_space_type_properties = electric_equipment_space_type_properties[0]
             elec_equip_per_area = electric_equipment_space_type_properties[:electric_equipment_per_area].to_f
@@ -100,11 +100,11 @@ module OpenstudioStandards
             unless fallback_rows.empty?
               fallback_row = fallback_rows.sort_by { |r| r[:gas_equipment_per_area].to_f }[fallback_rows.size / 2]
               gas_equipment_space_type_properties = [fallback_row]
-              OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Equipment', "No gas equipment space type data for '#{gas_equipment_space_type}' with standards_building_type #{standards_building_type}. Using the median value across building types, from standards_building_type #{fallback_row[:standards_building_type]}.")
+              OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.equipment.create_typical_equipment', "No gas equipment space type data for '#{gas_equipment_space_type}' with standards_building_type #{standards_building_type}. Using the median value across building types, from standards_building_type #{fallback_row[:standards_building_type]}.")
             end
           end
           if gas_equipment_space_type_properties.empty?
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Equipment', "Unable to find gas equipment space type data for '#{gas_equipment_space_type}' with standards_building_type #{standards_building_type}.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.equipment.create_typical_equipment', "Unable to find gas equipment space type data for '#{gas_equipment_space_type}' with standards_building_type #{standards_building_type}.")
           else
             gas_equipment_space_type_properties = gas_equipment_space_type_properties[0]
             gas_equip_per_area = gas_equipment_space_type_properties[:gas_equipment_per_area].to_f

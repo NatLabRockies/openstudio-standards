@@ -136,12 +136,12 @@ module OpenstudioStandards
           when '16'
             ashrae_climate_zone = '5B'
           end
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Weather.information', "Using ASHRAE climate zone #{climate_zone} for California climate zone #{climate_zone.value}.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.weather.information', "Using ASHRAE climate zone #{climate_zone} for California climate zone #{climate_zone.value}.")
         end
       end
 
       if ashrae_climate_zone == ''
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Weather.information', 'Please assign an ASHRAE Climate Zone to your model.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.weather.information', 'Please assign an ASHRAE Climate Zone to your model.')
         return false
       else
         cz_number = ashrae_climate_zone.chars.first.to_i
@@ -149,7 +149,7 @@ module OpenstudioStandards
 
       # expected climate zone number should be 0 through 8
       if ![0, 1, 2, 3, 4, 5, 6, 7, 8].include? cz_number
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Weather.information', 'ASHRAE climate zone number is not within expected range of 1 to 8.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.weather.information', 'ASHRAE climate zone number is not within expected range of 1 to 8.')
         return false
       end
 
@@ -175,14 +175,14 @@ module OpenstudioStandards
             if File.exist?(alt_epw_path)
               full_epw_path = OpenStudio::OptionalPath.new(OpenStudio::Path.new(alt_epw_path))
             else
-              OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', "Model has been assigned a weather file, but the file is not in the specified location of '#{epw_path.get}'.")
+              OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.weather.information', "Model has been assigned a weather file, but the file is not in the specified location of '#{epw_path.get}'.")
             end
           end
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', 'Model has a weather file assigned, but the weather file path has been deleted.')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.weather.information', 'Model has a weather file assigned, but the weather file path has been deleted.')
         end
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', 'Model has not been assigned a weather file.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.weather.information', 'Model has not been assigned a weather file.')
       end
 
       return full_epw_path
@@ -203,12 +203,12 @@ module OpenstudioStandards
 
         # extract to local weather dir
         weather_dir = File.expand_path(File.join(Dir.pwd, 'extracted_files/weather/'))
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Weather.information', "Extracting weather files from OpenStudio CLI to #{weather_dir}")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.weather.information', "Extracting weather files from OpenStudio CLI to #{weather_dir}")
         FileUtils.mkdir_p(weather_dir)
 
         path_length = "#{weather_dir}/#{weather_file_name}".length
         if path_length > 260
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Weather.information', "Weather file path length #{path_length} is >260 characters and may cause issues in Windows environments.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.weather.information', "Weather file path length #{path_length} is >260 characters and may cause issues in Windows environments.")
         end
         File.open("#{weather_dir}/#{weather_file_name}", 'wb') do |f|
           f << epw_string
@@ -246,7 +246,7 @@ module OpenstudioStandards
       climate_zone_weather_file_map = OpenstudioStandards::Weather.climate_zone_weather_file_map
       weather_file_name = climate_zone_weather_file_map[climate_zone]
       if weather_file_name.nil?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Weather.information', "Could not determine weather for climate zone: #{climate_zone}")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.weather.information', "Could not determine weather for climate zone: #{climate_zone}")
         return false
       end
 
@@ -290,7 +290,7 @@ module OpenstudioStandards
       }
       valid = ddy_regex_map.keys
       unless valid.include?(category)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Weather.information', "Could not find a matching ddy regular expression for entered category #{category}. Valid categories are #{valid}.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.weather.information', "Could not find a matching ddy regular expression for entered category #{category}. Valid categories are #{valid}.")
         return false
       end
 
@@ -368,7 +368,7 @@ module OpenstudioStandards
         return 'ASHRAE 169-2013-8A'
 
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Weather.information', "Could not determine climate zone from #{hdd18} heating degree days base 18°C and #{cdd10} cooling degree days base 10°C.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.weather.information', "Could not determine climate zone from #{hdd18} heating degree days base 18°C and #{cdd10} cooling degree days base 10°C.")
         return ''
       end
     end
@@ -442,7 +442,7 @@ module OpenstudioStandards
       end
 
       average_daily_global_irradiance = global_irradiance_array.sum / 24.0
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Weather.information', "For design day #{design_day.name}, day_of_year #{day_of_year}, time zone #{weather_file.timeZone}, site_longitude_degrees #{site_longitude_degrees}, time_zone_longitude_degrees #{time_zone_longitude_degrees}, site_latitude_degrees #{site_latitude_degrees}, equation_of_time_minutes #{equation_of_time_minutes}, declination_degrees #{declination_degrees}, extraterrestrial_normal_irradiance #{extraterrestrial_normal_irradiance}, average_daily_global_irradiance #{average_daily_global_irradiance} W/m^2.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.weather.information', "For design day #{design_day.name}, day_of_year #{day_of_year}, time zone #{weather_file.timeZone}, site_longitude_degrees #{site_longitude_degrees}, time_zone_longitude_degrees #{time_zone_longitude_degrees}, site_latitude_degrees #{site_latitude_degrees}, equation_of_time_minutes #{equation_of_time_minutes}, declination_degrees #{declination_degrees}, extraterrestrial_normal_irradiance #{extraterrestrial_normal_irradiance}, average_daily_global_irradiance #{average_daily_global_irradiance} W/m^2.")
 
       return average_daily_global_irradiance
     end

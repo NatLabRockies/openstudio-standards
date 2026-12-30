@@ -9,7 +9,7 @@ module SuperMarket
   # @param prototype_input [Hash] hash of prototype inputs
   # @return [Boolean] returns true if successful, false if not
   def model_custom_hvac_tweaks(model, building_type, climate_zone, prototype_input)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started building type specific adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.SuperMarket', 'Started building type specific adjustments')
 
     # add humidistat to all spaces
     add_humidistat(model)
@@ -17,7 +17,7 @@ module SuperMarket
     # additional kitchen loads
     add_extra_equip_kitchen(model)
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished building type specific adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.SuperMarket', 'Finished building type specific adjustments')
 
     return true
   end

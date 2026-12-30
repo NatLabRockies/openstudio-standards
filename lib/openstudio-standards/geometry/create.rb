@@ -87,7 +87,7 @@ module OpenstudioStandards
       if !(length > perimeter_zone_depth * 2.5 && width > perimeter_zone_depth * 2.5)
         # if any size is to small then just model floor as single zone, issue warning
         perimeter_zone_depth = 0.0
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', 'Due to the size of the building modeling each floor as a single zone.')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create', 'Due to the size of the building modeling each floor as a single zone.')
       end
 
       x_delta = footprint_origin_point.x - (length / 2.0)
@@ -326,7 +326,7 @@ module OpenstudioStandards
           # special test for when total floor area is smaller than valid_bar_area_min_m2, just make bar smaller that valid min and warn user
           if target_per_space_type[space_type] < valid_bar_area_min_m2
             sliver_override = true
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', "Floor area of #{space_type.name} results in a bar with smaller than target minimum width.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create', "Floor area of #{space_type.name} results in a bar with smaller than target minimum width.")
           else
             sliver_override = false
           end
@@ -436,13 +436,13 @@ module OpenstudioStandards
       reverse_slice = false
       if length < width
         reverse_slice = true
-        # OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Create', "Reverse typical slice direction for bar because of aspect ratio less than 1.0.")
+        # OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.create', "Reverse typical slice direction for bar because of aspect ratio less than 1.0.")
       end
 
       # determine if core and perimeter zoning can be used
       if [length, width].min <= perimeter_zone_depth * 2.5
         perimeter_zone_depth = 0 # if any size is to small then just model floor as single zone, issue warning
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Create', 'Not modeling core and perimeter zones for some portion of the model.')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.create', 'Not modeling core and perimeter zones for some portion of the model.')
       end
 
       x_delta = footprint_origin_point.x - (length / 2.0)

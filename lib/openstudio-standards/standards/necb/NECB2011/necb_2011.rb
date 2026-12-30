@@ -64,7 +64,7 @@ class NECB2011 < Standard
   def get_standards_table(table_name:)
     if @standards_data['tables'][table_name].nil?
       message = "Could not find table #{table_name} in database."
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.Standards.NECB', message)
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.necb.NECB2011.necb_2011', message)
     end
     @standards_data['tables'][table_name]
   end
@@ -1575,14 +1575,14 @@ class NECB2011 < Standard
     # Check if already using a schedule other than always on
     avail_sch = air_loop_hvac.availabilitySchedule
     unless avail_sch == air_loop_hvac.model.alwaysOnDiscreteSchedule
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}: Availability schedule is already set to #{avail_sch.name}.  Will assume this includes unoccupied shut down; no changes will be made.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.necb_2011', "For #{air_loop_hvac.name}: Availability schedule is already set to #{avail_sch.name}.  Will assume this includes unoccupied shut down; no changes will be made.")
       return true
     end
 
     # Get the airloop occupancy schedule
     loop_occ_sch = air_loop_hvac_get_occupancy_schedule(air_loop_hvac, occupied_percentage_threshold: min_occ_pct)
     flh = OpenstudioStandards::Schedules.schedule_get_equivalent_full_load_hours(loop_occ_sch)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}: Annual occupied hours = #{flh.round} hr/yr, assuming a #{min_occ_pct} occupancy threshold.  This schedule will be used as the HVAC operation schedule.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.necb_2011', "For #{air_loop_hvac.name}: Annual occupied hours = #{flh.round} hr/yr, assuming a #{min_occ_pct} occupancy threshold.  This schedule will be used as the HVAC operation schedule.")
 
     # Set HVAC availability schedule to follow occupancy
     air_loop_hvac.setAvailabilitySchedule(loop_occ_sch)
@@ -1646,7 +1646,7 @@ class NECB2011 < Standard
     if space_type_vintage.nil?
       message = "These some of the spacetypes in the model are not part of any necb standard.\n  Please ensure all spacetype in model are correct."
       puts "Error: #{message}"
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.Standards.NECB', message)
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.necb.NECB2011.necb_2011', message)
       return false
     elsif space_type_vintage == self.class.name
       # the spacetype in the model match the version we are trying to create.
@@ -1690,7 +1690,7 @@ class NECB2011 < Standard
     exterior_wall_and_roof_and_subsurface_area = OpenstudioStandards::Geometry.space_get_exterior_wall_and_subsurface_and_roof_area(space) # To do
     # Don't create an object if there is no exterior wall area
     if exterior_wall_and_roof_and_subsurface_area <= 0.0
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Standards.Model', "For #{template}, no exterior wall area was found, no infiltration will be added.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.necb_2011', "For #{template}, no exterior wall area was found, no infiltration will be added.")
       return true
     end
     # Calculate the total infiltration, assuming
@@ -1702,7 +1702,7 @@ class NECB2011 < Standard
     # exterior surface area (for the E+ input field) this will include the exterior floor if present.
     all_ext_infil_m3_per_s_per_m2 = tot_infil_m3_per_s / space.exteriorArea
 
-    OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Standards.Space', "For #{space.name}, adj infil = #{all_ext_infil_m3_per_s_per_m2.round(8)} m^3/s*m^2.")
+    OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.necb.NECB2011.necb_2011', "For #{space.name}, adj infil = #{all_ext_infil_m3_per_s_per_m2.round(8)} m^3/s*m^2.")
 
     # Get any infiltration schedule already assigned to this space or its space type
     # If not, the always on schedule will be applied.
@@ -2419,7 +2419,7 @@ class NECB2011 < Standard
     lighting_per_area_led_lighting *= lights_scale
     definition.setWattsperSpaceFloorArea(OpenStudio.convert(lighting_per_area_led_lighting.to_f * occ_sens_lpd_frac, 'W/ft^2', 'W/m^2').get)
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set LPD to #{lighting_per_area_led_lighting} W/ft^2.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.necb_2011', "#{space_type.name} set LPD to #{lighting_per_area_led_lighting} W/ft^2.")
   end
 
   # Adds the loads and associated schedules for each space type
@@ -2431,7 +2431,7 @@ class NECB2011 < Standard
   #
   # @return [Boolean] returns true if successful, false if not
   def model_add_loads(model, lights_type, lights_scale)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started applying space types (loads)')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.necb_2011', 'Started applying space types (loads)')
 
     # Loop through all the space types currently in the model,
     # which are placeholders, and give them appropriate loads and schedules
@@ -2447,7 +2447,7 @@ class NECB2011 < Standard
       space_type_apply_thermostat_schedules(space_type)
     end
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished applying space types (loads)')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.necb_2011', 'Finished applying space types (loads)')
 
     return true
   end
@@ -3001,7 +3001,7 @@ class NECB2011 < Standard
       epw = OpenStudio::EpwFile.new(model.weatherFile.get.path.get)
       default_fuel = @standards_data['regional_fuel_use'].detect { |fuel_sources| fuel_sources['state_province_regions'].include?(epw.stateProvinceRegion) }['fueltype_set']
       if default_fuel.nil?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.swh', "Could not find a default fuel for #{epw.stateProvinceRegion}.  Using Electricity as the fuel type instead.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.necb_2011', "Could not find a default fuel for #{epw.stateProvinceRegion}.  Using Electricity as the fuel type instead.")
         return 'Electricity'
       end
       return default_fuel
@@ -3215,7 +3215,7 @@ class NECB2011 < Standard
             resize_coils = model.getCoilHeatingDXSingleSpeeds.select { |coil| coil.isRatedTotalHeatingCapacityAutosized && coil.ratedTotalHeatingCapacity.to_f < 1.0 }
             resize_coils.each do |coil|
               coil.setRatedTotalHeatingCapacity(1.0)
-              OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC',  "DX Heating Coil #{coil.name.to_s} has a rated capacity less than 1.0 kW and has been resized to 1.0 kW to avoid sizing run failure.")
+              OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.necb_2011', "DX Heating Coil #{coil.name} has a rated capacity less than 1.0 kW and has been resized to 1.0 kW to avoid sizing run failure.")
               puts "DX Heating Coil #{coil.name.to_s} has a rated capacity less than 1.0 kW and has been resized to 1.0 kW to avoid sizing run failure."
               dx_coil_changed = true
             end
@@ -3223,7 +3223,7 @@ class NECB2011 < Standard
             resize_coils = model.getCoilCoolingDXSingleSpeeds.select { |coil| coil.isRatedTotalCoolingCapacityAutosized && coil.ratedTotalCoolingCapacity.to_f < 1.0 }
             resize_coils.each do |coil|
               coil.setRatedTotalCoolingCapacity(1.0)
-              OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC',  "DX Cooling Coil #{coil.name.to_s} has a rated capacity less than 1.0 kW and has been resized to 1.0 kW to avoid sizing run failure.")
+              OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.necb_2011', "DX Cooling Coil #{coil.name} has a rated capacity less than 1.0 kW and has been resized to 1.0 kW to avoid sizing run failure.")
               puts "DX Cooling Coil #{coil.name.to_s} has a rated capacity less than 1.0 kW and has been resized to 1.0 kW to avoid sizing run failure."
               dx_coil_changed = true
             end
@@ -3238,7 +3238,7 @@ class NECB2011 < Standard
               issue_coil[:heating_coil].setRatedTotalHeatingCapacity(revised_capacity)
               cooling_coil.setRatedTotalCoolingCapacity(revised_capacity)
               dx_coil_changed = true
-              OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC',  "DX heating and cooling coil #{issue_coil[:heating_coil].name.to_s} has been resized #{revised_capacity}W to avoid sizing run failure.")
+              OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.necb_2011', "DX heating and cooling coil #{issue_coil[:heating_coil].name} has been resized #{revised_capacity}W to avoid sizing run failure.")
               puts "Adjusted both heating and cooling coil #{issue_coil[:heating_coil].name.to_s} capacity to #{revised_capacity}W to avoid sizing run failure."
               dx_coil_changed = true
             end
@@ -3250,7 +3250,7 @@ class NECB2011 < Standard
               issue_coil[:cooling_coil].setRatedTotalCoolingCapacity(revised_capacity)
               heating_coil.setRatedTotalHeatingCapacity(revised_capacity)
               dx_coil_changed = true
-              OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC',  "DX heating and cooling coil #{issue_coil[:cooling_coil].name.to_s} has been resized #{revised_capacity}W to avoid sizing run failure.")
+              OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.necb_2011', "DX heating and cooling coil #{issue_coil[:cooling_coil].name} has been resized #{revised_capacity}W to avoid sizing run failure.")
               puts "Adjusted both heating and cooling coil #{issue_coil[:cooling_coil].name.to_s} capacity to #{revised_capacity}W to avoid sizing run failure."
               dx_coil_changed = true
             end

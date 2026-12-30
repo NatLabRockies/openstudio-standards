@@ -8,7 +8,7 @@ class DOERef1980to2004 < ASHRAE901
   # return [Boolean] returns true if successful, false if not
   # @todo enable damper position adjustment for legacy IDFS
   def air_loop_hvac_apply_multizone_vav_outdoor_air_sizing(air_loop_hvac)
-    OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirLoopHVAC', 'Damper positions not modified for DOE Ref Pre-1980 or DOE Ref 1980-2004 vintages.')
+    OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1.doe_ref_1980_2004.AirLoopHVAC', 'Damper positions not modified for DOE Ref Pre-1980 or DOE Ref 1980-2004 vintages.')
     return true
   end
 

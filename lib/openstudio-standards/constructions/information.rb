@@ -102,7 +102,7 @@ module OpenstudioStandards
     def self.construction_get_conductance(construction, temperature: 0.0)
       # check to see if it can be cast as a layered construction, otherwise error
       unless construction.to_LayeredConstruction.is_initialized
-        OpenStudio.logFree(OpenStudio::Error, 'OpenstudioStandards::Constructions', "Unable to determine conductance for construction #{construction.name} because it is not a LayeredConstruction.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.constructions.information', "Unable to determine conductance for construction #{construction.name} because it is not a LayeredConstruction.")
         return nil
       end
       construction = construction.to_LayeredConstruction.get
@@ -132,7 +132,7 @@ module OpenstudioStandards
       end
 
       if tsol.nil?
-        OpenStudio.logFree(OpenStudio::Warn, 'OpenstudioStandards::Constructions', "Unable to determine total solar transmittance for construction #{construction.name} because it is not considered Fenestration in the model. Returning a total solar transmittance of 0.0.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.constructions.information', "Unable to determine total solar transmittance for construction #{construction.name} because it is not considered Fenestration in the model. Returning a total solar transmittance of 0.0.")
         tsol = 0.0
       end
 
@@ -162,7 +162,7 @@ module OpenstudioStandards
       end
 
       if tvis.nil?
-        OpenStudio.logFree(OpenStudio::Warn, 'OpenstudioStandards::Constructions', "Unable to determine total visible transmittance for construction #{construction.name} because it is not considered Fenestration in the model. Returning a total visible transmittance of 0.0.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.constructions.information', "Unable to determine total visible transmittance for construction #{construction.name} because it is not considered Fenestration in the model. Returning a total visible transmittance of 0.0.")
         tvis = 0.0
       end
 
@@ -373,7 +373,7 @@ module OpenstudioStandards
            ext_subsurfs.empty? ||
            int_subsurfs.empty?
 
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Space', "Default construction set #{const_set.name} is incomplete; constructions from this set will not be reported.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.constructions.information', "Default construction set #{const_set.name} is incomplete; constructions from this set will not be reported.")
           next
         end
 

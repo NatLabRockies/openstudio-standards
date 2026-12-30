@@ -91,7 +91,7 @@ class DOERef1980to2004 < ASHRAE901
                    end
     else
       lift_pwr_w = 14_610.0
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.model.Model', "Elevator type '#{elevator_type}', not recognized, will assume Hydraulic elevator, #{lift_pwr_w} W.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.prototypes.ashrae_90_1.doe_ref_1980_2004.Model.elevators', "Elevator type '#{elevator_type}', not recognized, will assume Hydraulic elevator, #{lift_pwr_w} W.")
     end
 
     return lift_pwr_w

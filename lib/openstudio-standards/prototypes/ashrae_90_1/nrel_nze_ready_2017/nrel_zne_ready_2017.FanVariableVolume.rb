@@ -14,7 +14,7 @@ class NRELZNEReady2017 < ASHRAE901
     elsif fan_variable_volume.autosizedMaximumFlowRate.is_initialized
       maximum_flow_rate_m3_per_s = fan_variable_volume.autosizedMaximumFlowRate.get
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.prototype.FanVariableVolume', "For #{fan_variable_volume.name} max flow rate is not available, cannot apply prototype assumptions.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.prototypes.ashrae_90_1.nrel_nze_ready_2017.nrel_zne_ready_2017.FanVariableVolume', "For #{fan_variable_volume.name} max flow rate is not available, cannot apply prototype assumptions.")
       return false
     end
 

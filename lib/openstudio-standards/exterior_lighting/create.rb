@@ -31,7 +31,7 @@ module OpenstudioStandards
 
       # warn if incorrect control option
       unless OpenStudio::Model::ExteriorLights.validControlOptionValues.include? control_option
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ExteriorLighting', "Invalid control option #{control_option}. Use either ScheduleNameOnly' or 'AstronomicalClock'. Defaulting to 'AstronomicalClock'.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.exterior_lighting.create', "Invalid control option #{control_option}. Use either ScheduleNameOnly' or 'AstronomicalClock'. Defaulting to 'AstronomicalClock'.")
         control_option = 'AstronomicalClock'
       end
 
@@ -93,7 +93,7 @@ module OpenstudioStandards
 
       # make sure lighting properties were found
       if exterior_lighting_properties.nil?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ExteriorLighting', "Exterior lighting properties not found for #{lookup_key}, ext lighting zone #{lighting_zone}, none will be added to model.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.exterior_lighting.create', "Exterior lighting properties not found for #{lookup_key}, ext lighting zone #{lighting_zone}, none will be added to model.")
         return exterior_lights
       end
 
@@ -134,7 +134,7 @@ module OpenstudioStandards
         default_day = ext_lights_sch_facade_and_landscape.defaultDaySchedule
         default_day.addValue(OpenStudio::Time.new(0, end_setback_shutoff[:hr], end_setback_shutoff[:min], 0), 0.0)
         default_day.addValue(OpenStudio::Time.new(0, start_setback_shutoff[:hr], start_setback_shutoff[:min], 0), 1.0)
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ExteriorLighting', "Facade and Landscape exterior lights shut off from #{start_setback_shutoff} to #{end_setback_shutoff}")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.exterior_lighting.create', "Facade and Landscape exterior lights shut off from #{start_setback_shutoff} to #{end_setback_shutoff}")
       else
         ext_lights_sch_facade_and_landscape = model.alwaysOnDiscreteSchedule
       end
@@ -156,7 +156,7 @@ module OpenstudioStandards
         default_day = ext_lights_sch_other.defaultDaySchedule
         default_day.addValue(OpenStudio::Time.new(0, end_setback_shutoff[:hr], end_setback_shutoff[:min], 0), setback_value)
         default_day.addValue(OpenStudio::Time.new(0, start_setback_shutoff[:hr], start_setback_shutoff[:min], 0), 1.0)
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ExteriorLighting', "Non Facade and Landscape lights reduce by #{occupancy_setback_reduction * 100} % from #{start_setback_shutoff} to #{end_setback_shutoff}")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.exterior_lighting.create', "Non Facade and Landscape lights reduce by #{occupancy_setback_reduction * 100} % from #{start_setback_shutoff} to #{end_setback_shutoff}")
       else
         ext_lights_sch_other = model.alwaysOnDiscreteSchedule
       end
@@ -190,9 +190,9 @@ module OpenstudioStandards
                                                                                           control_option: control_option)
           exterior_lights << ext_lights
           installed_power += power * multiplier
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ExteriorLighting', "Added #{power.round(2)} W/ft^2 of lighting for #{multiplier} ft^2 of parking area.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.exterior_lighting.create', "Added #{power.round(2)} W/ft^2 of lighting for #{multiplier} ft^2 of parking area.")
         else
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ExteriorLighting', 'No lighting added for parking area, as power is 0 W/ft^2.')
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.exterior_lighting.create', 'No lighting added for parking area, as power is 0 W/ft^2.')
         end
       end
 
@@ -212,13 +212,13 @@ module OpenstudioStandards
                   end
           multiplier = area_length_count_hash[:building_perimeter]
           units = 'W/ft'
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ExteriorLighting', "Added #{power.round(2)} W/ft of lighting for #{multiplier.round(1)} ft of building perimeter (building type: #{bldg_type}).")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.exterior_lighting.create', "Added #{power.round(2)} W/ft of lighting for #{multiplier.round(1)} ft of building perimeter (building type: #{bldg_type}).")
         elsif exterior_lighting_properties.key?('building_facades')
           # area-based fallback
           power = exterior_lighting_properties['building_facades']
           multiplier = area_length_count_hash[:building_facades_area]
           units = 'W/ft^2'
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ExteriorLighting', "Added #{power.round(2)} W/ft^2 of lighting for #{multiplier} ft^2 of building facade area.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.exterior_lighting.create', "Added #{power.round(2)} W/ft^2 of lighting for #{multiplier} ft^2 of building facade area.")
         else
           search_criteria = {
             'template' => lookup_key,
@@ -230,7 +230,7 @@ module OpenstudioStandards
           power = exterior_lighting_facade_req['allowance']
           multiplier = area_length_count_hash[:building_facades_area]
           units = 'W/ft^2'
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ExteriorLighting', "Added #{power.round(2)} W/ft^2 of lighting for #{multiplier} ft^2 of building facade area.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.exterior_lighting.create', "Added #{power.round(2)} W/ft^2 of lighting for #{multiplier} ft^2 of building facade area.")
         end
 
         # create exterior lights
@@ -244,9 +244,9 @@ module OpenstudioStandards
                                                                                           control_option: control_option)
           exterior_lights << ext_lights
           installed_power += power * multiplier
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ExteriorLighting', "Added #{power.round(2)} #{units} of lighting for #{multiplier} #{units == 'W/ft' ? 'ft perimeter' : 'ft^2 area'} of building facade.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.exterior_lighting.create', "Added #{power.round(2)} #{units} of lighting for #{multiplier} #{units == 'W/ft' ? 'ft perimeter' : 'ft^2 area'} of building facade.")
         else
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ExteriorLighting', "No lighting added for building facades, as power is 0 #{units}.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.exterior_lighting.create', "No lighting added for building facades, as power is 0 #{units}.")
         end
       end
 
@@ -288,9 +288,9 @@ module OpenstudioStandards
                                                                                           control_option: control_option)
           exterior_lights << ext_lights
           installed_power += power * multiplier
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ExteriorLighting', "Added #{power.round(2)} W/ft of lighting for #{multiplier} ft of main entry length.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.exterior_lighting.create', "Added #{power.round(2)} W/ft of lighting for #{multiplier} ft of main entry length.")
         else
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ExteriorLighting', 'No lighting added for main entries, as power is 0 W/ft.')
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.exterior_lighting.create', 'No lighting added for main entries, as power is 0 W/ft.')
         end
       end
 
@@ -332,9 +332,9 @@ module OpenstudioStandards
                                                                                           control_option: control_option)
           exterior_lights << ext_lights
           installed_power += power * multiplier
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ExteriorLighting', "Added #{power.round(2)} W/ft of lighting for #{multiplier} ft of other doors.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.exterior_lighting.create', "Added #{power.round(2)} W/ft of lighting for #{multiplier} ft of other doors.")
         else
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ExteriorLighting', 'No lighting added for other doors, as power is 0 W/ft.')
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.exterior_lighting.create', 'No lighting added for other doors, as power is 0 W/ft.')
         end
       end
 
@@ -376,9 +376,9 @@ module OpenstudioStandards
                                                                                           control_option: control_option)
           exterior_lights << ext_lights
           installed_power += power * multiplier
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ExteriorLighting', "Added #{power} W/ft^2 of lighting for #{multiplier} ft^2 of building entry canopies.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.exterior_lighting.create', "Added #{power} W/ft^2 of lighting for #{multiplier} ft^2 of building entry canopies.")
         else
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ExteriorLighting', 'No lighting added for entry canopies, as power is 0 W/ft^2.')
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.exterior_lighting.create', 'No lighting added for entry canopies, as power is 0 W/ft^2.')
         end
       end
 
@@ -411,9 +411,9 @@ module OpenstudioStandards
                                                                                           control_option: control_option)
           exterior_lights << ext_lights
           installed_power += power * multiplier
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ExteriorLighting', "Added #{power} W/ft^2 of lighting for #{multiplier} ft^2 of building emergency canopies.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.exterior_lighting.create', "Added #{power} W/ft^2 of lighting for #{multiplier} ft^2 of building emergency canopies.")
         else
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ExteriorLighting', 'No lighting added for emergency canopies, as power is 0 W/ft^2.')
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.exterior_lighting.create', 'No lighting added for emergency canopies, as power is 0 W/ft^2.')
         end
       end
 
@@ -446,9 +446,9 @@ module OpenstudioStandards
                                                                                           control_option: control_option)
           exterior_lights << ext_lights
           installed_power += power * multiplier
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ExteriorLighting', "Added #{power} W/drive through window of lighting for #{multiplier} drive through windows.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.exterior_lighting.create', "Added #{power} W/drive through window of lighting for #{multiplier} drive through windows.")
         else
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ExteriorLighting', 'No lighting added for drive through windows, as power is 0 W/ft^2.')
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.exterior_lighting.create', 'No lighting added for drive through windows, as power is 0 W/ft^2.')
         end
       end
 
@@ -461,7 +461,7 @@ module OpenstudioStandards
           elsif !exterior_lighting_properties['base_site_allowance_fraction'].nil?
             power = exterior_lighting_properties['base_site_allowance_fraction'] * installed_power # should be of allowed vs. installed, but hard to calculate
           else
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ExteriorLighting', 'Cannot determine target base site allowance power, will set to 0 W.')
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.exterior_lighting.create', 'Cannot determine target base site allowance power, will set to 0 W.')
             power = 0.0
           end
         else
@@ -494,9 +494,9 @@ module OpenstudioStandards
                                                                                           schedule: ext_lights_sch_other,
                                                                                           control_option: control_option)
           exterior_lights << ext_lights
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ExteriorLighting', "Added #{power} W of non landscape tradable exterior lighting. Will follow occupancy setback reduction.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.exterior_lighting.create', "Added #{power} W of non landscape tradable exterior lighting. Will follow occupancy setback reduction.")
         else
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ExteriorLighting', 'No base site allowance lighting added, as power is 0 W.')
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.exterior_lighting.create', 'No base site allowance lighting added, as power is 0 W.')
         end
       end
 

@@ -1,6 +1,6 @@
 class NECB2011
   def model_add_swh(model:, swh_fueltype: nil, shw_scale:)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started Adding Service Water Heating')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.service_water_heating', 'Started Adding Service Water Heating')
     # Get default fuel based on the system fuels if not defined.
     if swh_fueltype.nil?
       swh_fueltype = self.fuel_type_set.swh_fueltype
@@ -11,7 +11,7 @@ class NECB2011
     if shw_sizing['loop_peak_flow_rate_SI'] == 0
       # Only add a shw_loop if at least one space calls for shw.  If no space calls for shw put out a warning but do not
       # add a shw loop.
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'No Service Water Heating Added')
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.service_water_heating', 'No Service Water Heating Added')
       return true
     else
       shw_pump_head = auto_size_shw_pump_head(model, default: false)
@@ -43,7 +43,7 @@ class NECB2011
                                                                 service_water_loop: main_swh_loop,
                                                                 space: space['shw_spaces'])
     end
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished adding Service Water Heating')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.service_water_heating', 'Finished adding Service Water Heating')
 
     return true
   end
@@ -62,7 +62,7 @@ class NECB2011
     # if the Sizing:WaterHeater object is ever implemented in OpenStudio.
     capacity_w = water_heater_mixed.heaterMaximumCapacity
     if capacity_w.empty?
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.WaterHeaterMixed', "For #{water_heater_mixed.name}, cannot find capacity, standard will not be applied.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.service_water_heating', "For #{water_heater_mixed.name}, cannot find capacity, standard will not be applied.")
       return false
     else
       capacity_w = capacity_w.get
@@ -75,7 +75,7 @@ class NECB2011
     # if the Sizing:WaterHeater object is ever implemented in OpenStudio.
     volume_m3 = water_heater_mixed.tankVolume
     if volume_m3.empty?
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.WaterHeaterMixed', "For #{water_heater_mixed.name}, cannot find volume, standard will not be applied.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.service_water_heating', "For #{water_heater_mixed.name}, cannot find volume, standard will not be applied.")
       return false
     else
       volume_m3 = volume_m3.get
@@ -85,7 +85,7 @@ class NECB2011
     # Get the heater fuel type
     fuel_type = water_heater_mixed.heaterFuelType
     unless fuel_type == 'NaturalGas' || fuel_type == 'Electricity' || fuel_type == 'FuelOilNo2'
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.WaterHeaterMixed', "For #{water_heater_mixed.name}, fuel type of #{fuel_type} is not yet supported, standard will not be applied.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.service_water_heating', "For #{water_heater_mixed.name}, fuel type of #{fuel_type} is not yet supported, standard will not be applied.")
     end
 
     # Calculate the water heater efficiency and
@@ -208,7 +208,7 @@ class NECB2011
 
     # Append the name with standards information
     water_heater_mixed.setName("#{water_heater_mixed.name} #{water_heater_eff.round(3)} Therm Eff")
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.WaterHeaterMixed', "For #{template}: #{water_heater_mixed.name}; thermal efficiency = #{water_heater_eff.round(3)}, skin-loss UA = #{ua_btu_per_hr_per_f.round}Btu/hr-R")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.service_water_heating', "For #{template}: #{water_heater_mixed.name}; thermal efficiency = #{water_heater_eff.round(3)}, skin-loss UA = #{ua_btu_per_hr_per_f.round}Btu/hr-R")
     return true
   end
 
@@ -320,7 +320,7 @@ class NECB2011
         day_sched = model_find_object(schedules_table, search_criteria)
         # Make sure the schedule is not empty and contains 24 hours.
         if day_sched.empty? || day_sched['values'].size != 24
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.model_add_swh', "The water use schedule called #{data['service_water_heating_schedule']} for #{space_type_name} is corrupted or could not be found.  Please check that the schedules.json file is available and that the schedule names are spelled correctly")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.necb.NECB2011.service_water_heating', "The water use schedule called #{data['service_water_heating_schedule']} for #{space_type_name} is corrupted or could not be found.  Please check that the schedules.json file is available and that the schedule names are spelled correctly")
           return false
         end
         # For each hour of the current day type multiply the shw schedule fractional multiplier (representing the fraction of the total shw
@@ -469,7 +469,7 @@ class NECB2011
 
       # If the space type could not be found let the use know and go on to the next space.
       if sp_type_info.nil?
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.model_add_swh', "The space type called #{sp_type} could not be found.  Please check that the schedules.json file is available and that the space types are spelled correctly")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.service_water_heating', "The space type called #{sp_type} could not be found.  Please check that the schedules.json file is available and that the space types are spelled correctly")
         next
       end
       next if sp_type_info['service_water_heating_peak_flow_per_area'].to_f == 0.0 && sp_type_info['service_water_heating_peak_flow_rate'].to_f == 0.0 || sp_type_info['service_water_heating_schedule'].nil?
@@ -593,7 +593,7 @@ class NECB2011
           (data['building_type'].to_s == 'Space Function')
       end
       if sp_type_info.nil?
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.model_add_swh', "The space type called #{sp_type} could not be found.  Please check that the schedules.json file is available and that the space types are spelled correctly")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.service_water_heating', "The space type called #{sp_type} could not be found.  Please check that the schedules.json file is available and that the space types are spelled correctly")
         next
       end
       # Determine if space is heated or cooled via spacetype heating or cooling setpoints also checking if the space is
@@ -685,7 +685,7 @@ class NECB2011
 
     # If no heated or cooled spaces were found then return false
     if cond_spaces.empty?
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.model_add_swh', 'No heated or cooled spaces types could be found which were not also a plenum.')
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.service_water_heating', 'No heated or cooled spaces types could be found which were not also a plenum.')
       return false
     end
 

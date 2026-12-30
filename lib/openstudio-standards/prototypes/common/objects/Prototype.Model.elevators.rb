@@ -112,7 +112,7 @@ class Standard
       lift_pwr_w += 16_055.0
     else
       lift_pwr_w += 16_055.0
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.model.Model', "Elevator type '#{elevator_type}', not recognized, will assume Hydraulic elevator, #{lift_pwr_w} W.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.prototypes.common.objects.Prototype.Model.elevators', "Elevator type '#{elevator_type}', not recognized, will assume Hydraulic elevator, #{lift_pwr_w} W.")
     end
 
     return lift_pwr_w
@@ -154,13 +154,13 @@ class Standard
     # determine elevator type
     # todo add logic here or upstream to have some multi-story buildings without elevators (e.g. small multi-family and small hotels)
     if effective_num_stories[:below_grade] + effective_num_stories[:above_grade] < 2
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.elevators', 'The building only has 1 story, no elevators will be added.')
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model.elevators', 'The building only has 1 story, no elevators will be added.')
       return nil # don't add elevators
     elsif effective_num_stories[:below_grade] + effective_num_stories[:above_grade] < 6
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.elevators', 'The building has fewer than 6 effective stories; assuming Hydraulic elevators.')
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model.elevators', 'The building has fewer than 6 effective stories; assuming Hydraulic elevators.')
       elevator_type = 'Hydraulic'
     else
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.elevators', 'The building has 6 or more effective stories; assuming Traction elevators.')
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model.elevators', 'The building has 6 or more effective stories; assuming Traction elevators.')
       elevator_type = 'Traction'
     end
 
@@ -205,38 +205,38 @@ class Standard
       }
       elevator_data_lookup = model_find_object(standards_data['elevators'], search_criteria)
       if elevator_data_lookup.nil?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.prototype.elevators', "Could not find elevator data for #{building_type}, elevator counts will not account for serving this portion of the building area.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.Model.elevators', "Could not find elevator data for #{building_type}, elevator counts will not account for serving this portion of the building area.")
         next
       end
 
       # determine number of passenger elevators
       if !elevator_data_lookup['area_per_passenger_elevator'].nil?
         pass_elevs = floor_area_ip / elevator_data_lookup['area_per_passenger_elevator'].to_f
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.elevators', "For #{space_type.name}, adding #{pass_elevs.round(1)} passenger elevators at 1 per #{elevator_data_lookup['area_per_passenger_elevator']} ft^2.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model.elevators', "For #{space_type.name}, adding #{pass_elevs.round(1)} passenger elevators at 1 per #{elevator_data_lookup['area_per_passenger_elevator']} ft^2.")
       elsif !elevator_data_lookup['units_per_passenger_elevator'].nil?
         pass_elevs = hash[:num_units] / elevator_data_lookup['units_per_passenger_elevator'].to_f
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.elevators', "For #{space_type.name}, adding #{pass_elevs.round(1)} passenger elevators at 1 per #{elevator_data_lookup['units_per_passenger_elevator']} units.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model.elevators', "For #{space_type.name}, adding #{pass_elevs.round(1)} passenger elevators at 1 per #{elevator_data_lookup['units_per_passenger_elevator']} units.")
       elsif !elevator_data_lookup['beds_per_passenger_elevator'].nil?
         pass_elevs = hash[:num_beds] / elevator_data_lookup['beds_per_passenger_elevator'].to_f
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.elevators', "For #{space_type.name}, adding #{pass_elevs.round(1)} passenger elevators at 1 per #{elevator_data_lookup['beds_per_passenger_elevator']} beds.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model.elevators', "For #{space_type.name}, adding #{pass_elevs.round(1)} passenger elevators at 1 per #{elevator_data_lookup['beds_per_passenger_elevator']} beds.")
       else
         pass_elevs = 0.0
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.elevators', "Unexpected key, can't calculate number of passenger elevators from #{elevator_data_lookup.keys.first}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model.elevators', "Unexpected key, can't calculate number of passenger elevators from #{elevator_data_lookup.keys.first}.")
       end
 
       # determine number of freight elevators
       if !elevator_data_lookup['area_per_freight_elevator'].nil?
         freight_elevs = floor_area_ip / elevator_data_lookup['area_per_freight_elevator'].to_f
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.elevators', "For #{space_type.name}, adding #{freight_elevs.round(1)} freight/service elevators at 1 per #{elevator_data_lookup['area_per_freight_elevator']} ft^2.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model.elevators', "For #{space_type.name}, adding #{freight_elevs.round(1)} freight/service elevators at 1 per #{elevator_data_lookup['area_per_freight_elevator']} ft^2.")
       elsif !elevator_data_lookup['units_per_freight_elevator'].nil?
         freight_elevs = hash[:num_units] / elevator_data_lookup['units_per_freight_elevator'].to_f
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.elevators', "For #{space_type.name}, adding #{freight_elevs.round(1)} freight/service elevators at 1 per #{elevator_data_lookup['units_per_freight_elevator']} units.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model.elevators', "For #{space_type.name}, adding #{freight_elevs.round(1)} freight/service elevators at 1 per #{elevator_data_lookup['units_per_freight_elevator']} units.")
       elsif !elevator_data_lookup['beds_per_freight_elevator'].nil?
         freight_elevs = hash[:num_beds] / elevator_data_lookup['beds_per_freight_elevator'].to_f
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.elevators', "For #{space_type.name}, adding #{freight_elevs.round(1)} freight/service elevators at 1 per #{elevator_data_lookup['beds_per_freight_elevator']} beds.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model.elevators', "For #{space_type.name}, adding #{freight_elevs.round(1)} freight/service elevators at 1 per #{elevator_data_lookup['beds_per_freight_elevator']} beds.")
       else
         freight_elevs = 0.0
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.elevators', "Unexpected key, can't calculate number of freight elevators from #{elevator_data_lookup.keys.first}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model.elevators', "Unexpected key, can't calculate number of freight elevators from #{elevator_data_lookup.keys.first}.")
       end
       number_of_pass_elevators += pass_elevs
       number_of_freight_elevators += freight_elevs
@@ -249,16 +249,16 @@ class Standard
       search_criteria = { 'building_type' => building_type }
       elevator_data_lookup = model_find_object(standards_data['elevators'], search_criteria)
       if elevator_data_lookup.nil?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.prototype.elevators', "Could not find elevator data for #{building_type}.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.Model.elevators', "Could not find elevator data for #{building_type}.")
         next
       end
 
       # determine number of additional passenger elevators
       if elevator_data_lookup['additional_passenger_elevators'].nil?
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.elevators', 'No additional passenger elevators added to model.')
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model.elevators', 'No additional passenger elevators added to model.')
       else
         add_pass_elevs += elevator_data_lookup['additional_passenger_elevators']
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.elevators', "Adding #{elevator_data_lookup['additional_passenger_elevators']} additional passenger elevators.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model.elevators', "Adding #{elevator_data_lookup['additional_passenger_elevators']} additional passenger elevators.")
       end
     end
 
@@ -321,7 +321,7 @@ class Standard
         elsif elevator_type == 'Traction'
           time_per_ride = 5.6 + (effective_num_stories[:above_grade] * 2.1)
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.prototype.elevators', "Elevator type #{elevator_type} not recognized.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.objects.Prototype.Model.elevators', "Elevator type #{elevator_type} not recognized.")
           return nil
         end
 
@@ -414,7 +414,7 @@ class Standard
                                   elevator_lights_schedule,
                                   building_type)
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.prototype.elevators', "Adding #{elevator.multiplier.round(1)} #{elevator_type} elevators to the model in #{target_space.name}.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.Model.elevators', "Adding #{elevator.multiplier.round(1)} #{elevator_type} elevators to the model in #{target_space.name}.")
 
     # check fraction lost on heat from elevator if traction, change to 100% lost if not setup that way.
     if elevator_type == 'Traction'

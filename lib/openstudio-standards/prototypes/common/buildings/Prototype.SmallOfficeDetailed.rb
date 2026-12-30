@@ -11,11 +11,11 @@ module SmallOfficeDetailed
   def model_custom_hvac_tweaks(model, building_type, climate_zone, prototype_input)
     # add extra infiltration for entry door
     add_door_infiltration(climate_zone, model)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Added door infiltration')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.SmallOfficeDetailed', 'Added door infiltration')
 
     # add extra infiltration for attic
     add_attic_infiltration(template, climate_zone, model)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Added attic infiltration')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.SmallOfficeDetailed', 'Added attic infiltration')
 
     # reset defrost time fraction
     # @todo set this to a reasonable defrost time fraction based on research and implement in Prototype.CoilHeatingDXSingleSpeed
@@ -94,7 +94,7 @@ module SmallOfficeDetailed
   # # @param prototype_input [Hash] hash of prototype inputs
   # # @return [Boolean] returns true if successful, false if not
   # def model_custom_daylighting_tweaks(model, building_type, climate_zone, prototype_input)
-  #   OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Adjusting daylight sensor positions and fractions')
+  #   OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.SmallOfficeDetailed', 'Adjusting daylight sensor positions and fractions')
   #
   #   adjustments = [
   #                   { 'stds_spc_type' => 'WholeBuilding - Sm Office',
@@ -115,14 +115,14 @@ module SmallOfficeDetailed
   #       next unless adj['stds_spc_type'] == stds_spc_type
   #       # Adjust the primary sensor
   #       if adj['sensor_1_frac'] && zone.primaryDaylightingControl.is_initialized
-  #         OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "For #{zone.name}: Adjusting primary daylight sensor to control #{adj['sensor_1_frac']} of the lighting.")
+  #         OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.SmallOfficeDetailed', "For #{zone.name}: Adjusting primary daylight sensor to control #{adj['sensor_1_frac']} of the lighting.")
   #         zone.setFractionofZoneControlledbyPrimaryDaylightingControl(adj['sensor_1_frac'])
   #         pri_ctrl = zone.primaryDaylightingControl.get
   #         if adj['sensor_1_xyz']
   #           x = adj['sensor_1_xyz'][0]
   #           y = adj['sensor_1_xyz'][1]
   #           z = adj['sensor_1_xyz'][2]
-  #           OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "For #{zone.name}: Adjusting primary daylight sensor position to [#{x}, #{y}, #{z}].")
+  #           OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.SmallOfficeDetailed', "For #{zone.name}: Adjusting primary daylight sensor position to [#{x}, #{y}, #{z}].")
   #           pri_ctrl.setPositionXCoordinate(x)
   #           pri_ctrl.setPositionYCoordinate(y)
   #           pri_ctrl.setPositionZCoordinate(z)
@@ -130,14 +130,14 @@ module SmallOfficeDetailed
   #       end
   #       # Adjust the secondary sensor
   #       if adj['sensor_2_frac'] && zone.secondaryDaylightingControl.is_initialized
-  #         OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "For #{zone.name}: Adjusting secondary daylight sensor to control #{adj['sensor_2_frac']} of the lighting.")
+  #         OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.SmallOfficeDetailed', "For #{zone.name}: Adjusting secondary daylight sensor to control #{adj['sensor_2_frac']} of the lighting.")
   #         zone.setFractionofZoneControlledbySecondaryDaylightingControl(adj['sensor_2_frac'])
   #         sec_ctrl = zone.secondaryDaylightingControl.get
   #         if adj['sensor_2_xyz']
   #           x = adj['sensor_2_xyz'][0]
   #           y = adj['sensor_2_xyz'][1]
   #           z = adj['sensor_2_xyz'][2]
-  #           OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "For #{zone.name}: Adjusting secondary daylight sensor position to [#{x}, #{y}, #{z}].")
+  #           OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.SmallOfficeDetailed', "For #{zone.name}: Adjusting secondary daylight sensor position to [#{x}, #{y}, #{z}].")
   #           sec_ctrl.setPositionXCoordinate(x)
   #           sec_ctrl.setPositionYCoordinate(y)
   #           sec_ctrl.setPositionZCoordinate(z)

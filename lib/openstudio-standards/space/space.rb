@@ -71,7 +71,7 @@ module OpenstudioStandards
           end
         end
         if largest_surface.nil?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Space', "#{space.name} is a plenum, but could not find a floor with a space below it to determine if plenum should be  res or nonres.  Assuming nonresidential.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.space', "#{space.name} is a plenum, but could not find a floor with a space below it to determine if plenum should be  res or nonres.  Assuming nonresidential.")
           return is_res
         end
         # Get the space on the other side of this floor
@@ -80,11 +80,11 @@ module OpenstudioStandards
           if adj_surface.space.is_initialized
             space_to_check = adj_surface.space.get
           else
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Space', "#{space.name} is a plenum, but could not find a space attached to the largest floor's adjacent surface #{adj_surface.name} to determine if plenum should be res or nonres.  Assuming nonresidential.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.space', "#{space.name} is a plenum, but could not find a space attached to the largest floor's adjacent surface #{adj_surface.name} to determine if plenum should be res or nonres.  Assuming nonresidential.")
             return is_res
           end
         else
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Space', "#{space.name} is a plenum, but could not find a floor with a space below it to determine if plenum should be  res or nonres.  Assuming nonresidential.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.space', "#{space.name} is a plenum, but could not find a floor with a space below it to determine if plenum should be  res or nonres.  Assuming nonresidential.")
           return is_res
         end
       end
@@ -99,7 +99,7 @@ module OpenstudioStandards
           is_res = true
         end
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Space', "Could not find a space type for #{space_to_check.name}, assuming nonresidential.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.space', "Could not find a space type for #{space_to_check.name}, assuming nonresidential.")
       end
 
       return is_res
@@ -165,9 +165,9 @@ module OpenstudioStandards
             act_sch = act_sch.get.to_ScheduleRuleset.get
             w_per_person = OpenstudioStandards::Schedules.schedule_ruleset_get_min_max(act_sch)['max']
           else
-            OpenStudio.logFree(OpenStudio::Warn, 'OpenstudioStandards::Space', "#{space.name} people activity schedule is not a Schedule:Ruleset.  Assuming #{w_per_person}W/person.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.space', "#{space.name} people activity schedule is not a Schedule:Ruleset.  Assuming #{w_per_person}W/person.")
           end
-          OpenStudio.logFree(OpenStudio::Warn, 'OpenstudioStandards::Space', "#{space.name} people activity schedule not found.  Assuming #{w_per_person}W/person.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.space', "#{space.name} people activity schedule not found.  Assuming #{w_per_person}W/person.")
         end
 
         num_ppl = people.getNumberOfPeople(space.floorArea)
@@ -186,7 +186,7 @@ module OpenstudioStandards
       # Gas Equipment
       load_w += space.gasEquipmentPower
 
-      OpenStudio.logFree(OpenStudio::Debug, 'OpenstudioStandards::Space', "#{space.name} has #{load_w.round}W of design internal loads.")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.space', "#{space.name} has #{load_w.round}W of design internal loads.")
 
       return load_w
     end
@@ -214,12 +214,12 @@ module OpenstudioStandards
       default_sch_type = OpenStudio::Model::DefaultScheduleType.new('HoursofOperationSchedule')
       hours_of_operation = space.getDefaultSchedule(default_sch_type)
       if !hours_of_operation.is_initialized
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Space', "Hours of Operation Schedule is not set for #{space.name}.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.space', "Hours of Operation Schedule is not set for #{space.name}.")
         return nil
       end
       hours_of_operation = hours_of_operation.get
       if !hours_of_operation.to_ScheduleRuleset.is_initialized
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Space', "Hours of Operation Schedule #{hours_of_operation.name} is not a ScheduleRuleset.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.space', "Hours of Operation Schedule #{hours_of_operation.name} is not a ScheduleRuleset.")
         return nil
       end
       hours_of_operation = hours_of_operation.to_ScheduleRuleset.get
@@ -257,7 +257,7 @@ module OpenstudioStandards
 
       # some validation
       if times.size > 3 || unexpected_val || hoo_start.nil? || hoo_end.nil?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Space', "#{hours_of_operation.name} does not look like a valid hours of operation schedule for parametric schedule generation.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.space', "#{hours_of_operation.name} does not look like a valid hours of operation schedule for parametric schedule generation.")
         return nil
       end
 
@@ -313,7 +313,7 @@ module OpenstudioStandards
 
         # some validation
         if times.size > 3 || unexpected_val || hoo_start.nil? || hoo_end.nil?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Space', "#{hours_of_operation.name} does not look like a valid hours of operation schedule for parametric schedule generation.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.space', "#{hours_of_operation.name} does not look like a valid hours of operation schedule for parametric schedule generation.")
           return nil
         end
 
@@ -383,7 +383,7 @@ module OpenstudioStandards
         space_names << space.name.to_s
         hoo_hash = space_hours_of_operation(space)
         if !hoo_hash.nil?
-          # OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.Space', "For #{space.name}, hours of operation hash = #{hoo_hash}.")
+          # OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.space', "For #{space.name}, hours of operation hash = #{hoo_hash}.")
           hours_of_operation_array << hoo_hash
         end
       end
@@ -396,7 +396,7 @@ module OpenstudioStandards
       #
       # loop through all 365/366 days
 
-      # OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.Space', "Evaluating hours of operation for #{space_names.join(',')}: #{hours_of_operation_array}")
+      # OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.space', "Evaluating hours of operation for #{space_names.join(',')}: #{hours_of_operation_array}")
 
       # returns the most prevalent hours of operation hash among spaces
       hours_of_operation = hours_of_operation_array.max_by { |i| hours_of_operation_array.count(i) }

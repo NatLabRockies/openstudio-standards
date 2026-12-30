@@ -133,7 +133,7 @@ module OpenstudioStandards
       data_path = "#{File.dirname(__FILE__)}/data/typical_space_type_occupancy.json"
       occupancy_data = JSON.parse(File.read(data_path), symbolize_names: true)
       if occupancy_data.nil? || occupancy_data.empty?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Occupancy', 'Unable to load typical occupancy data. No occupancy will be added to model.')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.occupancy.create_typical_occupancy', 'Unable to load typical occupancy data. No occupancy will be added to model.')
         return peoples
       end
 
@@ -160,16 +160,16 @@ module OpenstudioStandards
 
         occupancy = nil
         if ventilation_space_type.nil?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Occupancy', "Space type '#{space_type.name}' does not have a ventilation_space_type property assigned. Occupancy will only be added if an override matches.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.occupancy.create_typical_occupancy', "Space type '#{space_type.name}' does not have a ventilation_space_type property assigned. Occupancy will only be added if an override matches.")
         elsif ventilation_space_type == 'na'
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Occupancy', "Space type '#{space_type.name}' has ventilation_space_type 'na'. Occupancy will only be added if an override matches.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.occupancy.create_typical_occupancy', "Space type '#{space_type.name}' has ventilation_space_type 'na'. Occupancy will only be added if an override matches.")
         else
           entries = occupancy_data[ventilation_space_type.to_sym]
           entry = OpenstudioStandards::Occupancy.occupancy_template_entry(entries, template)
           if entry.nil?
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Occupancy', "Unable to find typical occupancy data for ventilation space type '#{ventilation_space_type}'#{" and template '#{template}'" unless template.nil?}. No occupancy will be added for space type '#{space_type.name}'.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.occupancy.create_typical_occupancy', "Unable to find typical occupancy data for ventilation space type '#{ventilation_space_type}'#{" and template '#{template}'" unless template.nil?}. No occupancy will be added for space type '#{space_type.name}'.")
           elsif entry[:occupancy_per_area_unit].to_s != 'ppl/1000 ft2'
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Occupancy', "Typical occupancy data for '#{ventilation_space_type}' has unrecognized unit '#{entry[:occupancy_per_area_unit]}'; expected 'ppl/1000 ft2'. No occupancy will be added for space type '#{space_type.name}'.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.occupancy.create_typical_occupancy', "Typical occupancy data for '#{ventilation_space_type}' has unrecognized unit '#{entry[:occupancy_per_area_unit]}'; expected 'ppl/1000 ft2'. No occupancy will be added for space type '#{space_type.name}'.")
           else
             occupancy = { per_area: entry[:occupancy_per_area].to_f, source: entry[:source].to_s }
           end
@@ -180,7 +180,7 @@ module OpenstudioStandards
         next if occupancy.nil?
 
         if occupancy[:per_area].zero?
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Occupancy', "Ventilation space type '#{ventilation_space_type}' defines no occupancy. No occupancy will be added for space type '#{space_type.name}'.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.occupancy.create_typical_occupancy', "Ventilation space type '#{ventilation_space_type}' defines no occupancy. No occupancy will be added for space type '#{space_type.name}'.")
           next
         end
 
@@ -194,7 +194,7 @@ module OpenstudioStandards
         instance.setSpaceType(space_type)
         peoples << instance
 
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Occupancy', "Setting space type '#{space_type.name}' occupancy from '#{ventilation_space_type}' to #{occupancy[:per_area]} people/1000 ft^2 per #{occupancy[:source]}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.occupancy.create_typical_occupancy', "Setting space type '#{space_type.name}' occupancy from '#{ventilation_space_type}' to #{occupancy[:per_area]} people/1000 ft^2 per #{occupancy[:source]}.")
       end
 
       return peoples

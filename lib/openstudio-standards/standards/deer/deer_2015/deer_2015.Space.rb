@@ -31,15 +31,15 @@ class DEER2015 < DEER
     # Primary Sidelighting
     # Check if the primary sidelit area contains less than 120W of lighting
     if areas['primary_sidelighted_area'] < 0.01
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.model.Space', "For #{space.name}, primary sidelighting control not required because primary sidelighted area = 0ft2.")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.deer.deer_2015.Space', "For #{space.name}, primary sidelighting control not required because primary sidelighted area = 0ft2.")
       req_pri_ctrl = false
     elsif areas['primary_sidelighted_area'] * space_lpd_w_per_m2 < 120.0
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Space', "For #{space.name}, primary sidelighting control not required because less than 120W of lighting are present in the primary daylighted area per 130.1(d) exception 3 T24-2013.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.deer.deer_2015.Space', "For #{space.name}, primary sidelighting control not required because less than 120W of lighting are present in the primary daylighted area per 130.1(d) exception 3 T24-2013.")
       req_pri_ctrl = false
     else
       # Check the size of the windows
       if areas['total_window_area'] < OpenStudio.convert(24.0, 'ft^2', 'm^2').get
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Space', "For #{space.name}, primary sidelighting control not required because there are less than 24ft2 of window per 130.1(d) exception 4 T24-2013.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.deer.deer_2015.Space', "For #{space.name}, primary sidelighting control not required because there are less than 24ft2 of window per 130.1(d) exception 4 T24-2013.")
         req_pri_ctrl = false
       end
     end
@@ -47,15 +47,15 @@ class DEER2015 < DEER
     # Secondary Sidelighting
     # Check if the primary and secondary sidelit areas contains less than 120W of lighting
     if areas['secondary_sidelighted_area'] < 0.01
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.model.Space', "For #{space.name}, secondary sidelighting control not required because secondary sidelighted area = 0ft2.")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.deer.deer_2015.Space', "For #{space.name}, secondary sidelighting control not required because secondary sidelighted area = 0ft2.")
       req_sec_ctrl = false
     elsif (areas['primary_sidelighted_area'] + areas['secondary_sidelighted_area']) * space_lpd_w_per_m2 < 120
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Space', "For #{space.name}, secondary sidelighting control not required because less than 120W of lighting are present in the combined primary and secondary daylighted areas per 5.5.3 prescriptive exception 1 T24-2013 NonRes ACM.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.deer.deer_2015.Space', "For #{space.name}, secondary sidelighting control not required because less than 120W of lighting are present in the combined primary and secondary daylighted areas per 5.5.3 prescriptive exception 1 T24-2013 NonRes ACM.")
       req_sec_ctrl = false
     else
       # Check the size of the windows
       if areas['total_window_area'] < OpenStudio.convert(24.0, 'ft^2', 'm^2').get
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Space', "For #{space.name}, secondary sidelighting control not required because there are less than 24ft2 of window per 130.1(d) exception 4 T24-2013.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.deer.deer_2015.Space', "For #{space.name}, secondary sidelighting control not required because there are less than 24ft2 of window per 130.1(d) exception 4 T24-2013.")
         req_sec_ctrl = false
       end
     end
@@ -63,10 +63,10 @@ class DEER2015 < DEER
     # Toplighting
     # Check if the toplit area contains less than 120W of lighting
     if areas['toplighted_area'] < 0.01
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.model.Space', "For #{space.name}, toplighting control not required because toplighted area = 0ft2.")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.deer.deer_2015.Space', "For #{space.name}, toplighting control not required because toplighted area = 0ft2.")
       req_top_ctrl = false
     elsif areas['toplighted_area'] * space_lpd_w_per_m2 < 120
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Space', "For #{space.name}, toplighting control not required because less than 120W of lighting are present in the toplighted area per 130.1(d) exception 3 T24-2013.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.deer.deer_2015.Space', "For #{space.name}, toplighting control not required because less than 120W of lighting are present in the toplighted area per 130.1(d) exception 3 T24-2013.")
       req_top_ctrl = false
     end
 

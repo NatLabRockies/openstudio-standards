@@ -33,7 +33,7 @@ class ASHRAE901PRM < Standard
     if clg_twrs.empty?
       return true
     elsif clg_twrs.size > 1
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.PlantLoop', "For #{plant_loop.name}, found #{clg_twrs.size} cooling towers, cannot split up per performance rating method baseline requirements.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ashrae_90_1_prm.PlantLoop', "For #{plant_loop.name}, found #{clg_twrs.size} cooling towers, cannot split up per performance rating method baseline requirements.")
       return false
     else
       orig_twr = clg_twrs[0]
@@ -42,10 +42,10 @@ class ASHRAE901PRM < Standard
     # Ensure there is only 1 pump to start
     orig_pump = nil
     if pumps.empty?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.PlantLoop', "For #{plant_loop.name}, found #{pumps.size} pumps.  A loop must have at least one pump.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ashrae_90_1_prm.PlantLoop', "For #{plant_loop.name}, found #{pumps.size} pumps.  A loop must have at least one pump.")
       return false
     elsif pumps.size > 1
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.PlantLoop', "For #{plant_loop.name}, found #{pumps.size} pumps, cannot split up per performance rating method baseline requirements.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ashrae_90_1_prm.PlantLoop', "For #{plant_loop.name}, found #{pumps.size} pumps, cannot split up per performance rating method baseline requirements.")
       return false
     else
       orig_pump = pumps[0]
@@ -227,7 +227,7 @@ class ASHRAE901PRM < Standard
     # Remove original pump, dedicated chiller pumps have all been added
     original_pump.remove
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.PlantLoop', "For #{plant_loop.name}, there are #{chillers.size} #{chiller_cooling_type} #{chiller_compressor_type} chillers.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.PlantLoop', "For #{plant_loop.name}, there are #{chillers.size} #{chiller_cooling_type} #{chiller_compressor_type} chillers.")
 
     # Check for a heat exchanger fluid to fluid-- that lets you know if this is a primary loop
     has_secondary_plant_loop = !plant_loop.demandComponents(OpenStudio::Model::HeatExchangerFluidToFluid.iddObjectType).empty?
@@ -305,7 +305,7 @@ class ASHRAE901PRM < Standard
 
     # Write EMS program
     if num_of_chillers > 3
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.PlantLoop', "EMS Code for multiple chiller pump has not been written for greater than 2 chillers. This has #{num_of_chillers} chillers")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ashrae_90_1_prm.PlantLoop', "EMS Code for multiple chiller pump has not been written for greater than 2 chillers. This has #{num_of_chillers} chillers")
     elsif num_of_chillers == 3
       add_ems_program_for_3_pump_chiller_plant(model, sorted_chiller_list, primary_plant)
     elsif num_of_chillers == 2

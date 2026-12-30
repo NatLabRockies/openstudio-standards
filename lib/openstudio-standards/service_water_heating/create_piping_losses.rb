@@ -43,7 +43,7 @@ module OpenstudioStandards
 
         # calculate the piping length
         pipe_length_ft = 2.0 * (Math.sqrt(floor_area_ft2 / number_of_stories) + (10.0 * (number_of_stories - 1.0)))
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ServiceWaterHeating', "Pipe length #{pipe_length_ft.round}ft = 2.0 * ( (#{floor_area_ft2.round}ft2 / #{number_of_stories} stories)^0.5 + (10.0ft * (#{number_of_stories} stories - 1.0) ) )")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.service_water_heating.create_piping_losses', "Pipe length #{pipe_length_ft.round}ft = 2.0 * ( (#{floor_area_ft2.round}ft2 / #{number_of_stories} stories)^0.5 + (10.0ft * (#{number_of_stories} stories - 1.0) ) )")
       else
         # For non-circulating systems, assume water heater is close to point of use
 
@@ -51,7 +51,7 @@ module OpenstudioStandards
         pipe_length_m = pipe_length.nil? ? 6.1 : pipe_length
 
         pipe_length_ft = OpenStudio.convert(pipe_length_m, 'm', 'ft').get
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ServiceWaterHeating', "Pipe length #{pipe_length_ft.round}ft. For non-circulating systems, assume water heater is close to point of use.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.service_water_heating.create_piping_losses', "Pipe length #{pipe_length_ft.round}ft. For non-circulating systems, assume water heater is close to point of use.")
       end
 
       # For systems whose water heater object represents multiple pieces
@@ -71,7 +71,7 @@ module OpenstudioStandards
         # if more than 1 water heater, multiply the pipe length by the number of water heaters,
         # unless the user has specified a pipe length
         if comp_qty > 1 && pipe_length.nil?
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ServiceWaterHeating', "Piping length has been multiplied by #{comp_qty}X because #{water_heater.name} represents #{comp_qty} pieces of equipment.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.service_water_heating.create_piping_losses', "Piping length has been multiplied by #{comp_qty}X because #{water_heater.name} represents #{comp_qty} pieces of equipment.")
           pipe_length_ft *= comp_qty
           break
         end
@@ -142,7 +142,7 @@ module OpenstudioStandards
 
       heat_loss_pipe.addToNode(service_water_loop.demandInletNode)
 
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ServiceWaterHeating', "Added #{pipe_length_ft.round}ft of #{pipe_construction.name} losing heat to #{air_temperature_f.round}F air to #{service_water_loop.name}.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.service_water_heating.create_piping_losses', "Added #{pipe_length_ft.round}ft of #{pipe_construction.name} losing heat to #{air_temperature_f.round}F air to #{service_water_loop.name}.")
       return true
     end
 

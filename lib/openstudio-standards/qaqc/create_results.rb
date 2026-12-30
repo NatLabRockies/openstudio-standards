@@ -54,7 +54,7 @@ module OpenstudioStandards
       if floor_area.is_initialized
         result_elems << OpenStudio::Attribute.new('floor_area', floor_area.get, 'm^2')
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.QAQC', 'Building floor area not found')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.qaqc.create_results', 'Building floor area not found')
         return false
       end
 
@@ -67,12 +67,12 @@ module OpenstudioStandards
         elsif inf_appr.get == 'CurrentDollar'
           inf_appr = 'Current Dollar'
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.QAQC', "Inflation approach: #{inf_appr.get} not recognized")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.qaqc.create_results', "Inflation approach: #{inf_appr.get} not recognized")
           return OpenStudio::Attribute.new('report', result_elems)
         end
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.QAQC', "Inflation approach = #{inf_appr}")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.qaqc.create_results', "Inflation approach = #{inf_appr}")
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.QAQC', 'Could not determine inflation approach used')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.qaqc.create_results', 'Could not determine inflation approach used')
         return OpenStudio::Attribute.new('report', result_elems)
       end
 
@@ -83,11 +83,11 @@ module OpenstudioStandards
         if base_yr.get =~ /\d\d\d\d/
           base_yr = base_yr.get.match(/\d\d\d\d/)[0].to_f
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.QAQC', "Could not determine the analysis start year from #{base_yr.get}")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.qaqc.create_results', "Could not determine the analysis start year from #{base_yr.get}")
           return OpenStudio::Attribute.new('report', result_elems)
         end
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.QAQC', 'Could not determine analysis start year')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.qaqc.create_results', 'Could not determine analysis start year')
         return OpenStudio::Attribute.new('report', result_elems)
       end
 
@@ -98,7 +98,7 @@ module OpenstudioStandards
         OpenStudio.logFree(OpenStudio::Error, "Analysis length = #{length_yrs.get} yrs")
         length_yrs = length_yrs.get
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.QAQC', 'Could not determine analysis length')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.qaqc.create_results', 'Could not determine analysis length')
         return OpenStudio::Attribute.new('report', result_elems)
       end
 
@@ -339,7 +339,7 @@ module OpenstudioStandards
         if @sql.hoursSimulated.is_initialized
           hrs_sim = @sql.hoursSimulated.get
           if hrs_sim != 8760
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.QAQC', "Simulation was only #{hrs_sim} hrs; EDA requires an annual simulation (8760 hrs)")
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.qaqc.create_results', "Simulation was only #{hrs_sim} hrs; EDA requires an annual simulation (8760 hrs)")
             return OpenStudio::Attribute.new('report', result_elems)
           end
         end
@@ -350,14 +350,14 @@ module OpenstudioStandards
         if elec.is_initialized
           timeseries_yr = elec.get.dateTimes[0].date.year
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.QAQC', 'Peak Demand timeseries (Electricity:Facility at zone timestep) could not be found, cannot determine the informatino needed to calculate savings or incentives.')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.qaqc.create_results', 'Peak Demand timeseries (Electricity:Facility at zone timestep) could not be found, cannot determine the informatino needed to calculate savings or incentives.')
         end
         # Setup the peak demand time window based on input arguments.
         # Note that holidays and weekends are not excluded because
         # of a bug in EnergyPlus dates.
         # This will only impact corner-case buildings that have
         # peak demand on weekends or holidays, which is unusual.
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.QAQC', "Peak Demand window is #{start_mo} #{start_day} to #{end_mo} #{end_day} from #{start_hr}:00 to #{end_hr}:00.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.qaqc.create_results', "Peak Demand window is #{start_mo} #{start_day} to #{end_mo} #{end_day} from #{start_hr}:00 to #{end_hr}:00.")
         start_date = OpenStudio::DateTime.new(OpenStudio::Date.new(OpenStudio::MonthOfYear.new(start_mo), start_day, timeseries_yr), OpenStudio::Time.new(0, 0, 0, 0))
         end_date = OpenStudio::DateTime.new(OpenStudio::Date.new(OpenStudio::MonthOfYear.new(end_mo), end_day, timeseries_yr), OpenStudio::Time.new(0, 24, 0, 0))
         start_time = OpenStudio::Time.new(0, start_hr, 0, 0)
@@ -374,7 +374,7 @@ module OpenstudioStandards
             day_types << day_type_vals[i]
           end
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.QAQC', 'Day Type timeseries (Site Day Type Index at zone timestep) could not be found, cannot accurately determine the peak demand.')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.qaqc.create_results', 'Day Type timeseries (Site Day Type Index at zone timestep) could not be found, cannot accurately determine the peak demand.')
         end
 
         # electricity_peak_demand
@@ -445,15 +445,15 @@ module OpenstudioStandards
           elec_peak_demand_hourly_j_per_hr = elec_peak_demand_timestep_j / int_len_hrs
           electricity_peak_demand = OpenStudio.convert(elec_peak_demand_hourly_j_per_hr, kilowatt_unit).get.value
           demand_elems << OpenStudio::Attribute.new('electricity_peak_demand', electricity_peak_demand, 'kW')
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.QAQC', "Peak Demand = #{electricity_peak_demand.round(2)}kW on #{electricity_peak_demand_time}")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.qaqc.create_results', "Peak Demand = #{electricity_peak_demand.round(2)}kW on #{electricity_peak_demand_time}")
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.QAQC', 'Peak Demand timeseries (Electricity:Facility at zone timestep) could not be found, cannot determine the informatino needed to calculate savings or incentives.')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.qaqc.create_results', 'Peak Demand timeseries (Electricity:Facility at zone timestep) could not be found, cannot determine the informatino needed to calculate savings or incentives.')
           demand_elems << OpenStudio::Attribute.new('electricity_peak_demand', 0.0, 'kW')
         end
 
         # Describe the TOU periods
         electricity_consumption_tou_periods.each do |tou_pd|
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.QAQC', "TOU period #{tou_pd['tou_id']} represents #{tou_pd['tou_name']} and covers #{tou_pd['start_mo']}-#{tou_pd['start_day']} to #{tou_pd['end_mo']}-#{tou_pd['end_day']} from #{tou_pd['start_hr']} to #{tou_pd['end_hr']}, skip weekends = #{tou_pd['skip_weekends']}, skip holidays = #{tou_pd['skip_holidays']}")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.qaqc.create_results', "TOU period #{tou_pd['tou_id']} represents #{tou_pd['tou_name']} and covers #{tou_pd['start_mo']}-#{tou_pd['start_day']} to #{tou_pd['end_mo']}-#{tou_pd['end_day']} from #{tou_pd['start_hr']} to #{tou_pd['end_hr']}, skip weekends = #{tou_pd['skip_weekends']}, skip holidays = #{tou_pd['skip_holidays']}")
         end
 
         # electricity time-of-use periods
@@ -515,17 +515,17 @@ module OpenstudioStandards
             end
             # Ensure that the value fell into a period
             unless tou_period_assigned
-              OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.QAQC', "Did not find a TOU period covering #{time} on #{date}, kWh will not be included in any TOU period.")
+              OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.qaqc.create_results', "Did not find a TOU period covering #{time} on #{date}, kWh will not be included in any TOU period.")
             end
           end
           # Register values for any time-of-use period with kWh
           electricity_tou_vals.each do |tou_pd_id, joules_in_pd|
             gj_in_pd = OpenStudio.convert(joules_in_pd, 'J', 'GJ').get
             kwh_in_pd = OpenStudio.convert(joules_in_pd, 'J', 'kWh').get
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.QAQC', "TOU period #{tou_pd_id} annual electricity consumption = #{kwh_in_pd} kWh.")
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.qaqc.create_results', "TOU period #{tou_pd_id} annual electricity consumption = #{kwh_in_pd} kWh.")
           end
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.QAQC', 'Electricity timeseries (Electricity:Facility at zone timestep) could not be found, cannot determine the information needed to calculate savings or incentives.')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.qaqc.create_results', 'Electricity timeseries (Electricity:Facility at zone timestep) could not be found, cannot determine the information needed to calculate savings or incentives.')
         end
 
         # electricity_annual_avg_peak_demand
@@ -609,7 +609,7 @@ module OpenstudioStandards
           dist_clg_peak_demand_hourly_j_per_hr = dist_clg_peak_demand_timestep_j / int_len_hrs
           district_cooling_peak_demand = OpenStudio.convert(dist_clg_peak_demand_hourly_j_per_hr, kilowatt_unit).get.value
           demand_elems << OpenStudio::Attribute.new('district_cooling_peak_demand', district_cooling_peak_demand, 'kW')
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.QAQC', "District Cooling Peak Demand = #{district_cooling_peak_demand.round(2)}kW on #{ann_dist_clg_peak_demand_time}")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.qaqc.create_results', "District Cooling Peak Demand = #{district_cooling_peak_demand.round(2)}kW on #{ann_dist_clg_peak_demand_time}")
         else
           demand_elems << OpenStudio::Attribute.new('district_cooling_peak_demand', 0.0, 'kW')
         end
@@ -673,14 +673,14 @@ module OpenstudioStandards
             end
             # Ensure that the value fell into a period
             unless tou_period_assigned
-              OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.QAQC', "Did not find a TOU period covering #{time} on #{date}, kWh will not be included in any TOU period.")
+              OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.qaqc.create_results', "Did not find a TOU period covering #{time} on #{date}, kWh will not be included in any TOU period.")
             end
           end
           # Register values for any time-of-use period with kWh
           dist_clg_tou_vals.each do |tou_pd_id, joules_in_pd|
             gj_in_pd = OpenStudio.convert(joules_in_pd, 'J', 'GJ').get
             kwh_in_pd = OpenStudio.convert(joules_in_pd, 'J', 'kWh').get
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.QAQC', "TOU period #{tou_pd_id} annual district cooling consumption = #{kwh_in_pd} kWh.")
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.qaqc.create_results', "TOU period #{tou_pd_id} annual district cooling consumption = #{kwh_in_pd} kWh.")
           end
         else
           # If TOU periods were specified but this model has no district cooling, report zeroes
@@ -691,7 +691,7 @@ module OpenstudioStandards
         end
 
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.QAQC', 'Could not find an annual run period')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.qaqc.create_results', 'Could not find an annual run period')
         return OpenStudio::Attribute.new('report', result_elems)
       end
 
@@ -867,7 +867,7 @@ module OpenstudioStandards
           end_uses_elems << OpenStudio::Attribute.new(end_use_map[end_use_cat_type.value], cost_by_end_use[end_use_cat_type], 'dollars')
         end
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.QAQC', 'End-Use table not available in results; could not retrieve monthly costs by end use')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.qaqc.create_results', 'End-Use table not available in results; could not retrieve monthly costs by end use')
         return OpenStudio::Attribute.new('report', result_elems)
       end
 

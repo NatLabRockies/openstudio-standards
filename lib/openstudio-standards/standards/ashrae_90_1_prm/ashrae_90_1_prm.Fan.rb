@@ -27,7 +27,7 @@ module ASHRAE901PRMFan
     motors = standards_data['motors']
     motor_properties = model_find_object(motors, {}, capacity = nil, date = nil, area = nil, num_floors = nil, fan_motor_bhp = motor_bhp)
     if motor_properties.nil?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Fan', "For #{fan.name}, could not find motor properties using search criteria: motor_bhp = #{motor_bhp} bhp. Use #{fan_motor_eff} as a placeholder.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ashrae_90_1_prm.Fan', "For #{fan.name}, could not find motor properties using search criteria: motor_bhp = #{motor_bhp} bhp. Use #{fan_motor_eff} as a placeholder.")
       return [fan_motor_eff, motor_bhp.round]
     end
 

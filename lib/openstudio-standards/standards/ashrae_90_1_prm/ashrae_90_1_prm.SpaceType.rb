@@ -65,7 +65,7 @@ class ASHRAE901PRM < Standard
       lights_name = "#{space_type.name} Lights"
       instance.setName(lights_name)
       instance.setSpaceType(space_type)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} had no lights, one has been created.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.SpaceType', "#{space_type.name} had no lights, one has been created.")
       space_type.additionalProperties.setFeature('regulated_lights_name', lights_name)
       regulated_lights << instance
     else
@@ -166,7 +166,7 @@ class ASHRAE901PRM < Standard
       update_power_equipment_credits(power_equipment, user_equip_data, power_schedule_hash, space_type, user_space_data)
     else
       # The electric equipment is either an elevator or refrigeration
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ElectricEquipment', "#{power_equipment.name} is an elevator or refrigeration according to the user data provided. Skip receptacle power credit.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.SpaceType', "#{power_equipment.name} is an elevator or refrigeration according to the user data provided. Skip receptacle power credit.")
       return false
     end
     return true
@@ -300,7 +300,7 @@ class ASHRAE901PRM < Standard
       receptacle_power_credits = rc * 0.1
     elsif user_power_equipment.key?('receptacle_power_savings') && !user_power_equipment['receptacle_power_savings'].nil?
       receptacle_power_credits = user_power_equipment['receptacle_power_savings'].to_f
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ElectricEquipment', "#{power_equipment.name.get} has a user specified receptacle power saving credit #{receptacle_power_credits}. The modeler needs to make sure the credit is approved by a rating authority per Table G3.1 section 12.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.SpaceType', "#{power_equipment.name.get} has a user specified receptacle power saving credit #{receptacle_power_credits}. The modeler needs to make sure the credit is approved by a rating authority per Table G3.1 section 12.")
     end
 
     # process user space data
@@ -448,7 +448,7 @@ class ASHRAE901PRM < Standard
           new_definition = definition.clone.to_LightsDefinition.get
           new_definition.setWattsperSpaceFloorArea(OpenStudio.convert(lighting_per_area.to_f, 'W/ft^2', 'W/m^2').get)
           inst.setLightsDefinition(new_definition)
-          OpenStudio.logFree(OpenStudio::Info, 'log.prm', "#{space_type.name} set LPD to #{lighting_per_area} W/ft^2.")
+          OpenStudio.logFree(OpenStudio::Info, 'prm.log', "#{space_type.name} set LPD to #{lighting_per_area} W/ft^2.")
         end
       end
       space_array.push(space)

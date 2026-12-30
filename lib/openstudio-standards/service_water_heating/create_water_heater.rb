@@ -97,7 +97,7 @@ module OpenstudioStandards
         water_heating_sizing.setDesignMode('PeakDraw')
         water_heating_sizing.setTimeforTankRecovery(0.5)
       when 'HeatPump', 'SimpleHeatPump'
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ServiceWaterHeating', 'Simple workaround to represent heat pump water heaters without incurring significant runtime penalty associated with using correct objects.')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.service_water_heating.create_water_heater', 'Simple workaround to represent heat pump water heaters without incurring significant runtime penalty associated with using correct objects.')
         # Make a part-load efficiency modifier curve with a value above 1, which is multiplied by the nominal efficiency of 100% to represent the COP of a HPWH.
         # @todo could make this workaround better by using EMS to modify this curve output in realtime based on the OA temperature.
         hpwh_cop = 2.8
@@ -119,7 +119,7 @@ module OpenstudioStandards
         water_heater.setOffCycleLossCoefficienttoAmbientTemperature(1.053)
         water_heater.setOnCycleLossCoefficienttoAmbientTemperature(1.053)
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ServiceWaterHeating', "#{water_heater_fuel} is not a valid water heater fuel.  Valid choices are NaturalGas, Electricity, and HeatPump.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.service_water_heating.create_water_heater', "#{water_heater_fuel} is not a valid water heater fuel.  Valid choices are NaturalGas, Electricity, and HeatPump.")
       end
 
       # set water temperature properties
@@ -176,7 +176,7 @@ module OpenstudioStandards
       # add the water heater to the service water loop if provided
       service_water_loop&.addSupplyBranchForComponent(water_heater)
 
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ServiceWaterHeating', "Added water heater called #{water_heater.name}")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.service_water_heating.create_water_heater', "Added water heater called #{water_heater.name}")
 
       return water_heater
     end
@@ -485,7 +485,7 @@ module OpenstudioStandards
           service_water_temperature_schedule = service_water_temperature_schedule.to_ScheduleRuleset.get
           schedule_type = 'Schedule:Year'
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ServiceWaterHeating', "Unsupported schedule type for HPWH setpoint schedule #{service_water_temperature_schedule.name}.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.service_water_heating.create_water_heater', "Unsupported schedule type for HPWH setpoint schedule #{service_water_temperature_schedule.name}.")
           return false
         end
         hpwhschedoverride_actuator = OpenStudio::Model::EnergyManagementSystemActuator.new(service_water_temperature_schedule, schedule_type, 'Schedule Value')
@@ -539,7 +539,7 @@ module OpenstudioStandards
       # add the water heater to the service water loop if provided
       service_water_loop&.addSupplyBranchForComponent(tank)
 
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ServiceWaterHeating', "Added heat pump water heater called #{tank.name}")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.service_water_heating.create_water_heater', "Added heat pump water heater called #{tank.name}")
 
       return hpwh
     end

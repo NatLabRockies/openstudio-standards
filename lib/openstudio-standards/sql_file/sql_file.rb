@@ -10,7 +10,7 @@ module OpenstudioStandards
       if OpenStudio.exists(sql_path)
         sql = OpenStudio::SqlFile.new(sql_path)
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.SqlFile', "Invalid file path #{sql_path}.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.sql_file', "Invalid file path #{sql_path}.")
         return false
       end
       return sql
@@ -68,7 +68,7 @@ module OpenstudioStandards
 
       # make sure the annual run exists
       unless ann_env_pd
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.SqlFile', 'Cannot find the annual simulation run period.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.sql_file', 'Cannot find the annual simulation run period.')
         return false
       end
 
@@ -82,7 +82,7 @@ module OpenstudioStandards
     def self.model_get_sql_file(model)
       # Ensure that the model has a sql file associated with it
       if model.sqlFile.empty?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.SqlFile', 'Failed to retrieve data because the sql file containing results is missing.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.sql_file', 'Failed to retrieve data because the sql file containing results is missing.')
         return false
       end
 
