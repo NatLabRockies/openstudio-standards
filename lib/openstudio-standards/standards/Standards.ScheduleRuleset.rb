@@ -20,7 +20,8 @@ class Standard
       'Friday' => 5,
       'Saturday' => 6
     }
-    start_day_num = start_day_map[start_day]
+    # Models using a TMY file typically have 'UseWeatherFile' as the start day, so default to Sunday
+    start_day_num = start_day_map.fetch(start_day, 0)
     weekday_values = []
     day_of_week = start_day_num
     num_of_days = values.size / 24
