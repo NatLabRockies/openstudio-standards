@@ -580,6 +580,8 @@ module OpenstudioStandards
           # cooling_tower.setLowSpeedNominalCapacitySizingFactor
         when 'Variable Speed Fan'
           cooling_tower = OpenStudio::Model::CoolingTowerVariableSpeed.new(model)
+          # Set the model type explicitly so results do not change if the OpenStudio default changes
+          cooling_tower.setModelType('CoolToolsCrossFlow')
           cooling_tower.setDesignRangeTemperature(dsgn_sup_wtr_temp_delt_k)
           cooling_tower.setDesignApproachTemperature(wet_bulb_approach_k)
           cooling_tower.setFractionofTowerCapacityinFreeConvectionRegime(0.125)
@@ -833,6 +835,8 @@ module OpenstudioStandards
           cooling_equipment_stpt_manager.setName("#{heat_pump_water_loop.name} Cooling Tower Scheduled Dual Setpoint")
         when 'CoolingTowerVariableSpeed'
           cooling_equipment = OpenStudio::Model::CoolingTowerVariableSpeed.new(model)
+          # Set the model type explicitly so results do not change if the OpenStudio default changes
+          cooling_equipment.setModelType('CoolToolsCrossFlow')
           cooling_equipment.setName("#{heat_pump_water_loop.name} CoolingTowerVariableSpeed")
           heat_pump_water_loop.addSupplyBranchForComponent(cooling_equipment)
           cooling_equipment_stpt_manager.setName("#{heat_pump_water_loop.name} Cooling Tower Scheduled Dual Setpoint")
