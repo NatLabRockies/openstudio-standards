@@ -497,7 +497,9 @@ module OpenstudioStandards
           if !stories_flat.empty?
             stories_flat.last.each { |s, m| compare_hash[s] = flat_hash[s] if flat_hash[s] != m }
           end
-          if (bar_hash[:story_multiplier_method] != 'None' && stories_flat.last == flat_hash) || (bar_hash[:story_multiplier_method] != 'None' && compare_hash.size == 1 && compare_hash.include?(:multiplier))
+          # basements are not multiplied, each one is a separate story in story_hash
+          matches_last_story = stories_flat.last == flat_hash || (compare_hash.size == 1 && compare_hash.include?(:multiplier))
+          if bar_hash[:story_multiplier_method] != 'None' && flat_hash[:story_type] != 'b' && matches_last_story
             stories_flat.last[:multiplier] += v[:story_min_multiplier]
           else
             stories_flat << flat_hash
@@ -828,7 +830,7 @@ module OpenstudioStandards
         end
       end
 
-      # sort stories (by name for now but need better way)
+      # collect stories, sorted by elevation below to match the low to high order of stories_flat
       sorted_stories = {}
       new_spaces.each do |space|
         next if !space.buildingStory.is_initialized
@@ -843,7 +845,7 @@ module OpenstudioStandards
       space_type_wwr_overrides = {}
 
       # loop through building stories, spaces, and surfaces
-      sorted_stories.sort.each_with_index do |(key, story), i|
+      sorted_stories.values.sort_by { |story| story.nominalZCoordinate.get }.each_with_index do |story, i|
         # flag for adiabatic floor if building doesn't have ground exposed floor
         if stories_flat[i][:bottom_story_ground_exposed_floor] == false
           adiabatic_floor = true
