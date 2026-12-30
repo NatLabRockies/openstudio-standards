@@ -7,7 +7,7 @@ Pull request overview
 
 ### Pull Request Author
 
-<!--- Add to this list or remove from it as applicable.  This is a simple templated set of guidelines. -->
+<!--- Add to this list or remove from it as applicable.  This is a simple template. -->
 
  - [ ] Method changes or additions
  - [ ] Data changes or additions
