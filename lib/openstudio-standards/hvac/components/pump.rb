@@ -148,7 +148,7 @@ module OpenstudioStandards
       # Older SDK: absolute minimum flow rate
       design_flow_m3_per_s = OpenstudioStandards::HVAC.pump_get_rated_flow_rate(pump_variable_speed)
       if design_flow_m3_per_s.nil? || design_flow_m3_per_s <= 0.0
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.HVAC.pump', "For #{pump_variable_speed.name}, could not find design flow rate, minimum flow will not be set.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.components.pump', "For #{pump_variable_speed.name}, could not find design flow rate, minimum flow will not be set.")
         return false
       end
       return pump_variable_speed.setMinimumFlowRate(minimum_flow_fraction * design_flow_m3_per_s)
