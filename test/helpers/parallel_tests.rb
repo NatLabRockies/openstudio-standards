@@ -85,8 +85,13 @@ class ParallelTestHelper
     # but instead must load the file and inspect the objects.
     # However, to keep minitest/autorun from actually running
     # the tests at this time, we need to temporarily disable it.
+    #
+    # Several test files reopen the same class (e.g. all 90_1_prm tests use
+    # AppendixGPRMTests), so tests must be tracked per method rather than per
+    # class. A test method is attributed to the file whose loading made it
+    # appear (or redefined it), identified by [class, method, source location].
     test_files_and_test_names = []
-    test_files_already_checked = []
+    test_methods_already_found = {}
     @full_file_list.each do |test_file|
 
       # Disable minitest/autorun
@@ -95,20 +100,18 @@ class ParallelTestHelper
       # Load the test file
       require test_file
 
-      # Find the test method names
+      # Find the test method names that were added by this file
       ObjectSpace.each_object(Class) do |klass|
-        next if test_files_already_checked.include?(klass.name) # Skip files already checked
         next if klass.name.to_s == 'RunAllTests' # Don't want this to run recursively
-        klass.ancestors.each do |ancestor|
-          next unless ancestor.name == 'Minitest::Test'
-          next if klass.to_s.include?('Minitest') # Skip classes from the Minitest library itself
-          test_files_already_checked << klass.name
-          # puts "*** Test file is: #{klass}"
-          # puts "  ancestor is: #{ancestor.name}"
-          klass.runnable_methods.each do |test_name|
-            # puts "  #{test_name}"
-            test_files_and_test_names << [test_file, test_name]
-          end
+        next unless klass < ::Minitest::Test
+        next if klass.to_s.include?('Minitest') # Skip classes from the Minitest library itself
+
+        klass.runnable_methods.each do |test_name|
+          key = [klass.name, test_name, klass.instance_method(test_name).source_location]
+          next if test_methods_already_found.key?(key)
+
+          test_methods_already_found[key] = true
+          test_files_and_test_names << [test_file, test_name]
         end
       end
 

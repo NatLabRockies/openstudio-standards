@@ -318,6 +318,31 @@ class AppendixGPRMTests < Minitest::Test
     end
   end
 
+  # Check the fan power of a baseline System 5 through 8 central VAV fan
+  #
+  # Baseline fan power for Systems 5 through 8 is 0.0013 bhp/cfm (G3.1.2.9),
+  # i.e. what is expected if it wasn't for the deduction below.
+  # Systems 6 and 8 have central electric resistance heat, so the
+  # Table 6.5.3.1-2 deduction of 0.2 in. w.c. applies to the zones they
+  # serve: 0.0013 - 0.2 / 4131 bhp/cfm. The library calculates the
+  # deduction from the zone design air flow rates rather than the fan
+  # design air flow rate, so the comparison uses a small tolerance.
+  #
+  # @param fan [OpenStudio::Model::FanVariableVolume] central VAV fan
+  # @param fan_bhp_ip [Float] fan brake horsepower per cfm
+  # @param sub_text [String] description of the case for error messages
+  def check_central_vav_fan_bhp_per_cfm(fan, fan_bhp_ip, sub_text)
+    expected_fan_bhp_ip = 0.0013
+    if fan.airLoopHVAC.is_initialized
+      deduction_zone = fan.airLoopHVAC.get.thermalZones.find { |zone| zone.additionalProperties.hasFeature('has_fan_power_deduction_system_with_central_electric_resistance_heat') }
+      unless deduction_zone.nil?
+        deduction_mult = deduction_zone.additionalProperties.getFeatureAsDouble('has_fan_power_deduction_system_with_central_electric_resistance_heat').get
+        expected_fan_bhp_ip -= 0.2 * deduction_mult / 4131.0
+      end
+    end
+    assert_in_delta(expected_fan_bhp_ip, fan_bhp_ip, 0.000005, "Fan power for central fan #{fan.name} in #{sub_text} is #{fan_bhp_ip.round(7)} bhp/cfm instead of #{expected_fan_bhp_ip.round(7)} bhp/cfm.")
+  end
+
   # Check if any baseline system type is PVAV
   # @param model, sub_text for error messages
   def check_if_pvav(model, sub_text)
@@ -343,7 +368,7 @@ class AppendixGPRMTests < Minitest::Test
       fan_power_si = OpenstudioStandards::HVAC.fan_fanpower(fan) / OpenstudioStandards::HVAC.fan_design_air_flow(fan)
       fan_power_ip = fan_power_si / OpenStudio.convert(1, 'm^3/s', 'cfm').get
       fan_bhp_ip = fan_power_ip * fan.motorEfficiency / 746.0
-      assert(fan_bhp_ip.round(4) == 0.0013, "Fan power for central fan in #{sub_text} is #{fan_bhp_ip.round(4)} instead of 0.0013.")
+      check_central_vav_fan_bhp_per_cfm(fan, fan_bhp_ip, sub_text)
       fan_bhp_ip *= OpenStudio.convert(OpenstudioStandards::HVAC.fan_design_air_flow(fan), 'm^3/s', 'cfm').get
       if fan_bhp_ip <= 20.0 && fan_bhp_ip > 15.0
         assert(fan.motorEfficiency == 0.91, "Fan motor efficiency for #{fan.name} in #{sub_text} is #{fan.motorEfficiency}, 0.91 is expected.")
@@ -428,7 +453,7 @@ class AppendixGPRMTests < Minitest::Test
       fan_power_si = OpenstudioStandards::HVAC.fan_fanpower(fan) / OpenstudioStandards::HVAC.fan_design_air_flow(fan)
       fan_power_ip = fan_power_si / OpenStudio.convert(1, 'm^3/s', 'cfm').get
       fan_bhp_ip = fan_power_ip * fan.motorEfficiency / 746.0
-      assert(fan_bhp_ip.round(4) == 0.0013, "Fan power for central fan in #{sub_text} is #{fan_power_ip.round(4)} instead of 0.0013.")
+      check_central_vav_fan_bhp_per_cfm(fan, fan_bhp_ip, sub_text)
       fan_bhp_ip *= OpenStudio.convert(OpenstudioStandards::HVAC.fan_design_air_flow(fan), 'm^3/s', 'cfm').get
       if fan_bhp_ip <= 20.0 && fan_bhp_ip > 15.0
         assert(fan.motorEfficiency == 0.91, "Fan motor efficiency for #{fan.name} in #{sub_text} is #{fan.motorEfficiency}, 0.91 is expected.")
