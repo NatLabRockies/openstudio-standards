@@ -82,4 +82,16 @@ class TestMisc < Minitest::Test
     weekday_values = std.get_weekday_values_from_8760(model, values, false)
     assert_equal(10 * 24, weekday_values.size)
   end
+
+  def test_parallel_piu_fan_pressure_rise
+    model = OpenStudio::Model::Model.new
+    std = Standard.build('90.1-2013')
+    fan = OpenstudioStandards::HVAC.create_typical_fan(model, 'PFP_Fan')
+    fan.setMaximumFlowRate(0.5)
+    reheat_coil = OpenStudio::Model::CoilHeatingElectric.new(model)
+    OpenStudio::Model::AirTerminalSingleDuctParallelPIUReheat.new(model, model.alwaysOnDiscreteSchedule, fan, reheat_coil)
+
+    refute(std.fan_constant_volume_apply_prototype_fan_pressure_rise(fan))
+    assert_in_delta(300.0, fan.pressureRise, 0.1)
+  end
 end
