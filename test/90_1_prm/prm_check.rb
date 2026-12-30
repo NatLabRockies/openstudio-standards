@@ -621,6 +621,9 @@ class AppendixGPRMTests < Minitest::Test
       elsif building_type == 'LargeOffice' || building_type == 'MediumOffice'
         # Check that the datacenter basement is assigned to system 11, PSZ-VAV
         check_cmp_dtctr_system_type(model)
+        # Check that the chilled water plant is a primary/secondary system, whether it serves systems 7 and 8 or 11
+        chiller_plants_checked = check_chw_primary_secondary(model)
+        assert(chiller_plants_checked > 0, "No chiller plant found in the #{run_id} baseline model.") if mod_str.to_s.include?('increase_computer_rooms_epd')
         # Check the fan power allowance of system 11 (if any)
         check_sz_vav_allowable_fan_bhp(model)
       end
@@ -1038,6 +1041,41 @@ class AppendixGPRMTests < Minitest::Test
     end
   end
 
+  # Check that a heated-only zone is only served by a heating and ventilation system (System 9 or 10) when it is
+  # a storage, stairwell, vestibule, electrical/mechanical or restroom zone that does not exchange air with a cooled zone
+  # In the baseline, System 10 is modeled with a unit heater in the zone, other zones are served by air loops
+  #
+  # @param prototypes_base [Hash] Baseline prototypes
+  def check_heated_only_system_zones(prototypes_base)
+    heated_only_zone_name = 'Perimeter_ZN_1 ZN'
+    prototypes_base.each do |prototype, model|
+      building_type, _template, climate_zone, _user_data_dir, mod = prototype
+      mod_names = mod.map(&:first)
+      case_name = "#{building_type} #{climate_zone} (#{mod_names.join(', ')})"
+
+      zone = model.getThermalZoneByName(heated_only_zone_name).get
+      system_type = zone.additionalProperties.getFeatureAsString('baseline_system_type').get
+
+      # System 10 (electric heating and ventilation) is expected in climate zone 2A
+      if mod_names.include?('set_zone_space_type') && !mod_names.include?('add_zone_mixing')
+        assert_equal('Electric_Furnace', system_type, "Heated-only storage zone #{heated_only_zone_name} should be served by System 10 (Electric_Furnace) in #{case_name}.")
+        assert(!zone.airLoopHVAC.is_initialized, "System 10 serving #{heated_only_zone_name} should not be an air loop in #{case_name}.")
+        assert(zone.equipment.any? { |equipment| equipment.to_ZoneHVACUnitHeater.is_initialized }, "System 10 serving #{heated_only_zone_name} should be a unit heater in #{case_name}.")
+      else
+        assert_equal('PSZ_HP', system_type, "Heated-only zone #{heated_only_zone_name} should be served by the main baseline system (PSZ_HP) in #{case_name}.")
+        assert(zone.airLoopHVAC.is_initialized, "Zone #{heated_only_zone_name} should be served by an air loop in #{case_name}.")
+      end
+
+      # The other conditioned zones are cooled and must always be on the main baseline system
+      model.getThermalZones.sort.each do |other_zone|
+        next if other_zone == zone || !other_zone.additionalProperties.getFeatureAsString('baseline_system_type').is_initialized
+
+        other_system_type = other_zone.additionalProperties.getFeatureAsString('baseline_system_type').get
+        assert_equal('PSZ_HP', other_system_type, "Cooled zone #{other_zone.name} should be served by the main baseline system (PSZ_HP) in #{case_name}.")
+      end
+    end
+  end
+
   #
   # testing method for PRM 2019 baseline HVAC sizing, specific testing objectives are commented inline
   #
@@ -1145,20 +1183,25 @@ class AppendixGPRMTests < Minitest::Test
       # "The baseline building design shall be modeled with the same number of floors and
       # identical conditioned floor area as the proposed design."
       # So it is assumed that the baseline space conditioning category shall be the same as the proposed.
+      conv_fact = OpenStudio.convert(1, 'm^3/s', 'ft^3/min').get / OpenStudio.convert(1, 'm^2', 'ft^2').to_f
       if baseline_or_proposed == 'baseline'
         infil_rate = 1.0
       else
-        # if building_type == 'SmallOffice'
-        #   infil_rate = 0.22
-        # elsif building_type == 'LargeHotel'
-        #   infil_rate = 0.50
-        # elsif building_type == 'Warehouse'
-        #   infil_rate = 0.61
-        # end
-        infil_rate = 1.0
+        # The proposed model rate depends on the building user data, see Table G3.1 row 5 in 90.1-2019:
+        # - Whole-building air leakage testing completed: the user model (measured) rate is kept.
+        # - Air barrier verification (Section 5.9.1.2): 0.6 cfm/ft2.
+        # - Otherwise, the baseline rate (1.0 cfm/ft2) is used.
+        user_data_file = "#{@@json_dir}/#{user_data_dir}/userdata_building.csv"
+        user_building = File.exist?(user_data_file) ? CSV.read(user_data_file, headers: true).find { |row| row['name'] == building_type } : nil
+        if user_building && user_building['infiltration_modeled_from_field_verification_results'].to_s.downcase == 'true'
+          infil_rate = (std.model_current_building_envelope_infiltration_at_75pa(prototypes[prototype], prototypes_spc_area_calc[prototype]) * conv_fact).round(2)
+        elsif user_building && user_building['air_barrier_verification'].to_s.downcase == 'true'
+          infil_rate = 0.6
+        else
+          infil_rate = 1.0
+        end
       end
 
-      conv_fact = OpenStudio.convert(1, 'm^3/s', 'ft^3/min').to_f / OpenStudio.convert(1, 'm^2', 'ft^2').to_f
       model_infil_rate = (std.model_current_building_envelope_infiltration_at_75pa(model, prototypes_spc_area_calc[prototype]) * conv_fact).round(2)
       assert(model_infil_rate == infil_rate, "The #{baseline_or_proposed} air leakage rate of the building envelope (#{building_type}) at a fixed building pressure of 75 Pa (#{model_infil_rate} cfm/ft2) is different than the requirement (#{infil_rate} cfm/ft2).")
     end
@@ -1492,6 +1535,20 @@ class AppendixGPRMTests < Minitest::Test
         assert(n_boilers == n_expected_boilers,
                msg = "Baseline system failed. Number of boilers equaled #{n_boilers} when it should be #{n_expected_boilers}.
                     Please review section G3.1.3.2 of Appendix G for guidance.")
+
+        # Check that multiple boilers are staged as required by the load
+        next unless n_boilers > 1
+
+        assert(plant_loop.plantEquipmentOperationHeatingLoad.is_initialized,
+               msg = "Baseline system failed. #{plant_loop.name} has #{n_boilers} boilers but no heating load operation scheme to stage them.")
+        scheme = plant_loop.plantEquipmentOperationHeatingLoad.get
+        upper_limits = scheme.loadRangeUpperLimits.to_a
+        assert(upper_limits.size == n_boilers,
+               msg = "Baseline system failed. #{plant_loop.name} heating operation scheme has #{upper_limits.size} load ranges when it should have #{n_boilers}.")
+        upper_limits.each_with_index do |upper_limit, i|
+          assert(scheme.equipment(upper_limit).size == i + 1,
+                 msg = "Baseline system failed. Stage #{i + 1} of #{plant_loop.name} heating operation scheme should include #{i + 1} boiler(s).")
+        end
       end
     end
   end
@@ -1870,6 +1927,48 @@ class AppendixGPRMTests < Minitest::Test
     end
   end
 
+  # Check that baseline fenestration is flush with the exterior wall, has no frame and no shading devices
+  #
+  # @param prototypes [Hash] User models
+  # @param prototypes_base [Hash] Baseline models
+  def check_fenestration_shading_recess(prototypes, prototypes_base)
+    prototypes_base.each do |prototype, model_baseline|
+      building_type, template, climate_zone, user_data_dir, mod = prototype
+      model_user = prototypes[prototype]
+      model_desc = "#{building_type}, #{template}, #{climate_zone}"
+
+      # Make sure that the user model includes the features to be removed
+      user_windows = model_user.getSubSurfaces.select { |ss| ss.outsideBoundaryCondition == 'Outdoors' && ['FixedWindow', 'OperableWindow'].include?(ss.subSurfaceType) }
+      refute_empty(user_windows, "The #{model_desc} user model should have exterior windows.")
+      user_windows.each do |ss|
+        refute_empty(ss.shadingControls, "#{ss.name} in the #{model_desc} user model should have a shading control.")
+        assert(ss.windowPropertyFrameAndDivider.is_initialized, "#{ss.name} in the #{model_desc} user model should have a frame.")
+        plane = ss.surface.get.plane
+        assert(ss.vertices.any? { |v| (v - plane.project(v)).length > 0.1 }, "#{ss.name} in the #{model_desc} user model should be recessed.")
+      end
+      refute_empty(model_user.getShadingSurfaceGroups.reject { |g| g.shadingSurfaceType == 'Site' }, "The #{model_desc} user model should have overhangs.")
+
+      # Baseline: no shading controls
+      assert_empty(model_baseline.getShadingControls, "The #{model_desc} baseline model should not have shading controls.")
+
+      # Baseline: no overhangs or other building/space shading
+      model_baseline.getShadingSurfaceGroups.each do |group|
+        assert_equal('Site', group.shadingSurfaceType, "#{group.name} in the #{model_desc} baseline model should have been removed.")
+      end
+
+      # Baseline: exterior fenestration has no frame and is flush with its parent surface
+      baseline_sub_surfaces = model_baseline.getSubSurfaces.select { |ss| ss.outsideBoundaryCondition == 'Outdoors' }
+      refute_empty(baseline_sub_surfaces, "The #{model_desc} baseline model should have exterior fenestration.")
+      baseline_sub_surfaces.each do |ss|
+        assert(ss.windowPropertyFrameAndDivider.empty?, "#{ss.name} in the #{model_desc} baseline model should not have a frame.")
+        plane = ss.surface.get.plane
+        ss.vertices.each do |v|
+          assert_in_delta(0.0, (v - plane.project(v)).length, 1.0e-4, "#{ss.name} in the #{model_desc} baseline model should be flush with #{ss.surface.get.name}.")
+        end
+      end
+    end
+  end
+
   # Check that self-shading is disabled in the baseline models
   #
   # @param prototypes_base [Hash] Baseline prototypes
@@ -2002,6 +2101,38 @@ class AppendixGPRMTests < Minitest::Test
       else
         assert(((wwr_baseline - wwr_goal) / wwr_goal).abs < 0.01, "Baseline WWR for the #{building_type}, #{template}, #{climate_zone} model is incorrect. The WWR of the baseline model is #{wwr_baseline} but should be #{wwr_goal}.")
       end
+    end
+  end
+
+  # Check that the proposed and baseline models carry the same SiteWaterMainsTemperature object
+  # @param prototype [OpenStudio::Model::Model] user model
+  # @param proposed [OpenStudio::Model::Model] proposed model
+  # @param baseline [OpenStudio::Model::Model] baseline model
+  # @param user_defined [Boolean] true if the user model defines the object
+  def check_site_water_mains_temperature(prototype, proposed, baseline, user_defined)
+    type = 'OS:Site:WaterMainsTemperature'.to_IddObjectType
+    assert_equal(user_defined ? 1 : 0, prototype.getObjectsByType(type).size, 'Unexpected user model setup.')
+    values = [proposed, baseline].map do |model|
+      objs = model.getObjectsByType(type)
+      assert_equal(1, objs.size, 'Expected exactly one SiteWaterMainsTemperature object.')
+      mains = objs.first.to_SiteWaterMainsTemperature.get
+      assert(mains.annualAverageOutdoorAirTemperature.is_initialized)
+      assert(mains.maximumDifferenceInMonthlyAverageOutdoorAirTemperatures.is_initialized)
+      [mains.annualAverageOutdoorAirTemperature.get, mains.maximumDifferenceInMonthlyAverageOutdoorAirTemperatures.get]
+    end
+    assert_in_delta(values[0][0], values[1][0], 0.001, 'Proposed and baseline annual average temperature differ.')
+    assert_in_delta(values[0][1], values[1][1], 0.001, 'Proposed and baseline monthly temperature difference differ.')
+    if user_defined
+      mains = prototype.getSiteWaterMainsTemperature
+      assert_in_delta(mains.annualAverageOutdoorAirTemperature.get, values[1][0], 0.001, 'The user object was not kept.')
+      assert_in_delta(mains.maximumDifferenceInMonthlyAverageOutdoorAirTemperatures.get, values[1][1], 0.001, 'The user object was not kept.')
+    else
+      # Representative weather file for ASHRAE 169-2013-2A
+      weather_file = OpenstudioStandards::Weather.climate_zone_weather_file_map['ASHRAE 169-2013-2A']
+      stat_path = OpenstudioStandards::Weather.get_standards_weather_file_path(weather_file).sub('.epw', '.stat')
+      stat_file = OpenstudioStandards::Weather::StatFile.load(stat_path)
+      assert_in_delta(stat_file.mean_dry_bulb, values[1][0], 0.001)
+      assert_in_delta(stat_file.delta_dry_bulb, values[1][1], 0.001)
     end
   end
 
