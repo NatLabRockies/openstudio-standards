@@ -23,7 +23,7 @@ class Standard
 
     # Ensure space_type_properties available
     if space_type_properties.nil? || space_type_properties.empty?
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} was not found in the standards data.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.People', "#{space_type.name} was not found in the standards data.")
       return false
     end
 
@@ -43,13 +43,13 @@ class Standard
         instance.setName("#{space_type.name} People")
         instance.setSpaceType(space_type)
         thermal_comfort_models.each { |m| definition.pushThermalComfortModelType(m) }
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} had no people, one has been created.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.People', "#{space_type.name} had no people, one has been created.")
         instances << instance
       elsif instances.size > 1
         instances.each_with_index do |inst, i|
           next if i.zero?
 
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "Removed #{inst.name} from #{space_type.name}.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.People', "Removed #{inst.name} from #{space_type.name}.")
           inst.remove
         end
       end
@@ -59,7 +59,7 @@ class Standard
         definition = inst.peopleDefinition
         unless occupancy_per_area.zero?
           definition.setPeopleperSpaceFloorArea(OpenStudio.convert(occupancy_per_area / 1000, 'people/ft^2', 'people/m^2').get)
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SpaceType', "#{space_type.name} set occupancy to #{occupancy_per_area} people/1000 ft^2.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.People', "#{space_type.name} set occupancy to #{occupancy_per_area} people/1000 ft^2.")
         end
 
         # set fraction radiant

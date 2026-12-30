@@ -6,7 +6,7 @@ class Standard
   # @param prototype_input [Hash] hash of prototype inputs
   # @return [Boolean] returns true if successful, false if not
   def model_add_swh(model, building_type, prototype_input)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started Adding Service Water Heating')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ServiceWaterHeating', 'Started Adding Service Water Heating')
 
     # Add the main service water heating loop, if specified
     # for tall and super tall buildings, add main (multiple) and booster swh in model_custom_hvac_tweaks
@@ -17,11 +17,11 @@ class Standard
         wh_space_name = prototype_input['main_water_heater_space_name']
         wh_space = model.getSpaceByName(wh_space_name)
         if wh_space.empty?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Model.Model', "Cannot find a space called #{wh_space_name} in the model, water heater will not be placed in a zone.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ServiceWaterHeating', "Cannot find a space called #{wh_space_name} in the model, water heater will not be placed in a zone.")
         else
           wh_zone = wh_space.get.thermalZone
           if wh_zone.empty?
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Model.Model', "Cannot find a zone that contains the space #{wh_space_name} in the model, water heater will not be placed in a zone.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ServiceWaterHeating', "Cannot find a zone that contains the space #{wh_space_name} in the model, water heater will not be placed in a zone.")
           else
             water_heater_zone = wh_zone.get
           end
@@ -110,7 +110,7 @@ class Standard
         end
 
       elsif prototype_input['main_service_water_peak_flowrate']
-        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.model.Model', 'Adding shw by main_service_water_peak_flowrate')
+        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ServiceWaterHeating', 'Adding shw by main_service_water_peak_flowrate')
 
         # Attaches the end uses if specified as a lump value in the prototype_input
         OpenstudioStandards::ServiceWaterHeating.create_water_use(model,
@@ -120,7 +120,7 @@ class Standard
                                                                   water_use_temperature: OpenStudio.convert(prototype_input['main_water_use_temperature'], 'F', 'C').get,
                                                                   service_water_loop: main_swh_loop)
       else
-        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.model.Model', 'Adding shw by space_type_map')
+        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ServiceWaterHeating', 'Adding shw by space_type_map')
 
         # Attaches the end uses if specified by space type
         space_type_map = @space_type_map
@@ -168,7 +168,7 @@ class Standard
           end
         end
 
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "Added #{water_fixtures.size} water fixtures to model")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ServiceWaterHeating', "Added #{water_fixtures.size} water fixtures to model")
       end
     end
 
@@ -216,7 +216,7 @@ class Standard
                                                                 service_water_loop: laundry_swh_loop)
     end
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished adding Service Water Heating')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ServiceWaterHeating', 'Finished adding Service Water Heating')
 
     return true
   end
@@ -239,14 +239,14 @@ class Standard
                                       is_flow_per_area: true)
     # SpaceType
     if space.spaceType.empty?
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.model.Model', "Space #{space.name} does not have a Space Type assigned, cannot add SWH end uses.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ServiceWaterHeating', "Space #{space.name} does not have a Space Type assigned, cannot add SWH end uses.")
       return nil
     end
     space_type = space.spaceType.get
 
     # Standards Building Type
     if space_type.standardsBuildingType.empty?
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.model.Model', "Space #{space.name}'s Space Type does not have a Standards Building Type assigned, cannot add SWH end uses.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ServiceWaterHeating', "Space #{space.name}'s Space Type does not have a Standards Building Type assigned, cannot add SWH end uses.")
       return nil
     end
     stds_bldg_type = space_type.standardsBuildingType.get
@@ -254,7 +254,7 @@ class Standard
 
     # Standards Space Type
     if space_type.standardsSpaceType.empty?
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.model.Model', "Space #{space.name}'s Space Type does not have a Standards Space Type assigned, cannot add SWH end uses.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ServiceWaterHeating', "Space #{space.name}'s Space Type does not have a Standards Space Type assigned, cannot add SWH end uses.")
       return nil
     end
     stds_spc_type = space_type.standardsSpaceType.get
@@ -267,7 +267,7 @@ class Standard
     }
     data = standards_lookup_table_first(table_name: 'space_types', search_criteria: search_criteria)
     if data.nil?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.Model.Model', "Could not find space type for: #{search_criteria}.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ServiceWaterHeating', "Could not find space type for: #{search_criteria}.")
       return nil
     end
     space_area = OpenStudio.convert(space.floorArea, 'm^2', 'ft^2').get # ft2

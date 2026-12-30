@@ -17,7 +17,7 @@ class ASHRAE901PRM < Standard
     # Customization - Xcel EDA Program Manual 2014
     # Table 3.2.2 Baseline HVAC System Types
     if custom == 'Xcel Energy CO EDA'
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', 'Custom; per Xcel EDA Program Manual 2014 Table 3.2.2 Baseline HVAC System Types, the 90.1-2010 lookup for HVAC system types shall be used.')
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.Model', 'Custom; per Xcel EDA Program Manual 2014 Table 3.2.2 Baseline HVAC System Types, the 90.1-2010 lookup for HVAC system types shall be used.')
 
       # Set the area limit
       limit_ft2 = 25_000
@@ -95,7 +95,7 @@ class ASHRAE901PRM < Standard
       else
         fuel_type = 'fossil'
       end
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Heating fuel is #{fuel_type} for 90.1-2013, climate zone #{climate_zone}.  This is independent of the heating fuel type in the proposed building, per G3.1.1-3.  This is different than previous versions of 90.1.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.Model', "Heating fuel is #{fuel_type} for 90.1-2013, climate zone #{climate_zone}.  This is independent of the heating fuel type in the proposed building, per G3.1.1-3.  This is different than previous versions of 90.1.")
     end
 
     return fuel_type
@@ -145,7 +145,7 @@ class ASHRAE901PRM < Standard
     # area (i.e. exterior wall area), if air/changes per hour
     # or exterior surface area is used, use Flow/ExteriorWallArea
     infil_method = model_get_infiltration_method(model)
-    infil_method = 'Flow/ExteriorWallArea' if infil_method != 'Flow/Area' || infil_method != 'Flow/ExteriorWallArea'
+    infil_method = 'Flow/ExteriorWallArea' unless ['Flow/Area', 'Flow/ExteriorWallArea'].include?(infil_method)
     infil_coefficients = model_get_infiltration_coefficients(model)
 
     # Set the infiltration rate at each space
@@ -163,7 +163,7 @@ class ASHRAE901PRM < Standard
 
   # This method retrieves the type of infiltration input
   # used in the model. If input is inconsistent, returns
-  # Flow/Area
+  # Flow/ExteriorWallArea (per above grade wall area)
   # @param model [OpenStudio::Model::Model] OpenStudio model object
   # @return [String] infiltration input type
   def model_get_infiltration_method(model)
@@ -173,8 +173,8 @@ class ASHRAE901PRM < Standard
       unless space.spaceInfiltrationDesignFlowRates.empty?
         old_infil = space.spaceInfiltrationDesignFlowRates[0]
         old_infil_method = old_infil.designFlowRateCalculationMethod.to_s
-        # Return flow per space floor area if method is inconsistent in proposed model
-        return 'Flow/Area' if infil_method != old_infil_method && !infil_method.nil?
+        # Return flow per exterior wall area if method is inconsistent in proposed model
+        return 'Flow/ExteriorWallArea' if infil_method != old_infil_method && !infil_method.nil?
 
         infil_method = old_infil_method
       end
@@ -185,8 +185,8 @@ class ASHRAE901PRM < Standard
         unless space_type.spaceInfiltrationDesignFlowRates.empty?
           old_infil = space_type.spaceInfiltrationDesignFlowRates[0]
           old_infil_method = old_infil.designFlowRateCalculationMethod.to_s
-          # Return flow per space floor area if method is inconsisten in proposed model
-          return 'Flow/Area' if infil_method != old_infil_method && !infil_method.nil?
+          # Return flow per exterior wall area if method is inconsistent in proposed model
+          return 'Flow/ExteriorWallArea' if infil_method != old_infil_method && !infil_method.nil?
 
           infil_method = old_infil_method
         end
@@ -353,7 +353,7 @@ class ASHRAE901PRM < Standard
 
     # Calculate the SRR of each category
     srr = ((total_subsurface_m2 / total_roof_m2) * 100.0).round(1)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "The skylight to roof ratios (SRRs) is: : #{srr.round}%.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.Model', "The skylight to roof ratios (SRRs) is: : #{srr.round}%.")
 
     # SRR limit
     srr_lim = model_prm_skylight_to_roof_ratio_limit(model)
@@ -364,7 +364,7 @@ class ASHRAE901PRM < Standard
     # Stop here unless skylights need reducing
     return true unless red
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Reducing the size of all skylights equally down to the limit of #{srr_lim.round}%.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.Model', "Reducing the size of all skylights equally down to the limit of #{srr_lim.round}%.")
 
     # Determine the factors by which to reduce the skylight area
     mult = srr_lim / srr
@@ -573,7 +573,7 @@ class ASHRAE901PRM < Standard
         load_schedule.setWinterDesignDaySchedule(winter_dd_schedule)
 
       when 'ScheduleConstant'
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Model', "Space load #{load.name} has schedule type of ScheduleConstant. Nothing to be done for ScheduleConstant")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1_prm.Model', "Space load #{load.name} has schedule type of ScheduleConstant. Nothing to be done for ScheduleConstant")
         next
       end
     end
@@ -659,7 +659,7 @@ class ASHRAE901PRM < Standard
   def model_apply_hvac_efficiency_standard(model, climate_zone, apply_controls: true, sql_db_vars_map: nil)
     sql_db_vars_map = {} if sql_db_vars_map.nil?
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Started applying HVAC efficiency standards for #{template} template.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.Model', "Started applying HVAC efficiency standards for #{template} template.")
 
     # Air Loop Controls
     if apply_controls.nil? || apply_controls == true
@@ -750,7 +750,7 @@ class ASHRAE901PRM < Standard
     # Cooling Towers
     model.getCoolingTowerVariableSpeeds.sort.each { |obj| cooling_tower_variable_speed_apply_efficiency_and_curves(obj) }
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Finished applying HVAC efficiency standards for #{template} template.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.Model', "Finished applying HVAC efficiency standards for #{template} template.")
     return true
   end
 
@@ -768,7 +768,7 @@ class ASHRAE901PRM < Standard
       # two speed coil
       sql_db_vars_map = coil_cooling_dx_two_speed_apply_efficiency_and_curves(cooling_coil.to_CoilCoolingDXTwoSpeed.get, sql_db_vars_map, sys_type)
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Model', "#{cooling_coil.name} is not single speed or two speed DX cooling coil. Nothing to be done for efficiency")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1_prm.Model', "#{cooling_coil.name} is not single speed or two speed DX cooling coil. Nothing to be done for efficiency")
     end
 
     return sql_db_vars_map
@@ -788,7 +788,7 @@ class ASHRAE901PRM < Standard
       # single speed coil
       sql_db_vars_map = coil_heating_gas_apply_efficiency_and_curves(heating_coil.to_CoilHeatingGas.get, sql_db_vars_map, sys_type)
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Model', "#{heating_coil.name} is not single speed DX heating coil. Nothing to be done for efficiency")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1_prm.Model', "#{heating_coil.name} is not single speed DX heating coil. Nothing to be done for efficiency")
     end
 
     return sql_db_vars_map
@@ -852,7 +852,7 @@ class ASHRAE901PRM < Standard
     elsif coil.to_CoilHeatingElectric.is_initialized
       preheat_coil_manager.addToNode(coil.outletModelObject.get.to_Node.get)
     elsif coil.to_CoilHeatingGas.is_initialized
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.models.CoilHeatingGas', 'Preheat coils in baseline system shall only be electric or hydronic. Current coil type: Natural Gas')
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1_prm.Model', 'Preheat coils in baseline system shall only be electric or hydronic. Current coil type: Natural Gas')
       preheat_coil_manager.addToNode(coil.airOutletModelObject.get.to_Node.get)
     end
 
@@ -1010,16 +1010,16 @@ class ASHRAE901PRM < Standard
       if thermal_zone.additionalProperties.getFeatureAsBoolean('zone DCV implemented in user model').get &&
          (!thermal_zone.additionalProperties.getFeatureAsBoolean('zone dcv required by 901').get ||
            !thermal_zone.additionalProperties.getFeatureAsBoolean('airloop dcv required by 901').get)
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Model', "For thermal zone #{thermal_zone.name}, ASHRAE 90.1 2019 6.4.3.8 does NOT require this zone to have demand control ventilation, but it was implemented in the user model, Appendix G baseline generation will continue!")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1_prm.Model', "For thermal zone #{thermal_zone.name}, ASHRAE 90.1 2019 6.4.3.8 does NOT require this zone to have demand control ventilation, but it was implemented in the user model, Appendix G baseline generation will continue!")
         if thermal_zone.additionalProperties.hasFeature('apxg no need to have DCV') &&
            !thermal_zone.additionalProperties.getFeatureAsBoolean('apxg no need to have DCV').get
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Model', "Moreover, for thermal zone #{thermal_zone.name}, Appendix G baseline model will have DCV based on ASHRAE 90.1 2019 G3.1.2.5")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1_prm.Model', "Moreover, for thermal zone #{thermal_zone.name}, Appendix G baseline model will have DCV based on ASHRAE 90.1 2019 G3.1.2.5")
         end
       end
       if thermal_zone.additionalProperties.getFeatureAsBoolean('zone dcv required by 901').get &&
          thermal_zone.additionalProperties.getFeatureAsBoolean('airloop dcv required by 901').get &&
          !thermal_zone.additionalProperties.getFeatureAsBoolean('zone DCV implemented in user model').get
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Model', "For thermal zone #{thermal_zone.name}, ASHRAE 90.1 2019 6.4.3.8 requires this zone to have demand control ventilation, but it was not implemented in the user model, Appendix G baseline generation should be terminated!")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ashrae_90_1_prm.Model', "For thermal zone #{thermal_zone.name}, ASHRAE 90.1 2019 6.4.3.8 requires this zone to have demand control ventilation, but it was not implemented in the user model, Appendix G baseline generation should be terminated!")
       end
     end
   end
@@ -1034,7 +1034,7 @@ class ASHRAE901PRM < Standard
       if air_loop_hvac.airLoopHVACOutdoorAirSystem.is_initialized
         oa_flow_m3_per_s = get_airloop_hvac_design_oa_from_sql(air_loop_hvac)
       else
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}, DCV not applicable because it has no OA intake.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.Model', "For #{air_loop_hvac.name}, DCV not applicable because it has no OA intake.")
         next
       end
       oa_flow_cfm = OpenStudio.convert(oa_flow_m3_per_s, 'm^3/s', 'cfm').get
@@ -1114,6 +1114,8 @@ class ASHRAE901PRM < Standard
     handle_electric_equipment_user_input_data(model)
     # load gas equipment user data
     handle_gas_equipment_user_input_data(model)
+    # set or validate the site water mains temperature (G3.1.1 / service water heating)
+    handle_site_water_mains_temperature(model, climate_zone)
     # load water use connection user data
     handle_wateruse_connections_user_input_data(model)
     # load water use equipment user data
@@ -1243,6 +1245,45 @@ class ASHRAE901PRM < Standard
         wateruse_equipment.additionalProperties.setFeature('building_type_swh', default_type)
       end
     end
+  end
+
+  # Make sure the model has a SiteWaterMainsTemperature object that is used by both the proposed and baseline models.
+  # 90.1 allows annual or monthly water mains temperature, or the annual average ground temperature, to be used.
+  # If the user model already defines the object (schedule or annual correlation inputs), it is used as is.
+  # Otherwise, the object is set from the .stat file of the representative weather file of the climate zone.
+  #
+  # @param model [OpenStudio::Model::Model] OpenStudio model object
+  # @param climate_zone [String] ASHRAE climate zone, e.g. 'ASHRAE 169-2013-4A'
+  # @return [Boolean] true if the user-defined object was kept, false if it was set from the climate zone stat file
+  def handle_site_water_mains_temperature(model, climate_zone)
+    # getSiteWaterMainsTemperature creates the object when missing, so check for existence by type first
+    mains_objects = model.getObjectsByType('OS:Site:WaterMainsTemperature'.to_IddObjectType)
+    unless mains_objects.empty?
+      mains = mains_objects.first.to_SiteWaterMainsTemperature.get
+      user_defined = mains.temperatureSchedule.is_initialized ||
+                     (mains.annualAverageOutdoorAirTemperature.is_initialized &&
+                       mains.maximumDifferenceInMonthlyAverageOutdoorAirTemperatures.is_initialized)
+      if user_defined
+        OpenStudio.logFree(OpenStudio::Warn, 'prm.log',
+                           "The user model includes a SiteWaterMainsTemperature object. It is used as is in the proposed and baseline models. Please check that it is correct for the project (annual or monthly water mains temperature, or annual average ground temperature).")
+        return true
+      end
+    end
+
+    climate_zone_weather_file_map = OpenstudioStandards::Weather.climate_zone_weather_file_map
+    prm_raise(climate_zone_weather_file_map.key?(climate_zone),
+              @sizing_run_dir,
+              "Failed to find a matching climate zone #{climate_zone} from the climate zone weather files to set the site water mains temperature.")
+    weather_file = climate_zone_weather_file_map[climate_zone]
+    stat_file_path = OpenstudioStandards::Weather.get_standards_weather_file_path(weather_file).sub('.epw', '.stat').to_s
+    prm_raise(File.exist?(stat_file_path),
+              @sizing_run_dir,
+              "Failed to find the stat file #{stat_file_path} to set the site water mains temperature.")
+    stat_file = OpenstudioStandards::Weather::StatFile.load(stat_file_path)
+    OpenstudioStandards::Weather.model_set_site_water_mains_temperature(model, stat_file: stat_file)
+    OpenStudio.logFree(OpenStudio::Warn, 'prm.log',
+                       "The user model does not define a SiteWaterMainsTemperature object. It was set from the stat file of the representative weather file for #{climate_zone} (#{weather_file}) and is used in the proposed and baseline models. Add a SiteWaterMainsTemperature object to the user model to override it.")
+    return false
   end
 
   # A function to load water use connections schedules from user data csv files
@@ -2282,7 +2323,7 @@ class ASHRAE901PRM < Standard
       if has_computer_room
         # Collect load for entire zone
         if zn['zone'].model.version < OpenStudio::VersionString.new('3.6.0')
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.ashrae_90_1_prm.Model', 'Required ThermalZone method .autosizedCoolingDesignLoad is not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ashrae_90_1_prm.Model', 'Required ThermalZone method .autosizedCoolingDesignLoad is not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
         end
         zone_load_w = zn['zone'].autosizedCoolingDesignLoad.get
         zone_load_w *= zn['zone'].multiplier
@@ -2418,8 +2459,10 @@ class ASHRAE901PRM < Standard
 
     total_area_ft2 = 0
     zones.each do |zn|
-      if OpenstudioStandards::ThermalZone.thermal_zone_heated?(zn['zone']) && !OpenstudioStandards::ThermalZone.thermal_zone_cooled?(zn['zone'])
-        # this will occur when there is no cooling tstat, or when min cooling setpoint is above 91 F
+      if OpenstudioStandards::ThermalZone.thermal_zone_heated?(zn['zone']) && !OpenstudioStandards::ThermalZone.thermal_zone_cooled?(zn['zone']) &&
+         thermal_zone_qualifies_for_heated_only_system?(zn['zone'], hvac_building_type)
+        # this will occur when there is no cooling tstat, or when min cooling setpoint is above 91 F,
+        # and the zone is eligible for System 9 or 10
         heated_only_zones << zn['zone']
       elsif comp_room_loads[zn['zone'].name.get] > 0
         # This is a computer room zone
@@ -2592,13 +2635,13 @@ class ASHRAE901PRM < Standard
       # Determine the number of stories this group spans
       group['stories'] = OpenstudioStandards::Geometry.thermal_zones_get_number_of_stories_spanned(group['zones'])
       # Report out the final grouping
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Final system type group: occ = #{group['occ']}, fuel = #{group['fuel']}, area = #{group['group_area_ft2'].round} ft2, num stories = #{group['stories']}, zones:")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.Model', "Final system type group: occ = #{group['occ']}, fuel = #{group['fuel']}, area = #{group['group_area_ft2'].round} ft2, num stories = #{group['stories']}, zones:")
       group['zones'].sort.each_slice(5) do |zone_list|
         zone_names = []
         zone_list.each do |zone|
           zone_names << zone.name.get.to_s
         end
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "--- #{zone_names.join(', ')}")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.Model', "--- #{zone_names.join(', ')}")
       end
     end
 
@@ -2809,7 +2852,7 @@ class ASHRAE901PRM < Standard
       end
       # Report out the primary vs. secondary zones
       unless sec_zone_names.empty?
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Secondary system zones = #{sec_zone_names.join(', ')}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.Model', "Secondary system zones = #{sec_zone_names.join(', ')}.")
       end
 
       return { 'primary' => pri_zones, 'secondary' => sec_zones, 'zone_op_hrs' => zone_op_hrs }
@@ -2848,9 +2891,9 @@ class ASHRAE901PRM < Standard
 
       if max_load_diff >= load_limit && eflh_diff > eflh_limit
         # Add zone to secondary list, and remove from hashes
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Model', "Zone moved to PSZ due to load AND eflh: #{zone_name}; load limit = #{load_limit}, eflh_limit = #{eflh_limit}")
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Model', "load diff = #{max_load_diff}, this zone load = #{max_load}, avg zone load = #{avg_max_load}")
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Model', "eflh diff = #{eflh_diff}, this zone load = #{zone_eflh[zone_name]}, avg zone eflh = #{avg_eflh}")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1_prm.Model', "Zone moved to PSZ due to load AND eflh: #{zone_name}; load limit = #{load_limit}, eflh_limit = #{eflh_limit}")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1_prm.Model', "load diff = #{max_load_diff}, this zone load = #{max_load}, avg zone load = #{avg_max_load}")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1_prm.Model', "eflh diff = #{eflh_diff}, this zone load = #{zone_eflh[zone_name]}, avg zone eflh = #{avg_eflh}")
 
         sec_zones << zone
         sec_zone_names << zone_name
@@ -2888,8 +2931,8 @@ class ASHRAE901PRM < Standard
       break unless max_eflh_diff > eflh_limit
 
       # Move the max Zone to the secondary list
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Model', "Zone moved to PSZ due to eflh: #{max_zone_name}; limit = #{eflh_limit}")
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Model', "eflh diff = #{max_eflh_diff}, this zone load = #{zone_eflh[max_zone_name]}, avg zone eflh = #{avg_eflh_save}")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1_prm.Model', "Zone moved to PSZ due to eflh: #{max_zone_name}; limit = #{eflh_limit}")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1_prm.Model', "eflh diff = #{max_eflh_diff}, this zone load = #{zone_eflh[max_zone_name]}, avg zone eflh = #{avg_eflh_save}")
       sec_zones << max_zone
       sec_zone_names << max_zone_name
       zone_eflh.delete(max_zone_name)
@@ -2928,8 +2971,8 @@ class ASHRAE901PRM < Standard
       break unless highest_max_load_diff > load_limit
 
       # Move the max Zone to the secondary list
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Model', "Zone moved to PSZ due to load: #{highest_zone_name}; load limit = #{load_limit}")
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Model', "load diff = #{highest_max_load_diff}, this zone load = #{highest_max_load}, avg zone load = #{avg_max_load_save}")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1_prm.Model', "Zone moved to PSZ due to load: #{highest_zone_name}; load limit = #{load_limit}")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1_prm.Model', "load diff = #{highest_max_load_diff}, this zone load = #{highest_max_load}, avg zone load = #{avg_max_load_save}")
       sec_zones << highest_zone
       sec_zone_names << highest_zone_name
       zone_eflh.delete(highest_zone_name)
@@ -2948,10 +2991,10 @@ class ASHRAE901PRM < Standard
 
     # Report out the primary vs. secondary zones
     unless pri_zone_names.empty?
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Primary system zones = #{pri_zone_names.join(', ')}.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.Model', "Primary system zones = #{pri_zone_names.join(', ')}.")
     end
     unless sec_zone_names.empty?
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Secondary system zones = #{sec_zone_names.join(', ')}.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.Model', "Secondary system zones = #{sec_zone_names.join(', ')}.")
     end
 
     return { 'primary' => pri_zones, 'secondary' => sec_zones, 'zone_op_hrs' => zone_op_hrs }

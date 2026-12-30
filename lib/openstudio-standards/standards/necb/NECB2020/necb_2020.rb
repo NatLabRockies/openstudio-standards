@@ -77,32 +77,32 @@ class NECB2020 < NECB2017
     # Don't create an object if there is no exterior wall area.
     exterior_wall_and_roof_and_subsurface_area = OpenstudioStandards::Geometry.space_get_exterior_wall_and_subsurface_and_roof_area(space)
     if exterior_wall_and_roof_and_subsurface_area <= 0.0
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.Standards.Model', "For #{template}, no exterior wall area was found in #{space.name}; no infiltration will be added.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2020.necb_2020', "For #{template}, no exterior wall area was found in #{space.name}; no infiltration will be added.")
       return true
     end
 
     # Calculate total area of above and below grade envelope area in the entire model.
-    totalAreaBuildingEnvelope = 0.0
-    totalAboveGradeArea = 0.0
+    total_area_building_envelope = 0.0
+    total_above_grade_area = 0.0
 
 	space.model.getSpaces.each do |modelspace|
 	  multiplier = modelspace.multiplier
 	  modelspace.surfaces.each do |surface|
 	    if surface.outsideBoundaryCondition == "Outdoors" then
 		  area = surface.grossArea * multiplier
-          totalAreaBuildingEnvelope += area
-          totalAboveGradeArea += area
+    total_area_building_envelope += area
+    total_above_grade_area += area
 		elsif surface.outsideBoundaryCondition == "Ground" then
 		  area = surface.grossArea * multiplier
-          totalAreaBuildingEnvelope += area
+    total_area_building_envelope += area
 		end
 	  end
 	end
 
 	# Get infiltration rate from standards and convert to value at 5 Pa applied to all above grade surfaces.
-    infil_75Pa_all_surf = self.get_standards_constant('infiltration_rate_m3_per_s_per_m2')
-    infil_5Pa_above_grade = infil_75Pa_all_surf * ((5.0 / 75.0) ** (0.6)) * totalAreaBuildingEnvelope / totalAboveGradeArea
-    OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Standards.Space', "For #{space.name}, adj infil = #{infil_5Pa_above_grade.round(5)} m^3/s*m^2.")
+    infil_75pa_all_surf = get_standards_constant('infiltration_rate_m3_per_s_per_m2')
+    infil_5pa_above_grade = infil_75pa_all_surf * ((5.0 / 75.0)**0.6) * total_area_building_envelope / total_above_grade_area
+    OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.necb.NECB2020.necb_2020', "For #{space.name}, adj infil = #{infil_5pa_above_grade.round(5)} m^3/s*m^2.")
 
     # Get any infiltration schedule already assigned to this space or its space type
     # If not, the always on schedule will be applied.
@@ -131,7 +131,7 @@ class NECB2020 < NECB2017
     # Create an infiltration rate object for this space.
     infiltration = OpenStudio::Model::SpaceInfiltrationDesignFlowRate.new(space.model)
     infiltration.setName("#{space.name} Infiltration")
-    infiltration.setFlowperExteriorSurfaceArea(infil_5Pa_above_grade)
+    infiltration.setFlowperExteriorSurfaceArea(infil_5pa_above_grade)
     infiltration.setSchedule(infil_sch)
     infiltration.setConstantTermCoefficient(self.get_standards_constant('infiltration_constant_term_coefficient'))
     infiltration.setTemperatureTermCoefficient(self.get_standards_constant('infiltration_constant_term_coefficient'))
@@ -204,7 +204,7 @@ class NECB2020 < NECB2017
     # Initialize logger
     logger = OpenstudioStandards::NECB2020::ComplianceLogger.new
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.NECB2020',
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2020.necb_2020',
                        'Starting NECB 2020 Performance Path compliance generation')
 
     # Get climate information
@@ -222,14 +222,14 @@ class NECB2020 < NECB2017
     )
 
     # Step 1: Document proposed building per Section 8.4.3
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.NECB2020',
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2020.necb_2020',
                        'Documenting proposed building characteristics (Section 8.4.3)')
 
     proposed_builder = OpenstudioStandards::NECB2020::ProposedBuilder.new(proposed_model, logger)
     proposed_characteristics = proposed_builder.document_all_characteristics
 
     # Step 2: Generate reference building per Section 8.4.4
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.NECB2020',
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2020.necb_2020',
                        'Generating reference building (Section 8.4.4)')
 
     reference_builder = OpenstudioStandards::NECB2020::ReferenceBuilder.new(
@@ -244,9 +244,9 @@ class NECB2020 < NECB2017
     BTAP::FileIO.save_osm(proposed_model, proposed_model_path)
     BTAP::FileIO.save_osm(reference_model, reference_model_path)
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.NECB2020',
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2020.necb_2020',
                        "Saved proposed model to: #{proposed_model_path}")
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.NECB2020',
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2020.necb_2020',
                        "Saved reference model to: #{reference_model_path}")
 
     # Prepare results
@@ -263,7 +263,7 @@ class NECB2020 < NECB2017
 
     # Step 4: Optional - Run simulations and validate compliance
     if run_simulations
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.NECB2020',
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2020.necb_2020',
                          'Running simulations and validating compliance (Section 8.4.1)')
 
       # Run proposed building simulation
@@ -292,17 +292,17 @@ class NECB2020 < NECB2017
         results[:compliance_result] = compliance_result
         results[:building_energy_target] = compliance_result[:annual_energy][:building_energy_target_gj]
 
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.NECB2020',
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2020.necb_2020',
                            "Compliance: #{compliance_result[:compliant] ? 'PASS' : 'FAIL'}")
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.NECB2020',
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2020.necb_2020',
                            'Simulations failed - compliance validation not performed')
       end
     end
 
     # Step 5: Generate HTML report
     if html_report
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.NECB2020',
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2020.necb_2020',
                          'Generating HTML compliance report')
 
       report_data = {
@@ -318,13 +318,13 @@ class NECB2020 < NECB2017
 
       results[:html_report_path] = report_path
 
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.NECB2020',
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2020.necb_2020',
                          "Saved HTML report to: #{report_path}")
     end
 
     # Final summary
     summary = logger.get_summary
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.NECB2020',
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2020.necb_2020',
                        "Compliance generation complete. Total entries: #{summary[:total_entries]}, " \
                        "Passed: #{summary[:passed]}, Failed: #{summary[:failed]}")
 
@@ -354,7 +354,7 @@ class NECB2020 < NECB2017
 
     nil
   rescue StandardError => e
-    OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.NECB2020',
+    OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.necb.NECB2020.necb_2020',
                        "Simulation failed: #{e.message}")
     nil
   end

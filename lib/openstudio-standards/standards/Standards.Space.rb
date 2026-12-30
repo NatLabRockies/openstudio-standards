@@ -612,7 +612,7 @@ class Standard
               if row_id.is_initialized
                 row_id = row_id.get
               else
-                OpenStudio.logFree(OpenStudio::Warn, 'openstudio.model.Model', "VT row ID not found for construction: #{construction_name}, #{sub_surface.name} will not be included in space_sidelighting_effective_aperture(space) calculation.")
+                OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Space', "VT row ID not found for construction: #{construction_name}, #{sub_surface.name} will not be included in space_sidelighting_effective_aperture(space) calculation.")
                 row_id = 9999
               end
 
@@ -1271,7 +1271,7 @@ class Standard
         # Determine if residential
         res = OpenstudioStandards::ThermalZone.thermal_zone_residential?(zone.get)
 
-        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Standards.ThermalZone', "Zone #{zone.get.name} is (indirectly) conditioned (return air plenum).")
+        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.Space', "Zone #{zone.get.name} is (indirectly) conditioned (return air plenum).")
         cond_cat = res ? 'ResConditioned' : 'NonResConditioned'
 
         return cond_cat
@@ -1284,7 +1284,7 @@ class Standard
         # Determine if residential
         res = OpenstudioStandards::ThermalZone.thermal_zone_residential?(zone.get)
 
-        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Standards.ThermalZone', "Zone #{zone.get.name} is (indirectly) conditioned (supply air plenum).")
+        OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.Space', "Zone #{zone.get.name} is (indirectly) conditioned (supply air plenum).")
         cond_cat = res ? 'ResConditioned' : 'NonResConditioned'
 
         return cond_cat
@@ -1349,7 +1349,7 @@ class Standard
 
       return cond_cat unless cond_ua > otr_ua
 
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Standards.ThermalZone', "Zone #{zone.get.name} is (indirectly) conditioned because its conditioned UA product (#{cond_ua.round} W/K) exceeds its non-conditioned UA product (#{otr_ua.round} W/K).")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.Space', "Zone #{zone.get.name} is (indirectly) conditioned because its conditioned UA product (#{cond_ua.round} W/K) exceeds its non-conditioned UA product (#{otr_ua.round} W/K).")
       cond_cat = res ? 'ResConditioned' : 'NonResConditioned'
     end
 

@@ -118,9 +118,9 @@ class NECB2011
     sh_wind_ft2 = OpenStudio.convert(sh_wind_m2, 'm^2', 'ft^2').get
     sh_wall_ft2 = OpenStudio.convert(sh_wall_m2, 'm^2', 'ft^2').get
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "WWR NonRes = #{wwr_nr.round}%; window = #{nr_wind_ft2.round} ft2, wall = #{nr_wall_ft2.round} ft2.")
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "WWR Res = #{wwr_res.round}%; window = #{res_wind_ft2.round} ft2, wall = #{res_wall_ft2.round} ft2.")
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "WWR Semiheated = #{wwr_sh.round}%; window = #{sh_wind_ft2.round} ft2, wall = #{sh_wall_ft2.round} ft2.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.building_envelope', "WWR NonRes = #{wwr_nr.round}%; window = #{nr_wind_ft2.round} ft2, wall = #{nr_wall_ft2.round} ft2.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.building_envelope', "WWR Res = #{wwr_res.round}%; window = #{res_wind_ft2.round} ft2, wall = #{res_wall_ft2.round} ft2.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.building_envelope', "WWR Semiheated = #{wwr_sh.round}%; window = #{sh_wind_ft2.round} ft2, wall = #{sh_wall_ft2.round} ft2.")
 
     # WWR limit
     wwr_lim = 40.0
@@ -135,7 +135,7 @@ class NECB2011
     # Stop here unless windows / doors need reducing
     return true unless fdwr > fdwr_lim
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Reducing the size of all windows (by raising sill height) to reduce window area down to the limit of #{wwr_lim.round}%.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.building_envelope', "Reducing the size of all windows (by raising sill height) to reduce window area down to the limit of #{wwr_lim.round}%.")
     # Determine the factors by which to reduce the window / door area
     mult = fdwr_lim / fdwr
     # Reduce the window area if any of the categories necessary
@@ -249,7 +249,7 @@ class NECB2011
     srr_res = ((res_sky_m2 / res_wall_m2) * 100).round(1)
     srr_sh = ((sh_sky_m2 / sh_wall_m2) * 100).round(1)
     srr = ((total_subsurface_m2 / total_roof_m2) * 100.0).round(1)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "The skylight to roof ratios (SRRs) are: NonRes: #{srr_nr.round}%, Res: #{srr_res.round}%.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.building_envelope', "The skylight to roof ratios (SRRs) are: NonRes: #{srr_nr.round}%, Res: #{srr_res.round}%.")
 
     # Check against SRR limit
     red_nr = srr_nr > srr_lim
@@ -259,7 +259,7 @@ class NECB2011
     # Stop here unless windows need reducing
     return true unless srr > srr_lim
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', "Reducing the size of all windows (by raising sill height) to reduce window area down to the limit of #{srr_lim.round}%.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.building_envelope', "Reducing the size of all windows (by raising sill height) to reduce window area down to the limit of #{srr_lim.round}%.")
     # Determine the factors by which to reduce the window / door area
     mult = srr_lim / srr
 
@@ -1260,7 +1260,7 @@ class NECB2011
   # @param model [OpenStudio::Model::Model] OpenStudio model object
   # @return [Boolean] returns true if successful, false if not
   def model_add_constructions(model)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started applying constructions')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.building_envelope', 'Started applying constructions')
 
     # Assign construction to adiabatic construction
     # Assign a material to all internal mass objects
@@ -1270,7 +1270,7 @@ class NECB2011
     apply_building_default_constructionset(model)
     # Make a construction set for each space type, if one is specified
     # apply_default_constructionsets_to_spacetypes(climate_zone, model)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished applying constructions')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.building_envelope', 'Finished applying constructions')
 
     true
   end
@@ -1287,7 +1287,7 @@ class NECB2011
       if space_type.standardsBuildingType.is_initialized
         stds_building_type = space_type.standardsBuildingType.get
       else
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "Space type called '#{space_type.name}' has no standards building type.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.building_envelope', "Space type called '#{space_type.name}' has no standards building type.")
       end
 
       # Get the standards space type
@@ -1295,7 +1295,7 @@ class NECB2011
       if space_type.standardsSpaceType.is_initialized
         stds_spc_type = space_type.standardsSpaceType.get
       else
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "Space type called '#{space_type.name}' has no standards space type.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.building_envelope', "Space type called '#{space_type.name}' has no standards space type.")
       end
 
       # If the standards space type is Attic,
@@ -1452,7 +1452,7 @@ class NECB2011
     exp_surf_info = find_exposed_conditioned_vertical_surfaces(model)
     # If there are none (or very few) then throw a warning.
     if exp_surf_info['total_exp_wall_area_m2'] < 0.1
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.model.Model', 'This building has no exposed walls adjacent to heated spaces.')
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.building_envelope', 'This building has no exposed walls adjacent to heated spaces.')
       return false
     end
 
@@ -1462,7 +1462,7 @@ class NECB2011
     # IF FDWR is greater than 1 then something is wrong raise an error.  If it is less than 0.001 assume all the windows
     # should go.
     if fdwr_lim > 1
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'This building requires a larger window area than there is wall area.')
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.necb.NECB2011.building_envelope', 'This building requires a larger window area than there is wall area.')
       return false
     elsif fdwr_lim < 0.001
       exp_surf_info['exp_nonplenum_walls'].sort.each do |exp_surf|
@@ -1537,7 +1537,7 @@ class NECB2011
   def apply_max_srr_nrcan(model:, srr_lim:, srr_opt: '')
     # Check if default construction set exists
     unless model.getBuilding.defaultConstructionSet.is_initialized
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.model.Model', 'No default construction set defined. Cannot apply SRR.')
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.building_envelope', 'No default construction set defined. Cannot apply SRR.')
       return false
     end
 
@@ -1545,13 +1545,13 @@ class NECB2011
 
     # Check if skylight construction exists
     unless construct_set.defaultExteriorSubSurfaceConstructions.is_initialized
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.model.Model', 'No default exterior subsurface constructions defined. Cannot apply SRR.')
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.building_envelope', 'No default exterior subsurface constructions defined. Cannot apply SRR.')
       return false
     end
 
     ext_subsurface = construct_set.defaultExteriorSubSurfaceConstructions.get
     unless ext_subsurface.skylightConstruction.is_initialized
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.model.Model', 'No skylight construction defined. Cannot apply SRR.')
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2011.building_envelope', 'No skylight construction defined. Cannot apply SRR.')
       return false
     end
 
@@ -1563,14 +1563,14 @@ class NECB2011
       # If the non-plenum roof area is very small raise a warning.  It may be perfectly fine but it is probably a good
       # idea to warn the user.
       if exp_surf_info['exp_nonplenum_roof_area_m2'] < 0.1
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'This building has no exposed ceilings adjacent to spaces that are not attics or plenums.  No skylights will be added.')
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.building_envelope', 'This building has no exposed ceilings adjacent to spaces that are not attics or plenums.  No skylights will be added.')
         return false
       end
 
       # If the SRR is greater than one something is seriously wrong so raise an error.  If it is less than 0.001 assume
       # all the skylights should go.
       if srr_lim > 1
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'This building requires a larger skylight area than there is roof area.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.necb.NECB2011.building_envelope', 'This building requires a larger skylight area than there is roof area.')
         return false
       elsif srr_lim < 0.001
         exp_surf_info['exp_nonplenum_roofs'].sort.each do |exp_surf|
@@ -1607,13 +1607,13 @@ class NECB2011
 
       unless gra0.round > 0
         msg = 'Invalid nominal gross roof area. No skylights will be added.'
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', msg)
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.building_envelope', msg)
         return false
       end
 
       unless graX.round > 0
         msg = 'Invalid effective gross roof area. No skylights will be added.'
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', msg)
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.building_envelope', msg)
         return false
       end
 
@@ -1648,7 +1648,7 @@ class NECB2011
 
       unless skm2.round == target.round
         msg = "Skylights m2: failed to meet #{target.round} (vs #{skm2.round})"
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', msg)
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2011.building_envelope', msg)
         return false
       end
     end

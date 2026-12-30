@@ -32,7 +32,7 @@ module OpenstudioStandards
         conductance = material.to_GasMixture.get.getThermalConductance(temperature_k) unless material.to_GasMixture.empty?
 
         if conductance.nil?
-          OpenStudio.logFree(OpenStudio::Error, 'OpenstudioStandards::Constructions::Materials', "Unable to determinte conductance for material #{material.name}.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.constructions.materials.information', "Unable to determinte conductance for material #{material.name}.")
           return nil
         end
 

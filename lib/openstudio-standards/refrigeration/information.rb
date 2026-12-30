@@ -14,7 +14,7 @@ module OpenstudioStandards
       # load refrigeration cases data
       cases_csv = "#{File.dirname(__FILE__)}/data/typical_refrigerated_cases.csv"
       unless File.file?(cases_csv)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Refrigeration', "Unable to find file: #{cases_csv}")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.refrigeration.information', "Unable to find file: #{cases_csv}")
         return nil
       end
       cases_tbl = CSV.table(cases_csv, encoding: 'ISO8859-1:utf-8')
@@ -39,7 +39,7 @@ module OpenstudioStandards
       end
 
       unless display_case_zone.nil?
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Refrigeration', "Display case zone is #{display_case_zone.name}, the largest zone with a space type typical for display cases.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.refrigeration.information', "Display case zone is #{display_case_zone.name}, the largest zone with a space type typical for display cases.")
         return display_case_zone
       end
 
@@ -54,7 +54,7 @@ module OpenstudioStandards
       end
 
       unless display_case_zone.nil?
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Refrigeration', "No space types typical for display cases were found, so the display cases will be placed in #{display_case_zone.name}, the largest zone.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.refrigeration.information', "No space types typical for display cases were found, so the display cases will be placed in #{display_case_zone.name}, the largest zone.")
         return display_case_zone
       end
 
@@ -71,7 +71,7 @@ module OpenstudioStandards
       # load refrigeration walkin data
       walkins_csv = "#{File.dirname(__FILE__)}/data/typical_refrigerated_walkins.csv"
       unless File.file?(walkins_csv)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Refrigeration', "Unable to find file: #{walkins_csv}")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.refrigeration.information', "Unable to find file: #{walkins_csv}")
         return nil
       end
       walkins_tbl = CSV.table(walkins_csv, encoding: 'ISO8859-1:utf-8')
@@ -96,7 +96,7 @@ module OpenstudioStandards
       end
 
       unless walkin_zone.nil?
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Refrigeration', "Walkin zone is #{walkin_zone.name}, the largest zone with a space type typical for walkins.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.refrigeration.information', "Walkin zone is #{walkin_zone.name}, the largest zone with a space type typical for walkins.")
         return walkin_zone
       end
 
@@ -112,7 +112,7 @@ module OpenstudioStandards
       end
 
       unless walkin_zone.nil?
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Refrigeration', "No space types typical for walkins were found, so the walkins will be placed in #{walkin_zone.name}, the largest zone.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.refrigeration.information', "No space types typical for walkins were found, so the walkins will be placed in #{walkin_zone.name}, the largest zone.")
         return walkin_zone
       end
 

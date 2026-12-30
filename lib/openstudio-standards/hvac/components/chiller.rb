@@ -15,7 +15,7 @@ module OpenstudioStandards
       elsif chiller_electric_eir.autosizedReferenceCapacity.is_initialized
         capacity_w = chiller_electric_eir.autosizedReferenceCapacity.get
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.HVAC.chiller', "For #{chiller_electric_eir.name} capacity is not available.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.components.chiller', "For #{chiller_electric_eir.name} capacity is not available.")
         return capacity_w
       end
 

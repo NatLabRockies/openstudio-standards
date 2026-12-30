@@ -220,7 +220,7 @@ module OpenstudioStandards
 
       # If no paired cooling coil was found, throw an error and fall back to the heating capacity
       if clg_coil.nil?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.HVAC.coil', "For #{coil_heating.name}, the paired DX cooling coil could not be found to determine capacity. Using the coil's heating capacity instead, which will incorrectly select efficiency levels for most standards.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.components.coil', "For #{coil_heating.name}, the paired DX cooling coil could not be found to determine capacity. Using the coil's heating capacity instead, which will incorrectly select efficiency levels for most standards.")
 
         if coil_heating.to_CoilHeatingDXSingleSpeed.is_initialized
           coil_heating = coil_heating.to_CoilHeatingDXSingleSpeed.get
@@ -236,13 +236,13 @@ module OpenstudioStandards
           capacity_w = OpenstudioStandards::HVAC.coil_heating_gas_multi_stage_get_capacity(coil_heating)
         else
           # If the coil is not a supported coil type, we cannot determine the capacity
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.HVAC.coil', "For #{coil_heating.name}, the coil is not a supported coil type and cannot determine capacity.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.components.coil', "For #{coil_heating.name}, the coil is not a supported coil type and cannot determine capacity.")
           return nil
         end
 
         # return nil if no capacity is available
         if capacity_w.nil?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.HVAC.coil', "For #{coil_heating.name} capacity is not available.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.components.coil', "For #{coil_heating.name} capacity is not available.")
           return nil
         end
 

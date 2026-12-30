@@ -207,7 +207,7 @@ module OpenstudioStandards
       fan_data = fan_json[:fans].select { |hash| hash[:name] == typical_fan }
 
       if fan_data.empty?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.HVAC.fan', "Could not find fan data for typical fan '#{typical_fan}'.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.components.fan', "Could not find fan data for typical fan '#{typical_fan}'.")
         return nil
       end
       fan_data = fan_data[0]
@@ -265,6 +265,7 @@ module OpenstudioStandards
     # @param fan_variable_volume [OpenStudio::Model::FanVariableVolume] variable volume fan object
     # @param control_type [String] valid choices are:
     #   Single Zone VAV
+    #   Single Zone VAV 90.1 PRM
     #   Multi Zone VAV with Fixed Static Pressure Setpoint
     #   Multi Zone VAV with Static Pressure Setpoint Reset
     #   Multi Zone VAV with Discharge Dampers
@@ -283,6 +284,13 @@ module OpenstudioStandards
         coeff_c = -0.0870687
         coeff_d = 1.03091975
         min_pct_pwr = 0.1
+      when 'Single Zone VAV 90.1 PRM'
+        # Baseline for System Type 11 from ANSI/ASHRAE/IES Standard 90.1-2019 Table G3.1.3.15 - Energy Standard for Buildings Except Low-Rise Residential Performance Rating Method
+        coeff_a = 0.0013
+        coeff_b = 0.1470
+        coeff_c = 0.9506
+        coeff_d = -0.0998
+        min_pct_pwr = 0.0
       when 'Multi Zone VAV with Fixed Static Pressure Setpoint'
         # Appendix G baseline from ANSI/ASHRAE/IES Standard 90.1-2016 - Energy Standard for Buildings Except Low-Rise Residential Performance Rating Method
         coeff_a = 0.0013
@@ -339,7 +347,7 @@ module OpenstudioStandards
         coeff_d = -0.7541
         min_pct_pwr = 0.2
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.HVAC.fan', "Fan control type '#{control_type}' not recognized, fan power coefficients will not be changed.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.components.fan', "Fan control type '#{control_type}' not recognized, fan power coefficients will not be changed.")
         return false
       end
 
@@ -355,7 +363,7 @@ module OpenstudioStandards
         fan_variable_volume.setFanPowerMinimumFlowFraction(min_pct_pwr)
       end
 
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.HVAC.fan', "For #{fan_variable_volume.name}: Set fan curve coefficients to reflect control type of '#{control_type}'.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.components.fan', "For #{fan_variable_volume.name}: Set fan curve coefficients to reflect control type of '#{control_type}'.")
 
       return true
     end
@@ -424,13 +432,13 @@ module OpenstudioStandards
                                 elsif fan.autosizedMaximumFlowRate.is_initialized
                                   fan.autosizedMaximumFlowRate.get
                                 else
-                                  OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Fan', "The maximum flow rate for fan '#{fan.name}' was neither specified nor set to Autosize.")
+                                  OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.components.fan', "The maximum flow rate for fan '#{fan.name}' was neither specified nor set to Autosize.")
                                 end
                               else
                                 if fan.maximumFlowRate.is_initialized
                                   fan.maximumFlowRate.get
                                 else
-                                  OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Fan', "The maximum flow rate for exhaust fan '#{fan.name}' was not specified.")
+                                  OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.components.fan', "The maximum flow rate for exhaust fan '#{fan.name}' was not specified.")
                                 end
                               end
       return dsn_air_flow_m3_per_s
@@ -540,7 +548,7 @@ module OpenstudioStandards
       elsif fan.autosizedMaximumFlowRate.is_initialized
         max_m3_per_s = fan.autosizedMaximumFlowRate.get
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Fan', "For #{fan.name}, could not find fan Maximum Flow Rate, cannot determine w per cfm correctly.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.components.fan', "For #{fan.name}, could not find fan Maximum Flow Rate, cannot determine w per cfm correctly.")
         return false
       end
 

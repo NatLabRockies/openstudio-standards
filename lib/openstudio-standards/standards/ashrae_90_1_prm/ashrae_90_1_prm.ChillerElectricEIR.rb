@@ -15,7 +15,7 @@ class ASHRAE901PRM < Standard
     # Set the efficiency value
     cop = chiller_electric_eir_standard_minimum_full_load_efficiency(chiller_electric_eir)
     unless cop
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ChillerElectricEIR', "For #{chiller_electric_eir.name}, cannot find minimum full load efficiency, will not be set.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1_prm.ChillerElectricEIR', "For #{chiller_electric_eir.name}, cannot find minimum full load efficiency, will not be set.")
       return false
     end
     chiller_electric_eir.setReferenceCOP(cop)
@@ -23,7 +23,7 @@ class ASHRAE901PRM < Standard
     # Append the name with size and kw/ton
     kw_per_ton = OpenstudioStandards::HVAC.cop_to_kw_per_ton(cop)
     chiller_electric_eir.setName("#{chiller_electric_eir.name} #{capacity_tons.round}tons #{kw_per_ton.round(1)}kW/ton")
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ChillerElectricEIR', "For #{template}: #{chiller_electric_eir.name}: Capacity = #{capacity_tons.round}tons; COP = #{cop.round(1)} (#{kw_per_ton.round(1)}kW/ton)")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.ChillerElectricEIR', "For #{template}: #{chiller_electric_eir.name}: Capacity = #{capacity_tons.round}tons; COP = #{cop.round(1)} (#{kw_per_ton.round(1)}kW/ton)")
 
     return true
   end

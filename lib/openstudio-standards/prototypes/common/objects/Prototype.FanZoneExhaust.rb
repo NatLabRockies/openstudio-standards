@@ -19,7 +19,7 @@ class Standard
     pressure_rise_pa = OpenStudio.convert(pressure_rise_in_h2o, 'inH_{2}O', 'Pa').get
     fan_zone_exhaust.setPressureRise(pressure_rise_pa)
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.FanZoneExhaust', "For Prototype: #{fan_zone_exhaust.name}: Pressure Rise = #{pressure_rise_in_h2o}in w.c.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.objects.Prototype.FanZoneExhaust', "For Prototype: #{fan_zone_exhaust.name}: Pressure Rise = #{pressure_rise_in_h2o}in w.c.")
 
     return true
   end

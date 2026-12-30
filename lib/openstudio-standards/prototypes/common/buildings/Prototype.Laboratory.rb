@@ -9,7 +9,7 @@ module Laboratory
   # @param prototype_input [Hash] hash of prototype inputs
   # @return [Boolean] returns true if successful, false if not
   def model_custom_hvac_tweaks(model, building_type, climate_zone, prototype_input)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started building type specific adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.Laboratory', 'Started building type specific adjustments')
 
     # get the fume hood space type and exhaust ACH
     fume_hood_exhaust_ach = nil
@@ -53,7 +53,7 @@ module Laboratory
       end
     end
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished building type specific adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.Laboratory', 'Finished building type specific adjustments')
     return true
   end
 

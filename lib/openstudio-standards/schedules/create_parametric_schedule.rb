@@ -9,7 +9,7 @@ module OpenstudioStandards
     # @return [Float] evaluated value
     def self.smootherstep(edge0, edge1, x)
       if x < edge0 && x > edge1
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules', 'Cannot apply smootherstep to an input outside of range')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.create_parametric_schedule', 'Cannot apply smootherstep to an input outside of range')
         return false
       end
 
@@ -584,7 +584,7 @@ module OpenstudioStandards
       end_slope = schedule_data[:end_slope]
 
       if start_slope.nil? || end_slope.nil?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules', "Schedule '#{schedule_data[:name]}' is missing start_slope and/or end_slope.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.create_parametric_schedule', "Schedule '#{schedule_data[:name]}' is missing start_slope and/or end_slope.")
         return nil
       end
 
@@ -620,7 +620,7 @@ module OpenstudioStandards
       end_wrap = OpenstudioStandards::Schedules.wrap_around_time_values(endup, 24.0)
 
       if start_wrap.size != end_wrap.size
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules', "Slope profile expansion failed due to incompatible array lengths for '#{schedule_data[:name]}'.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.create_parametric_schedule', "Slope profile expansion failed due to incompatible array lengths for '#{schedule_data[:name]}'.")
         return nil
       end
 
@@ -869,7 +869,7 @@ module OpenstudioStandards
 
       if use_slope
         if start_slope.nil? || end_slope.nil?
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules', "Schedule '#{obj[:name]}' requests slope expansion but is missing start_slope and/or end_slope.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.create_parametric_schedule', "Schedule '#{obj[:name]}' requests slope expansion but is missing start_slope and/or end_slope.")
           return nil
         end
         obj_with_slope = obj.merge(start_slope: start_slope, end_slope: end_slope)
@@ -926,7 +926,7 @@ module OpenstudioStandards
 
       if schedule_objs.empty?
         category_msg = category.nil? ? '' : " and category '#{category}'"
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules', "No parametric schedule found for name '#{schedule_name}'#{category_msg}.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.create_parametric_schedule', "No parametric schedule found for name '#{schedule_name}'#{category_msg}.")
         return nil
       end
 
@@ -1251,7 +1251,7 @@ module OpenstudioStandards
       when 'up_down'
         if start_slope.nil? || end_slope.nil?
           schedule_name_msg = schedule_name.nil? ? '' : " '#{schedule_name}'"
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules', "Cannot derive 'up_down' schedule#{schedule_name_msg} without start_slope and end_slope.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.create_parametric_schedule', "Cannot derive 'up_down' schedule#{schedule_name_msg} without start_slope and end_slope.")
           return []
         end
 
@@ -1309,7 +1309,7 @@ module OpenstudioStandards
       diurnal_schedules = OpenstudioStandards::Schedules.schedule_data(:diurnal)
       diurnal_sch = OpenstudioStandards::Schedules.create_parametric_schedule_full(model, diurnal_schedules, diurnal_profile, {}, category: 'Diurnal')
       if diurnal_sch.nil?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Schedules', "Diurnal profile '#{diurnal_profile}' not found; skipping diurnal modifier.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.schedules.create_parametric_schedule', "Diurnal profile '#{diurnal_profile}' not found; skipping diurnal modifier.")
         return nil
       end
 
@@ -1481,7 +1481,7 @@ module OpenstudioStandards
       rule_sources.each_with_index do |rule, index|
         sch_rule = derived_schedule.scheduleRules.find { |r| r.name.get == "#{params[:name]} rule #{index} Rule" }
         if sch_rule.nil?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Schedules',
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.schedules.create_parametric_schedule',
                              "Derived schedule '#{params[:name]}' is missing the rule derived from '#{rule.name}'.")
           next
         end
@@ -1542,20 +1542,20 @@ module OpenstudioStandards
       end
 
       if legacy && occupancy_sch.nil?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Schedules', "Load schedule '#{name}' is not a direct parametric schedule and there is no occupancy schedule to derive it from; skipping.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.schedules.create_parametric_schedule', "Load schedule '#{name}' is not a direct parametric schedule and there is no occupancy schedule to derive it from; skipping.")
         return nil
       end
       data = JSON.parse(File.read(data_path), symbolize_names: true) if legacy
       load_params = data.find { |s| s[:name].to_s == name.to_s && !s[:derivation_type].nil? }
       if load_params.nil?
         source = legacy ? data_path : SCHEDULE_DATA_FILES.fetch(data_slot)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules', "Could not find load schedule '#{name}' in #{source}.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.create_parametric_schedule', "Could not find load schedule '#{name}' in #{source}.")
         return nil
       end
 
       # Derived path: transform the occupancy schedule using its derivation parameters.
       if occupancy_sch.nil?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Schedules', "Load schedule '#{name}' is derived from occupancy but there is no occupancy schedule to derive it from; skipping.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.schedules.create_parametric_schedule', "Load schedule '#{name}' is derived from occupancy but there is no occupancy schedule to derive it from; skipping.")
         return nil
       end
 
@@ -1652,7 +1652,7 @@ module OpenstudioStandards
         space_type_properties ||= possible_sets.first
 
         if space_type_properties.nil?
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules', "Unable to find schedule set '#{schedule_set_name}' for #{space_type.name}.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.create_parametric_schedule', "Unable to find schedule set '#{schedule_set_name}' for #{space_type.name}.")
           return false
         end
       else
@@ -1661,7 +1661,7 @@ module OpenstudioStandards
           standards_space_type = space_type.additionalProperties.getFeatureAsString('standards_space_type').get
         end
 
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules', "Unable to find schedule set for #{space_type.name} with standards space type '#{standards_space_type}'. Please ensure the space type additional property 'schedule_set' is set to a valid schedule set name. Refer to the documentation for more information on parametric schedule sets.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.create_parametric_schedule', "Unable to find schedule set for #{space_type.name} with standards space type '#{standards_space_type}'. Please ensure the space type additional property 'schedule_set' is set to a valid schedule set name. Refer to the documentation for more information on parametric schedule sets.")
         return false
       end
 
@@ -1709,7 +1709,7 @@ module OpenstudioStandards
       if space_type.additionalProperties.getFeatureAsDouble('occupancy_peak_override').is_initialized
         occupancy_peak_override = space_type.additionalProperties.getFeatureAsDouble('occupancy_peak_override').get
         occ_params[:peak] = occupancy_peak_override
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Schedules', "#{space_type.name} occupancy schedule peak set to #{occupancy_peak_override.round(3)} from the occupancy_peak_override additional property.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.schedules.create_parametric_schedule', "#{space_type.name} occupancy schedule peak set to #{occupancy_peak_override.round(3)} from the occupancy_peak_override additional property.")
 
         # derived load schedules with base_peak_mode 'relative' follow the raw occupancy
         # presence values, so the adjusted occupancy peak also shifts those schedules.
@@ -1730,7 +1730,7 @@ module OpenstudioStandards
 
           base_peak_mode = (overrides[section_key].is_a?(Hash) && overrides[section_key][:base_peak_mode]) || load_params[:base_peak_mode]
           if base_peak_mode.to_s == 'relative'
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Schedules', "#{space_type.name} derived load schedule '#{load_name}' uses base_peak_mode 'relative', so the schedule derived from occupancy will be adjusted along with the occupancy schedule peak.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.schedules.create_parametric_schedule', "#{space_type.name} derived load schedule '#{load_name}' uses base_peak_mode 'relative', so the schedule derived from occupancy will be adjusted along with the occupancy schedule peak.")
           end
         end
       end
@@ -1759,7 +1759,7 @@ module OpenstudioStandards
       unless occupancy_schedule_name.nil?
         occupancy_sch = OpenstudioStandards::Schedules.create_parametric_schedule_full(space_type.model, occupancy_schedules, occupancy_schedule_name, occ_params, category: 'Occupancy')
         if occupancy_sch.nil?
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules',
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.create_parametric_schedule',
                              "Could not build occupancy schedule '#{occupancy_schedule_name}' for #{space_type.name}.")
           return false
         end
@@ -1783,7 +1783,7 @@ module OpenstudioStandards
           people = space_type.people + space_type.spaces.flat_map(&:people)
           removed = OpenstudioStandards::Schedules.remove_unscheduled_load_instances(people, :peopleDefinition)
           if removed > 0
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Schedules',
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.schedules.create_parametric_schedule',
                                "Schedule set '#{space_type_properties[:schedule_set_name]}' for #{space_type.name} defines no occupancy schedule; removed #{removed} People object(s) that would have had no schedule.")
           end
         elsif !occupancy_sch.nil?
@@ -1826,7 +1826,7 @@ module OpenstudioStandards
           objects = space_type.public_send(getter) + space_type.spaces.flat_map { |space| space.public_send(getter) }
           removed = OpenstudioStandards::Schedules.remove_unscheduled_load_instances(objects, definition_method)
           if removed > 0
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Schedules',
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.schedules.create_parametric_schedule',
                                "Schedule set '#{space_type_properties[:schedule_set_name]}' for #{space_type.name} defines no #{section_key} schedule; removed #{removed} #{section_key} object(s) that would have had no schedule.")
           end
           next

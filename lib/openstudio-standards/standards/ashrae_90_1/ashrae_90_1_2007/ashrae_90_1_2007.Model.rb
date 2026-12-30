@@ -12,7 +12,7 @@ class ASHRAE9012007 < ASHRAE901
     # For a custom scenario, use the lookup method from
     # a different standard instead of the specified standard.
     # if custom == "90.1-2007 with addenda dn"
-    # OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Model', 'Custom; per Addenda dn of 90.1-2007, System 10 and 11 (same as system 9 and 10 in 90.1-2010) will be used for heated only space.')
+    # OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2007.Model', 'Custom; per Addenda dn of 90.1-2007, System 10 and 11 (same as system 9 and 10 in 90.1-2010) will be used for heated only space.')
     # template = '90.1-2010'
     # sys_num = model_prm_baseline_system_number(model, climate_zone, area_type, fuel_type, area_ft2, num_stories, custom)
     # return sys_num
@@ -23,7 +23,7 @@ class ASHRAE9012007 < ASHRAE901
 
     # Warn about heated only
     if area_type == 'heatedonly'
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Model', "Per Table G3.1.10.d, '(In the proposed building) Where no cooling system exists or no cooling system has been specified, the cooling system shall be identical to the system modeled in the baseline building design.' This requires that you go back and add a cooling system to the proposed model.  This code cannot do that for you; you must do it manually.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2007.Model', "Per Table G3.1.10.d, '(In the proposed building) Where no cooling system exists or no cooling system has been specified, the cooling system shall be identical to the system modeled in the baseline building design.' This requires that you go back and add a cooling system to the proposed model.  This code cannot do that for you; you must do it manually.")
     end
 
     case area_type

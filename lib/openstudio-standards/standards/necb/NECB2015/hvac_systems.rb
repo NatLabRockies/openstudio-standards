@@ -45,7 +45,7 @@ class NECB2015
       chlr_types_table = @standards_data['chiller_types']
       chlr_type_props = model_find_object(chlr_types_table, chlr_type_search_criteria, capacity_tons)
       unless chlr_type_props
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ChillerElectricEIR', "For #{chiller_electric_eir.name}, cannot find chiller types information")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2015.hvac_systems', "For #{chiller_electric_eir.name}, cannot find chiller types information")
         successfully_set_all_properties = false
         return successfully_set_all_properties
       end
@@ -57,7 +57,7 @@ class NECB2015
     chlr_table = @standards_data['chillers']
     chlr_props = model_find_object(chlr_table, search_criteria, capacity_tons, Date.today)
     unless chlr_props
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ChillerElectricEIR', "For #{chiller_electric_eir.name}, cannot find chiller properties, cannot apply standard efficiencies or curves.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2015.hvac_systems', "For #{chiller_electric_eir.name}, cannot find chiller properties, cannot apply standard efficiencies or curves.")
       successfully_set_all_properties = false
       return successfully_set_all_properties
     end
@@ -67,7 +67,7 @@ class NECB2015
     if cool_cap_ft
       chiller_electric_eir.setCoolingCapacityFunctionOfTemperature(cool_cap_ft)
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ChillerElectricEIR', "For #{chiller_electric_eir.name}, cannot find cool_cap_ft curve, will not be set.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2015.hvac_systems', "For #{chiller_electric_eir.name}, cannot find cool_cap_ft curve, will not be set.")
       successfully_set_all_properties = false
     end
 
@@ -76,7 +76,7 @@ class NECB2015
     if cool_eir_ft
       chiller_electric_eir.setElectricInputToCoolingOutputRatioFunctionOfTemperature(cool_eir_ft)
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ChillerElectricEIR', "For #{chiller_electric_eir.name}, cannot find cool_eir_ft curve, will not be set.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2015.hvac_systems', "For #{chiller_electric_eir.name}, cannot find cool_eir_ft curve, will not be set.")
       successfully_set_all_properties = false
     end
 
@@ -86,7 +86,7 @@ class NECB2015
     if cool_plf_fplr
       chiller_electric_eir.setElectricInputToCoolingOutputRatioFunctionOfPLR(cool_plf_fplr)
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ChillerElectricEIR', "For #{chiller_electric_eir.name}, cannot find cool_plf_fplr curve, will not be set.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2015.hvac_systems', "For #{chiller_electric_eir.name}, cannot find cool_plf_fplr curve, will not be set.")
       successfully_set_all_properties = false
     end
 
@@ -98,7 +98,7 @@ class NECB2015
       cop = OpenstudioStandards::HVAC.kw_per_ton_to_cop(kw_per_ton)
       chiller_electric_eir.setReferenceCOP(cop)
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ChillerElectricEIR', "For #{chiller_electric_eir.name}, cannot find minimum full load efficiency, will not be set.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2015.hvac_systems', "For #{chiller_electric_eir.name}, cannot find minimum full load efficiency, will not be set.")
       successfully_set_all_properties = false
     end
 
@@ -125,7 +125,7 @@ class NECB2015
 
     # Append the name with size and kw/ton
     chiller_electric_eir.setName("#{chiller_electric_eir.name} #{capacity_tons.round}tons #{kw_per_ton.round(1)}kW/ton")
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.ChillerElectricEIR', "For #{template}: #{chiller_electric_eir.name}: #{cooling_type} #{condenser_type} #{compressor_type} Capacity = #{capacity_tons.round}tons; COP = #{cop.round(1)} (#{kw_per_ton.round(1)}kW/ton)")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.NECB2015.hvac_systems', "For #{template}: #{chiller_electric_eir.name}: #{cooling_type} #{condenser_type} #{compressor_type} Capacity = #{capacity_tons.round}tons; COP = #{cop.round(1)} (#{kw_per_ton.round(1)}kW/ton)")
 
     return successfully_set_all_properties
   end
@@ -162,12 +162,12 @@ class NECB2015
             pumps << pump
             total_pump_power += pump.autosizedRatedPowerConsumption.get
           when 'OS_HeaderedPumps_ConstantSpeed'
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.PlantLoop', "A pump used in the plant loop named #{plantloop.name} is headered.  This may result in an error and cause a failure.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2015.hvac_systems', "A pump used in the plant loop named #{plantloop.name} is headered.  This may result in an error and cause a failure.")
             pump = supplycomp.to_HeaderedPumpsConstantSpeed.get
             pumps << pump
             total_pump_power += pump.autosizedRatedPowerConsumption.get
           when 'OS_HeaderedPumps_VariableSpeed'
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.PlantLoop', "A pump used in the plant loop named #{plantloop.name} is headered.  This may result in an error and cause a failure.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.NECB2015.hvac_systems', "A pump used in the plant loop named #{plantloop.name} is headered.  This may result in an error and cause a failure.")
             pump = supplycomp.to_HeaderedPumpsVariableSpeed.get
             pumps << pump
             total_pump_power += pump.autosizedRatedPowerConsumption.get
@@ -222,7 +222,7 @@ class NECB2015
       pump_power_adjustment = necb_pump_power_cap / total_pump_power
       # Update rated pump head to make pump power in line with NECB 2015.
       pumps.each do |pump|
-        if pump.designPowerSizingMethod != "PowerPerFlowPerPressure" then OpenStudio::logFree(OpenStudio::Error, 'openstudio.standards.PlantLoop', 'Design power sizing method for pump ',pump.name.to_s,' not set to PowerPerFlowPerPressure') end
+        if pump.designPowerSizingMethod != 'PowerPerFlowPerPressure' then OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.necb.NECB2015.hvac_systems', "Design power sizing method for pump #{pump.name} not set to PowerPerFlowPerPressure") end
         new_pump_head = pump_power_adjustment*pump.ratedPumpHead.to_f
         pump.setRatedPumpHead(new_pump_head)
       end

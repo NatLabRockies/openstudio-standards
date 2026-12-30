@@ -78,7 +78,7 @@ module OpenstudioStandards
     def self.schedule_day_populate_from_array_of_values(schedule_day, value_array)
       schedule_day.clearValues
       if value_array.size != 24
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Schedules.Modify', "#{__method__} expects value_array to contain 24 values, instead #{value_array.size} values were given. Resulting schedule will use first #{[24, value_array.size].min} values")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.schedules.modify', "#{__method__} expects value_array to contain 24 values, instead #{value_array.size} values were given. Resulting schedule will use first #{[24, value_array.size].min} values")
       end
 
       value_array[0..23].each_with_index do |value, h|
@@ -370,7 +370,7 @@ module OpenstudioStandards
       if schedule_ruleset.to_ScheduleRuleset.is_initialized
         schedule = schedule_ruleset.to_ScheduleRuleset.get
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Schedules.Modify', "schedule_ruleset_adjust_hours_of_operation only applies to ScheduleRuleset objects. Skipping #{schedule.name}")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.schedules.modify', "schedule_ruleset_adjust_hours_of_operation only applies to ScheduleRuleset objects. Skipping #{schedule.name}")
         return nil
       end
 
@@ -412,7 +412,7 @@ module OpenstudioStandards
       end
 
       # give info messages as I change specific profiles
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Schedules.Modify', "Adjusting #{schedule.name}")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.schedules.modify', "Adjusting #{schedule.name}")
 
       # rename schedule
       schedule.setName("#{schedule.name} - extend #{options['delta_length_hoo']} shift #{options['shift_hoo']}")
@@ -455,12 +455,12 @@ module OpenstudioStandards
 
       # check for invalid input
       if adjusted_opp_day_length < 0
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Modify', 'Requested hours of operation adjustment results in an invalid negative hours of operation')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.modify', 'Requested hours of operation adjustment results in an invalid negative hours of operation')
         return false
       end
       # check for invalid input
       if adjusted_opp_day_length > 24
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Schedules.Modify', 'Requested hours of operation adjustment results in more than 24 hours of operation')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.schedules.modify', 'Requested hours of operation adjustment results in more than 24 hours of operation')
         return false
       end
 
@@ -579,7 +579,7 @@ module OpenstudioStandards
             day_sch.addValue(time_val[:time], time_val[:value])
             prev_time = time_val[:time]
           else
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Schedules.Modify', "Time step in #{day_sch.name} between #{prev_time.toString} and #{time_val[:time].toString} is too small to support, not adding value.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.schedules.modify', "Time step in #{day_sch.name} between #{prev_time.toString} and #{time_val[:time].toString} is too small to support, not adding value.")
           end
         end
       end
@@ -634,7 +634,7 @@ module OpenstudioStandards
       end
 
       if !indices_vector.include?(-1) || replace_existing_default
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Schedules.Modify', "#{schedule_ruleset.name} does not use the default profile, it will be replaced.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.schedules.modify', "#{schedule_ruleset.name} does not use the default profile, it will be replaced.")
 
         # reset values in default ScheduleDay
         old_default_schedule_day = schedule_ruleset.defaultDaySchedule
@@ -711,10 +711,10 @@ module OpenstudioStandards
       rules = []
       consec_weeks.each do |week_group|
         if schedule_day.nil?
-          OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.Parametric.ScheduleRuleset', 'Creating new Rule Schedule from days_used vector with new Day Schedule')
+          OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.schedules.modify', 'Creating new Rule Schedule from days_used vector with new Day Schedule')
           rule = OpenStudio::Model::ScheduleRule.new(schedule_ruleset)
         else
-          OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.Parametric.ScheduleRuleset', "Creating new Rule Schedule from days_used vector with clone of Day Schedule: #{schedule_day.name.get}")
+          OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.schedules.modify', "Creating new Rule Schedule from days_used vector with clone of Day Schedule: #{schedule_day.name.get}")
           rule = OpenStudio::Model::ScheduleRule.new(schedule_ruleset, schedule_day)
         end
 

@@ -30,7 +30,7 @@ module OpenstudioStandards
 
       # add to plant loop
       if plant_loop.nil?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.HVAC', 'No plant loop supplied for cooling coil')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.components.coil_cooling_water_to_air_heat_pump_equation_fit', 'No plant loop supplied for cooling coil')
         return false
       end
       plant_loop.addDemandBranchForComponent(clg_coil)
@@ -166,14 +166,14 @@ module OpenstudioStandards
       elsif coil_cooling_water_to_air_heat_pump.autosizedRatedTotalCoolingCapacity.is_initialized
         capacity_w = coil_cooling_water_to_air_heat_pump.autosizedRatedTotalCoolingCapacity.get
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.HVAC.coil_cooling_water_to_air_heat_pump_equation_fit', "For #{coil_cooling_water_to_air_heat_pump.name} capacity is not available.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.components.coil_cooling_water_to_air_heat_pump_equation_fit', "For #{coil_cooling_water_to_air_heat_pump.name} capacity is not available.")
         return capacity_w
       end
 
       if !multiplier.nil? && multiplier > 1
         total_cap = capacity_w
         capacity_w /= multiplier
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.HVAC.coil_cooling_water_to_air_heat_pump', "For #{coil_cooling_dx_twcoil_cooling_water_to_air_heat_pumpo_speed.name}, total capacity of #{OpenStudio.convert(total_cap, 'W', 'kBtu/hr').get.round(2)}kBTU/hr was divided by the zone multiplier of #{multiplier} to give #{capacity_kbtu_per_hr = OpenStudio.convert(capacity_w, 'W', 'kBtu/hr').get.round(2)}kBTU/hr.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.components.coil_cooling_water_to_air_heat_pump_equation_fit', "For #{coil_cooling_dx_twcoil_cooling_water_to_air_heat_pumpo_speed.name}, total capacity of #{OpenStudio.convert(total_cap, 'W', 'kBtu/hr').get.round(2)}kBTU/hr was divided by the zone multiplier of #{multiplier} to give #{capacity_kbtu_per_hr = OpenStudio.convert(capacity_w, 'W', 'kBtu/hr').get.round(2)}kBTU/hr.")
       end
 
       return capacity_w

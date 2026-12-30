@@ -9,7 +9,7 @@ module SuperTallBuilding
   # @param prototype_input [Hash] hash of prototype inputs
   # @return [Boolean] returns true if successful, false if not
   def model_custom_hvac_tweaks(model, building_type, climate_zone, prototype_input)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started building type specific adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.SuperTallBuilding', 'Started building type specific adjustments')
 
     # @todo make additional parameters mutable by the user
     #   the number of floors for each function type is defined in additional_params
@@ -37,7 +37,7 @@ module SuperTallBuilding
     # add thermostat to highriseapartment corridors
     add_thermostat_to_corridor(model)
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished building type specific adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.SuperTallBuilding', 'Finished building type specific adjustments')
 
     return true
   end
@@ -54,15 +54,15 @@ module SuperTallBuilding
   def add_elevator_system_loads(model, additional_params)
     # get the elevator machine room space from the model
     if model.getSpaceTypeByName('Elevator Machine Room').empty?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'No Elevator Machine Room spacetype was found.')
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.buildings.Prototype.SuperTallBuilding', 'No Elevator Machine Room spacetype was found.')
       return false
     else
       elev_mc_rooms = model.getSpaceTypeByName('Elevator Machine Room').get.spaces
       if elev_mc_rooms.size > 1
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'More than one elevator machine room in the model.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.buildings.Prototype.SuperTallBuilding', 'More than one elevator machine room in the model.')
         return false
       elsif elev_mc_rooms.empty?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'No elevator machine room in the model.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.buildings.Prototype.SuperTallBuilding', 'No elevator machine room in the model.')
         return false
       else
         elev_mc_room = elev_mc_rooms[0]
@@ -182,7 +182,7 @@ module SuperTallBuilding
         elsif swh_system_stories.size > 1
           swh_loop_name = "#{swh_system_stories[0].split(' story')[0]} to #{swh_system_stories[-1].split(' story')[0]} Service Water Loop"
         else
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'No story info in the SWH loop.')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.buildings.Prototype.SuperTallBuilding', 'No story info in the SWH loop.')
           return false
         end
         main_swh_loop = OpenstudioStandards::ServiceWaterHeating.create_service_water_heating_loop(model,
@@ -200,7 +200,7 @@ module SuperTallBuilding
         # Office and retail: add to mechanical room only
         # Hotel and apartment: add to each space
         swh_system_stories.each do |story_name|
-          OpenStudio.logFree(OpenStudio::Debug, 'openstudio.model.Model', 'Adding shw by story spaces for Tall Building')
+          OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.prototypes.common.buildings.Prototype.SuperTallBuilding', 'Adding shw by story spaces for Tall Building')
 
           hotel_swh_loop = main_swh_loop if story_name.include? 'Hotel_top' # locate the swh loop that supplies hotel top floor, where kitchen is. For booster
 
@@ -233,7 +233,7 @@ module SuperTallBuilding
             end
           end
 
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "Added #{water_fixtures.size} water fixtures to SWH loop #{swh_loop_name}")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.SuperTallBuilding', "Added #{water_fixtures.size} water fixtures to SWH loop #{swh_loop_name}")
         end
 
         # reset to
@@ -461,7 +461,7 @@ module SuperTallBuilding
           num_resi_flr = 17
           num_hotel_flr = 17
         elsif num_retail_flr + num_office_flr + num_resi_flr + num_hotel_flr < 60
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model',
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.buildings.Prototype.SuperTallBuilding',
                              'The building is not eligible as a supertall building because the total number of floors is less than 60')
           return false
         end
@@ -472,25 +472,25 @@ module SuperTallBuilding
         num_hotel_flr = 17
       end
     else
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'additional_params is not a Hash')
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.buildings.Prototype.SuperTallBuilding', 'additional_params is not a Hash')
       return false
     end
 
     # Validate number of floors values, can't be negative
     if num_retail_flr < 0
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'Number of floors for Retail is negative.')
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.buildings.Prototype.SuperTallBuilding', 'Number of floors for Retail is negative.')
       return false
     elsif num_office_flr < 0
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'Number of floors for Office is negative.')
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.buildings.Prototype.SuperTallBuilding', 'Number of floors for Office is negative.')
       return false
     elsif num_resi_flr < 0
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'Number of floors for Apartment is negative.')
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.buildings.Prototype.SuperTallBuilding', 'Number of floors for Apartment is negative.')
       return false
     elsif num_hotel_flr < 0
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'Number of floors for Hotel is negative.')
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.buildings.Prototype.SuperTallBuilding', 'Number of floors for Hotel is negative.')
       return false
     elsif num_retail_flr == 0 && num_office_flr == 0 && num_resi_flr == 0 && num_hotel_flr == 0
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.model.Model', 'Number of floors for all function types are all zero.')
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.prototypes.common.buildings.Prototype.SuperTallBuilding', 'Number of floors for all function types are all zero.')
       return false
     end
 

@@ -524,6 +524,16 @@ class Standard
     return true
   end
 
+  # Minimum flow of variable-speed pumps in the Appendix G baseline, as a fraction of design flow.
+  # Returns nil when the standard has no minimum flow requirement. When a value is returned, the
+  # baseline also models the building distribution pump of purchased chilled water with a VSD at any capacity.
+  # Overridden by standards that require it (e.g. 90.1-2019 G3.1.3.5 and G3.1.3.10).
+  #
+  # @return [Double, NilClass] minimum flow fraction, or nil if there is no requirement
+  def plant_loop_prm_pump_minimum_flow_fraction
+    return nil
+  end
+
   # Applies the pumping controls to the loop based on Appendix G.
   #
   # @param plant_loop [OpenStudio::Model::PlantLoop] plant loop
@@ -550,7 +560,10 @@ class Standard
   # @return [Boolean] returns true if successful, false if not
   def plant_loop_apply_prm_baseline_chilled_water_pumping_type(plant_loop)
     # Determine the pumping type.
+    # Secondary pumps of plants of 300 tons or more are VSD, smaller plants ride the pump curve
     minimum_cap_tons = 300.0
+    # Minimum flow of VSD pumps, nil if the standard has no requirement
+    minimum_flow_fraction = plant_loop_prm_pump_minimum_flow_fraction
 
     # Determine the capacity
     cap_w = OpenstudioStandards::HVAC.plant_loop_total_cooling_capacity(plant_loop)
@@ -567,19 +580,27 @@ class Standard
     # Determine the primary and secondary pumping types
     pri_control_type = nil
     sec_control_type = nil
+    pri_min_flow_fraction = nil
+    sec_min_flow_fraction = nil
     if has_district_cooling
-      pri_control_type = if cap_tons > minimum_cap_tons
+      # Building distribution pump of purchased chilled water.
+      # When the standard has a minimum flow requirement (90.1-2019 G3.1.3.10 exception),
+      # the pump is always VSD with that minimum flow, regardless of capacity.
+      pri_control_type = if minimum_flow_fraction || cap_tons >= minimum_cap_tons
                            'VSD No Reset'
                          else
                            'Riding Curve'
                          end
+      pri_min_flow_fraction = minimum_flow_fraction
     else
       pri_control_type = 'Constant Flow'
-      sec_control_type = if cap_tons > minimum_cap_tons
+      sec_control_type = if cap_tons >= minimum_cap_tons
                            'VSD No Reset'
                          else
                            'Riding Curve'
                          end
+      # Minimum flow only applies to VSD secondary pumps; riding the pump curve has none
+      sec_min_flow_fraction = minimum_flow_fraction if cap_tons >= minimum_cap_tons
     end
 
     # Report out the pumping type
@@ -596,9 +617,11 @@ class Standard
       if sc.to_PumpVariableSpeed.is_initialized
         pump = sc.to_PumpVariableSpeed.get
         OpenstudioStandards::HVAC.pump_variable_speed_set_control_type(pump, control_type: pri_control_type)
+        OpenstudioStandards::HVAC.pump_variable_speed_set_minimum_flow_fraction(pump, pri_min_flow_fraction) if pri_min_flow_fraction
       elsif sc.to_HeaderedPumpsVariableSpeed.is_initialized
         pump = sc.to_HeaderedPumpsVariableSpeed.get
         OpenstudioStandards::HVAC.pump_variable_speed_set_control_type(pump, control_type: pri_control_type)
+        OpenstudioStandards::HVAC.pump_variable_speed_set_minimum_flow_fraction(pump, pri_min_flow_fraction) if pri_min_flow_fraction
       end
     end
 
@@ -607,9 +630,11 @@ class Standard
       if sc.to_PumpVariableSpeed.is_initialized
         pump = sc.to_PumpVariableSpeed.get
         OpenstudioStandards::HVAC.pump_variable_speed_set_control_type(pump, control_type: sec_control_type)
+        OpenstudioStandards::HVAC.pump_variable_speed_set_minimum_flow_fraction(pump, sec_min_flow_fraction) if sec_min_flow_fraction
       elsif sc.to_HeaderedPumpsVariableSpeed.is_initialized
         pump = sc.to_HeaderedPumpsVariableSpeed.get
         OpenstudioStandards::HVAC.pump_variable_speed_set_control_type(pump, control_type: sec_control_type)
+        OpenstudioStandards::HVAC.pump_variable_speed_set_minimum_flow_fraction(pump, sec_min_flow_fraction) if sec_min_flow_fraction
       end
     end
 
@@ -629,9 +654,12 @@ class Standard
     area_served_m2 = OpenstudioStandards::HVAC.plant_loop_total_floor_area_served(plant_loop)
     area_served_ft2 = OpenStudio.convert(area_served_m2, 'm^2', 'ft^2').get
 
+    # Minimum flow of the pumps, nil if the standard has no requirement
+    minimum_flow_fraction = plant_loop_prm_pump_minimum_flow_fraction
+
     # Determine the pump type
     control_type = 'Riding Curve'
-    if area_served_ft2 > minimum_area_ft2
+    if area_served_ft2 >= minimum_area_ft2
       control_type = 'VSD No Reset'
     end
 
@@ -640,6 +668,8 @@ class Standard
       if sc.to_PumpVariableSpeed.is_initialized
         pump = sc.to_PumpVariableSpeed.get
         OpenstudioStandards::HVAC.pump_variable_speed_set_control_type(pump, control_type: control_type)
+        # Primary-only continuous variable flow with a minimum flow, if the standard requires it
+        OpenstudioStandards::HVAC.pump_variable_speed_set_minimum_flow_fraction(pump, minimum_flow_fraction) if minimum_flow_fraction
       end
     end
 
@@ -742,6 +772,69 @@ class Standard
     return true
   end
 
+  # Stages the boilers of a hot water loop as required by the load (G3.1.3.2)
+  # by creating a heating load range based operation scheme:
+  # the first boiler operates alone until the load reaches its capacity,
+  # then the first two boilers operate together, and so on.
+  # The last stage includes all boilers and has no practical upper limit
+  # so that loads exceeding the total plant capacity are still served.
+  # Must be called after a sizing run so that boiler capacities are known.
+  #
+  # @param plant_loop [OpenStudio::Model::PlantLoop] hot water loop
+  # @return [Boolean] returns true if successful, false if not
+  def plant_loop_apply_prm_baseline_boiler_staging(plant_loop)
+    # Skip non-heating plants
+    return true unless plant_loop.sizingPlant.loopType == 'Heating'
+
+    # Get all boilers, nothing to stage if there is less than two
+    boilers = plant_loop.supplyComponents(OpenStudio::Model::BoilerHotWater.iddObjectType).map { |sc| sc.to_BoilerHotWater.get }
+    return true if boilers.size < 2
+
+    # Order boilers by name so that "Boiler 1 of N" is the lead boiler
+    boilers = boilers.sort_by { |boiler| boiler.name.get }
+
+    # Get boiler capacities
+    capacities_w = []
+    boilers.each do |boiler|
+      if boiler.nominalCapacity.is_initialized
+        capacities_w << boiler.nominalCapacity.get
+      elsif boiler.autosizedNominalCapacity.is_initialized
+        capacities_w << boiler.autosizedNominalCapacity.get
+      else
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.PlantLoop', "For #{plant_loop.name}, capacity of #{boiler.name} is not available, boilers will not be staged.")
+        return false
+      end
+    end
+
+    # Remove any existing heating load operation scheme
+    if plant_loop.plantEquipmentOperationHeatingLoad.is_initialized
+      existing_scheme = plant_loop.plantEquipmentOperationHeatingLoad.get
+      plant_loop.resetPlantEquipmentOperationHeatingLoad
+      existing_scheme.remove
+    end
+
+    # Create the staged operation scheme
+    htg_op_scheme = OpenStudio::Model::PlantEquipmentOperationHeatingLoad.new(plant_loop.model)
+    htg_op_scheme.setName("#{plant_loop.name} Heating Operation Scheme")
+    # Intermediate stages: lead boilers up to their cumulative capacity
+    cumulative_capacity_w = 0.0
+    (0...(boilers.size - 1)).each do |i|
+      cumulative_capacity_w += capacities_w[i]
+      unless htg_op_scheme.addLoadRange(cumulative_capacity_w, boilers[0..i])
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.PlantLoop', "For #{plant_loop.name}, could not add a load range up to #{cumulative_capacity_w.round} W, boilers will not be staged.")
+        htg_op_scheme.remove
+        return false
+      end
+    end
+    # Last stage: all boilers, the default range of the scheme extends to its maximum upper limit
+    boilers.each { |boiler| htg_op_scheme.addEquipment(htg_op_scheme.maximumUpperLimit, boiler) }
+    plant_loop.setPlantEquipmentOperationHeatingLoad(htg_op_scheme)
+
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.PlantLoop', "For #{plant_loop.name}, staged #{boilers.size} boilers using a heating load range based operation scheme.")
+
+    return true
+  end
+
   # Splits the single chiller used for the initial sizing run
   # into multiple separate chillers based on Appendix G.
   #
@@ -771,7 +864,7 @@ class Standard
     else
       # Max capacity of a single chiller
       max_cap_ton = 800.0
-      num_chillers = (cap_tons / max_cap_ton).floor + 1
+      num_chillers = (cap_tons / max_cap_ton).round(6).ceil
       # Must be at least 2 chillers
       num_chillers += 1 if num_chillers == 1
       chiller_cooling_type = 'WaterCooled'

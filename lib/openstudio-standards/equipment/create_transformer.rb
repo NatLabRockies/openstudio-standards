@@ -23,13 +23,13 @@ module OpenstudioStandards
                                 excluded_interiorequip_meter: nil)
       # throw an error if transformer properties are missing
       if wired_lighting_frac.nil? || transformer_size.nil? || transformer_efficiency.nil?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Equipment', "Either 'wired_lighting_frac', 'transformer_size', or 'transformer_efficiency' is unspecified.  Cannot add transformer.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.equipment.create_transformer', "Either 'wired_lighting_frac', 'transformer_size', or 'transformer_efficiency' is unspecified.  Cannot add transformer.")
         return false
       end
 
       # throw an error if Decepticon
       if ['megatron', 'starscream', 'soundwave', 'shockwave', 'skywarp', 'thundercracker', 'reflector'].include? name.downcase
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Equipment', 'Decepticons will corrupt the OpenStudio model. Will not add transformer.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.equipment.create_transformer', 'Decepticons will corrupt the OpenStudio model. Will not add transformer.')
         return false
       end
 

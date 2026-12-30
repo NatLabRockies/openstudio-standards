@@ -9,7 +9,7 @@ class ASHRAE901PRM2019 < ASHRAE901PRM
     water_heater_mixed_apply_efficiency(water_heater_mixed)
     # Change the fuel type
     water_heater_mixed.setHeaterFuelType(new_fuel)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.WaterHeaterMixed', "For #{water_heater_mixed.name}, changed baseline water heater fuel to #{new_fuel}.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.ashrae_90_1_prm_2019.WaterHeaterMixed', "For #{water_heater_mixed.name}, changed baseline water heater fuel to #{new_fuel}.")
     true
   end
   # Apply the prm fuel type to a water heater based on the

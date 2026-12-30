@@ -17,7 +17,7 @@ module CoolingTower
     # if values are absent, use the CTI rating condition 78F
     if design_wet_bulb_c.nil?
       design_wet_bulb_c = OpenStudio.convert(78.0, 'F', 'C').get
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Prototype.hvac_systems', "For condenser loop #{condenser_loop.name}, no design day OATwb conditions given.  CTI rating condition of 78F OATwb will be used for sizing cooling towers.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CoolingTower', "For condenser loop #{condenser_loop.name}, no design day OATwb conditions given.  CTI rating condition of 78F OATwb will be used for sizing cooling towers.")
     end
 
     # EnergyPlus has a minimum limit of 68F and maximum limit of 80F for cooling towers
@@ -25,10 +25,10 @@ module CoolingTower
     eplus_min_design_wet_bulb_f = 68.0
     eplus_max_design_wet_bulb_f = 80.0
     if design_wet_bulb_f < eplus_min_design_wet_bulb_f
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Prototype.CoolingTower', "For condenser loop #{condenser_loop.name}, increased design OATwb from #{design_wet_bulb_f.round(1)} F to EneryPlus model minimum limit of #{eplus_min_design_wet_bulb_f} F.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CoolingTower', "For condenser loop #{condenser_loop.name}, increased design OATwb from #{design_wet_bulb_f.round(1)} F to EneryPlus model minimum limit of #{eplus_min_design_wet_bulb_f} F.")
       design_wet_bulb_f = eplus_min_design_wet_bulb_f
     elsif design_wet_bulb_f > eplus_max_design_wet_bulb_f
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Prototype.CoolingTower', "For condenser loop #{condenser_loop.name}, reduced design OATwb from #{design_wet_bulb_f.round(1)} F to EneryPlus model maximum limit of #{eplus_max_design_wet_bulb_f} F.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CoolingTower', "For condenser loop #{condenser_loop.name}, reduced design OATwb from #{design_wet_bulb_f.round(1)} F to EneryPlus model maximum limit of #{eplus_max_design_wet_bulb_f} F.")
       design_wet_bulb_f = eplus_max_design_wet_bulb_f
     end
     design_wet_bulb_c = OpenStudio.convert(design_wet_bulb_f, 'F', 'C').get
@@ -42,7 +42,7 @@ module CoolingTower
     range_r = OpenStudio.convert(range_k, 'K', 'R').get
 
     # Report out design conditions
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.Prototype.CoolingTower', "For condenser loop #{condenser_loop.name}, design OATwb = #{design_wet_bulb_f.round(1)} F, approach = #{approach_r.round(1)} deltaF, range = #{range_r.round(1)} deltaF, leaving condenser water temperature = #{leaving_cw_t_f.round(1)} F.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CoolingTower', "For condenser loop #{condenser_loop.name}, design OATwb = #{design_wet_bulb_f.round(1)} F, approach = #{approach_r.round(1)} deltaF, range = #{range_r.round(1)} deltaF, leaving condenser water temperature = #{leaving_cw_t_f.round(1)} F.")
 
     # Set Cooling Tower sizing parameters.
     # Only the variable speed cooling tower in E+ allows you to set the design temperatures.
@@ -94,7 +94,7 @@ module CoolingTower
     # a maximum temperature below the minimum.  In this case,
     # make the maximum and minimum the same.
     if leaving_cw_t_c < float_down_to_c
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.PlantLoop', "For #{condenser_loop.name}, the maximum leaving temperature of #{leaving_cw_t_f.round(1)} F is below the minimum of #{float_down_to_f.round(1)} F.  The maximum will be set to the same value as the minimum.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CoolingTower', "For #{condenser_loop.name}, the maximum leaving temperature of #{leaving_cw_t_f.round(1)} F is below the minimum of #{float_down_to_f.round(1)} F.  The maximum will be set to the same value as the minimum.")
       leaving_cw_t_c = float_down_to_c
     end
     cw_t_stpt_manager.setMaximumSetpointTemperature(leaving_cw_t_c)

@@ -67,14 +67,14 @@ class ASHRAE901PRM < Standard
     # Check if already using a schedule other than always on
     avail_sch = air_loop_hvac.availabilitySchedule
     unless avail_sch == air_loop_hvac.model.alwaysOnDiscreteSchedule
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}: Availability schedule is already set to #{avail_sch.name}.  Will assume this includes unoccupied shut down; no changes will be made.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.AirLoopHVAC', "For #{air_loop_hvac.name}: Availability schedule is already set to #{avail_sch.name}.  Will assume this includes unoccupied shut down; no changes will be made.")
       return true
     end
 
     # Get the airloop occupancy schedule
     loop_occ_sch = air_loop_hvac_get_occupancy_schedule(air_loop_hvac, occupied_percentage_threshold: min_occ_pct)
     flh = OpenstudioStandards::Schedules.schedule_get_equivalent_full_load_hours(loop_occ_sch)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}: Annual occupied hours = #{flh.round} hr/yr, assuming a #{min_occ_pct} occupancy threshold.  This schedule will be used as the HVAC operation schedule.")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.AirLoopHVAC', "For #{air_loop_hvac.name}: Annual occupied hours = #{flh.round} hr/yr, assuming a #{min_occ_pct} occupancy threshold.  This schedule will be used as the HVAC operation schedule.")
 
     # Set HVAC availability schedule to follow occupancy
     air_loop_hvac.setAvailabilitySchedule(loop_occ_sch)
@@ -239,15 +239,18 @@ class ASHRAE901PRM < Standard
       air_loop_hvac.thermalZones.sort.each do |zone|
         # error if zone design air flow rate is not available
         if zone.model.version < OpenStudio::VersionString.new('3.6.0')
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.ashrae_90_1_prm.AirLoopHVAC', 'Required ThermalZone method .autosizedDesignAirFlowRate is not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ashrae_90_1_prm.AirLoopHVAC', 'Required ThermalZone method .autosizedDesignAirFlowRate is not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
         end
 
         zone_air_flow = zone.autosizedDesignAirFlowRate.to_f
         air_loop_total_zone_design_airflow += zone_air_flow
         # Fractions variables are actually power at that point
-        supply_fan_power_fraction += zone_air_flow * zone.additionalProperties.getFeatureAsDouble('supply_fan_w').get
-        return_fan_power_fraction += zone_air_flow * zone.additionalProperties.getFeatureAsDouble('return_fan_w').get
-        relief_fan_power_fraction += zone_air_flow * zone.additionalProperties.getFeatureAsDouble('relief_fan_w').get
+        supply_fan_w = zone.additionalProperties.getFeatureAsDouble('supply_fan_w')
+        return_fan_w = zone.additionalProperties.getFeatureAsDouble('return_fan_w')
+        relief_fan_w = zone.additionalProperties.getFeatureAsDouble('relief_fan_w')
+        supply_fan_power_fraction += zone_air_flow * (supply_fan_w.is_initialized ? supply_fan_w.get : 0.0)
+        return_fan_power_fraction += zone_air_flow * (return_fan_w.is_initialized ? return_fan_w.get : 0.0)
+        relief_fan_power_fraction += zone_air_flow * (relief_fan_w.is_initialized ? relief_fan_w.get : 0.0)
       end
       if air_loop_total_zone_design_airflow > 0
         # Get average power for each category of fan
@@ -256,11 +259,17 @@ class ASHRAE901PRM < Standard
         relief_fan_power_fraction /= air_loop_total_zone_design_airflow
         # Convert to power fraction
         total_fan_avg_fan_w = (supply_fan_power_fraction + return_fan_power_fraction + relief_fan_power_fraction)
-        supply_fan_power_fraction /= total_fan_avg_fan_w
-        return_fan_power_fraction /= total_fan_avg_fan_w
-        relief_fan_power_fraction /= total_fan_avg_fan_w
+        if total_fan_avg_fan_w > 0
+          supply_fan_power_fraction /= total_fan_avg_fan_w
+          return_fan_power_fraction /= total_fan_avg_fan_w
+          relief_fan_power_fraction /= total_fan_avg_fan_w
+        else
+          supply_fan_power_fraction = 1.0
+          return_fan_power_fraction = 0.0
+          relief_fan_power_fraction = 0.0
+        end
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.ashrae_90_1_prm.AirLoopHVAC', "Total zone design airflow for #{air_loop_hvac.name} is 0.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ashrae_90_1_prm.AirLoopHVAC', "Total zone design airflow for #{air_loop_hvac.name} is 0.")
       end
     elsif system_type == 'PTAC' ||
           system_type == 'PTHP' ||
@@ -280,7 +289,7 @@ class ASHRAE901PRM < Standard
 
     supply_fan = OpenstudioStandards::HVAC.air_loop_hvac_supply_fan(air_loop_hvac)
     if supply_fan.nil?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.ashrae_90_1_prm.AirLoopHVAC', "Supply not found on #{airloop.name}.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ashrae_90_1_prm.AirLoopHVAC', "Supply not found on #{airloop.name}.")
     end
     supply_fan_max_flow = if supply_fan.maximumFlowRate.is_initialized
                             supply_fan.maximumFlowRate.get
@@ -400,11 +409,11 @@ class ASHRAE901PRM < Standard
     if air_loop_hvac.autosizedDesignSupplyAirFlowRate.is_initialized
       dsn_air_flow_m3_per_s = air_loop_hvac.autosizedDesignSupplyAirFlowRate.get
       dsn_air_flow_cfm = OpenStudio.convert(dsn_air_flow_m3_per_s, 'm^3/s', 'cfm').get
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.ashrae_90_1_prm.AirLoopHVAC', "* #{dsn_air_flow_cfm.round} cfm = Autosized Design Supply Air Flow Rate.")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ashrae_90_1_prm.AirLoopHVAC', "* #{dsn_air_flow_cfm.round} cfm = Autosized Design Supply Air Flow Rate.")
     else
       dsn_air_flow_m3_per_s = air_loop_hvac.designSupplyAirFlowRate.get
       dsn_air_flow_cfm = OpenStudio.convert(dsn_air_flow_m3_per_s, 'm^3/s', 'cfm').get
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.ashrae_90_1_prm.AirLoopHVAC', "* #{dsn_air_flow_cfm.round} cfm = Hard sized Design Supply Air Flow Rate.")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ashrae_90_1_prm.AirLoopHVAC', "* #{dsn_air_flow_cfm.round} cfm = Hard sized Design Supply Air Flow Rate.")
     end
 
     # Get the fan limitation pressure drop adjustment bhp
@@ -423,7 +432,7 @@ class ASHRAE901PRM < Standard
       when 'SZ_VAV' # 11
         allowable_fan_bhp = (dsn_air_flow_cfm * 0.00062) + fan_pwr_adjustment_bhp
       else
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.ashrae_90_1_prm.AirLoopHVAC', "Air loop #{air_loop_hvac.name} is not associated with a baseline system.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ashrae_90_1_prm.AirLoopHVAC', "Air loop #{air_loop_hvac.name} is not associated with a baseline system.")
     end
 
     return allowable_fan_bhp
@@ -447,7 +456,7 @@ class ASHRAE901PRM < Standard
     if air_loop_hvac.airLoopHVACOutdoorAirSystem.is_initialized
       oa_flow_m3_per_s = get_airloop_hvac_design_oa_from_sql(air_loop_hvac)
     else
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}, DCV not applicable because it has no OA intake.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.AirLoopHVAC', "For #{air_loop_hvac.name}, DCV not applicable because it has no OA intake.")
       return false
     end
     oa_flow_cfm = OpenStudio.convert(oa_flow_m3_per_s, 'm^3/s', 'cfm').get

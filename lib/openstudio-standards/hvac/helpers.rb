@@ -25,7 +25,7 @@ module OpenstudioStandards
         plant_loop.demandComponents.each do |component|
           if component.to_WaterUseConnections.is_initialized || component.to_CoilWaterHeatingDesuperheater.is_initialized
             shw_use = true
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "#{plant_loop.name} is used for SHW or refrigeration heat reclaim and will not be removed.")
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.helpers', "#{plant_loop.name} is used for SHW or refrigeration heat reclaim and will not be removed.")
             break
           end
         end
@@ -64,7 +64,7 @@ module OpenstudioStandards
       model.getThermalZones.each do |zone|
         zone.equipment.each do |equipment|
           if equipment.to_FanZoneExhaust.is_initialized
-            OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', "#{equipment.name} is a zone exhaust fan and will not be removed.")
+            OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.helpers', "#{equipment.name} is a zone exhaust fan and will not be removed.")
           else
             equipment.remove
           end
@@ -244,7 +244,7 @@ module OpenstudioStandards
           zone = obj.thermalZone
           obj.setName("#{zone.name} Zone HVAC Equipment List")
         rescue StandardError => e
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.model.Model', "Removing ZoneHVACEquipmentList #{obj.name}; missing thermal zone.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.helpers', "Removing ZoneHVACEquipmentList #{obj.name}; missing thermal zone.")
           obj.remove
         end
       end

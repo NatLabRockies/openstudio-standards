@@ -575,7 +575,7 @@ module OpenstudioStandards
       elsif air_loop_hvac.autosizedDesignSupplyAirFlowRate.is_initialized
         design_supply_air_flow_rate = air_loop_hvac.autosizedDesignSupplyAirFlowRate.get
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name} design supply air flow rate is not available.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.air_loop_information', "For #{air_loop_hvac.name} design supply air flow rate is not available.")
       end
 
       return design_supply_air_flow_rate
@@ -590,7 +590,7 @@ module OpenstudioStandards
     def self.air_loop_hvac_system_fan_brake_horsepower(air_loop_hvac, include_terminal_fans = true)
       # @todo get the template from the parent model itself?
       # Or not because maybe you want to see the difference between two standards?
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "#{air_loop_hvac.name}-Determining #{template} allowable system fan power.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.hvac.air_loop_information', "#{air_loop_hvac.name}-Determining #{template} allowable system fan power.")
 
       # Get all fans
       fans = []
@@ -643,7 +643,7 @@ module OpenstudioStandards
           elsif coil.autosizedRatedTotalCoolingCapacity.is_initialized
             total_cooling_capacity_w += coil.autosizedRatedTotalCoolingCapacity.get
           else
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name} capacity of #{coil.name} is not available, total cooling capacity of air loop will be incorrect when applying standard.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.air_loop_information', "For #{air_loop_hvac.name} capacity of #{coil.name} is not available, total cooling capacity of air loop will be incorrect when applying standard.")
           end
         elsif sc.to_CoilCoolingDXTwoSpeed.is_initialized
           coil = sc.to_CoilCoolingDXTwoSpeed.get
@@ -652,20 +652,20 @@ module OpenstudioStandards
           elsif coil.autosizedRatedHighSpeedTotalCoolingCapacity.is_initialized
             total_cooling_capacity_w += coil.autosizedRatedHighSpeedTotalCoolingCapacity.get
           else
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name} capacity of #{coil.name} is not available, total cooling capacity of air loop will be incorrect when applying standard.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.air_loop_information', "For #{air_loop_hvac.name} capacity of #{coil.name} is not available, total cooling capacity of air loop will be incorrect when applying standard.")
           end
           # CoilCoolingWater
         elsif sc.to_CoilCoolingWater.is_initialized
           coil = sc.to_CoilCoolingWater.get
           # error if the design coil capacity method isn't available
           if coil.model.version < OpenStudio::VersionString.new('3.6.0')
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.AirLoopHVAC', 'Required CoilCoolingWater method .autosizedDesignCoilLoad is not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.air_loop_information', 'Required CoilCoolingWater method .autosizedDesignCoilLoad is not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
           end
           if coil.autosizedDesignCoilLoad.is_initialized
             # @todo Change to pull water coil nominal capacity instead of design load
             total_cooling_capacity_w += coil.autosizedDesignCoilLoad.get
           else
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name} capacity of #{coil.name} is not available, total cooling capacity of air loop will be incorrect when applying standard.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.air_loop_information', "For #{air_loop_hvac.name} capacity of #{coil.name} is not available, total cooling capacity of air loop will be incorrect when applying standard.")
           end
           # CoilCoolingWaterToAirHeatPumpEquationFit
         elsif sc.to_CoilCoolingWaterToAirHeatPumpEquationFit.is_initialized
@@ -675,7 +675,7 @@ module OpenstudioStandards
           elsif coil.autosizedRatedTotalCoolingCapacity.is_initialized
             total_cooling_capacity_w += coil.autosizedRatedTotalCoolingCapacity.get
           else
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name} capacity of #{coil.name} is not available, total cooling capacity of air loop will be incorrect when applying standard.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.air_loop_information', "For #{air_loop_hvac.name} capacity of #{coil.name} is not available, total cooling capacity of air loop will be incorrect when applying standard.")
           end
         elsif sc.to_AirLoopHVACUnitarySystem.is_initialized
           unitary = sc.to_AirLoopHVACUnitarySystem.get
@@ -689,7 +689,7 @@ module OpenstudioStandards
               elsif coil.autosizedRatedTotalCoolingCapacity.is_initialized
                 total_cooling_capacity_w += coil.autosizedRatedTotalCoolingCapacity.get
               else
-                OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name} capacity of #{coil.name} is not available, total cooling capacity of air loop will be incorrect when applying standard.")
+                OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.air_loop_information', "For #{air_loop_hvac.name} capacity of #{coil.name} is not available, total cooling capacity of air loop will be incorrect when applying standard.")
               end
             # CoilCoolingDXTwoSpeed
             elsif clg_coil.to_CoilCoolingDXTwoSpeed.is_initialized
@@ -699,20 +699,20 @@ module OpenstudioStandards
               elsif coil.autosizedRatedHighSpeedTotalCoolingCapacity.is_initialized
                 total_cooling_capacity_w += coil.autosizedRatedHighSpeedTotalCoolingCapacity.get
               else
-                OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name} capacity of #{coil.name} is not available, total cooling capacity of air loop will be incorrect when applying standard.")
+                OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.air_loop_information', "For #{air_loop_hvac.name} capacity of #{coil.name} is not available, total cooling capacity of air loop will be incorrect when applying standard.")
               end
             # CoilCoolingWater
             elsif clg_coil.to_CoilCoolingWater.is_initialized
               coil = clg_coil.to_CoilCoolingWater.get
               # error if the design coil capacity method isn't available
               if coil.model.version < OpenStudio::VersionString.new('3.6.0')
-                OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.AirLoopHVAC', 'Required CoilCoolingWater method .autosizedDesignCoilLoad is not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
+                OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.air_loop_information', 'Required CoilCoolingWater method .autosizedDesignCoilLoad is not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
               end
               if coil.autosizedDesignCoilLoad.is_initialized
                 # @todo Change to pull water coil nominal capacity instead of design load
                 total_cooling_capacity_w += coil.autosizedDesignCoilLoad.get
               else
-                OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name} capacity of #{coil.name} is not available, total cooling capacity of air loop will be incorrect when applying standard.")
+                OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.air_loop_information', "For #{air_loop_hvac.name} capacity of #{coil.name} is not available, total cooling capacity of air loop will be incorrect when applying standard.")
               end
             # CoilCoolingWaterToAirHeatPumpEquationFit
             elsif clg_coil.to_CoilCoolingWaterToAirHeatPumpEquationFit.is_initialized
@@ -722,7 +722,7 @@ module OpenstudioStandards
               elsif coil.autosizedRatedTotalCoolingCapacity.is_initialized
                 total_cooling_capacity_w += coil.autosizedRatedTotalCoolingCapacity.get
               else
-                OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name} capacity of #{coil.name} is not available, total cooling capacity of air loop will be incorrect when applying standard.")
+                OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.air_loop_information', "For #{air_loop_hvac.name} capacity of #{coil.name} is not available, total cooling capacity of air loop will be incorrect when applying standard.")
               end
             end
           end
@@ -737,7 +737,7 @@ module OpenstudioStandards
             elsif coil.autosizedRatedTotalCoolingCapacity.is_initialized
               total_cooling_capacity_w += coil.autosizedRatedTotalCoolingCapacity.get
             else
-              OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name} capacity of #{coil.name} is not available, total cooling capacity of air loop will be incorrect when applying standard.")
+              OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.air_loop_information', "For #{air_loop_hvac.name} capacity of #{coil.name} is not available, total cooling capacity of air loop will be incorrect when applying standard.")
             end
           # CoilCoolingDXTwoSpeed
           elsif clg_coil.to_CoilCoolingDXTwoSpeed.is_initialized
@@ -747,20 +747,20 @@ module OpenstudioStandards
             elsif coil.autosizedRatedHighSpeedTotalCoolingCapacity.is_initialized
               total_cooling_capacity_w += coil.autosizedRatedHighSpeedTotalCoolingCapacity.get
             else
-              OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name} capacity of #{coil.name} is not available, total cooling capacity of air loop will be incorrect when applying standard.")
+              OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.air_loop_information', "For #{air_loop_hvac.name} capacity of #{coil.name} is not available, total cooling capacity of air loop will be incorrect when applying standard.")
             end
           # CoilCoolingWater
           elsif clg_coil.to_CoilCoolingWater.is_initialized
             coil = clg_coil.to_CoilCoolingWater.get
             # error if the design coil capacity method isn't available
             if coil.model.version < OpenStudio::VersionString.new('3.6.0')
-              OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.AirLoopHVAC', 'Required CoilCoolingWater method .autosizedDesignCoilLoad is not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
+              OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.air_loop_information', 'Required CoilCoolingWater method .autosizedDesignCoilLoad is not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
             end
             if coil.autosizedDesignCoilLoad.is_initialized
               # @todo Change to pull water coil nominal capacity instead of design load
               total_cooling_capacity_w += coil.autosizedDesignCoilLoad.get
             else
-              OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name} capacity of #{coil.name} is not available, total cooling capacity of air loop will be incorrect when applying standard.")
+              OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.air_loop_information', "For #{air_loop_hvac.name} capacity of #{coil.name} is not available, total cooling capacity of air loop will be incorrect when applying standard.")
             end
           end
         elsif sc.to_AirLoopHVACUnitaryHeatPumpAirToAirMultiSpeed.is_initialized
@@ -799,7 +799,7 @@ module OpenstudioStandards
               fan_power_adjustment_w = fan_power / coil.speeds.last.referenceUnitGrossRatedSensibleHeatRatio.to_f
               total_cooling_capacity_w += (nominal_cooling_capacity_w * nominal_flow_rate_factor) + fan_power_adjustment_w
             else
-              OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name} variable speed coil #{coil.name}, autosized flow rates are not available. Using gross rated capacity instead.")
+              OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.air_loop_information', "For #{air_loop_hvac.name} variable speed coil #{coil.name}, autosized flow rates are not available. Using gross rated capacity instead.")
               if coil.grossRatedTotalCoolingCapacityAtSelectedNominalSpeedLevel.is_initialized
                 total_cooling_capacity_w += coil.grossRatedTotalCoolingCapacityAtSelectedNominalSpeedLevel.to_f
               end
@@ -807,13 +807,13 @@ module OpenstudioStandards
           elsif coil.grossRatedTotalCoolingCapacityAtSelectedNominalSpeedLevel.is_initialized
             total_cooling_capacity_w += coil.grossRatedTotalCoolingCapacityAtSelectedNominalSpeedLevel.to_f
           else
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name} capacity of #{coil.name} is not available, total cooling capacity of air loop will be incorrect when applying standard.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.air_loop_information', "For #{air_loop_hvac.name} capacity of #{coil.name} is not available, total cooling capacity of air loop will be incorrect when applying standard.")
           end
         elsif sc.to_CoilCoolingDXMultiSpeed.is_initialized ||
               sc.to_CoilCoolingCooledBeam.is_initialized ||
               sc.to_AirLoopHVACUnitaryHeatCoolVAVChangeoverBypass.is_initialized ||
               sc.to_AirLoopHVACUnitarySystem.is_initialized
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirLoopHVAC', "#{air_loop_hvac.name} has a cooling coil named #{sc.name}, whose type is not yet covered by economizer checks.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.air_loop_information', "#{air_loop_hvac.name} has a cooling coil named #{sc.name}, whose type is not yet covered by economizer checks.")
           # CoilCoolingDXMultiSpeed
           # CoilCoolingCooledBeam
           # CoilCoolingWaterToAirHeatPumpEquationFit
@@ -841,7 +841,7 @@ module OpenstudioStandards
       # Warn if there are different multipliers
       uniq_mults = zn_mults.uniq
       if uniq_mults.size > 1
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.AirLoopHVAC', "For #{air_loop_hvac.name}: not all zones on the system have an identical zone multiplier.  Multipliers are: #{uniq_mults.join(', ')}.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.air_loop_information', "For #{air_loop_hvac.name}: not all zones on the system have an identical zone multiplier.  Multipliers are: #{uniq_mults.join(', ')}.")
       else
         mult = uniq_mults[0]
       end

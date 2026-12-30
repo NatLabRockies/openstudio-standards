@@ -88,7 +88,7 @@ class CBES < Standard
                    end
     else
       lift_pwr_w = 14_610.0
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.model.Model', "Elevator type '#{elevator_type}', not recognized, will assume Hydraulic elevator, #{lift_pwr_w} W.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.prototypes.cbes.Model.elevators', "Elevator type '#{elevator_type}', not recognized, will assume Hydraulic elevator, #{lift_pwr_w} W.")
     end
 
     return lift_pwr_w
