@@ -627,10 +627,10 @@ class ASHRAE901PRM < Standard
     # Limit the OATwb
     if design_oat_wb_f < 55
       design_oat_wb_f = 55
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.PlantLoop', "For #{plant_loop.name}, a design OATwb of 55F will be used for sizing the cooling towers because the actual design value is below the limit in G3.1.3.11.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.PlantLoop', "For #{plant_loop.name}, a design OATwb of 55F will be used for sizing the cooling towers because the actual design value is below the limit in G3.1.3.11.")
     elsif design_oat_wb_f > 90
       design_oat_wb_f = 90
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.PlantLoop', "For #{plant_loop.name}, a design OATwb of 90F will be used for sizing the cooling towers because the actual design value is above the limit in G3.1.3.11.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.PlantLoop', "For #{plant_loop.name}, a design OATwb of 90F will be used for sizing the cooling towers because the actual design value is above the limit in G3.1.3.11.")
     end
 
     # Calculate the approach
@@ -659,11 +659,11 @@ class ASHRAE901PRM < Standard
     climate_zone_code = climate_zone.split('-')[-1]
     temperature_data = standards_data['prm_condenser_water_temperatures'].find { |row| row['climate_zone'] == climate_zone_code }
     if temperature_data.nil?
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.PlantLoop', "For #{plant_loop.name}, could not find a leaving condenser water temperature for climate zone '#{climate_zone}' in Table G3.1.3.11. #{default_temperature_f.round} F will be used.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1_prm.PlantLoop', "For #{plant_loop.name}, could not find a leaving condenser water temperature for climate zone '#{climate_zone}' in Table G3.1.3.11. #{default_temperature_f.round} F will be used.")
       temperature_f = default_temperature_f
     else
       temperature_f = temperature_data['leaving_condenser_water_temperature'].to_f
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.PlantLoop', "For #{plant_loop.name}, the cooling tower will be controlled to maintain a leaving condenser water temperature of #{temperature_f.round} F for climate zone #{climate_zone_code} per Table G3.1.3.11.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.PlantLoop', "For #{plant_loop.name}, the cooling tower will be controlled to maintain a leaving condenser water temperature of #{temperature_f.round} F for climate zone #{climate_zone_code} per Table G3.1.3.11.")
     end
 
     return OpenStudio.convert(temperature_f, 'F', 'C').get
