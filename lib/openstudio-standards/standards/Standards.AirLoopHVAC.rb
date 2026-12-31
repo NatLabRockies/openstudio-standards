@@ -1400,6 +1400,25 @@ class Standard
     return erv_cfm
   end
 
+  # Find the energy recovery limits that match the search criteria.
+  # The data has separate records for cooling and heating design conditions, and a record has no limits
+  # when energy recovery is not required for that design condition.
+  #
+  # @param search_criteria [Hash] search criteria for the energy recovery data, not including the design conditions
+  # @return [Hash] the cooling record if it has limits, otherwise the heating record if it has limits.
+  #   If neither has limits, returns a record without limits. Returns nil if there are no matching records.
+  def air_loop_hvac_find_energy_recovery_limits(search_criteria)
+    records = ['Cooling', 'Heating'].map do |design_conditions|
+      model_find_object(standards_data['energy_recovery'], search_criteria.merge('design_conditions' => design_conditions))
+    end.compact
+
+    records_with_limits = records.select do |record|
+      record.any? { |key, value| key.start_with?('percent_oa') && !value.nil? }
+    end
+
+    return records_with_limits.first || records.first
+  end
+
   # Determine whether to apply an Energy Recovery Ventilator 'ERV'
   # or a Heat Recovery Ventilator 'HRV' depending on the climate zone
   # Defaults to ERV.
