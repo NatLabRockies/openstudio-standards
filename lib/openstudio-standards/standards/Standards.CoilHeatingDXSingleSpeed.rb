@@ -42,7 +42,7 @@ class Standard
         if capacity_btu_per_hr >= 65000 && equipment_type != 'PTHP'
           search_criteria['rating_condition'] = '47F db/43F wb outdoor air'
           search_criteria['subcategory'] = nil
-        else
+        elsif equipment_type != 'PTHP'
           electric_power_phase = coil_dx_electric_power_phase(coil_heating_dx_single_speed)
           if !electric_power_phase.nil?
             search_criteria['electric_power_phase'] = electric_power_phase

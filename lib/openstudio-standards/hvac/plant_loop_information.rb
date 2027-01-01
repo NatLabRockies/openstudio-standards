@@ -253,10 +253,12 @@ module OpenstudioStandards
           water_heater = sc.to_WaterHeaterStratified.get
           if water_heater.heater1Capacity.is_initialized
             total_heating_capacity_w += water_heater.heater1Capacity.get
+          elsif water_heater.autosizedHeater1Capacity.is_initialized
+            total_heating_capacity_w += water_heater.autosizedHeater1Capacity.get
+          else
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Standards.HVAC', "For #{plant_loop.name} heater 1 capacity of WaterHeater:Stratified #{water_heater.name} is not available, total heating capacity of plant loop will be incorrect when applying standard.")
           end
-          if water_heater.heater2Capacity.is_initialized
-            total_heating_capacity_w += water_heater.heater2Capacity.get
-          end
+          total_heating_capacity_w += water_heater.heater2Capacity
         elsif sc.iddObjectType.valueName.to_s.include?('DistrictHeating')
           # DistrictHeating
           case sc.iddObjectType.valueName.to_s
