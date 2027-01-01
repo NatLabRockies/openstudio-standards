@@ -491,7 +491,7 @@ class ZEAEDGMultifamily < ASHRAE901
       'climate_zone' => climate_zone,
       'under_8000_hours' => under_8000_hours
     }
-    energy_recovery_limits = model_find_object(standards_data['energy_recovery'], search_criteria)
+    energy_recovery_limits = air_loop_hvac_find_energy_recovery_limits(search_criteria)
     if energy_recovery_limits.nil?
       OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1.ze_aedg_multifamily.AirLoopHVAC', "Cannot find energy recovery limits for template '#{template}', climate zone '#{climate_zone}', and #{string_for_log} 8000 hours, assuming no energy recovery required.")
       return nil

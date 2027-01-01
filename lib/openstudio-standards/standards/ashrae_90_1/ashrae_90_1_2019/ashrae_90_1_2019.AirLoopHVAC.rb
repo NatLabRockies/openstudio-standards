@@ -485,28 +485,12 @@ class ASHRAE9012019 < ASHRAE901
       'template' => template,
       'climate_zone' => climate_zone,
       'under_8000_hours' => under_8000_hours,
-      'nontransient_dwelling' => nontrans_dwel,
-      'design_conditions' => 'Cooling'
+      'nontransient_dwelling' => nontrans_dwel
     }
-    energy_recovery_limits = model_find_object(standards_data['energy_recovery'], search_criteria)
-
-    # Check if there is no cooling requirements...
-    repeat_search_with_heating = false
+    energy_recovery_limits = air_loop_hvac_find_energy_recovery_limits(search_criteria)
     if energy_recovery_limits.nil?
-      repeat_search_with_heating = true
-    else
-      energy_recovery_limits['enthalpy_recovery_ratio'].nil?
-      repeat_search_with_heating = true
-    end
-
-    # ... if so, look for heating requirements
-    if repeat_search_with_heating
-      search_criteria['design_conditions'] = 'Heating'
-      energy_recovery_limits = model_find_object(standards_data['energy_recovery'], search_criteria)
-      if energy_recovery_limits.nil?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2019.AirLoopHVAC', "Cannot find energy recovery limits for template '#{template}', climate zone '#{climate_zone}', and #{string_for_log} 8000 hours, assuming no energy recovery required.")
-        return nil
-      end
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2019.AirLoopHVAC', "Cannot find energy recovery limits for template '#{template}', climate zone '#{climate_zone}', and #{string_for_log} 8000 hours, assuming no energy recovery required.")
+      return nil
     end
 
     if pct_oa < 0.1
