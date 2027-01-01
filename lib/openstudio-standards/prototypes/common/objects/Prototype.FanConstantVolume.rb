@@ -40,6 +40,8 @@ class Standard
     # If the fan lives on an airloop
     elsif fan_constant_volume.airLoopHVAC.is_initialized
       pressure_rise_in_h2o = fan_constant_volume_airloop_fan_pressure_rise(fan_constant_volume)
+    else # Keep the existing pressure rise for other fans, e.g. those inside parallel PIU terminals
+      return false
     end
 
     # Set the fan pressure rise

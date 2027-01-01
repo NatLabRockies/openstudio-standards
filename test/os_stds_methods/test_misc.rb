@@ -71,4 +71,27 @@ class TestMisc < Minitest::Test
     mat_3 = std.model_add_material(model, "U 0.51 SHGC 0.23 Simp G Window")
     assert(mat_3.is_a?(OpenStudio::Model::OptionalMaterial))
   end
+
+  def test_get_weekday_values_from_8760_use_weather_file
+    model = OpenStudio::Model::Model.new
+    std = Standard.build('90.1-PRM-2019')
+    assert_equal('UseWeatherFile', model.getYearDescription.dayofWeekforStartDay)
+
+    # two weeks, the first day is assumed to be a Sunday
+    values = Array.new(14 * 24, 1.0)
+    weekday_values = std.get_weekday_values_from_8760(model, values, false)
+    assert_equal(10 * 24, weekday_values.size)
+  end
+
+  def test_parallel_piu_fan_pressure_rise
+    model = OpenStudio::Model::Model.new
+    std = Standard.build('90.1-2013')
+    fan = OpenstudioStandards::HVAC.create_typical_fan(model, 'PFP_Fan')
+    fan.setMaximumFlowRate(0.5)
+    reheat_coil = OpenStudio::Model::CoilHeatingElectric.new(model)
+    OpenStudio::Model::AirTerminalSingleDuctParallelPIUReheat.new(model, model.alwaysOnDiscreteSchedule, fan, reheat_coil)
+
+    refute(std.fan_constant_volume_apply_prototype_fan_pressure_rise(fan))
+    assert_in_delta(300.0, fan.pressureRise, 0.1)
+  end
 end
