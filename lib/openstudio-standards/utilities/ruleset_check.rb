@@ -98,7 +98,7 @@ module OpenStudioStandards
         epjson_model = File.open(output_path, 'w')
         epjson_model.puts(workspace_epjson_str)
       rescue StandardError => e
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.RulesetChecking', "Failed writing epjson file. Error message #{e}")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.utilities.ruleset_check', "Failed writing epjson file. Error message #{e}")
         return false
       ensure
         epjson_model.close if epjson_model

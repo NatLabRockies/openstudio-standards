@@ -56,7 +56,7 @@ module OpenstudioStandards
       autosize_airflow_ratio = minimum_system_airflow_ratio.nil? || minimum_system_airflow_ratio == :autosize
       if air_loop_hvac.model.version < OpenStudio::VersionString.new('2.7.0')
         if autosize_airflow_ratio
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.HVAC', "Central heating maximum system air flow ratio autosizing is unavailable before OpenStudio 2.7.0 for #{sizing_system.name}; using 0.3.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.air_loop_controls', "Central heating maximum system air flow ratio autosizing is unavailable before OpenStudio 2.7.0 for #{sizing_system.name}; using 0.3.")
         end
         sizing_system.setMinimumSystemAirFlowRatio(autosize_airflow_ratio ? 0.3 : minimum_system_airflow_ratio)
       elsif autosize_airflow_ratio

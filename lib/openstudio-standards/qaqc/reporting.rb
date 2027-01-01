@@ -361,7 +361,7 @@ module OpenstudioStandards
 
     # @api private
     def self.markdown_report_text(value)
-      ERB::Util.html_escape(value.to_s).gsub(/([\\`*_{}\[\]|])/, '\\\\\1').gsub(/\r\n?|\n/, '<br>')
+      ERB::Util.html_escape(value.to_s).gsub(/([\\`*_{}\[\]|])/, '\\\\1').gsub(/\r\n?|\n/, '<br>')
     end
     private_class_method :markdown_report_text
 
@@ -411,7 +411,7 @@ module OpenstudioStandards
       end
       weather_description = unavailable
       if !sql.nil? && sql.respond_to?(:execAndReturnFirstString)
-        query = "SELECT Value FROM TabularDataWithStrings WHERE ReportName='InputVerificationandResultsSummary' " \
+        query = "SELECT Value FROM TabularDataWithStrings WHERE ReportName='InputVerificationandResultsSummary' " \\
                 "AND TableName='General' AND RowName='Weather File' AND ColumnName='Value'"
         value = sql.execAndReturnFirstString(query)
         weather_description = value.get.strip if value.is_initialized && !value.get.strip.empty?

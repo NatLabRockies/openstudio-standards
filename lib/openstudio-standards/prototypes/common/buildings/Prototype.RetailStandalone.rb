@@ -15,7 +15,7 @@ module RetailStandalone
   # @param prototype_input [Hash] hash of prototype inputs
   # @return [Boolean] returns true if successful, false if not
   def model_custom_hvac_tweaks(model, building_type, climate_zone, prototype_input)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started building type specific adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.RetailStandalone', 'Started building type specific adjustments')
 
     # Add the door infiltration for template 2004,2007,2010,2013,2016,2019
     case template
@@ -107,7 +107,7 @@ module RetailStandalone
       prg_mgr.addProgram(frt_entry_prg)
     end
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished building type specific adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.RetailStandalone', 'Finished building type specific adjustments')
 
     return true
   end
@@ -138,7 +138,7 @@ module RetailStandalone
     # Set original building North axis
     OpenstudioStandards::Geometry.model_set_building_north_axis(model, 0.0)
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Adjusting geometry input')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.RetailStandalone', 'Adjusting geometry input')
     case template
     when '90.1-2010', '90.1-2013', '90.1-2016', '90.1-2019'
       case climate_zone

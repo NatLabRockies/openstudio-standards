@@ -9,7 +9,7 @@ module SecondarySchool
   # @param prototype_input [Hash] hash of prototype inputs
   # @return [Boolean] returns true if successful, false if not
   def model_custom_hvac_tweaks(model, building_type, climate_zone, prototype_input)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started building type specific HVAC adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.SecondarySchool', 'Started building type specific HVAC adjustments')
 
     # add transformer
     # efficiency based on a 225 kVA transformer
@@ -67,7 +67,7 @@ module SecondarySchool
       end
     end
 
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Finished building type specific adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.SecondarySchool', 'Finished building type specific adjustments')
 
     return true
   end

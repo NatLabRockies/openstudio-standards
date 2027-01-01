@@ -160,7 +160,7 @@ module OpenstudioStandards
       data_path = "#{File.dirname(__FILE__)}/data/ventilation_space_type_data.json"
       ventilation_data = JSON.parse(File.read(data_path), symbolize_names: true)
       if ventilation_data.nil? || ventilation_data.empty?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Ventilation', 'Unable to load ventilation space type data. No ventilation will be added to model.')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ventilation.create_typical_ventilation', 'Unable to load ventilation space type data. No ventilation will be added to model.')
         return design_specification_outdoor_airs
       end
 
@@ -171,7 +171,7 @@ module OpenstudioStandards
         begin
           ventilation_method = Standard.build(template).model_ventilation_method(model)
         rescue RuntimeError
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Ventilation', "'#{template}' is not a recognized OpenStudio Standards template. Using the 'Sum' outdoor air method.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ventilation.create_typical_ventilation', "'#{template}' is not a recognized OpenStudio Standards template. Using the 'Sum' outdoor air method.")
         end
       end
 
@@ -189,13 +189,13 @@ module OpenstudioStandards
 
         rates = nil
         if ventilation_space_type.nil?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Ventilation', "Space type '#{space_type.name}' does not have a ventilation_space_type property assigned. Ventilation will only be added if an override matches.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ventilation.create_typical_ventilation', "Space type '#{space_type.name}' does not have a ventilation_space_type property assigned. Ventilation will only be added if an override matches.")
         elsif ventilation_space_type == 'na'
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Ventilation', "Space type '#{space_type.name}' has ventilation_space_type 'na'. Ventilation will only be added if an override matches.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ventilation.create_typical_ventilation', "Space type '#{space_type.name}' has ventilation_space_type 'na'. Ventilation will only be added if an override matches.")
         else
           rates = space_type_get_typical_ventilation_rates(space_type, template: template, ventilation_data: ventilation_data)
           if rates.nil?
-            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Ventilation', "Unable to find ventilation data for ventilation space type '#{ventilation_space_type}'#{" and template '#{template}'" unless template.nil?}. Ignoring space type '#{space_type.name}'.")
+            OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ventilation.create_typical_ventilation', "Unable to find ventilation data for ventilation space type '#{ventilation_space_type}'#{" and template '#{template}'" unless template.nil?}. Ignoring space type '#{space_type.name}'.")
           end
         end
 
@@ -222,7 +222,7 @@ module OpenstudioStandards
         ventilation.additionalProperties.setFeature('ventilation_standard', rates[:source].to_s)
         design_specification_outdoor_airs << ventilation
 
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Ventilation', "Setting space type '#{space_type.name}' ventilation from '#{ventilation_space_type}' to #{rates[:per_person]} cfm/person, #{rates[:per_area]} cfm/ft^2, #{rates[:air_changes]} ACH per #{rates[:source]}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ventilation.create_typical_ventilation', "Setting space type '#{space_type.name}' ventilation from '#{ventilation_space_type}' to #{rates[:per_person]} cfm/person, #{rates[:per_area]} cfm/ft^2, #{rates[:air_changes]} ACH per #{rates[:source]}.")
       end
 
       return design_specification_outdoor_airs

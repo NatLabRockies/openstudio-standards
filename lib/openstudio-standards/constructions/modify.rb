@@ -79,7 +79,7 @@ module OpenstudioStandards
       construction.setInsulation(insulation_material) unless insulation_material.nil?
 
       if construction.isOpaque && !construction.insulation.is_initialized
-        OpenStudio.logFree(OpenStudio::Error, 'OpenstudioStandards::Constructions', "Unable to determine the insulation layer for construction #{construction.name.get}.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.constructions.modify', "Unable to determine the insulation layer for construction #{construction.name.get}.")
         return nil
       end
 
@@ -109,7 +109,7 @@ module OpenstudioStandards
                                       target_includes_exterior_film_coefficients: true)
       # Skip layer-by-layer fenestration constructions
       if construction.isFenestration
-        OpenStudio.logFree(OpenStudio::Warn, 'OpenstudioStandards::Constructions', "Can only set the u-value of opaque constructions or simple glazing. #{construction.name} is not opaque or simple glazing.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.constructions.modify', "Can only set the u-value of opaque constructions or simple glazing. #{construction.name} is not opaque or simple glazing.")
         return false
       end
 
@@ -137,7 +137,7 @@ module OpenstudioStandards
       max_u_value_ip = OpenStudio.convert(max_u_value_si, 'W/m^2*K', 'Btu/ft^2*hr*R').get
       if target_u_value_ip >= max_u_value_ip
         target_u_value_ip = 1.0 / OpenStudio.convert(min_r_value_si + 0.001, 'm^2*K/W', 'ft^2*hr*R/Btu').get
-        OpenStudio.logFree(OpenStudio::Warn, 'OpenstudioStandards::Constructions', "Requested U-value of #{target_u_value_ip} for #{construction.name} is greater than the sum of the inside and outside resistance, and the max U-value (6.636 SI) is used instead.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.constructions.modify', "Requested U-value of #{target_u_value_ip} for #{construction.name} is greater than the sum of the inside and outside resistance, and the max U-value (6.636 SI) is used instead.")
       end
 
       # Convert the target U-value to SI
@@ -145,7 +145,7 @@ module OpenstudioStandards
       target_u_value_si = OpenStudio.convert(target_u_value_ip, 'Btu/ft^2*hr*R', 'W/m^2*K').get
       target_r_value_si = 1.0 / target_u_value_si
 
-      OpenStudio.logFree(OpenStudio::Debug, 'OpenstudioStandards::Constructions', "Setting U-Value for #{construction.name} to #{target_u_value_si.round(3)} W/m^2*K or #{target_u_value_ip.round(3)} 'Btu/ft^2*hr*R', which is an R-value of #{target_r_value_si.round(3)} m^2*K/W or #{target_r_value_ip.round(3)} 'ft^2*hr*R/Btu'.")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.constructions.modify', "Setting U-Value for #{construction.name} to #{target_u_value_si.round(3)} W/m^2*K or #{target_u_value_ip.round(3)} 'Btu/ft^2*hr*R', which is an R-value of #{target_r_value_si.round(3)} m^2*K/W or #{target_r_value_ip.round(3)} 'ft^2*hr*R/Btu'.")
 
       # Determine the R-value of the non-insulation layers
       other_layer_r_value_si = 0.0
@@ -170,7 +170,7 @@ module OpenstudioStandards
 
         # Remove insulation layer if requested R-value is lower than sum of non-insulation materials
         if ins_r_value_si <= 0.0
-          OpenStudio.logFree(OpenStudio::Warn, 'OpenstudioStandards::Construction', "Requested U-value of #{target_u_value_ip} for #{construction.name} is too low given the other materials in the construction; insulation layer will be removed.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.constructions.modify', "Requested U-value of #{target_u_value_ip} for #{construction.name} is too low given the other materials in the construction; insulation layer will be removed.")
           construction.eraseLayer(l)
           # Set the target R-value to the sum of other layers to make name match properties
           target_r_value_ip = OpenStudio.convert(other_layer_r_value_si, 'm^2*K/W', 'ft^2*hr*R/Btu').get
@@ -218,7 +218,7 @@ module OpenstudioStandards
                                               target_includes_exterior_film_coefficients: true)
       # Skip layer-by-layer fenestration constructions
       unless OpenstudioStandards::Constructions.construction_simple_glazing?(construction)
-        OpenStudio.logFree(OpenStudio::Warn, 'OpenstudioStandards::Construction', "The construction_set_glazing_u_value method can only set the u-value of simple glazing. #{construction.name} does not containg simple glazing.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.constructions.modify', "The construction_set_glazing_u_value method can only set the u-value of simple glazing. #{construction.name} does not containg simple glazing.")
         return false
       end
 
@@ -245,12 +245,12 @@ module OpenstudioStandards
       ins_r_value_si = target_r_value_si - film_coeff_r_value_si
       if ins_r_value_si <= 0.0
         ins_r_value_si = 0.001
-        OpenStudio.logFree(OpenStudio::Warn, 'OpenstudioStandards::Construction', "Requested U-value of #{target_u_value_ip} Btu/ft^2*hr*R for #{construction.name} is too high given the film coefficients of U-#{film_coeff_u_value_ip.round(2)} Btu/ft^2*hr*R.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.constructions.modify', "Requested U-value of #{target_u_value_ip} Btu/ft^2*hr*R for #{construction.name} is too high given the film coefficients of U-#{film_coeff_u_value_ip.round(2)} Btu/ft^2*hr*R.")
       end
       ins_u_value_si = 1.0 / ins_r_value_si
 
       if ins_u_value_si > 7.0
-        OpenStudio.logFree(OpenStudio::Warn, 'OpenstudioStandards::Construction', "Requested U-value of #{target_u_value_ip} for #{construction.name} is too high given the film coefficients of U-#{film_coeff_u_value_ip.round(2)}; setting U-value to EnergyPlus limit of 7.0 W/m^2*K (1.23 Btu/ft^2*hr*R).")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.constructions.modify', "Requested U-value of #{target_u_value_ip} for #{construction.name} is too high given the film coefficients of U-#{film_coeff_u_value_ip.round(2)}; setting U-value to EnergyPlus limit of 7.0 W/m^2*K (1.23 Btu/ft^2*hr*R).")
         ins_u_value_si = 7.0
       end
       ins_u_value_ip = OpenStudio.convert(ins_u_value_si, 'W/m^2*K', 'Btu/ft^2*hr*R').get
@@ -259,7 +259,7 @@ module OpenstudioStandards
       glazing = construction.layers.first.to_SimpleGlazing.get
       starting_u_value_si = glazing.uFactor.round(2)
       staring_u_value_ip = OpenStudio.convert(starting_u_value_si, 'W/m^2*K', 'Btu/ft^2*hr*R').get
-      OpenStudio.logFree(OpenStudio::Debug, 'OpenstudioStandards::Construction', "Construction #{construction.name} contains SimpleGlazing '#{glazing.name}' with starting u_factor #{starting_u_value_si.round(2)} 'W/m^2*K' = #{staring_u_value_ip.round(2)} 'Btu/ft^2*hr*R'. Changing to u_factor #{ins_u_value_si.round(2)} 'W/m^2*K' = #{ins_u_value_ip.round(2)} 'Btu/ft^2*hr*R'.")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.constructions.modify', "Construction #{construction.name} contains SimpleGlazing '#{glazing.name}' with starting u_factor #{starting_u_value_si.round(2)} 'W/m^2*K' = #{staring_u_value_ip.round(2)} 'Btu/ft^2*hr*R'. Changing to u_factor #{ins_u_value_si.round(2)} 'W/m^2*K' = #{ins_u_value_ip.round(2)} 'Btu/ft^2*hr*R'.")
       glazing.setUFactor(ins_u_value_si)
 
       return true
@@ -330,7 +330,7 @@ module OpenstudioStandards
       area = OpenstudioStandards::Geometry.space_get_f_floor_area(space)
 
       if area.zero?
-        OpenStudio.logFree(OpenStudio::Error, 'OpenstudioStandards::Construction', "Area for #{surface.name} was calculated to be 0 m2, slab f-factor cannot be set.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.constructions.modify', "Area for #{surface.name} was calculated to be 0 m2, slab f-factor cannot be set.")
         return false
       end
 
@@ -341,7 +341,7 @@ module OpenstudioStandards
       # data is taken out from Eplus - Area / Perimeter > (R_concrete + R_film_in + R_film_out) * Ffactor
       # where R_concrete = 0.15 / 1.95, R_film_in = 0.135, R_film_out = 0.03
       unless area / perimeter >= ((0.15 / 1.95) + 0.135 + 0.03) * f_factor_si
-        OpenStudio.logFree(OpenStudio::Warn, 'OpenstudioStandards::Construction', 'The calculated area to exposed perimeter ratio is smaller than the threshold set in EnergyPlus.')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.constructions.modify', 'The calculated area to exposed perimeter ratio is smaller than the threshold set in EnergyPlus.')
         return false
       end
       # Change construction name
@@ -398,7 +398,7 @@ module OpenstudioStandards
       below_grade_wall_height = OpenstudioStandards::Geometry.space_get_below_grade_wall_height(space)
 
       if below_grade_wall_height.zero?
-        OpenStudio.logFree(OpenStudio::Error, 'OpenstudioStandards::Construction', "Below grade wall height for #{surface.name} was calculated to be 0 m2, below grade wall c-factor cannot be set.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.constructions.modify', "Below grade wall height for #{surface.name} was calculated to be 0 m2, below grade wall c-factor cannot be set.")
         return false
       end
 

@@ -36,7 +36,7 @@ module OpenstudioStandards
         # Find the thermal zones most suited for holding the walkin
         thermal_zone = OpenstudioStandards::Refrigeration.refrigeration_walkin_zone(model)
         if thermal_zone.nil?
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Refrigeration', 'Attempted to add walkins to the model, but could find no thermal zone to put them into.')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.refrigeration.create_walkin', 'Attempted to add walkins to the model, but could find no thermal zone to put them into.')
           return nil
         end
       end
@@ -44,7 +44,7 @@ module OpenstudioStandards
       # load refrigeration walkin data
       walkins_csv = "#{File.dirname(__FILE__)}/data/refrigerated_walkins.csv"
       unless File.file?(walkins_csv)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Refrigeration', "Unable to find file: #{walkins_csv}")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.refrigeration.create_walkin', "Unable to find file: #{walkins_csv}")
         return nil
       end
       walkins_tbl = CSV.table(walkins_csv, encoding: 'ISO8859-1:utf-8')
@@ -53,7 +53,7 @@ module OpenstudioStandards
       # get walkin properties
       walkins_properties = walkins_hsh.select { |r| (r[:template] == template) && (r[:walkin_name] == walkin_type) }
       if walkins_properties.empty?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Refrigeration', "Unable to find walkin properties for walkin #{template} #{walkin_type}.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.refrigeration.create_walkin', "Unable to find walkin properties for walkin #{template} #{walkin_type}.")
         return nil
       end
       walkins_properties = walkins_properties[0]
@@ -119,7 +119,7 @@ module OpenstudioStandards
           defrost_schedule.defaultDaySchedule.addValue(OpenStudio::Time.new(0, 24, 0, 0), 0)
         else
           unless defrost_schedule.to_Schedule.is_initialized
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Refrigeration', "Input for defrost_schedule #{defrost_schedule} is not a valid OpenStudio::Model::Schedule object")
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.refrigeration.create_walkin', "Input for defrost_schedule #{defrost_schedule} is not a valid OpenStudio::Model::Schedule object")
             return nil
           end
         end
@@ -140,7 +140,7 @@ module OpenstudioStandards
           dripdown_schedule.defaultDaySchedule.addValue(OpenStudio::Time.new(0, 24, 0, 0), 0)
         else
           unless dripdown_schedule.to_Schedule.is_initialized
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Refrigeration', "Input for dripdown_schedule #{dripdown_schedule} is not a valid OpenStudio::Model::Schedule object")
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.refrigeration.create_walkin', "Input for dripdown_schedule #{dripdown_schedule} is not a valid OpenStudio::Model::Schedule object")
             return nil
           end
         end
@@ -152,7 +152,7 @@ module OpenstudioStandards
       std = Standard.build('90.1-2013')
       if !restocking_schedule.nil?
         unless restocking_schedule.to_Schedule.is_initialized
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Refrigeration', "Input for restocking_schedule #{restocking_schedule} is not a valid OpenStudio::Model::Schedule object")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.refrigeration.create_walkin', "Input for restocking_schedule #{restocking_schedule} is not a valid OpenStudio::Model::Schedule object")
           return nil
         end
       elsif !walkins_properties[:restocking_schedule].nil?
@@ -165,7 +165,7 @@ module OpenstudioStandards
       # door opening schedule
       if !door_opening_schedule.nil?
         unless door_opening_schedule.to_Schedule.is_initialized
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Refrigeration', "Input for door_opening_schedule #{door_opening_schedule} is not a valid OpenStudio::Model::Schedule object")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.refrigeration.create_walkin', "Input for door_opening_schedule #{door_opening_schedule} is not a valid OpenStudio::Model::Schedule object")
           return nil
         end
       elsif !walkins_properties[:stocking_door_schedule].nil?
@@ -183,7 +183,7 @@ module OpenstudioStandards
 
       insulated_floor_area_ft2 = OpenStudio.convert(walkins_properties[:insulated_floor_area], 'm^2', 'ft^2').get
       rated_cooling_capacity_btu_per_hr = OpenStudio.convert(walkins_properties[:rated_capacity], 'W', 'Btu/hr').get
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Refrigeration', "Added #{insulated_floor_area_ft2.round} ft2 walkin called #{walkin_type} with a capacity of #{rated_cooling_capacity_btu_per_hr.round} Btu/hr to #{thermal_zone&.name}.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.refrigeration.create_walkin', "Added #{insulated_floor_area_ft2.round} ft2 walkin called #{walkin_type} with a capacity of #{rated_cooling_capacity_btu_per_hr.round} Btu/hr to #{thermal_zone&.name}.")
 
       return ref_walkin
     end

@@ -157,9 +157,9 @@ module OpenstudioStandards
       demand_outlet_pipe.addToNode(service_water_loop.demandOutletNode)
 
       if circulating
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ServiceWaterHeating', "Added circulating SWH loop called #{service_water_loop.name}")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.service_water_heating.create_water_heating_loop', "Added circulating SWH loop called #{service_water_loop.name}")
       else
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ServiceWaterHeating', "Added non-circulating SWH loop called #{service_water_loop.name}")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.service_water_heating.create_water_heating_loop', "Added non-circulating SWH loop called #{service_water_loop.name}")
       end
 
       return service_water_loop
@@ -199,10 +199,10 @@ module OpenstudioStandards
                                                water_heater_thermal_zone: nil,
                                                service_water_loop: nil)
       if service_water_loop.nil?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ServiceWaterHeating', "#{__method__} requires the service_water_loop argument to couple the booster water heating loop with a heat exchanger.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.service_water_heating.create_water_heating_loop', "#{__method__} requires the service_water_loop argument to couple the booster water heating loop with a heat exchanger.")
         return nil
       else
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ServiceWaterHeating', "Adding booster water heater to #{service_water_loop.name}")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.service_water_heating.create_water_heating_loop', "Adding booster water heater to #{service_water_loop.name}")
       end
 
       # Run the loop above the temperature the fixtures ask for, so the water heater's cycling minimum (setpoint - deadband)
@@ -210,7 +210,7 @@ module OpenstudioStandards
       setpoint_offset = 2.0 if setpoint_offset.nil? # matches create_water_heater's deadband
       loop_temperature = service_water_temperature + setpoint_offset
       unless setpoint_offset.zero?
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ServiceWaterHeating',
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.service_water_heating.create_water_heating_loop',
                            "Booster loop setpoint set to #{OpenStudio.convert(loop_temperature, 'C', 'F').get.round(1)}F, #{setpoint_offset.round(1)}K above the #{OpenStudio.convert(service_water_temperature, 'C', 'F').get.round(1)}F the fixtures target.")
       end
 

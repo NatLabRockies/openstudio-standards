@@ -49,7 +49,7 @@ module OpenstudioStandards
         compressor.setName("#{ref_system.name} Compressor #{compressor_number}")
         ref_system.addCompressor(compressor)
       end
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Refrigeration', "Added #{number_of_compressors} compressors, each with a capacity of #{rated_compressor_capacity_btu_per_hr.round} Btu/hr to serve #{OpenStudio.convert(rated_capacity_w, 'W', 'Btu/hr').get.round} Btu/hr of case and walkin load.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.refrigeration.create_refrigeration_system', "Added #{number_of_compressors} compressors, each with a capacity of #{rated_compressor_capacity_btu_per_hr.round} Btu/hr to serve #{OpenStudio.convert(rated_capacity_w, 'W', 'Btu/hr').get.round} Btu/hr of case and walkin load.")
 
       # Heat rejection as a function of temperature
       heat_rejection_curve = OpenStudio::Model::CurveLinear.new(model)

@@ -14,7 +14,7 @@ class ASHRAE9012016 < ASHRAE901
     elsif fan_on_off.autosizedMaximumFlowRate.is_initialized
       maximum_flow_rate_m3_per_s = fan_on_off.autosizedMaximumFlowRate.get
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.prototype.FanOnOff', "For #{fan_on_off.name} max flow rate is not available, cannot apply prototype assumptions.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.prototypes.ashrae_90_1.ashrae_90_1_2016.FanOnOff', "For #{fan_on_off.name} max flow rate is not available, cannot apply prototype assumptions.")
       return false
     end
 

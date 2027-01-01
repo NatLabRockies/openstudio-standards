@@ -421,13 +421,13 @@ module OpenstudioStandards
       # If looking for only spaces adjacent on the same floor.
       if same_floor == true
         if space.buildingStory.empty?
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Information', "Cannot get adjacent spaces of space #{space.name} since space not set to BuildingStory.")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.information', "Cannot get adjacent spaces of space #{space.name} since space not set to BuildingStory.")
           return nil
         end
 
         spaces.each do |other_space|
           if space.buildingStory.empty?
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Information', "One or more adjecent spaces to space #{space.name} is not assigned to a BuildingStory. Ensure all spaces are assigned.")
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.information', "One or more adjecent spaces to space #{space.name} is not assigned to a BuildingStory. Ensure all spaces are assigned.")
             return nil
           end
 
@@ -519,7 +519,7 @@ module OpenstudioStandards
 
       # Raise a warning for any space with more than 1 ground contact floor surface.
       if floors.length > 1
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Information', "Space: #{space.name} has more than one ground contact floor. FFactorGroundFloorConstruction perimeter in this space may be incorrect.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.information', "Space: #{space.name} has more than one ground contact floor. FFactorGroundFloorConstruction perimeter in this space may be incorrect.")
       end
 
       # cycle through surfaces in the space and get adjacency length to the floor
@@ -554,7 +554,7 @@ module OpenstudioStandards
 
       # Raise a warning for any space with more than 1 ground contact floor surface.
       if floors.length > 1
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Information', "Space: #{space.name} has more than one ground contact floor. FFactorGroundFloorConstruction area in this space may be incorrect.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.information', "Space: #{space.name} has more than one ground contact floor. FFactorGroundFloorConstruction area in this space may be incorrect.")
       end
 
       # Get floor area
@@ -777,12 +777,12 @@ module OpenstudioStandards
                 length = OpenStudio::Vector3d.new(point_one - point_two).length
                 party_walls << v2[2]
                 length_ip_display = OpenStudio.convert(length, 'm', 'ft').get.round(2)
-                OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Information', " * #{v2[2].name} has an adiabatic boundary condition and sits in plane with the building bounding box. Adding #{length_ip_display} (ft) to perimeter length of #{story.name} for this surface, assuming it is a party wall.")
+                OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.information', " * #{v2[2].name} has an adiabatic boundary condition and sits in plane with the building bounding box. Adding #{length_ip_display} (ft) to perimeter length of #{story.name} for this surface, assuming it is a party wall.")
               elsif space.multiplier == 1
                 length = OpenStudio::Vector3d.new(point_one - point_two).length
                 party_walls << v2[2]
                 length_ip_display = OpenStudio.convert(length, 'm', 'ft').get.round(2)
-                OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Information', " * #{v2[2].name} has an adiabatic boundary condition and is in a zone with a multiplier of 1. Adding #{length_ip_display} (ft) to perimeter length of #{story.name} for this surface, assuming it is a party wall.")
+                OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.information', " * #{v2[2].name} has an adiabatic boundary condition and is in a zone with a multiplier of 1. Adding #{length_ip_display} (ft) to perimeter length of #{story.name} for this surface, assuming it is a party wall.")
               else
                 length = 0
               end
@@ -835,7 +835,7 @@ module OpenstudioStandards
       # If the multiplier is greater than 1, report this
       if avg_multiplier > 1
         floor_multiplier = avg_multiplier
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.Geometry.Information', "Story #{building_story.name} has a multiplier of #{floor_multiplier}.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.geometry.information', "Story #{building_story.name} has a multiplier of #{floor_multiplier}.")
       end
 
       return floor_multiplier
@@ -867,7 +867,7 @@ module OpenstudioStandards
       # Error if no z heights were found
       z = 999.9
       if z_heights.empty?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Information', "For #{building_story.name} could not find the minimum_z_value, which means the story has no spaces assigned or the spaces have no surfaces.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.information', "For #{building_story.name} could not find the minimum_z_value, which means the story has no spaces assigned or the spaces have no surfaces.")
       else
         z = z_heights.min
       end
@@ -905,7 +905,7 @@ module OpenstudioStandards
       model.getBuildingStorys.sort.each do |story|
         z = OpenstudioStandards::Geometry.building_story_get_minimum_height(story)
         if (minimum_height - z).abs < tolerance
-          OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.Geometry.Information', "The story with a min z value of #{minimum_height.round(2)} is #{story.name}.")
+          OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.geometry.information', "The story with a min z value of #{minimum_height.round(2)} is #{story.name}.")
           matched_story = story
         end
       end
@@ -1204,7 +1204,7 @@ module OpenstudioStandards
         building_envelope_area_m2 += OpenstudioStandards::Geometry.space_get_envelope_area(space)
       end
       if building_envelope_area_m2 < 0.01
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.Geometry.Information', 'Calculated building envelope area is 0 m2')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.geometry.information', 'Calculated building envelope area is 0 m2')
         return 0.0
       end
 

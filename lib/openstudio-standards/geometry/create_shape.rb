@@ -27,33 +27,33 @@ module OpenstudioStandards
                                     perimeter_zone_depth = 4.57,
                                     initial_height = 0.0)
       if length <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Length must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Length must be greater than 0.')
         return nil
       end
 
       if width <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Width must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Width must be greater than 0.')
         return nil
       end
 
       if (above_ground_storys + under_ground_storys) <= 0
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Number of floors must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Number of floors must be greater than 0.')
         return nil
       end
 
       if floor_to_floor_height <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Floor to floor height must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Floor to floor height must be greater than 0.')
         return nil
       end
 
       if plenum_height < 0
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Plenum height must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Plenum height must be greater than 0.')
         return nil
       end
 
       shortest_side = [length, width].min
       if perimeter_zone_depth < 0 || 2 * perimeter_zone_depth >= (shortest_side - 1e-4)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', "Perimeter zone depth must be greater than or equal to 0 and less than half of the smaller of length and width, #{(shortest_side / 2).round(2)}m")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', "Perimeter zone depth must be greater than or equal to 0 and less than half of the smaller of length and width, #{(shortest_side / 2).round(2)}m")
         return nil
       end
 
@@ -242,53 +242,53 @@ module OpenstudioStandards
                                     plenum_height = 1.0,
                                     perimeter_zone_depth = 4.57)
       if length <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Length must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Length must be greater than 0.')
         return nil
       end
 
       if width <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Width must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Width must be greater than 0.')
         return nil
       end
 
       if courtyard_length <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Courtyard length must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Courtyard length must be greater than 0.')
         return nil
       end
 
       if courtyard_width <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Courtyard width must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Courtyard width must be greater than 0.')
         return nil
       end
 
       if num_floors <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Number of floors must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Number of floors must be greater than 0.')
         return nil
       end
 
       if floor_to_floor_height <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Floor to floor height must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Floor to floor height must be greater than 0.')
         return nil
       end
 
       if plenum_height < 0
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Plenum height must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Plenum height must be greater than 0.')
         return nil
       end
 
       shortest_side = [length, width].min
       if perimeter_zone_depth < 0 || 4 * perimeter_zone_depth >= (shortest_side - 1e-4)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', "Perimeter zone depth must be greater than or equal to 0 and less than #{shortest_side / 4.0}m.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', "Perimeter zone depth must be greater than or equal to 0 and less than #{shortest_side / 4.0}m.")
         return nil
       end
 
       if courtyard_length >= (length - (4 * perimeter_zone_depth) - 1e-4)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', "Courtyard length must be less than #{length - (4.0 * perimeter_zone_depth)}m.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', "Courtyard length must be less than #{length - (4.0 * perimeter_zone_depth)}m.")
         return nil
       end
 
       if courtyard_width >= (width - (4 * perimeter_zone_depth) - 1e-4)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', "Courtyard width must be less than #{width - (4.0 * perimeter_zone_depth)}m.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', "Courtyard width must be less than #{width - (4.0 * perimeter_zone_depth)}m.")
         return nil
       end
 
@@ -592,63 +592,63 @@ module OpenstudioStandards
                             plenum_height = 1,
                             perimeter_zone_depth = 4.57)
       if length <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Length must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Length must be greater than 0.')
         return nil
       end
 
       if left_width <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Left width must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Left width must be greater than 0.')
         return nil
       end
 
       if right_width <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Right width must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Right width must be greater than 0.')
         return nil
       end
 
       if center_width <= 1e-4 || center_width >= ([left_width, right_width].min - 1e-4)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', "Center width must be greater than 0 and less than #{[left_width, right_width].min}m.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', "Center width must be greater than 0 and less than #{[left_width, right_width].min}m.")
         return nil
       end
 
       if left_end_length <= 1e-4 || left_end_length >= (length - 1e-4)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', "Left end length must be greater than 0 and less than #{length}m.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', "Left end length must be greater than 0 and less than #{length}m.")
         return nil
       end
 
       if right_end_length <= 1e-4 || right_end_length >= (length - left_end_length - 1e-4)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', "Right end length must be greater than 0 and less than #{length - left_end_length}m.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', "Right end length must be greater than 0 and less than #{length - left_end_length}m.")
         return nil
       end
 
       if left_upper_end_offset <= 1e-4 || left_upper_end_offset >= (left_width - center_width - 1e-4)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', "Left upper end offset must be greater than 0 and less than #{left_width - center_width}m.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', "Left upper end offset must be greater than 0 and less than #{left_width - center_width}m.")
         return nil
       end
 
       if right_upper_end_offset <= 1e-4 || right_upper_end_offset >= (right_width - center_width - 1e-4)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', "Right upper end offset must be greater than 0 and less than #{right_width - center_width}m.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', "Right upper end offset must be greater than 0 and less than #{right_width - center_width}m.")
         return nil
       end
 
       if num_floors <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Number of floors must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Number of floors must be greater than 0.')
         return nil
       end
 
       if floor_to_floor_height <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Floor to floor height must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Floor to floor height must be greater than 0.')
         return nil
       end
 
       if plenum_height < 0
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Plenum height must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Plenum height must be greater than 0.')
         return nil
       end
 
       shortest_side = [length / 2, left_width, center_width, right_width, left_end_length, right_end_length].min
       if perimeter_zone_depth < 0 || 2 * perimeter_zone_depth >= (shortest_side - 1e-4)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', "Perimeter zone depth must be greater than or equal to 0 and less than #{shortest_side / 2}m.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', "Perimeter zone depth must be greater than or equal to 0 and less than #{shortest_side / 2}m.")
         return nil
       end
 
@@ -989,43 +989,43 @@ module OpenstudioStandards
                             plenum_height = 1.0,
                             perimeter_zone_depth = 4.57)
       if length <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Length must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Length must be greater than 0.')
         return nil
       end
 
       if width <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Width must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Width must be greater than 0.')
         return nil
       end
 
       if lower_end_width <= 1e-4 || lower_end_width >= (width - 1e-4)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', "Lower end width must be greater than 0 and less than #{width}m.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', "Lower end width must be greater than 0 and less than #{width}m.")
         return nil
       end
 
       if upper_end_length <= 1e-4 || upper_end_length >= (length - 1e-4)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', "Upper end length must be greater than 0 and less than #{length}m.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', "Upper end length must be greater than 0 and less than #{length}m.")
         return nil
       end
 
       if num_floors <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Number of floors must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Number of floors must be greater than 0.')
         return nil
       end
 
       if floor_to_floor_height <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Floor to floor height must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Floor to floor height must be greater than 0.')
         return nil
       end
 
       if plenum_height < 0
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Plenum height must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Plenum height must be greater than 0.')
         return nil
       end
 
       shortest_side = [lower_end_width, upper_end_length].min
       if perimeter_zone_depth < 0 || 2 * perimeter_zone_depth >= (shortest_side - 1e-4)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', "Perimeter zone depth must be greater than or equal to 0 and less than #{shortest_side / 2}m.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', "Perimeter zone depth must be greater than or equal to 0 and less than #{shortest_side / 2}m.")
         return nil
       end
 
@@ -1234,48 +1234,48 @@ module OpenstudioStandards
                             plenum_height = 1.0,
                             perimeter_zone_depth = 4.57)
       if length <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Length must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Length must be greater than 0.')
         return nil
       end
 
       if width <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Width must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Width must be greater than 0.')
         return nil
       end
 
       if upper_end_width <= 1e-4 || upper_end_width >= (width - 1e-4)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', "Upper end width must be greater than 0 and less than #{width}m.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', "Upper end width must be greater than 0 and less than #{width}m.")
         return nil
       end
 
       if lower_end_length <= 1e-4 || lower_end_length >= (length - 1e-4)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', "Lower end length must be greater than 0 and less than #{length}m.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', "Lower end length must be greater than 0 and less than #{length}m.")
         return nil
       end
 
       if left_end_offset <= 1e-4 || left_end_offset >= (length - lower_end_length - 1e-4)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', "Left end offset must be greater than 0 and less than #{length - lower_end_length}m.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', "Left end offset must be greater than 0 and less than #{length - lower_end_length}m.")
         return nil
       end
 
       if num_floors <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Number of floors must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Number of floors must be greater than 0.')
         return nil
       end
 
       if floor_to_floor_height <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Floor to floor height must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Floor to floor height must be greater than 0.')
         return nil
       end
 
       if plenum_height < 0
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Plenum height must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Plenum height must be greater than 0.')
         return nil
       end
 
       shortest_side = [length, width, upper_end_width, lower_end_length].min
       if perimeter_zone_depth < 0 || 2 * perimeter_zone_depth >= (shortest_side - 1e-4)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', "Perimeter zone depth must be greater than or equal to 0 and less than #{shortest_side / 2}m.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', "Perimeter zone depth must be greater than or equal to 0 and less than #{shortest_side / 2}m.")
         return nil
       end
 
@@ -1522,53 +1522,53 @@ module OpenstudioStandards
                             plenum_height = 1.0,
                             perimeter_zone_depth = 4.57)
       if length <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Length must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Length must be greater than 0.')
         return nil
       end
 
       if left_width <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Left width must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Left width must be greater than 0.')
         return nil
       end
 
       if left_end_length <= 1e-4 || left_end_length >= (length - 1e-4)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', "Left end length must be greater than 0 and less than #{length}m.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', "Left end length must be greater than 0 and less than #{length}m.")
         return nil
       end
 
       if right_end_length <= 1e-4 || right_end_length >= (length - left_end_length - 1e-4)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', "Right end length must be greater than 0 and less than #{length - left_end_length}m.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', "Right end length must be greater than 0 and less than #{length - left_end_length}m.")
         return nil
       end
 
       if left_end_offset <= 1e-4 || left_end_offset >= (left_width - 1e-4)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', "Left end offset must be greater than 0 and less than #{left_width}m.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', "Left end offset must be greater than 0 and less than #{left_width}m.")
         return nil
       end
 
       if right_width <= (left_width - left_end_offset - 1e-4)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', "Right width must be greater than #{left_width - left_end_offset}m.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', "Right width must be greater than #{left_width - left_end_offset}m.")
         return nil
       end
 
       if num_floors <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Number of floors must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Number of floors must be greater than 0.')
         return nil
       end
 
       if floor_to_floor_height <= 1e-4
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Floor to floor height must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Floor to floor height must be greater than 0.')
         return nil
       end
 
       if plenum_height < 0
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', 'Plenum height must be greater than 0.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', 'Plenum height must be greater than 0.')
         return nil
       end
 
       shortest_side = [length / 2, left_width, right_width, left_end_length, right_end_length, left_width - left_end_offset].min
       if perimeter_zone_depth < 0 || 2 * perimeter_zone_depth >= (shortest_side - 1e-4)
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Geometry.Create.Shape', "Perimeter zone depth must be greater than or equal to 0 and less than #{shortest_side / 2}m.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.geometry.create_shape', "Perimeter zone depth must be greater than or equal to 0 and less than #{shortest_side / 2}m.")
         return nil
       end
 

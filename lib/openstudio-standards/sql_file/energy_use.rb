@@ -27,7 +27,7 @@ module OpenstudioStandards
 
       # make sure all the data are available
       if energy_gj.empty?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.SqlFile', "Could not get energy for #{fuel_type} #{end_use}.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.sql_file.energy_use', "Could not get energy for #{fuel_type} #{end_use}.")
         return 0.0
       end
 
@@ -155,7 +155,7 @@ module OpenstudioStandards
 
       # make sure all required data are available
       if sql_file.totalSiteEnergy.empty?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.SqlFile', 'Site energy data unavailable.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.sql_file.energy_use', 'Site energy data unavailable.')
         return false
       end
 

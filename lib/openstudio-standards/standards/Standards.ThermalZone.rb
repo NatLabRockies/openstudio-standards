@@ -22,7 +22,7 @@ class Standard
   def thermal_zone_fossil_or_electric_type(thermal_zone, custom)
     # error if HVACComponent heating fuels method is not available
     if thermal_zone.model.version < OpenStudio::VersionString.new('3.6.0')
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.Standards.ThermalZone', 'Required HVACComponent methods .heatingFuelTypes and .coolingFuelTypes are not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ThermalZone', 'Required HVACComponent methods .heatingFuelTypes and .coolingFuelTypes are not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
     end
 
     # Cooling fuels, for determining unconditioned zones
@@ -42,7 +42,7 @@ class Standard
     elsif htg_fuels.empty? && clg_fuels.empty?
       fuel_type = 'unconditioned'
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Standards.ThermalZone', "For #{thermal_zone.name}, could not determine fuel type, assuming fossil.  Heating fuels = #{htg_fuels.join(', ')}; cooling fuels = #{clg_fuels.join(', ')}.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ThermalZone', "For #{thermal_zone.name}, could not determine fuel type, assuming fossil.  Heating fuels = #{htg_fuels.join(', ')}; cooling fuels = #{clg_fuels.join(', ')}.")
       fuel_type = 'fossil'
     end
 
@@ -108,7 +108,7 @@ class Standard
 
     # error if HVACComponent heating fuels method is not available
     if thermal_zone.model.version < OpenStudio::VersionString.new('3.6.0')
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.Standards.ThermalZone', 'Required HVACComponent methods .heatingFuelTypes and .coolingFuelTypes are not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ThermalZone', 'Required HVACComponent methods .heatingFuelTypes and .coolingFuelTypes are not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
     end
 
     # Get the zone heating and cooling fuels
@@ -194,19 +194,19 @@ class Standard
     # Report out the characteristics for debugging if
     # the system type cannot be inferred.
     if sys_type == 'Unknown'
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Standards.ThermalZone', "For #{thermal_zone.name}, the baseline system type could not be inferred.")
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Standards.ThermalZone', "***#{thermal_zone.name}***")
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Standards.ThermalZone', "system type = #{sys_type}")
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Standards.ThermalZone', "has_air_loop = #{has_air_loop}")
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Standards.ThermalZone', "air_loop_num_zones = #{air_loop_num_zones}")
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Standards.ThermalZone', "air_loop_is_vav = #{air_loop_is_vav}")
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Standards.ThermalZone', "air_loop_has_chw = #{air_loop_has_chw}")
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Standards.ThermalZone', "has_ptac = #{has_ptac}")
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Standards.ThermalZone', "has_pthp = #{has_pthp}")
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Standards.ThermalZone', "has_unitheater = #{has_unitheater}")
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Standards.ThermalZone', "htg_fuels = #{htg_fuels}")
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Standards.ThermalZone', "clg_fuels = #{clg_fuels}")
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Standards.ThermalZone', "is_fossil = #{is_fossil}")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ThermalZone', "For #{thermal_zone.name}, the baseline system type could not be inferred.")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ThermalZone', "***#{thermal_zone.name}***")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ThermalZone', "system type = #{sys_type}")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ThermalZone', "has_air_loop = #{has_air_loop}")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ThermalZone', "air_loop_num_zones = #{air_loop_num_zones}")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ThermalZone', "air_loop_is_vav = #{air_loop_is_vav}")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ThermalZone', "air_loop_has_chw = #{air_loop_has_chw}")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ThermalZone', "has_ptac = #{has_ptac}")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ThermalZone', "has_pthp = #{has_pthp}")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ThermalZone', "has_unitheater = #{has_unitheater}")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ThermalZone', "htg_fuels = #{htg_fuels}")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ThermalZone', "clg_fuels = #{clg_fuels}")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ThermalZone', "is_fossil = #{is_fossil}")
     end
 
     return sys_type
@@ -224,7 +224,7 @@ class Standard
   def thermal_zone_conditioning_category(thermal_zone, climate_zone)
     # error if zone design load methods are not available
     if thermal_zone.model.version < OpenStudio::VersionString.new('3.6.0')
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.Standards.ThermalZone', 'Required ThermalZone methods .autosizedHeatingDesignLoad and .autosizedCoolingDesignLoad are not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ThermalZone', 'Required ThermalZone methods .autosizedHeatingDesignLoad and .autosizedCoolingDesignLoad are not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
     end
 
     # Get the heating load
@@ -300,14 +300,14 @@ class Standard
 
     cond_cat = 'Unconditioned'
     if htg_load_btu_per_ft2 > htg_lim_btu_per_ft2
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Standards.ThermalZone', "Zone #{thermal_zone.name} is conditioned because heating load of #{htg_load_btu_per_ft2.round} Btu/hr*ft^2 exceeds minimum of #{htg_lim_btu_per_ft2.round} Btu/hr*ft^2.")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ThermalZone', "Zone #{thermal_zone.name} is conditioned because heating load of #{htg_load_btu_per_ft2.round} Btu/hr*ft^2 exceeds minimum of #{htg_lim_btu_per_ft2.round} Btu/hr*ft^2.")
       cond_cat = if res
                    'ResConditioned'
                  else
                    'NonResConditioned'
                  end
     elsif clg_load_btu_per_ft2 > clg_lim_btu_per_ft2
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Standards.ThermalZone', "Zone #{thermal_zone.name} is conditioned because cooling load of #{clg_load_btu_per_ft2.round} Btu/hr*ft^2 exceeds minimum of #{clg_lim_btu_per_ft2.round} Btu/hr*ft^2.")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ThermalZone', "Zone #{thermal_zone.name} is conditioned because cooling load of #{clg_load_btu_per_ft2.round} Btu/hr*ft^2 exceeds minimum of #{clg_lim_btu_per_ft2.round} Btu/hr*ft^2.")
       cond_cat = if res
                    'ResConditioned'
                  else
@@ -315,7 +315,7 @@ class Standard
                  end
     elsif htg_load_btu_per_ft2 > semihtd_lim_btu_per_ft2
       cond_cat = 'Semiheated'
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Standards.ThermalZone', "Zone #{thermal_zone.name} is semiheated because heating load of #{htg_load_btu_per_ft2.round} Btu/hr*ft^2 exceeds minimum of #{semihtd_lim_btu_per_ft2.round} Btu/hr*ft^2.")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ThermalZone', "Zone #{thermal_zone.name} is semiheated because heating load of #{htg_load_btu_per_ft2.round} Btu/hr*ft^2 exceeds minimum of #{semihtd_lim_btu_per_ft2.round} Btu/hr*ft^2.")
     end
 
     return cond_cat
@@ -359,7 +359,7 @@ class Standard
     # return the current design heating temperature
     if setpoint_c.nil?
       setpoint_c = thermal_zone.sizingZone.zoneHeatingDesignSupplyAirTemperature
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Standards.ThermalZone', "For #{thermal_zone.name}: could not determine max heating setpoint.  Design heating SAT will be #{OpenStudio.convert(setpoint_c, 'C', 'F').get.round} F from proposed model.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ThermalZone', "For #{thermal_zone.name}: could not determine max heating setpoint.  Design heating SAT will be #{OpenStudio.convert(setpoint_c, 'C', 'F').get.round} F from proposed model.")
       return setpoint_c
     end
 
@@ -370,7 +370,7 @@ class Standard
       setpoint_f = OpenStudio.convert(setpoint_c, 'C', 'F').get
       new_setpoint_c = thermal_zone.sizingZone.zoneHeatingDesignSupplyAirTemperature
       new_setpoint_f = OpenStudio.convert(new_setpoint_c, 'C', 'F').get
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Standards.ThermalZone', "For #{thermal_zone.name}: max heating setpoint in proposed model was #{setpoint_f.round} F.  20 F SAT delta-T from this point is unreasonable. Design heating SAT will be #{new_setpoint_f.round} F from proposed model.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ThermalZone', "For #{thermal_zone.name}: max heating setpoint in proposed model was #{setpoint_f.round} F.  20 F SAT delta-T from this point is unreasonable. Design heating SAT will be #{new_setpoint_f.round} F from proposed model.")
       return new_setpoint_c
     end
 
@@ -422,7 +422,7 @@ class Standard
     # return the current design cooling temperature
     if setpoint_c.nil?
       setpoint_c = thermal_zone.sizingZone.zoneCoolingDesignSupplyAirTemperature
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Standards.ThermalZone', "For #{thermal_zone.name}: could not determine min cooling setpoint.  Design cooling SAT will be #{OpenStudio.convert(setpoint_c, 'C', 'F').get.round} F from proposed model.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ThermalZone', "For #{thermal_zone.name}: could not determine min cooling setpoint.  Design cooling SAT will be #{OpenStudio.convert(setpoint_c, 'C', 'F').get.round} F from proposed model.")
       return setpoint_c
     end
 
@@ -433,7 +433,7 @@ class Standard
       setpoint_f = OpenStudio.convert(setpoint_c, 'C', 'F').get
       new_setpoint_c = thermal_zone.sizingZone.zoneCoolingDesignSupplyAirTemperature
       new_setpoint_f = OpenStudio.convert(new_setpoint_c, 'C', 'F').get
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.Standards.ThermalZone', "For #{thermal_zone.name}: max cooling setpoint in proposed model was #{setpoint_f.round} F.  20 F SAT delta-T from this point is unreasonable. Design cooling SAT will be #{new_setpoint_f.round} F from proposed model.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ThermalZone', "For #{thermal_zone.name}: max cooling setpoint in proposed model was #{setpoint_f.round} F.  20 F SAT delta-T from this point is unreasonable. Design cooling SAT will be #{new_setpoint_f.round} F from proposed model.")
       return new_setpoint_c
     end
 
@@ -475,7 +475,7 @@ class Standard
 
     htg_sat_f = OpenStudio.convert(htg_sat_c, 'C', 'F').get
     clg_sat_f = OpenStudio.convert(clg_sat_c, 'C', 'F').get
-    OpenStudio.logFree(OpenStudio::Debug, 'openstudio.Standards.ThermalZone', "For #{thermal_zone.name}, Htg SAT = #{htg_sat_f.round(1)}F, Clg SAT = #{clg_sat_f.round(1)}F.")
+    OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ThermalZone', "For #{thermal_zone.name}, Htg SAT = #{htg_sat_f.round(1)}F, Clg SAT = #{clg_sat_f.round(1)}F.")
 
     result = false
     if htg_success && clg_success
@@ -585,7 +585,7 @@ class Standard
                  'nonresidential'
                end
 
-    # OpenStudio::logFree(OpenStudio::Info, "openstudio.Standards.ThermalZone", "For #{self.name}, occupancy type = #{occ_type}.")
+    # OpenStudio::logFree(OpenStudio::Info, "openstudio.standards.ThermalZone", "For #{self.name}, occupancy type = #{occ_type}.")
 
     return occ_type
   end

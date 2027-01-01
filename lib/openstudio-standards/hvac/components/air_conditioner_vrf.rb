@@ -96,7 +96,7 @@ module OpenstudioStandards
         vrf_outdoor_unit.setString(56, condenser_type)
         # require condenser_loop
         unless condenser_loop
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.HVAC', 'Must specify condenser_loop for vrf_outdoor_unit if WaterCooled')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.hvac.components.air_conditioner_vrf', 'Must specify condenser_loop for vrf_outdoor_unit if WaterCooled')
         end
         condenser_loop.addDemandBranchForComponent(vrf_outdoor_unit)
       elsif condenser_type == 'EvaporativelyCooled'
@@ -454,7 +454,7 @@ module OpenstudioStandards
       elsif air_conditioner_variable_refrigerant_flow.autosizedGrossRatedTotalCoolingCapacity.is_initialized
         capacity_w = air_conditioner_variable_refrigerant_flow.autosizedGrossRatedTotalCoolingCapacity.get
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.HVAC.air_conditioner_vrf', "For #{air_conditioner_variable_refrigerant_flow.name} cooling capacity is not available.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.components.air_conditioner_vrf', "For #{air_conditioner_variable_refrigerant_flow.name} cooling capacity is not available.")
         return 0.0
       end
 
@@ -472,7 +472,7 @@ module OpenstudioStandards
       elsif air_conditioner_variable_refrigerant_flow.autosizedGrossRatedHeatingCapacity.is_initialized
         capacity_w = air_conditioner_variable_refrigerant_flow.autosizedGrossRatedHeatingCapacity.get
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.HVAC.air_conditioner_vrf', "For #{air_conditioner_variable_refrigerant_flow.name} heating capacity is not available.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.hvac.components.air_conditioner_vrf', "For #{air_conditioner_variable_refrigerant_flow.name} heating capacity is not available.")
         return 0.0
       end
 

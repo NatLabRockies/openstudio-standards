@@ -53,13 +53,13 @@ class ASHRAE901PRM < Standard
 
     # If no paired cooling coil was found, throw an error and fall back to the heating capacity of the DX heating coil
     if clg_coil.nil?
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CoilHeatingDXSingleSpeed', "For #{coil_heating_dx_single_speed.name}, the paired DX cooling coil could not be found to determine capacity. Efficiency will incorrectly be based on DX coil's heating capacity.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1_prm.CoilHeatingDXSingleSpeed', "For #{coil_heating_dx_single_speed.name}, the paired DX cooling coil could not be found to determine capacity. Efficiency will incorrectly be based on DX coil's heating capacity.")
       if coil_heating_dx_single_speed.ratedTotalHeatingCapacity.is_initialized
         capacity_w = coil_heating_dx_single_speed.ratedTotalHeatingCapacity.get
       elsif coil_heating_dx_single_speed.autosizedRatedTotalHeatingCapacity.is_initialized
         capacity_w = coil_heating_dx_single_speed.autosizedRatedTotalHeatingCapacity.get
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CoilHeatingDXSingleSpeed', "For #{coil_heating_dx_single_speed.name} capacity is not available, cannot apply efficiency standard to paired DX heating coil.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1_prm.CoilHeatingDXSingleSpeed', "For #{coil_heating_dx_single_speed.name} capacity is not available, cannot apply efficiency standard to paired DX heating coil.")
         return 0.0
       end
       return capacity_w
@@ -120,7 +120,7 @@ class ASHRAE901PRM < Standard
         if mult > 1
           total_cap = capacity_w
           capacity_w /= mult
-          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.CoilHeatingDXSingleSpeed', "For #{coil_heating_dx_single_speed.name}, total capacity of #{OpenStudio.convert(total_cap, 'W', 'kBtu/hr').get.round(2)}kBTU/hr was divided by the zone multiplier of #{mult} to give #{capacity_kbtu_per_hr = OpenStudio.convert(capacity_w, 'W', 'kBtu/hr').get.round(2)}kBTU/hr.")
+          OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.CoilHeatingDXSingleSpeed', "For #{coil_heating_dx_single_speed.name}, total capacity of #{OpenStudio.convert(total_cap, 'W', 'kBtu/hr').get.round(2)}kBTU/hr was divided by the zone multiplier of #{mult} to give #{capacity_kbtu_per_hr = OpenStudio.convert(capacity_w, 'W', 'kBtu/hr').get.round(2)}kBTU/hr.")
         end
       end
     end
@@ -150,7 +150,7 @@ class ASHRAE901PRM < Standard
 
     # Check to make sure properties were found
     if hp_props.nil?
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.CoilHeatingDXSingleSpeed', "For #{coil_heating_dx_single_speed.name}, cannot find efficiency info using #{search_criteria} and capacity #{capacity_btu_per_hr} btu/hr, cannot apply efficiency standard.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ashrae_90_1_prm.CoilHeatingDXSingleSpeed', "For #{coil_heating_dx_single_speed.name}, cannot find efficiency info using #{search_criteria} and capacity #{capacity_btu_per_hr} btu/hr, cannot apply efficiency standard.")
       return false
     end
 

@@ -345,4 +345,31 @@ class TestGeometryCreateBar < Minitest::Test
     assert(result)
     model.save("#{__dir__}/output/test_create_bar_deer_ofl_lobbywaitng_small_target_area.osm", true)
   end
+
+  def test_create_bar_multiple_basement_stories
+    [false, true].each do |adiabatic|
+      model = OpenStudio::Model::Model.new
+      args = {
+        bldg_type_a: 'SmallOffice',
+        total_bldg_floor_area: 60000.0,
+        num_stories_above_grade: 4,
+        num_stories_below_grade: 2,
+        story_multiplier_method: 'Basements Ground Mid Top',
+        make_mid_story_surfaces_adiabatic: adiabatic
+      }
+      assert(@geo.create_bar_from_building_type_ratios(model, args))
+      assert_in_delta(60000.0, OpenStudio.convert(model.getBuilding.floorArea, 'm^2', 'ft^2').get, 1.0)
+
+      stories = model.getBuildingStorys.sort_by { |story| story.nominalZCoordinate.get }
+      assert_equal(['Story B2', 'Story B1', 'Story ground', 'Story mid', 'Story top'], stories.map { |story| story.name.to_s })
+
+      # only the floor of the lowest basement is in contact with the ground
+      stories.each_with_index do |story, i|
+        floors = story.spaces.flat_map { |space| space.surfaces.select { |surface| surface.surfaceType == 'Floor' } }
+        ground_floors = floors.select { |surface| surface.outsideBoundaryCondition == 'Ground' }
+        expected_count = i.zero? ? floors.size : 0
+        assert_equal(expected_count, ground_floors.size, "Unexpected ground contact floors in #{story.name} with make_mid_story_surfaces_adiabatic #{adiabatic}.")
+      end
+    end
+  end
 end

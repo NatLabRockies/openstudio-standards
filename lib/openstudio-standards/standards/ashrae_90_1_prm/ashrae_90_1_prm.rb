@@ -148,9 +148,9 @@ class ASHRAE901PRM < Standard
       data.each_pair do |key, objs|
         # Override the template in inherited files to match the instantiated template
         if @standards_data[key].nil?
-          OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.standard', "Adding #{key} from #{File.basename(file)}")
+          OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ashrae_90_1_prm', "Adding #{key} from #{File.basename(file)}")
         else
-          OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.standard', "Overriding #{key} with #{File.basename(file)}")
+          OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ashrae_90_1_prm', "Overriding #{key} with #{File.basename(file)}")
         end
         @standards_data[key] = objs
 

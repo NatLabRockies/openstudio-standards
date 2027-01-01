@@ -25,42 +25,42 @@ class ASHRAE9012010 < ASHRAE901
     req_pri_ctrl = true
     req_sec_ctrl = false
 
-    OpenStudio.logFree(OpenStudio::Debug, 'openstudio.model.Space', "primary_sidelighted_area = #{areas['primary_sidelighted_area']}")
+    OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2010.Space', "primary_sidelighted_area = #{areas['primary_sidelighted_area']}")
 
     # Sidelighting
     # Check if the primary sidelit area < 250 ft2
     if areas['primary_sidelighted_area'] < 0.01
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.model.Space', "For #{space.name}, primary sidelighting control not required because primary sidelighted area = 0ft2 per 9.4.1.4.")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2010.Space', "For #{space.name}, primary sidelighting control not required because primary sidelighted area = 0ft2 per 9.4.1.4.")
       req_pri_ctrl = false
     elsif areas['primary_sidelighted_area'] < OpenStudio.convert(250, 'ft^2', 'm^2').get
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Space', "For #{space.name}, primary sidelighting control not required because primary sidelighted area less than 250ft2 per 9.4.1.4.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2010.Space', "For #{space.name}, primary sidelighting control not required because primary sidelighted area less than 250ft2 per 9.4.1.4.")
       req_pri_ctrl = false
     else
       # Check effective sidelighted aperture
       sidelighted_effective_aperture = space_sidelighting_effective_aperture(space, areas['primary_sidelighted_area'])
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.model.Space', "sidelighted_effective_aperture_pri = #{sidelighted_effective_aperture}")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2010.Space', "sidelighted_effective_aperture_pri = #{sidelighted_effective_aperture}")
       if sidelighted_effective_aperture < 0.1 && @instvarbuilding_type.nil?
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Space', "For #{space.name}, primary sidelighting control not required because sidelighted effective aperture less than 0.1 per 9.4.1.4 Exception b.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2010.Space', "For #{space.name}, primary sidelighting control not required because sidelighted effective aperture less than 0.1 per 9.4.1.4 Exception b.")
         req_pri_ctrl = false
       end
     end
 
-    OpenStudio.logFree(OpenStudio::Debug, 'openstudio.model.Space', "toplighted_area = #{areas['toplighted_area']}")
+    OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2010.Space', "toplighted_area = #{areas['toplighted_area']}")
 
     # Toplighting
     # Check if the toplit area < 900 ft2
     if areas['toplighted_area'] < 0.01
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.model.Space', "For #{space.name}, toplighting control not required because toplighted area = 0ft2 per 9.4.1.5.")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2010.Space', "For #{space.name}, toplighting control not required because toplighted area = 0ft2 per 9.4.1.5.")
       req_top_ctrl = false
     elsif areas['toplighted_area'] < OpenStudio.convert(900, 'ft^2', 'm^2').get
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Space', "For #{space.name}, toplighting control not required because toplighted area less than 900ft2 per 9.4.1.5.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2010.Space', "For #{space.name}, toplighting control not required because toplighted area less than 900ft2 per 9.4.1.5.")
       req_top_ctrl = false
     else
       # Check effective sidelighted aperture
       sidelighted_effective_aperture = space_skylight_effective_aperture(space, areas['toplighted_area'])
-      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.model.Space', "sidelighted_effective_aperture_top = #{sidelighted_effective_aperture}")
+      OpenStudio.logFree(OpenStudio::Debug, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2010.Space', "sidelighted_effective_aperture_top = #{sidelighted_effective_aperture}")
       if sidelighted_effective_aperture < 0.006
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Space', "For #{space.name}, toplighting control not required because skylight effective aperture less than 0.006 per 9.4.1.5 Exception b.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1.ashrae_90_1_2010.Space', "For #{space.name}, toplighting control not required because skylight effective aperture less than 0.006 per 9.4.1.5 Exception b.")
         req_top_ctrl = false
       end
     end

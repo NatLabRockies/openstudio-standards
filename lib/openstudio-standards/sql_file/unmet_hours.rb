@@ -72,7 +72,7 @@ module OpenstudioStandards
     # @return [Hash] Hash with 'sum' of heating unmet hours and 'zone_temperature_differences' of all zone unmet hours data
     # @todo account for operative temperature thermostats
     def self.model_get_annual_occupied_unmet_heating_hours_detailed(model, tolerance: 1.0, occupied_percentage_threshold: 0.05)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SqlFile', "Calculating zone heating occupied unmet hours with #{tolerance} R tolerance.  This may take some time.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.sql_file.unmet_hours', "Calculating zone heating occupied unmet hours with #{tolerance} R tolerance.  This may take some time.")
       # get model sql file
       sql_file = OpenstudioStandards::SqlFile.model_get_sql_file(model)
 
@@ -84,7 +84,7 @@ module OpenstudioStandards
 
       ann_env_pd = OpenstudioStandards::SqlFile.model_get_weather_run_period(model)
       unless ann_env_pd
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.SqlFile', 'Could not get annual run period.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.sql_file.unmet_hours', 'Could not get annual run period.')
         return false
       end
 
@@ -103,7 +103,7 @@ module OpenstudioStandards
           zone_temp_timeseries = sql_file.timeSeries(ann_env_pd, 'Hourly', 'Zone Mean Air Temperature', zone.name.get)
           if zone_temp_timeseries.empty?
             # no air temperature found
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.SqlFile', "Could not find zone air temperature timeseries for zone '#{zone.name.get}'")
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.sql_file.unmet_hours', "Could not find zone air temperature timeseries for zone '#{zone.name.get}'")
             return false
           end
         end
@@ -113,7 +113,7 @@ module OpenstudioStandards
         zone_setpoint_temp_timeseries = sql_file.timeSeries(ann_env_pd, 'Hourly', 'Zone Thermostat Heating Setpoint Temperature', zone.name.get)
         if zone_setpoint_temp_timeseries.empty?
           # no setpoint temperature found
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.SqlFile', "Could not find heating setpoint temperature timeseries for zone '#{zone.name.get}'")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.sql_file.unmet_hours', "Could not find heating setpoint temperature timeseries for zone '#{zone.name.get}'")
           return false
         end
         zone_setpoint_temp_timeseries = zone_setpoint_temp_timeseries.get.values
@@ -170,7 +170,7 @@ module OpenstudioStandards
     # @return [Hash] Hash with 'sum' of cooling unmet hours and 'zone_temperature_differences' of all zone unmet hours data
     # @todo account for operative temperature thermostats
     def self.model_get_annual_occupied_unmet_cooling_hours_detailed(model, tolerance: 1.0, occupied_percentage_threshold: 0.05)
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SqlFile', "Calculating zone cooling occupied unmet hours with #{tolerance} R tolerance. This may take some time.")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.sql_file.unmet_hours', "Calculating zone cooling occupied unmet hours with #{tolerance} R tolerance. This may take some time.")
       # get model sql file
       sql_file = OpenstudioStandards::SqlFile.model_get_sql_file(model)
 
@@ -182,7 +182,7 @@ module OpenstudioStandards
 
       ann_env_pd = OpenstudioStandards::SqlFile.model_get_weather_run_period(model)
       unless ann_env_pd
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.SqlFile', 'Could not get annual run period.')
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.sql_file.unmet_hours', 'Could not get annual run period.')
         return false
       end
 
@@ -201,7 +201,7 @@ module OpenstudioStandards
           zone_temp_timeseries = sql_file.timeSeries(ann_env_pd, 'Hourly', 'Zone Mean Air Temperature', zone.name.get)
           if zone_temp_timeseries.empty?
             # no air temperature found
-            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.SqlFile', "Could not find zone air temperature timeseries for zone '#{zone.name.get}'")
+            OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.sql_file.unmet_hours', "Could not find zone air temperature timeseries for zone '#{zone.name.get}'")
             return false
           end
         end
@@ -211,7 +211,7 @@ module OpenstudioStandards
         zone_setpoint_temp_timeseries = sql_file.timeSeries(ann_env_pd, 'Hourly', 'Zone Thermostat Cooling Setpoint Temperature', zone.name.get)
         if zone_setpoint_temp_timeseries.empty?
           # no setpoint temperature found
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.SqlFile', "Could not find cooling setpoint temperature timeseries for zone '#{zone.name.get}'")
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.sql_file.unmet_hours', "Could not find cooling setpoint temperature timeseries for zone '#{zone.name.get}'")
           return false
         end
         zone_setpoint_temp_timeseries = zone_setpoint_temp_timeseries.get.values
@@ -294,7 +294,7 @@ module OpenstudioStandards
         heating_unmet_hours = zones_unmet_hours['sum_bldg_occupied_unmet_hours']
       else
         # use default EnergyPlus unmet hours reporting
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SqlFile', "Calculating heating unmet hours with #{model_tolerance_r} R tolerance")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.sql_file.unmet_hours', "Calculating heating unmet hours with #{model_tolerance_r} R tolerance")
 
         # setup the queries
         heating_setpoint_unmet_query = "SELECT Value
@@ -309,7 +309,7 @@ module OpenstudioStandards
 
         # make sure all the data are available
         if heating_setpoint_unmet.empty?
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.SqlFile', 'Could not get unmet heating hours information.')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.sql_file.unmet_hours', 'Could not get unmet heating hours information.')
           return false
         end
 
@@ -353,7 +353,7 @@ module OpenstudioStandards
         cooling_unmet_hours = zones_unmet_hours['sum_bldg_occupied_unmet_hours']
       else
         # use default EnergyPlus unmet hours reporting
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.SqlFile', "Calculating cooling unmet hours with #{model_tolerance_r} R tolerance")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.sql_file.unmet_hours', "Calculating cooling unmet hours with #{model_tolerance_r} R tolerance")
 
         # setup the queries
         cooling_setpoint_unmet_query = "SELECT Value
@@ -368,7 +368,7 @@ module OpenstudioStandards
 
         # make sure all the data are available
         if cooling_setpoint_unmet.empty?
-          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.SqlFile', 'Could not get unmet cooling hours information.')
+          OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.sql_file.unmet_hours', 'Could not get unmet cooling hours information.')
           return false
         end
 
@@ -412,7 +412,7 @@ module OpenstudioStandards
               AND Units='hr'"
       umlh = sql_file.execAndReturnFirstDouble(query)
       if umlh.empty?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.SqlFile', "Could not get unmet occupied heating hours for thermal zone #{thermal_zone.name}.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.sql_file.unmet_hours', "Could not get unmet occupied heating hours for thermal zone #{thermal_zone.name}.")
         return false
       end
 
@@ -438,7 +438,7 @@ module OpenstudioStandards
               AND Units='hr'"
       umlh = sql_file.execAndReturnFirstDouble(query)
       if umlh.empty?
-        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.SqlFile', "Could not get unmet occupied cooling hours for thermal zone #{thermal_zone.name}.")
+        OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.sql_file.unmet_hours', "Could not get unmet occupied cooling hours for thermal zone #{thermal_zone.name}.")
         return false
       end
 

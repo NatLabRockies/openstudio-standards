@@ -9,7 +9,7 @@ module Hospital
   # @param prototype_input [Hash] hash of prototype inputs
   # @return [Boolean] returns true if successful, false if not
   def model_custom_hvac_tweaks(model, building_type, climate_zone, prototype_input)
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.Model', 'Started building type specific HVAC adjustments')
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.prototypes.common.buildings.Prototype.Hospital', 'Started building type specific HVAC adjustments')
 
     # add transformer
     # efficiency based on a 500 kVA transformer
@@ -57,7 +57,7 @@ module Hospital
           end
       end
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.model.Model', 'Could not find hot water loop to attach humidifier to.')
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.prototypes.common.buildings.Prototype.Hospital', 'Could not find hot water loop to attach humidifier to.')
     end
 
     # adjust minimum damper positions

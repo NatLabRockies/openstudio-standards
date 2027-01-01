@@ -10,7 +10,7 @@ class ASHRAE901PRM < Standard
 
     # error if zone design air flow rate is not available
     if thermal_zone.model.version < OpenStudio::VersionString.new('3.6.0')
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.ashrae_90_1_prm.ThermalZone', 'Required ThermalZone method .autosizedDesignAirFlowRate is not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ashrae_90_1_prm.ThermalZone', 'Required ThermalZone method .autosizedDesignAirFlowRate is not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
     end
 
     # Get autosized zone design supply air flow rate
@@ -23,7 +23,7 @@ class ASHRAE901PRM < Standard
       mult = thermal_zone.additionalProperties.getFeatureAsDouble('has_fan_power_credit_fully_ducted').to_f
       adj_in_wc = 0.5 * mult
       fan_pwr_adjustment_in_wc += adj_in_wc
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "--Added #{adj_in_wc} in wc for fully ducted return and/or exhaust air systems")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.ThermalZone', "--Added #{adj_in_wc} in wc for fully ducted return and/or exhaust air systems")
     end
 
     # Return and/or exhaust airflow control devices
@@ -31,14 +31,14 @@ class ASHRAE901PRM < Standard
       mult = thermal_zone.additionalProperties.getFeatureAsDouble('has_fan_power_credit_return_or_exhaust_flow_control').to_f
       adj_in_wc = 0.5 * mult
       fan_pwr_adjustment_in_wc += adj_in_wc
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "--Added #{adj_in_wc} in wc for return and/or exhaust airflow control devices")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.ThermalZone', "--Added #{adj_in_wc} in wc for return and/or exhaust airflow control devices")
     end
 
     # Exhaust filters, scrubbers, or other exhaust treatment
     if thermal_zone.additionalProperties.hasFeature('fan_power_credit_exhaust_treatment')
       adj_in_wc = thermal_zone.additionalProperties.getFeatureAsDouble('fan_power_credit_exhaust_treatment').to_f
       fan_pwr_adjustment_in_wc += adj_in_wc
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "--Added #{adj_in_wc} in wc for exhaust filters, scrubbers, or other exhaust treatment")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.ThermalZone', "--Added #{adj_in_wc} in wc for exhaust filters, scrubbers, or other exhaust treatment")
     end
 
     # MERV 9 through 12
@@ -46,7 +46,7 @@ class ASHRAE901PRM < Standard
       mult = thermal_zone.additionalProperties.getFeatureAsDouble('has_fan_power_credit_filtration_m9to12').to_f
       adj_in_wc = 0.5 * mult
       fan_pwr_adjustment_in_wc += adj_in_wc
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "--Added #{adj_in_wc} in wc for particulate Filtration Credit: MERV 9 through 12")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.ThermalZone', "--Added #{adj_in_wc} in wc for particulate Filtration Credit: MERV 9 through 12")
     end
 
     # MERV 13 through 15
@@ -54,35 +54,35 @@ class ASHRAE901PRM < Standard
       mult = thermal_zone.additionalProperties.getFeatureAsDouble('has_fan_power_credit_filtration_m13to15').to_f
       adj_in_wc = 0.9 * mult
       fan_pwr_adjustment_in_wc += adj_in_wc
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "--Added #{adj_in_wc} in wc for particulate Filtration Credit: MERV 13 through 15")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.ThermalZone', "--Added #{adj_in_wc} in wc for particulate Filtration Credit: MERV 13 through 15")
     end
 
     # MERV 16 and greater and electronically enhanced filters
     if thermal_zone.additionalProperties.hasFeature('clean_filter_pressure_drop_for_fan_power_credit_filtration_m16plus')
       adj_in_wc = thermal_zone.additionalProperties.getFeatureAsDouble('clean_filter_pressure_drop_for_fan_power_credit_filtration_m16plus').to_f
       fan_pwr_adjustment_in_wc += adj_in_wc
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "--Added #{adj_in_wc} in wc for particulate Filtration Credit: MERV 16 and greater and electronically enhanced filters")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.ThermalZone', "--Added #{adj_in_wc} in wc for particulate Filtration Credit: MERV 16 and greater and electronically enhanced filters")
     end
 
     # Carbon and other gas-phase air cleaners
     if thermal_zone.additionalProperties.hasFeature('fan_power_credit_gas_phase_cleaners')
       adj_in_wc = thermal_zone.additionalProperties.getFeatureAsDouble('fan_power_credit_gas_phase_cleaners').to_f
       fan_pwr_adjustment_in_wc += adj_in_wc
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "--Added #{adj_in_wc} in wc for carbon and other gas-phase air cleaners")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.ThermalZone', "--Added #{adj_in_wc} in wc for carbon and other gas-phase air cleaners")
     end
 
     # Biosafety cabinet
     if thermal_zone.additionalProperties.hasFeature('fan_power_credit_biosafety')
       adj_in_wc = thermal_zone.additionalProperties.getFeatureAsDouble('fan_power_credit_biosafety').to_f
       fan_pwr_adjustment_in_wc += adj_in_wc
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "--Added #{adj_in_wc} in wc for biosafety cabinet")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.ThermalZone', "--Added #{adj_in_wc} in wc for biosafety cabinet")
     end
 
     # Energy recovery device, other than coil runaround loop
     if thermal_zone.additionalProperties.hasFeature('fan_power_credit_other_than_coil_runaround') && is_energy_recovery_required
       adj_in_wc = thermal_zone.additionalProperties.getFeatureAsDouble('fan_power_credit_other_than_coil_runaround').to_f
       fan_pwr_adjustment_in_wc += adj_in_wc
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "--Added #{adj_in_wc} in wc for energy recovery device other than coil runaround loop")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.ThermalZone', "--Added #{adj_in_wc} in wc for energy recovery device other than coil runaround loop")
     end
 
     # Coil runaround loop
@@ -90,12 +90,12 @@ class ASHRAE901PRM < Standard
       mult = thermal_zone.additionalProperties.getFeatureAsDouble('has_fan_power_credit_coil_runaround').to_f
       adj_in_wc = 0.6 * 2 * mult # for each stream
       fan_pwr_adjustment_in_wc += adj_in_wc
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "--Added #{adj_in_wc} in wc for coil runaround loop")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.ThermalZone', "--Added #{adj_in_wc} in wc for coil runaround loop")
     end
 
     # Evaporative humidifier/cooler in series with another cooling coil
     if thermal_zone.additionalProperties.hasFeature('fan_power_credit_evaporative_humidifier_or_cooler')
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', '--Added 0 in wc for evaporative humidifier/cooler in series with another coil as per Table G3.1.2.9 Note 2')
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.ThermalZone', '--Added 0 in wc for evaporative humidifier/cooler in series with another coil as per Table G3.1.2.9 Note 2')
     end
 
     # Sound attenuation section (fans serving spoaces with design background noise goals below NC35)
@@ -103,7 +103,7 @@ class ASHRAE901PRM < Standard
       mult = thermal_zone.additionalProperties.getFeatureAsDouble('has_fan_power_credit_sound_attenuation').to_f
       adj_in_wc = 0.15 * mult
       fan_pwr_adjustment_in_wc += adj_in_wc
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "--Added #{adj_in_wc} in wc for sound attenuation section")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.ThermalZone', "--Added #{adj_in_wc} in wc for sound attenuation section")
     end
 
     # Exhaust system serving fume hoods
@@ -111,7 +111,7 @@ class ASHRAE901PRM < Standard
       mult = thermal_zone.additionalProperties.getFeatureAsDouble('has_fan_power_credit_exhaust_serving_fume_hoods').to_f
       adj_in_wc = 0.35 * mult
       fan_pwr_adjustment_in_wc += adj_in_wc
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "--Added #{adj_in_wc} in wc for exhaust system serving fume hoods")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.ThermalZone', "--Added #{adj_in_wc} in wc for exhaust system serving fume hoods")
     end
 
     # Laboratory and vivarium exhaust systems in high-rise buildings
@@ -119,7 +119,7 @@ class ASHRAE901PRM < Standard
       mult = thermal_zone.additionalProperties.getFeatureAsDouble('has_fan_power_credit_lab_or_vivarium_highrise_vertical_duct').to_f
       adj_in_wc = 0.35 * mult
       fan_pwr_adjustment_in_wc += adj_in_wc
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "--Added #{adj_in_wc} in wc for laboratory and vivarium exhaust systems in high-rise buildings")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.ThermalZone', "--Added #{adj_in_wc} in wc for laboratory and vivarium exhaust systems in high-rise buildings")
     end
 
     # Deductions
@@ -128,7 +128,7 @@ class ASHRAE901PRM < Standard
       mult = thermal_zone.additionalProperties.getFeatureAsDouble('has_fan_power_deduction_system_without_central_cooling_device').to_f
       adj_in_wc = 0.60 * mult
       fan_pwr_adjustment_in_wc -= adj_in_wc
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "--Removed #{adj_in_wc} in wc for system without central cooling device")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.ThermalZone', "--Removed #{adj_in_wc} in wc for system without central cooling device")
     end
 
     # Systems without central heating device
@@ -136,7 +136,7 @@ class ASHRAE901PRM < Standard
       mult = thermal_zone.additionalProperties.getFeatureAsDouble('has_fan_power_deduction_system_without_central_heating_device').to_f
       adj_in_wc = 0.30 * mult
       fan_pwr_adjustment_in_wc -= adj_in_wc
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "--Removed #{adj_in_wc} in wc for system without central heating device")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.ThermalZone', "--Removed #{adj_in_wc} in wc for system without central heating device")
     end
 
     # Systems with central electric resistance heat
@@ -144,7 +144,7 @@ class ASHRAE901PRM < Standard
       mult = thermal_zone.additionalProperties.getFeatureAsDouble('has_fan_power_deduction_system_with_central_electric_resistance_heat').to_f
       adj_in_wc = 0.20 * mult
       fan_pwr_adjustment_in_wc -= adj_in_wc
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.AirLoopHVAC', "--Removed #{adj_in_wc} in wc for system with central electric resistance heat")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.ashrae_90_1_prm.ThermalZone', "--Removed #{adj_in_wc} in wc for system with central electric resistance heat")
     end
 
     # Convert the pressure drop adjustment to brake horsepower (bhp)
@@ -160,7 +160,7 @@ class ASHRAE901PRM < Standard
 
     # error if HVACComponent heating fuels method is not available
     if thermal_zone.model.version < OpenStudio::VersionString.new('3.6.0')
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.ashrae_90_1_prm.ThermalZone', 'Required HVACComponent methods .heatingFuelTypes and .coolingFuelTypes are not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.ashrae_90_1_prm.ThermalZone', 'Required HVACComponent methods .heatingFuelTypes and .coolingFuelTypes are not available in pre-OpenStudio 3.6.0 versions. Use a more recent version of OpenStudio.')
     end
 
     htg_fuels = thermal_zone.heatingFuelTypes.map(&:valueName)

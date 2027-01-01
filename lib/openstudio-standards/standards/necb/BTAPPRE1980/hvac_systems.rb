@@ -68,7 +68,7 @@ class BTAPPRE1980
     chlr_table = @standards_data['chillers']
     chlr_props = model_find_object(chlr_table, search_criteria, capacity_tons, Date.today)
     unless chlr_props
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ChillerElectricEIR', "For #{chiller_electric_eir.name}, cannot find chiller properties, cannot apply standard efficiencies or curves.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.BTAPPRE1980.hvac_systems', "For #{chiller_electric_eir.name}, cannot find chiller properties, cannot apply standard efficiencies or curves.")
       successfully_set_all_properties = false
       return successfully_set_all_properties
     end
@@ -78,7 +78,7 @@ class BTAPPRE1980
     if cool_cap_ft
       chiller_electric_eir.setCoolingCapacityFunctionOfTemperature(cool_cap_ft)
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ChillerElectricEIR', "For #{chiller_electric_eir.name}, cannot find cool_cap_ft curve, will not be set.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.BTAPPRE1980.hvac_systems', "For #{chiller_electric_eir.name}, cannot find cool_cap_ft curve, will not be set.")
       successfully_set_all_properties = false
     end
 
@@ -87,7 +87,7 @@ class BTAPPRE1980
     if cool_eir_ft
       chiller_electric_eir.setElectricInputToCoolingOutputRatioFunctionOfTemperature(cool_eir_ft)
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ChillerElectricEIR', "For #{chiller_electric_eir.name}, cannot find cool_eir_ft curve, will not be set.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.BTAPPRE1980.hvac_systems', "For #{chiller_electric_eir.name}, cannot find cool_eir_ft curve, will not be set.")
       successfully_set_all_properties = false
     end
 
@@ -97,7 +97,7 @@ class BTAPPRE1980
     if cool_plf_fplr
       chiller_electric_eir.setElectricInputToCoolingOutputRatioFunctionOfPLR(cool_plf_fplr)
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ChillerElectricEIR', "For #{chiller_electric_eir.name}, cannot find cool_plf_fplr curve, will not be set.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.BTAPPRE1980.hvac_systems', "For #{chiller_electric_eir.name}, cannot find cool_plf_fplr curve, will not be set.")
       successfully_set_all_properties = false
     end
 
@@ -113,7 +113,7 @@ class BTAPPRE1980
       cop = OpenstudioStandards::HVAC.kw_per_ton_to_cop(kw_per_ton)
       chiller_electric_eir.setReferenceCOP(cop)
     else
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.ChillerElectricEIR', "For #{chiller_electric_eir.name}, cannot find minimum full load efficiency, will not be set.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.BTAPPRE1980.hvac_systems', "For #{chiller_electric_eir.name}, cannot find minimum full load efficiency, will not be set.")
       successfully_set_all_properties = false
     end
 
@@ -131,7 +131,7 @@ class BTAPPRE1980
 
     # Append the name with size and kw/ton
     chiller_electric_eir.setName("#{chiller_electric_eir.name} #{capacity_tons.round}tons #{kw_per_ton.round(1)}kW/ton")
-    OpenStudio.logFree(OpenStudio::Info, 'openstudio.model.ChillerElectricEIR', "For #{template}: #{chiller_electric_eir.name}: #{cooling_type} #{condenser_type} #{compressor_type} Capacity = #{capacity_tons.round}tons; COP = #{cop.round(1)} (#{kw_per_ton.round(1)}kW/ton)")
+    OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.necb.BTAPPRE1980.hvac_systems', "For #{template}: #{chiller_electric_eir.name}: #{cooling_type} #{condenser_type} #{compressor_type} Capacity = #{capacity_tons.round}tons; COP = #{cop.round(1)} (#{kw_per_ton.round(1)}kW/ton)")
 
     return successfully_set_all_properties
   end
@@ -168,7 +168,7 @@ class BTAPPRE1980
 
     motor_properties = model_find_object(motors, search_criteria, motor_bhp)
     if motor_properties.nil?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Pump', "For #{pump.name}, could not find motor properties using search criteria: #{search_criteria}, motor_bhp = #{motor_bhp} hp.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.necb.BTAPPRE1980.hvac_systems', "For #{pump.name}, could not find motor properties using search criteria: #{search_criteria}, motor_bhp = #{motor_bhp} hp.")
       return [motor_eff, nominal_hp]
     end
 
@@ -183,7 +183,7 @@ class BTAPPRE1980
     # Add 0.01 hp to avoid search errors.
     motor_properties = model_find_object(motors, search_criteria, nominal_hp + 0.01)
     if motor_properties.nil?
-      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.Fan', "For #{pump.name}, could not find nominal motor properties using search criteria: #{search_criteria}, motor_hp = #{nominal_hp} hp.")
+      OpenStudio.logFree(OpenStudio::Error, 'openstudio.standards.necb.BTAPPRE1980.hvac_systems', "For #{pump.name}, could not find nominal motor properties using search criteria: #{search_criteria}, motor_hp = #{nominal_hp} hp.")
       return [motor_eff, nominal_hp]
     end
     motor_eff = motor_properties['nominal_full_load_efficiency']
@@ -279,7 +279,7 @@ class BTAPPRE1980
     standards_fan_total_efficiency = @standards_data['fans'].select { |standards_fan| standards_fan['fan_type'] == fan_type }
     if standards_fan_total_efficiency.empty?
       fan_total_efficiency = 0.25
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.model_apply_existing_building_fan_characteristics', "Cannot find fan data in standards fans data.  Defaulting total fan efficiency to #{fan_total_efficiency}.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.BTAPPRE1980.hvac_systems', "Cannot find fan data in standards fans data.  Defaulting total fan efficiency to #{fan_total_efficiency}.")
     else
       fan_total_efficiency = standards_fan_total_efficiency[0]['fan_total_efficiency']
     end
@@ -288,7 +288,7 @@ class BTAPPRE1980
       standards_fan_motor_efficiency = @standards_data['motors'].select { |standards_motor| (standards_motor['motor_use'] == 'FAN' && standards_motor['motor_type'] == motor_type) }
       if standards_fan_motor_efficiency.empty?
         fan_motor_efficiency = 0.385
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.model_apply_existing_building_fan_characteristics', "Cannot find fan motor data in standards fans data.  Defaulting fan moter efficinecy to #{fan_motor_efficiency}.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.BTAPPRE1980.hvac_systems', "Cannot find fan motor data in standards fans data.  Defaulting fan moter efficinecy to #{fan_motor_efficiency}.")
       else
         fan_motor_efficiency = standards_fan_motor_efficiency[0]['nominal_full_load_efficiency']
       end
@@ -296,7 +296,7 @@ class BTAPPRE1980
     fan_pressure_rise = @standards_data['constants'][press_rise]['value']
     if fan_pressure_rise.nil?
       fan_pressure_rise = 150.0
-      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.model_apply_existing_building_fan_characteristics', "Cannot find fan pressure data in constants data.  Defaulting total fan pressure rise to #{fan_pressure_rise}.")
+      OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.necb.BTAPPRE1980.hvac_systems', "Cannot find fan pressure data in constants data.  Defaulting total fan pressure rise to #{fan_pressure_rise}.")
     end
     return {
       total_eff: fan_total_efficiency,

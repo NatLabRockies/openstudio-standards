@@ -21,14 +21,14 @@ module OpenstudioStandards
       lighting_technologies_data = JSON.parse(File.read("#{File.dirname(__FILE__)}/data/lighting_technology.json"), symbolize_names: true)
       lighting_technologies = lighting_technologies_data[:lighting_technologies].select { |hash| (hash[:lighting_generation] == lighting_generation) }
       if lighting_technologies.nil?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.InteriorLighting', "No interior lighting technologies found for lighting generation #{lighting_generation}. No interior lighting will be added to model.")
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.interior_lighting.create_typical_interior_lighting', "No interior lighting technologies found for lighting generation #{lighting_generation}. No interior lighting will be added to model.")
         return interior_lights
       end
 
       # load lighting space types data
       lighting_space_type_properties_data = JSON.parse(File.read("#{File.dirname(__FILE__)}/data/lighting_space_types.json"), symbolize_names: true)
       if lighting_space_type_properties_data.nil?
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.InteriorLighting', 'Unable to load lighting space types data. No interior lighting will be added to model.')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.interior_lighting.create_typical_interior_lighting', 'Unable to load lighting space types data. No interior lighting will be added to model.')
         return interior_lights
       end
       lighting_space_type_properties_data = lighting_space_type_properties_data[:lighting_space_types]
@@ -38,7 +38,7 @@ module OpenstudioStandards
         # get space type area and volume
         space_type_floor_area = space_type.floorArea
         if space_type_floor_area.zero?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.InteriorLighting', "Space type #{space_type} floor area is zero. Ignoring space type.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.interior_lighting.create_typical_interior_lighting', "Space type #{space_type} floor area is zero. Ignoring space type.")
           next
         end
 
@@ -48,10 +48,10 @@ module OpenstudioStandards
         end
 
         if space_type_volume.zero?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.InteriorLighting', "Volume for space type #{space_type.name} is zero. Ignoring space type.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.interior_lighting.create_typical_interior_lighting', "Volume for space type #{space_type.name} is zero. Ignoring space type.")
           next
         elsif space_type_volume.nil?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.InteriorLighting', "Unable to determine volume for space type #{space_type.name}. Ignoring space type.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.interior_lighting.create_typical_interior_lighting', "Unable to determine volume for space type #{space_type.name}. Ignoring space type.")
           next
         end
 
@@ -78,7 +78,7 @@ module OpenstudioStandards
         # get lighting space type from the object
         has_lighting_space_type = space_type.additionalProperties.hasFeature('lighting_space_type')
         unless has_lighting_space_type
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.InteriorLighting', "Space type '#{space_type.name}' does not have a lighting_space_type property assigned. Ignoring space type.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.interior_lighting.create_typical_interior_lighting', "Space type '#{space_type.name}' does not have a lighting_space_type property assigned. Ignoring space type.")
           next
         end
         lighting_space_type = space_type.additionalProperties.getFeatureAsString('lighting_space_type').to_s
@@ -86,7 +86,7 @@ module OpenstudioStandards
         # get lighting properties for the lighting space type
         lighting_space_type_properties = lighting_space_type_properties_data.select { |r| (r[:lighting_space_type_name] == lighting_space_type) }
         if lighting_space_type_properties.empty?
-          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.InteriorLighting', "Unable to find lighting space type data for '#{lighting_space_type}'. Ignoring space type #{space_type.name}.")
+          OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.interior_lighting.create_typical_interior_lighting', "Unable to find lighting space type data for '#{lighting_space_type}'. Ignoring space type #{space_type.name}.")
           next
         end
         lighting_space_type_properties = lighting_space_type_properties[0]
@@ -235,18 +235,18 @@ module OpenstudioStandards
           ending_space_type_lpd = 0.0
         end
 
-        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.InteriorLighting', "Setting space type '#{space_type.name}' with lighting space type '#{lighting_space_type}' to lighting generation '#{lighting_generation}', general '#{general_lighting_technology_name}', task '#{task_lighting_technology_name}', supplemental '#{supplemental_lighting_technology_name}', wall_wash '#{wall_wash_lighting_technology_name}'.  Starting LPD #{starting_space_type_lpd.round(2)} W/ft2, ending LPD #{ending_space_type_lpd.round(2)} W/ft2.")
+        OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.interior_lighting.create_typical_interior_lighting', "Setting space type '#{space_type.name}' with lighting space type '#{lighting_space_type}' to lighting generation '#{lighting_generation}', general '#{general_lighting_technology_name}', task '#{task_lighting_technology_name}', supplemental '#{supplemental_lighting_technology_name}', wall_wash '#{wall_wash_lighting_technology_name}'.  Starting LPD #{starting_space_type_lpd.round(2)} W/ft2, ending LPD #{ending_space_type_lpd.round(2)} W/ft2.")
       end
 
       if building_lighting_floor_area > 0
         starting_building_lpd = OpenStudio.convert(starting_building_lighting_power / building_lighting_floor_area, 'W/m^2', 'W/ft^2').get
         ending_building_lpd = OpenStudio.convert(ending_building_lighting_power / building_lighting_floor_area, 'W/m^2', 'W/ft^2').get
       else
-        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.InteriorLighting', 'Building lighting floor area is zero. This can happen if space types are not assigned to spaces. Unable to report out building level LPDs.')
+        OpenStudio.logFree(OpenStudio::Warn, 'openstudio.standards.interior_lighting.create_typical_interior_lighting', 'Building lighting floor area is zero. This can happen if space types are not assigned to spaces. Unable to report out building level LPDs.')
         starting_building_lpd = 0
         ending_building_lpd = 0
       end
-      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.InteriorLighting', "Building lighting started with #{starting_building_lighting_power.round(2)} W (average LPD #{starting_building_lpd.round(2)} W/ft2) and ended with #{ending_building_lighting_power.round(2)} W (average LPD #{ending_building_lpd.round(2)} W/ft2).")
+      OpenStudio.logFree(OpenStudio::Info, 'openstudio.standards.interior_lighting.create_typical_interior_lighting', "Building lighting started with #{starting_building_lighting_power.round(2)} W (average LPD #{starting_building_lpd.round(2)} W/ft2) and ended with #{ending_building_lighting_power.round(2)} W (average LPD #{ending_building_lpd.round(2)} W/ft2).")
 
       return interior_lights
     end
